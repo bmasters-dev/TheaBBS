@@ -211,7 +211,7 @@ thea-admin user two-step <handle> off
 thea-admin user expires <handle> <YYYY-MM-DD | never>
 thea-admin expired [<template> | refuse | keep]
 thea-admin user wait <handle>
-thea-admin user remove <handle> [--erase]
+thea-admin user remove <handle> [--erase [--yes]]
 ```
 
 - **password** sets a temporary password. The member picks a new one at
@@ -256,7 +256,9 @@ thea-admin user remove <handle> [--erase]
   you to erase their data (the GDPR, and laws like it, give people that
   right): it also deletes their posts (each keeps its place in the
   thread, empty), uploads and files, chat lines, the messages they left
-  you and their activity-log entries. Either way nobody may join with the
+  you and their activity-log entries. It first lists the files that will
+  go and asks you to type the handle; a script gives `--yes` instead.
+  Either way nobody may join with the
   handle for 90 days, so nobody can pass for them (`handles allow
   <handle>` lets it go sooner). The board's only sysop can't be removed,
   and can't lose `sysop` either: taking the flag away, a template without

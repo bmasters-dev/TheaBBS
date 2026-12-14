@@ -106,14 +106,16 @@ usage:
       log in with the password alone, and set it up again if they like
       (at once, if the board requires it). Their trusted devices are
       no longer trusted.
-  thea-admin [--config <file or board folder>] user remove <handle> [--erase]
+  thea-admin [--config <file or board folder>] user remove <handle> [--erase [--yes]]
       Removes a member (accounts.md section 8). They can no longer log on
       (if they are on, they are logged off). Their posts, uploads and chat
       lines stay, shown as by a former member; their mail, keys, flags,
       allowances and credits are deleted. --erase, for a member who asks
       you to erase their data, deletes their posts, uploads (files too),
-      chat lines and activity-log entries as well. Either way nobody may
-      join with the handle for 90 days (`handles allow` lets it go sooner).
+      chat lines and activity-log entries as well: it lists the files that
+      go and asks you to type the handle (a script gives --yes instead).
+      Either way nobody may join with the handle for 90 days (`handles
+      allow` lets it go sooner).
   thea-admin [--config <file or board folder>] two-step [none | sysops | everyone]
       Shows or sets who must use two-step login: nobody (each member
       chooses; the default), sysops, or everyone. Those who must are
@@ -356,6 +358,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
     let days = option(&mut args, "--days")?;
     let library_files = switch(&mut args, "--library-files");
     let erase = switch(&mut args, "--erase");
+    let yes = switch(&mut args, "--yes");
     let bonus = option(&mut args, "--bonus")?
         .map(|n| {
             n.parse::<u32>()
@@ -921,6 +924,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map_err(words_of)?
                 .ok_or_else(|| format!("no user called {handle:?}"))?;
             let how = if erase { How::Erase } else { How::Remove };
+            if erase && !yes {
+                sure_to_erase(&store, &u).await?;
+            }
             let r = removal::remove(&store, &board, u.id, how).await?;
             println!("{}", r.text);
             note(&store, Kind::Setting, None, r.log).await;
@@ -2616,6 +2622,45 @@ async fn open(given: Option<&str>) -> Result<Store, String> {
     Store::open(&config.path(&config.paths.database))
         .await
         .map_err(|e| format!("database: {e}"))
+}
+
+/// Before `user remove --erase`, which can't be undone: what goes, then
+/// the handle typed back (the guide test's A7). Without a terminal to ask
+/// at, `--yes` is needed.
+async fn sure_to_erase(store: &Store, u: &thea_store::User) -> Result<(), String> {
+    if !std::io::stdin().is_terminal() {
+        return Err("--erase can't be undone: give --yes as well to erase without being asked".into());
+    }
+    let mut files = Vec::new();
+    for id in store.uploads_by(u.id).await.map_err(words_of)? {
+        if let Ok(Some(f)) = store.file(id).await {
+            files.push(f.name);
+        }
+    }
+    println!(
+        "Erasing {} deletes their posts, chat lines and activity-log entries, and {}.",
+        u.handle,
+        if files.is_empty() {
+            "they uploaded no files".to_string()
+        } else {
+            format!(
+                "these files they uploaded, from the libraries' folders too: {}",
+                files.join(", ")
+            )
+        }
+    );
+    print!("This can't be undone. Type {} to go on: ", u.handle);
+    std::io::Write::flush(&mut std::io::stdout()).map_err(|e| e.to_string())?;
+    let mut line = String::new();
+    std::io::stdin()
+        .lock()
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())?;
+    if line.trim() == u.handle {
+        Ok(())
+    } else {
+        Err("nothing was erased".into())
+    }
 }
 
 /// Asks for a password twice: without echo at a terminal, else one line

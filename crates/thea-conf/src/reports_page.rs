@@ -83,14 +83,29 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
         if let Some(p) = pic.as_deref().and_then(|bytes| picture(bytes, 56)) {
             controls.append(&p);
         }
-        let act = |text: &str, tip: &str, f: fn(&thea_conf::board::Board, i64) -> Result<String, String>| {
+        // `ask`: what can't be undone asks first (the guide test's A7).
+        let act = |text: &str,
+                   tip: &str,
+                   ask: Option<String>,
+                   f: fn(&thea_conf::board::Board, i64) -> Result<String, String>| {
             let b = gtk::Button::with_label(text);
             b.set_tooltip_text(Some(tip));
             b.set_valign(gtk::Align::Center);
-            let (state, redraw) = (state.clone(), redraw.clone());
+            let (state, redraw, yes) = (state.clone(), redraw.clone(), text.to_string());
             b.connect_clicked(move |_| {
-                if ui::change(&state, |board| f(board, id)) {
-                    redraw();
+                let (state2, redraw) = (state.clone(), redraw.clone());
+                let go = move || {
+                    if ui::change(&state2, |board| f(board, id)) {
+                        redraw();
+                    }
+                };
+                match &ask {
+                    Some(q) => ui::confirm(&state, q, "This cannot be undone.", &yes, move |y| {
+                        if y {
+                            go();
+                        }
+                    }),
+                    None => go(),
                 }
             });
             controls.append(&b);
@@ -99,6 +114,7 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
         act(
             "Looks fine",
             "Clears the reports and shows the profile again",
+            None,
             reports::fine,
         )
         .add_css_class("suggested-action");
@@ -106,15 +122,25 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
             act(
                 "Hide",
                 "Hidden from members until you say it looks fine",
+                None,
                 reports::hide,
             );
         }
         if pic.is_some() {
-            act("Remove picture", "", reports::remove_picture);
+            act(
+                "Remove picture",
+                "",
+                Some(format!("Remove {}'s picture?", r.name)),
+                reports::remove_picture,
+            );
         }
         act(
             "Clear words",
             "Clears where they are, their line and their fields",
+            Some(format!(
+                "Clear what {} wrote about themselves: where they are, their line and every field?",
+                r.name
+            )),
             reports::clear_words,
         );
         ui::row(&rows, &name, &reasons.join("\n"), &controls);

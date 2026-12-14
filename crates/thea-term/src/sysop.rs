@@ -5,7 +5,7 @@
 
 use crate::files::{day, size_words};
 use crate::gallery;
-use crate::gtk_ui::{Here, button, column, empty, label, line, pad, row, set_text};
+use crate::gtk_ui::{Here, button, column, empty, label, line, pad, risky_button, row, set_text};
 use gtk::prelude::*;
 use gtk4 as gtk;
 use thea_proto::moderation::{Reportable, ReportedLine};
@@ -380,11 +380,19 @@ impl View {
                 ok.add_css_class("suggested-action");
                 r.append(&ok);
                 let (h, who) = (self.here.clone(), m.handle.clone());
-                let away = button("Turn away", "Removes the account", move || {
-                    let handle = who.clone();
-                    h.run(|s| s.ask(SysopAsk::TurnAway { handle }))
-                });
-                away.add_css_class("destructive-action");
+                let away = risky_button(
+                    "Turn away",
+                    "Removes the account",
+                    format!(
+                        "Turn {} away? The account is removed, and the handle held for a while.",
+                        m.handle
+                    ),
+                    "Turn away",
+                    move || {
+                        let handle = who.clone();
+                        h.run(|s| s.ask(SysopAsk::TurnAway { handle }))
+                    },
+                );
                 r.append(&away);
                 self.list.append(&r);
             }
@@ -426,16 +434,25 @@ impl View {
                 ok.add_css_class("suggested-action");
                 r.append(&ok);
                 let h = self.here.clone();
-                r.append(&button("Turn down", "With the reason typed above", move || {
-                    h.run(|s| {
-                        let reason = s.words.trim().to_string();
-                        s.ask(SysopAsk::File {
-                            file,
-                            approve: false,
-                            reason,
+                r.append(&risky_button(
+                    "Turn down",
+                    "With the reason typed above",
+                    format!(
+                        "Turn down {}? The file is deleted, and its uploader told.",
+                        f.name
+                    ),
+                    "Turn down",
+                    move || {
+                        h.run(|s| {
+                            let reason = s.words.trim().to_string();
+                            s.ask(SysopAsk::File {
+                                file,
+                                approve: false,
+                                reason,
+                            })
                         })
-                    })
-                }));
+                    },
+                ));
                 self.list.append(&r);
             }
         }
@@ -503,19 +520,30 @@ impl View {
                     SysopAsk::Hide(r.what.clone()),
                 ));
             }
+            let risky = |text: &str, tip: &str, question: String, ask: SysopAsk| {
+                let h = self.here.clone();
+                risky_button(text, tip, question, text, move || {
+                    let ask = ask.clone();
+                    h.run(|s| s.ask(ask))
+                })
+            };
             if r.picture.is_some() {
-                acts.append(&act(
+                acts.append(&risky(
                     "Remove the picture",
                     "",
+                    format!("Remove {handle}'s picture? It can't be brought back."),
                     SysopAsk::RemovePicture {
                         handle: handle.clone(),
                     },
                 ));
             }
             if !r.words.is_empty() {
-                acts.append(&act(
+                acts.append(&risky(
                     "Clear what they wrote",
                     "Where they are, their line and their fields",
+                    format!(
+                        "Clear what {handle} wrote about themselves: where they are, their line and every field, the ones only you see too? It can't be brought back."
+                    ),
                     SysopAsk::ClearWords {
                         handle: handle.clone(),
                     },

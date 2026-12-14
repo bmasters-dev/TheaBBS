@@ -223,9 +223,18 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             remove.set_valign(gtk::Align::Center);
             let (state, pane, refill) = (state.clone(), pane.clone(), refill.clone());
             remove.connect_clicked(move |_| {
-                if ui::change(&state, |b| thea_conf::reports::remove_picture(b, id)) {
-                    show(&state, &pane, id, refill.clone());
-                }
+                let (state2, pane, refill) = (state.clone(), pane.clone(), refill.clone());
+                ui::confirm(
+                    &state,
+                    "Remove their picture?",
+                    "This cannot be undone.",
+                    "Remove",
+                    move |yes| {
+                        if yes && ui::change(&state2, |b| thea_conf::reports::remove_picture(b, id)) {
+                            show(&state2, &pane, id, refill.clone());
+                        }
+                    },
+                );
             });
             r.append(&remove);
             ui::row(&about, "Picture", "", &r);

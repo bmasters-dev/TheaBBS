@@ -334,9 +334,18 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<String>) {
         let revoke = gtk::Button::with_label("Revoke");
         let (st, h, id) = (state.clone(), holder.clone(), i.id);
         revoke.connect_clicked(move |_| {
-            if ui::change(&st, |b| bs::revoke_invite(b, id)) {
-                fill_invites(&st, &h, None);
-            }
+            let (st2, h) = (st.clone(), h.clone());
+            ui::confirm(
+                &st,
+                &format!("Revoke invitation #{id}?"),
+                "Its code stops working at once. This cannot be undone.",
+                "Revoke",
+                move |yes| {
+                    if yes && ui::change(&st2, |b| bs::revoke_invite(b, id)) {
+                        fill_invites(&st2, &h, None);
+                    }
+                },
+            );
         });
         ui::row(&rows, &format!("#{}", i.id), &bs::invite_words(i, now), &revoke);
     }

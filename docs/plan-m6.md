@@ -309,6 +309,11 @@ Fixed so far:
   to the board, each caller is put out of rooms no longer open to them.
 - **A6** the only sysop could lose `sysop`: the store refuses any change
   that leaves a board with no working sysop.
+- **A7** seven things that can't be undone acted at once: Turn away,
+  Turn down, Remove the picture and Clear what they wrote in the
+  terminal; Remove picture, Clear words, a member's picture and an
+  invitation's Revoke in thea-conf; and `user remove --erase`, which now
+  lists the files and asks for the handle (or `--yes`).
 - **A8** restore put an unreadable database in place: a backup whose
   database is not one is refused before anything is touched.
 - **A9** thea-conf went on changing the replaced database after a

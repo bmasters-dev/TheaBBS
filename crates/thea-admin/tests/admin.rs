@@ -861,6 +861,8 @@ fn removing_a_member() {
     let (ok, out) = admin(&["--config", b, "user", "create", "Ann"], pw);
     assert!(ok, "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase"], "");
+    assert!(!ok && out.contains("give --yes"), "a script must say yes: {out}");
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase", "--yes"], "");
     assert!(ok && out.contains("erased what they wrote"), "{out}");
 }
 

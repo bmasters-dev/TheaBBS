@@ -246,6 +246,54 @@ pub fn modal(
     w
 }
 
+/// A button for something that can't be undone: it asks `question` first,
+/// in a small window over its own, and does `on` only after `yes` (the
+/// guide test's A7). Cancel is the default.
+pub fn risky_button(
+    text: &str,
+    tip: &str,
+    question: String,
+    yes: &str,
+    on: impl Fn() + 'static,
+) -> gtk::Button {
+    let b = gtk::Button::with_label(text);
+    b.add_css_class("destructive-action");
+    if !tip.is_empty() {
+        b.set_tooltip_text(Some(tip));
+    }
+    let on = Rc::new(on);
+    let yes = yes.to_string();
+    b.connect_clicked(move |b| {
+        let parent = b.root().and_downcast::<gtk::Window>();
+        let body = column(10);
+        pad(&body, 16);
+        body.append(&label(&question, &[]));
+        let shut: Rc<std::cell::RefCell<Option<gtk::Window>>> = Default::default();
+        let close = {
+            let shut = shut.clone();
+            move || {
+                if let Some(w) = shut.borrow_mut().take() {
+                    w.destroy();
+                }
+            }
+        };
+        let cancel = button("Cancel", "", close.clone());
+        let go = {
+            let (on, close) = (on.clone(), close.clone());
+            button(&yes, "", move || {
+                close();
+                on();
+            })
+        };
+        go.add_css_class("destructive-action");
+        body.append(&buttons(vec![cancel.clone(), go]));
+        let w = modal(parent.as_ref(), "Are you sure?", &body, close);
+        cancel.grab_focus();
+        *shut.borrow_mut() = Some(w);
+    });
+    b
+}
+
 /// Buttons in a row at the end of a dialog.
 pub fn buttons(list: Vec<gtk::Button>) -> gtk::Box {
     let r = row(8);
