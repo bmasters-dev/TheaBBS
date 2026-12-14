@@ -19,6 +19,7 @@ meant to go public later.
 | `crates/thea-server` | The server |
 | `crates/thea-term` | The terminal callers use (GTK4) |
 | `crates/thea-admin` | Admin tool for the host |
+| `crates/thea-conf` | Configuration app for the host: the admin tool's work as pages (GTK4) |
 | `crates/thea-view` | Screen viewer for screen authors (GTK4) |
 | `crates/thea-screen` | Screen packages: types, loading, checking, resolving |
 | `crates/thea-render` | Screen renderer (tiny-skia + cosmic-text) |

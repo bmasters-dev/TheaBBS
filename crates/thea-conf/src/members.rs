@@ -1,0 +1,317 @@
+//! The Members page's work: the list, one member in full, and what the
+//! sysop does to an account. Each change is an activity-log entry marked
+//! as done with thea-conf.
+
+use crate::board::Board;
+use thea_server::activity::{Entry, Kind};
+use thea_server::facts;
+use thea_store::credits::Source;
+use thea_store::{Apply, Member, User};
+
+/// One allowance of a member, in words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Allowance {
+    pub resource: String,
+    pub period: String,
+    pub allowed: String,
+    /// Used and left, for the periods counted between calls.
+    pub used: Option<(String, String)>,
+}
+
+/// A member in full, for the page.
+#[derive(Debug, Clone)]
+pub struct Detail {
+    pub user: User,
+    pub credits: i64,
+    /// Their own flags (the rest come from the template or everyone).
+    pub own_flags: Vec<String>,
+    pub allowances: Vec<Allowance>,
+    /// When the account ends, in words.
+    pub expires: Option<String>,
+    pub last_call: Option<String>,
+}
+
+fn words(e: thea_store::StoreError) -> String {
+    e.to_string()
+}
+
+fn time_zone(board: &Board, user_tz: Option<&str>) -> jiff::tz::TimeZone {
+    let board_tz = facts::json_string(
+        board
+            .run(board.store.setting(facts::TIME_ZONE))
+            .ok()
+            .flatten()
+            .as_deref(),
+    );
+    facts::time_zone(user_tz, board_tz.as_deref())
+}
+
+/// Members whose handle or name contains `search`.
+pub fn list(board: &Board, search: &str) -> Result<Vec<Member>, String> {
+    board.run(board.store.members(search)).map_err(words)
+}
+
+/// One member in full.
+pub fn detail(board: &Board, id: i64) -> Result<Detail, String> {
+    let store = &board.store;
+    let user = board
+        .run(store.user(id))
+        .map_err(words)?
+        .ok_or("that member is no longer on the board")?;
+    let tz = time_zone(board, user.time_zone.as_deref());
+    let now = thea_store::now();
+    let starts = facts::period_starts(now, &tz, now);
+    let mut allowances = Vec::new();
+    for a in board.run(store.allowances(id)).map_err(words)? {
+        let Some(amount) = a.amount else { continue };
+        let say = |n| thea_server::amounts::words(&a.resource, Some(n));
+        let n = thea_store::templates::PERIODS
+            .iter()
+            .position(|p| *p == a.period)
+            .filter(|n| *n > 0 && !a.resource.starts_with("ratio"));
+        let used = n.map(|n| {
+            let u = board.run(facts::usage_since(store, id, starts[n]));
+            let u = facts::used_of(&u, &a.resource);
+            (say(u), say((amount - u).max(0)))
+        });
+        allowances.push(Allowance {
+            resource: a.resource.clone(),
+            period: a.period.clone(),
+            allowed: say(amount),
+            used,
+        });
+    }
+    let when = |t: i64| thea_server::live::when(t, &tz);
+    Ok(Detail {
+        credits: board.run(store.balance(id)).map_err(words)?,
+        own_flags: board.run(store.own_flags(id)).map_err(words)?,
+        allowances,
+        expires: user.expires_at.map(|e| {
+            if e <= now {
+                format!("expired {}", when(e))
+            } else {
+                format!("ends {}", when(e))
+            }
+        }),
+        last_call: user.last_call_at.map(when),
+        user,
+    })
+}
+
+/// Writes an activity entry for a change made here.
+fn note(board: &Board, kind: Kind, user: Option<i64>, text: String) {
+    let e = Entry::new(kind, user, format!("{text} (by the sysop, with thea-conf)"));
+    // The log is the sysop's record: a failure to write it changes nothing.
+    let _ = board.run(board.store.log_activity(&e));
+}
+
+/// Approves a waiting member; what it did, in words.
+pub fn approve(board: &Board, id: i64) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    let Some(a) = board.run(thea_server::join::approve(&board.store, &u))? else {
+        return Ok(format!("{} was already approved.", u.handle));
+    };
+    note(
+        board,
+        Kind::Approved,
+        Some(id),
+        format!("{} approved, now on {}", u.handle, a.template),
+    );
+    let mut said = format!("Approved {}: they are now on {}.", u.handle, a.template);
+    if a.credits > 0 {
+        said += &format!(" They start with {} credits.", a.credits);
+    }
+    Ok(said)
+}
+
+/// Puts a member back in the waiting room.
+pub fn wait(board: &Board, id: i64) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    board
+        .run(board.store.set_awaiting_approval(id, true))
+        .map_err(words)?;
+    note(
+        board,
+        Kind::Setting,
+        Some(id),
+        format!("{} back in the waiting room", u.handle),
+    );
+    Ok(format!(
+        "{} is back in the waiting room until approved.",
+        u.handle
+    ))
+}
+
+/// Sets a temporary password: the member picks their own at next login.
+pub fn temporary_password(board: &Board, id: i64, password: &str) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    board
+        .run(board.store.set_password(id, password, true))
+        .map_err(words)?;
+    note(
+        board,
+        Kind::Setting,
+        Some(id),
+        format!("temporary password for {}", u.handle),
+    );
+    Ok(format!(
+        "{} must choose a new password at their next login.",
+        u.handle
+    ))
+}
+
+/// Turns two-step login off for a member who lost their device.
+pub fn two_step_off(board: &Board, id: i64) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    board.run(board.store.set_totp_secret(id, None)).map_err(words)?;
+    note(
+        board,
+        Kind::Setting,
+        Some(id),
+        format!("two-step login off for {}", u.handle),
+    );
+    Ok(format!(
+        "Two-step login is off for {}: the password alone logs them in.",
+        u.handle
+    ))
+}
+
+/// Puts a member on a template, exactly or as a minimum.
+pub fn set_template(board: &Board, id: i64, template: &str, minimum: bool) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    let t = board
+        .run(board.store.template(template))
+        .map_err(words)?
+        .ok_or_else(|| format!("there is no template {template:?}"))?;
+    let how = if minimum { Apply::Minimum } else { Apply::Absolute };
+    board
+        .run(board.store.apply_template(id, t.id, how))
+        .map_err(words)?;
+    note(
+        board,
+        Kind::Setting,
+        Some(id),
+        format!("{} put on {}", u.handle, t.name),
+    );
+    Ok(if minimum {
+        format!("{} has at least what {} gives.", u.handle, t.name)
+    } else {
+        format!("{} is now on {}.", u.handle, t.name)
+    })
+}
+
+/// Gives (or, below 0, takes) credits.
+pub fn credits(board: &Board, id: i64, amount: i64, reason: &str) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    let reason = if reason.trim().is_empty() {
+        "from the sysop"
+    } else {
+        reason.trim()
+    };
+    let now = board
+        .run(board.store.add_credits(id, amount, Source::Grant, reason))
+        .map_err(words)?;
+    let text = if amount >= 0 {
+        format!("gave {amount} credits to {} ({reason})", u.handle)
+    } else {
+        format!("took {} credits from {} ({reason})", -amount, u.handle)
+    };
+    note(board, Kind::Credit, Some(id), text);
+    Ok(format!("{} now has {now} credits.", u.handle))
+}
+
+/// Sets the account's last day (`2027-06-30`, or `never`).
+pub fn set_last_day(board: &Board, id: i64, text: &str) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    let at = facts::last_day(text, &time_zone(board, None))?;
+    board.run(board.store.set_expires(id, at)).map_err(words)?;
+    let what = match at {
+        None => "never expires".to_string(),
+        Some(_) => format!("works through {}", text.trim()),
+    };
+    note(board, Kind::Setting, Some(id), format!("{}: {what}", u.handle));
+    Ok(format!("{} {what}.", u.handle))
+}
+
+/// The templates a member can be put on, by name.
+pub fn templates(board: &Board) -> Vec<String> {
+    board
+        .run(board.store.templates())
+        .map(|ts| ts.into_iter().map(|t| t.name).collect())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fresh() -> (tempfile::TempDir, Board) {
+        let d = tempfile::tempdir().expect("dir");
+        std::fs::write(
+            d.path().join("thea-server.toml"),
+            thea_server::config::template("Castle BBS"),
+        )
+        .expect("write");
+        let b = Board::open(d.path()).expect("open");
+        b.run(thea_server::starter::seed(&b.store)).expect("seed");
+        (d, b)
+    }
+
+    #[test]
+    fn find_show_and_change_a_member() {
+        let (_d, b) = fresh();
+        let ann = b
+            .run(b.store.create_user("Ann", "a good password", false))
+            .expect("ann");
+        b.run(b.store.create_user("Bob", "a good password", false))
+            .expect("bob");
+        let all = list(&b, "").expect("list");
+        assert_eq!(
+            all.iter().map(|m| m.handle.as_str()).collect::<Vec<_>>(),
+            ["Ann", "Bob"]
+        );
+        assert_eq!(list(&b, "an").expect("search").len(), 1);
+
+        b.run(b.store.set_awaiting_approval(ann.id, true)).expect("wait");
+        let said = approve(&b, ann.id).expect("approve");
+        assert!(said.starts_with("Approved Ann: they are now on"), "{said}");
+        assert!(approve(&b, ann.id).expect("again").contains("already approved"));
+
+        assert_eq!(
+            credits(&b, ann.id, 40, "").expect("give"),
+            "Ann now has 40 credits."
+        );
+        assert_eq!(
+            credits(&b, ann.id, -100, "oops").expect("take"),
+            "Ann now has 0 credits."
+        );
+        assert!(
+            set_last_day(&b, ann.id, "2031-01-31")
+                .expect("end")
+                .contains("works through 2031-01-31")
+        );
+        assert!(set_last_day(&b, ann.id, "soon").is_err());
+        let d = detail(&b, ann.id).expect("detail");
+        assert!(
+            d.expires.as_deref().is_some_and(|e| e.starts_with("ends")),
+            "{:?}",
+            d.expires
+        );
+
+        let t = templates(&b);
+        assert!(!t.is_empty());
+        let said = set_template(&b, ann.id, &t[0], false).expect("template");
+        assert!(said.contains("is now on"), "{said}");
+        assert!(temporary_password(&b, ann.id, "short").is_err(), "too short");
+        temporary_password(&b, ann.id, "a long temporary one").expect("password");
+
+        let log = b
+            .run(b.store.activity(&thea_store::activity::Filter::default()))
+            .expect("log");
+        assert!(
+            log.iter()
+                .all(|r| r.text.ends_with("(by the sysop, with thea-conf)"))
+        );
+        assert!(log.len() >= 6, "{log:?}");
+    }
+}

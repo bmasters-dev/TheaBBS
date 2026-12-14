@@ -648,21 +648,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["user", "expires", handle, when] => {
             let store = open(config.as_deref()).await?;
             let u = find_user(&store, handle).await?;
-            let at = if *when == "never" {
-                None
-            } else {
-                let day: jiff::civil::Date = when
-                    .parse()
-                    .map_err(|_| format!("{when:?} is not a date such as 2027-06-30, or \"never\""))?;
-                let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
-                let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
-                // The account works all of that day: it ends at the next midnight.
-                let next = day
-                    .tomorrow()
-                    .and_then(|d| d.to_zoned_datetime(tz))
-                    .map_err(|e| format!("{when}: {e}"))?;
-                Some(next.timestamp().as_second())
-            };
+            let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+            let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
+            let at = thea_server::facts::last_day(when, &tz)?;
             store.set_expires(u.id, at).await.map_err(words_of)?;
             let what = at.map_or("never expires".to_string(), |_| format!("works through {when}"));
             println!("{} {what}.", u.handle);

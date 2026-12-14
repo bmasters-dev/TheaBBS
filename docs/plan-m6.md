@@ -155,6 +155,11 @@ desktop window, beside the caller's own windows:
 
 ## 6.5 `thea-conf`, the configuration app (D-64)
 
+**Progress.** Part 1 is done: the app, the **Board** page and the
+**Members** page (all but flags, allowances and removing a member), the
+launcher's option 7, and the test that every `thea-admin` command maps
+to a page. The other pages show what is coming.
+
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board
 folder (the last one used, or one chosen), reads and writes the board's
 database and settings file directly, and works with the board stopped.

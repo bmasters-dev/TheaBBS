@@ -1,0 +1,9 @@
+//! `thea-conf`, the board's configuration app (plan-m6.md §6.5, D-64): the
+//! parts that need no window, so tests can drive them. The window itself
+//! is `main.rs`.
+
+pub mod board;
+pub mod board_settings;
+pub mod members;
+pub mod pages;
+pub mod settings;

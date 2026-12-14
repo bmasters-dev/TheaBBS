@@ -359,6 +359,23 @@ pub fn period_starts(now: i64, tz: &TimeZone, call_started: i64) -> [i64; 5] {
     [call_started, day, week, month, 0]
 }
 
+/// An account's last day as typed (`2027-06-30`, or `never`): when it
+/// ends, the midnight after that day in `tz`; `None` for never.
+pub fn last_day(text: &str, tz: &TimeZone) -> Result<Option<i64>, String> {
+    let text = text.trim();
+    if text.eq_ignore_ascii_case("never") || text.is_empty() {
+        return Ok(None);
+    }
+    let day: Date = text
+        .parse()
+        .map_err(|_| format!("{text:?} is not a date such as 2027-06-30, or \"never\""))?;
+    let next = day
+        .tomorrow()
+        .and_then(|d| d.to_zoned_datetime(tz.clone()))
+        .map_err(|e| format!("{text}: {e}"))?;
+    Ok(Some(next.timestamp().as_second()))
+}
+
 /// The Unix time of midnight today in `tz`.
 pub fn midnight(now: i64, tz: &TimeZone) -> i64 {
     zoned(now, tz)

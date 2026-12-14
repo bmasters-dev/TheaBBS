@@ -1,0 +1,368 @@
+//! The Members page: a searchable list, and the chosen member in full
+//! with what the sysop can do to the account.
+
+use crate::{Shared, ui};
+use gtk::prelude::*;
+use gtk4 as gtk;
+use std::cell::RefCell;
+use std::rc::Rc;
+use thea_conf::board::Board;
+use thea_conf::members;
+
+pub fn build(state: &Shared) -> gtk::Widget {
+    let search = gtk::SearchEntry::new();
+    search.set_placeholder_text(Some("Find a member"));
+    search.set_margin_start(12);
+    search.set_margin_end(12);
+    search.set_margin_top(12);
+    search.set_margin_bottom(6);
+    let list = gtk::ListBox::new();
+    list.set_selection_mode(gtk::SelectionMode::Single);
+    let list_scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .child(&list)
+        .build();
+    let left = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    left.set_width_request(280);
+    left.append(&search);
+    left.append(&list_scroll);
+
+    let detail = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .hexpand(true)
+        .build();
+    detail.set_child(Some(&ui::placeholder("Members", "Choose a member on the left.")));
+
+    let body = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    body.append(&left);
+    body.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+    body.append(&detail);
+
+    let ids: Rc<RefCell<Vec<i64>>> = Rc::default();
+    let refill = {
+        let (state, list, ids, search) = (state.clone(), list.clone(), ids.clone(), search.clone());
+        let f: Refill =
+            Rc::new(move |keep: Option<i64>| fill_list(&state, &list, &ids, &search.text(), keep));
+        f
+    };
+    refill(None);
+    {
+        let refill = refill.clone();
+        search.connect_search_changed(move |_| {
+            refill(None);
+        });
+    }
+    {
+        let (state, ids, detail) = (state.clone(), ids.clone(), detail.clone());
+        let refill = refill.clone();
+        list.connect_row_selected(move |_, row| {
+            let Some(row) = row else { return };
+            let Some(id) = usize::try_from(row.index())
+                .ok()
+                .and_then(|i| ids.borrow().get(i).copied())
+            else {
+                return;
+            };
+            show(&state, &detail, id, refill.clone());
+        });
+    }
+    body.upcast()
+}
+
+/// Refreshes the list, keeping a member selected; whether they still are.
+type Refill = Rc<dyn Fn(Option<i64>) -> bool>;
+
+/// Lists the members matching `search`, selecting `keep` again if it is
+/// among them (which shows it); whether it was.
+fn fill_list(
+    state: &Shared,
+    list: &gtk::ListBox,
+    ids: &Rc<RefCell<Vec<i64>>>,
+    search: &str,
+    keep: Option<i64>,
+) -> bool {
+    while let Some(c) = list.first_child() {
+        list.remove(&c);
+    }
+    ids.borrow_mut().clear();
+    let s = state.borrow();
+    let Some(b) = s.board.as_ref() else { return false };
+    let found = match members::list(b, search) {
+        Ok(f) => f,
+        Err(e) => {
+            s.say(Err(e));
+            return false;
+        }
+    };
+    drop(s);
+    for m in found {
+        let row = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        row.set_margin_start(12);
+        row.set_margin_end(12);
+        row.set_margin_top(8);
+        row.set_margin_bottom(8);
+        let name = gtk::Label::new(Some(&m.handle));
+        name.set_xalign(0.0);
+        let mut about = m.template.clone().unwrap_or_else(|| "no template".into());
+        if !m.approved {
+            about += " · waiting for approval";
+        }
+        let small = gtk::Label::new(Some(&about));
+        small.set_xalign(0.0);
+        small.add_css_class("dim-label");
+        small.add_css_class("caption");
+        row.append(&name);
+        row.append(&small);
+        list.append(&row);
+        ids.borrow_mut().push(m.id);
+    }
+    let at = keep.and_then(|k| ids.borrow().iter().position(|&i| i == k));
+    let row = at
+        .and_then(|i| i32::try_from(i).ok())
+        .and_then(|i| list.row_at_index(i));
+    list.select_row(row.as_ref());
+    // Focus would otherwise fall to the first label of the rebuilt pane.
+    if let Some(r) = &row {
+        r.grab_focus();
+    }
+    row.is_some()
+}
+
+/// Shows one member in the right-hand pane.
+fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
+    let s = state.borrow();
+    let Some(b) = s.board.as_ref() else { return };
+    let d = match members::detail(b, id) {
+        Ok(d) => d,
+        Err(e) => return s.say(Err(e)),
+    };
+    let u = &d.user;
+    let (_, content) = ui::page(&u.handle, u.real_name.as_deref().unwrap_or(""));
+    let facts = ui::section(&content, "Account");
+    let fact = |rows: &gtk::Box, name: &str, value: &str| {
+        let l = gtk::Label::new(Some(value));
+        l.set_selectable(true);
+        ui::row(rows, name, "", &l);
+    };
+    fact(&facts, "Approved", if u.approved { "yes" } else { "no, waiting" });
+    fact(&facts, "Template", u.template.as_deref().unwrap_or("none"));
+    fact(
+        &facts,
+        "Flags",
+        &if u.flags.is_empty() {
+            "none".into()
+        } else {
+            u.flags.join(", ")
+        },
+    );
+    fact(
+        &facts,
+        "Their own flags",
+        &if d.own_flags.is_empty() {
+            "none".into()
+        } else {
+            d.own_flags.join(", ")
+        },
+    );
+    fact(&facts, "Calls", &u.calls.to_string());
+    fact(&facts, "Last call", d.last_call.as_deref().unwrap_or("never"));
+    fact(&facts, "Credits", &d.credits.to_string());
+    fact(&facts, "Two-step login", if u.two_step { "on" } else { "off" });
+    fact(
+        &facts,
+        "Last day",
+        d.expires
+            .as_deref()
+            .unwrap_or("none: the account does not expire"),
+    );
+
+    let allow = ui::section(&content, "Allowances");
+    if d.allowances.is_empty() {
+        fact(&allow, "Everything", "without limit");
+    }
+    for a in &d.allowances {
+        let value = match &a.used {
+            Some((used, left)) => format!("{} allowed · {used} used · {left} left", a.allowed),
+            None => format!("{} allowed", a.allowed),
+        };
+        let name = if a.resource.starts_with("ratio") {
+            a.resource.replace('_', " ")
+        } else {
+            format!("{} per {}", a.resource.replace('_', " "), a.period)
+        };
+        fact(&allow, &name, &value);
+    }
+
+    let acts = ui::section(&content, "Change");
+    let redo: Rc<dyn Fn(Result<String, String>)> = {
+        let (state, pane) = (state.clone(), pane.clone());
+        let refill = refill.clone();
+        Rc::new(move |r: Result<String, String>| {
+            let ok = r.is_ok();
+            state.borrow().say(r);
+            if ok {
+                let (state, pane, refill) = (state.clone(), pane.clone(), refill.clone());
+                // After this click's handler returns, as the pane is rebuilt.
+                // Selecting the member again shows them; if the search now
+                // hides them, show them anyway.
+                gtk::glib::idle_add_local_once(move || {
+                    if !refill(Some(id)) {
+                        show(&state, &pane, id, refill);
+                    }
+                });
+            }
+        })
+    };
+    let act = |label: &str, help: &str, f: fn(&Board, i64) -> Result<String, String>| {
+        let button = gtk::Button::with_label(label);
+        let (state, redo) = (state.clone(), redo.clone());
+        button.connect_clicked(move |_| {
+            let r = state.borrow().board.as_ref().map(|b| f(b, id));
+            if let Some(r) = r {
+                redo(r);
+            }
+        });
+        ui::row(&acts, label, help, &button);
+    };
+    if u.approved {
+        act(
+            "Back to the waiting room",
+            "Until you approve them again.",
+            members::wait,
+        );
+    } else {
+        act(
+            "Approve",
+            "Puts them on the board's new-member template.",
+            members::approve,
+        );
+    }
+    if u.two_step {
+        act(
+            "Turn two-step login off",
+            "For a member who lost their authenticator: the password alone logs them in.",
+            members::two_step_off,
+        );
+    }
+
+    let password = gtk::PasswordEntry::new();
+    password.set_show_peek_icon(true);
+    password.set_placeholder_text(Some("temporary password"));
+    {
+        let (state, redo) = (state.clone(), redo.clone());
+        password.connect_activate(move |p| {
+            let text = p.text().to_string();
+            let r = state
+                .borrow()
+                .board
+                .as_ref()
+                .map(|b| members::temporary_password(b, id, &text));
+            if let Some(r) = r {
+                p.set_text("");
+                redo(r);
+            }
+        });
+    }
+    ui::row(
+        &acts,
+        "Temporary password",
+        "Type it and press Enter: they choose their own at their next login.",
+        &password,
+    );
+
+    let templates = members::templates(b);
+    let refs: Vec<&str> = templates.iter().map(String::as_str).collect();
+    let pick = gtk::DropDown::from_strings(&refs);
+    if let Some(n) = u
+        .template
+        .as_ref()
+        .and_then(|t| templates.iter().position(|x| x == t))
+    {
+        pick.set_selected(n as u32);
+    }
+    let minimum = gtk::CheckButton::with_label("only what is better");
+    let apply = gtk::Button::with_label("Apply");
+    {
+        let (state, redo, pick, minimum) = (state.clone(), redo.clone(), pick.clone(), minimum.clone());
+        apply.connect_clicked(move |_| {
+            let Some(name) = templates.get(pick.selected() as usize).cloned() else {
+                return;
+            };
+            let r = state
+                .borrow()
+                .board
+                .as_ref()
+                .map(|b| members::set_template(b, id, &name, minimum.is_active()));
+            if let Some(r) = r {
+                redo(r);
+            }
+        });
+    }
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    line.append(&pick);
+    line.append(&minimum);
+    line.append(&apply);
+    ui::row(
+        &acts,
+        "Template",
+        "Exactly the template (their own flags and allowances go), or only what is better than they have.",
+        &line,
+    );
+
+    let amount = gtk::SpinButton::with_range(1.0, 1_000_000.0, 1.0);
+    let reason = ui::entry("", "why (optional)", 16);
+    let give = gtk::Button::with_label("Give");
+    let take = gtk::Button::with_label("Take");
+    for (button, sign) in [(&give, 1), (&take, -1)] {
+        let (state, redo, amount, reason) = (state.clone(), redo.clone(), amount.clone(), reason.clone());
+        button.connect_clicked(move |_| {
+            let n = i64::from(amount.value_as_int()) * sign;
+            let why = reason.text().to_string();
+            let r = state
+                .borrow()
+                .board
+                .as_ref()
+                .map(|b| members::credits(b, id, n, &why));
+            if let Some(r) = r {
+                redo(r);
+            }
+        });
+    }
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    line.append(&amount);
+    line.append(&reason);
+    line.append(&give);
+    line.append(&take);
+    ui::row(
+        &acts,
+        "Credits",
+        "Points, no money. Taking never goes below 0.",
+        &line,
+    );
+
+    let last = ui::entry("", "2027-06-30 or never", 18);
+    {
+        let (state, redo) = (state.clone(), redo.clone());
+        last.connect_activate(move |e| {
+            let text = e.text().to_string();
+            let r = state
+                .borrow()
+                .board
+                .as_ref()
+                .map(|b| members::set_last_day(b, id, &text));
+            if let Some(r) = r {
+                e.set_text("");
+                redo(r);
+            }
+        });
+    }
+    ui::row(
+        &acts,
+        "Last day",
+        "Type a date and press Enter. What happens after it is on the Board page.",
+        &last,
+    );
+    drop(s);
+    pane.set_child(Some(&content));
+}

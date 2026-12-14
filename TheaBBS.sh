@@ -102,6 +102,7 @@ while true; do
     echo "  4) Show the board's log (q to come back)"
     echo "  5) Restart the board (after changing thea-server.toml)"
     echo "  6) Stop the board and quit"
+    echo "  7) Configuration (thea-conf: settings and members)"
     read -rp "Choose: " CHOICE
     case "$CHOICE" in
         1) terminal "$ADDRESS" ;;
@@ -110,6 +111,7 @@ while true; do
         4) less +G "$BOARD/thea-server.log" ;;
         5) stop_board; start_board ;;
         6) exit 0 ;;
-        *) echo "Type a number from 1 to 6." ;;
+        7) setsid "$BIN/thea-conf" "$BOARD" >/dev/null 2>&1 & ;;
+        *) echo "Type a number from 1 to 7." ;;
     esac
 done

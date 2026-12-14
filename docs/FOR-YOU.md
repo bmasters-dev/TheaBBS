@@ -6,6 +6,19 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Try the configuration app (M6 step 6.5, first part).** Quit the
+  launcher with 6 and start it again, then choose **7) Configuration**.
+  `thea-conf` opens your board in a window. Two pages are built so far:
+  **Board** (joining, guests, two-step, who may call, time zone, paging
+  hours, expired accounts, and every setting in `thea-server.toml`, with
+  the same checks the board makes) and **Members** (search, the details of
+  each member with what they have used and have left, approve, waiting
+  room, temporary password, two-step off, template, credits, last day).
+  The other pages say what is coming. Changes reach the running board
+  within a second, except the settings file, which is read when the board
+  starts (5 restarts it). Worth a look on KDE: the **Open board…**
+  folder dialog, and whether it follows your colors.
+
 - [ ] **Keep your email address off GitHub commits.** GitHub's setup page
   made its first commit with your personal address (it is gone now: the
   history was replaced with a clean commit). To stop that for anything made
