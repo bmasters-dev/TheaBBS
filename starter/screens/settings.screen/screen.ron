@@ -91,11 +91,11 @@ Screen(
                Text(rect: (1040, 772, 680, 120), text: "{user.remembered.list}", font: Font(face: "sans", size: (0, 22), style: []), color: "black", wrap: true),
                If(when: "session.remembered",
                   then: [
-                      Button(rect: (1040, 896, 330, 60), style: Raised(caption: "Forget the &others"), tip: "This computer stays remembered", actions: [Submit(to: "forget_computers")]),
+                      Button(rect: (1040, 896, 330, 60), style: Raised(caption: "Forget the &others"), tip: "This computer stays remembered", actions: [Confirm(text: "Forget every other computer? Each asks for your password next time.", yes: [Submit(to: "forget_computers")])]),
                       Button(rect: (1390, 896, 330, 60), style: Raised(caption: "&Forget this one too"), tip: "Every computer asks for your password next time", actions: [Submit(to: "forget_this_computer")]),
                   ],
                   else: [
-                      Button(rect: (1040, 896, 330, 60), style: Raised(caption: "Forget them &all"), tip: "Every computer asks for your password next time", actions: [Submit(to: "forget_computers")]),
+                      Button(rect: (1040, 896, 330, 60), style: Raised(caption: "Forget them &all"), tip: "Every computer asks for your password next time", actions: [Confirm(text: "Forget every computer that remembers you? Each asks for your password next time.", yes: [Submit(to: "forget_computers")])]),
                   ]),
            ]),
         Include("parts/footer"),

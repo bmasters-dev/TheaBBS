@@ -6218,9 +6218,24 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].about, "Old games and new modems");
 
-    // Forget the others: computer A, still on, hears that it was
-    // forgotten and drops its token (the guide test's A25)...
-    t.submit("O", vec![]).await;
+    // This computer is marked among the alike ones (C11).
+    assert!(
+        t.texts().iter().any(|l| l.contains("(this computer)")),
+        "{:?}",
+        t.texts()
+    );
+    // Forget the others, after a question (C11): computer A, still on,
+    // hears that it was forgotten and drops its token (A25)...
+    let (mut dialog, mut kind) = t.press_for_dialog("O").await;
+    // The save before it said so first.
+    while matches!(kind, thea_proto::msg::DialogKind::Message(_)) {
+        (dialog, kind) = t.dialog().await;
+    }
+    assert!(
+        matches!(&kind, thea_proto::msg::DialogKind::Confirm(q) if q.contains("every other computer")),
+        "{kind:?}"
+    );
+    t.answer(dialog, true).await;
     t.screen().await;
     a.until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
         .await;

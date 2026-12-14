@@ -2196,12 +2196,23 @@ impl Session {
                 let (location, about) = store.profile(u.id).await.unwrap_or_default();
                 t.set("user.location", location);
                 t.set("user.about", about);
-                let computers = store.remembered(u.id).await.unwrap_or_default();
+                let computers = store
+                    .remembered_marked(u.id, self.token.as_deref())
+                    .await
+                    .unwrap_or_default();
                 t.set("user.remembered", i64::try_from(computers.len()).unwrap_or(0));
+                // Alike labels are told apart by which is this one (C11).
                 let lines: Vec<String> = computers
                     .iter()
                     .take(6)
-                    .map(|(label, at)| format!("{label}, last here {}", facts::day_words(*at, &day_tz)))
+                    .map(|(label, at, this)| {
+                        let day = facts::day_words(*at, &day_tz);
+                        if *this {
+                            format!("{label}, last here {day} (this computer)")
+                        } else {
+                            format!("{label}, last here {day}")
+                        }
+                    })
                     .collect();
                 t.set("user.remembered.list", lines.join("\n"));
                 t.set("session.remembered", self.token.is_some());

@@ -501,8 +501,9 @@ on the starter board:
   then the new one twice. Other computers that remember you must log in
   again; this one carries on. Below, the **computers that remember you**,
   newest first, with what each terminal calls itself and the day it last
-  logged in. **Forget the others** (or **Forget them all**, when this
-  computer isn't remembered) makes them ask for the password again;
+  logged in; the one you are at says "(this computer)". **Forget the
+  others** (or **Forget them all**, when this computer isn't remembered)
+  asks first, then makes them ask for the password again;
   **Forget this one too** also forgets this computer.
 
 ## 16. Logging off

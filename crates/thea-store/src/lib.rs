@@ -548,6 +548,27 @@ impl Store {
         .await?)
     }
 
+    /// [`Store::remembered`], each marked if it is the computer holding
+    /// `this` (the token of the call asking).
+    pub async fn remembered_marked(
+        &self,
+        user_id: i64,
+        this: Option<&str>,
+    ) -> Result<Vec<(String, i64, bool)>, StoreError> {
+        let this = this
+            .map(|t| blake3::hash(t.as_bytes()).as_bytes().to_vec())
+            .unwrap_or_default();
+        Ok(sqlx::query_as(
+            "SELECT label, created_at, hash = ? FROM auth_tokens WHERE user_id = ? AND expires_at > ?
+             ORDER BY created_at DESC, id DESC",
+        )
+        .bind(this)
+        .bind(user_id)
+        .bind(now())
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     /// Forgets every computer that remembers a member but the one holding
     /// `keep`; says how many were forgotten.
     pub async fn revoke_tokens_except(&self, user_id: i64, keep: Option<&str>) -> Result<u64, StoreError> {
