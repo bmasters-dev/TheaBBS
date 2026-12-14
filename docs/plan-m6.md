@@ -377,6 +377,9 @@ Fixed so far:
 - **A23** `help` anywhere on a thea-admin line printed the usage: only
   `help` as the command (or `--help`, `-h`) does now, so a field's help
   line or a broadcast can say "help".
+- **A24** a changed timetable gave a next run in the past and ran the
+  job at once: the next run counts from the change (and from turning a
+  job back on), never from the last run under the old timetable.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

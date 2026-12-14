@@ -2360,7 +2360,10 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
         [on @ ("on" | "off"), name] => {
             let j = known(name)?;
             let on = *on == "on";
-            store.set_job_enabled(j.name, on).await.map_err(words_of)?;
+            store
+                .set_job_enabled(j.name, on, thea_store::now())
+                .await
+                .map_err(words_of)?;
             let said = format!("the job {} is {}", j.name, if on { "on" } else { "off" });
             note(&store, Kind::Setting, None, said.clone()).await;
             println!("{}.", capitalized(&said));
@@ -2369,7 +2372,10 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
         ["at", name, timetable @ ..] if !timetable.is_empty() => {
             let j = known(name)?;
             let t = Timetable::parse(&timetable.join(" "))?;
-            store.set_job_timetable(j.name, t).await.map_err(words_of)?;
+            store
+                .set_job_timetable(j.name, t, thea_store::now())
+                .await
+                .map_err(words_of)?;
             let said = format!("the job {} runs {t}", j.name);
             note(&store, Kind::Setting, None, said.clone()).await;
             println!("{}.", capitalized(&said));

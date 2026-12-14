@@ -197,8 +197,9 @@ pub struct JobState {
     pub name: String,
     pub enabled: bool,
     pub timetable: Timetable,
-    /// When the board first knew the job: the first run is counted from
-    /// here, so a new board does not run everything at once.
+    /// When the board first knew the job, or its timetable last changed,
+    /// or it was last turned on: runs are counted from here at the
+    /// earliest, so nothing runs at once.
     pub since: i64,
     pub last_run: Option<i64>,
     pub last_ok: bool,
@@ -253,9 +254,14 @@ impl Store {
     }
 
     /// Turns a job on or off; false if there is no such job.
-    pub async fn set_job_enabled(&self, name: &str, on: bool) -> Result<bool, StoreError> {
-        let r = sqlx::query("UPDATE jobs SET enabled = ? WHERE name = ?")
+    pub async fn set_job_enabled(&self, name: &str, on: bool, now: i64) -> Result<bool, StoreError> {
+        // Turned on, it counts from now: a job off for a month does not
+        // run the moment it is back.
+        let r = sqlx::query(
+            "UPDATE jobs SET since = CASE WHEN ?1 AND enabled = 0 THEN ?2 ELSE since END, enabled = ?1 WHERE name = ?3",
+        )
             .bind(on)
+            .bind(now)
             .bind(name)
             .execute(&self.pool)
             .await?;
@@ -263,14 +269,17 @@ impl Store {
     }
 
     /// Sets a job's timetable; false if there is no such job.
-    pub async fn set_job_timetable(&self, name: &str, t: Timetable) -> Result<bool, StoreError> {
+    pub async fn set_job_timetable(&self, name: &str, t: Timetable, now: i64) -> Result<bool, StoreError> {
         if !t.valid() {
             return Ok(false);
         }
-        let r = sqlx::query("UPDATE jobs SET every = ?, minute = ?, day = ? WHERE name = ?")
+        // The next run counts from now, not from the last one under the
+        // old timetable, which could put it in the past (the guide test's A24).
+        let r = sqlx::query("UPDATE jobs SET every = ?, minute = ?, day = ?, since = ? WHERE name = ?")
             .bind(t.every.name())
             .bind(i64::from(t.minute))
             .bind(i64::from(t.day))
+            .bind(now)
             .bind(name)
             .execute(&self.pool)
             .await?;

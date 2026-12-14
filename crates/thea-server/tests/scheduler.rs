@@ -114,7 +114,12 @@ async fn a_day_on_a_fast_clock_runs_each_nightly_job_once() {
     assert_eq!(logged.len(), JOBS.len());
 
     // A job turned off stays off; one run by hand runs all the same.
-    assert!(store.set_job_enabled("records", false).await.expect("off"));
+    assert!(
+        store
+            .set_job_enabled("records", false, noon + 86_400)
+            .await
+            .expect("off")
+    );
     let runs = walk(&store, &config, noon + 86_400 + 600, noon + 2 * 86_400).await;
     assert!(!runs.contains_key("records"));
     assert_eq!(runs.len(), JOBS.len() - 1);
@@ -144,4 +149,52 @@ async fn a_job_missed_while_the_board_was_stopped_runs_once_on_starting() {
     let ran = scheduler::tick(&store, &config, later).await;
     assert_eq!(ran.len(), JOBS.len());
     assert!(scheduler::tick(&store, &config, later + 60).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_changed_timetable_counts_from_the_change() {
+    use thea_store::jobs::{Every, Timetable};
+    let dir = tempfile::tempdir().expect("dir");
+    let (config, store) = board(dir.path()).await;
+    let start = at("2026-12-14T06:00:00Z");
+    scheduler::ensure(&store, start).await;
+    // Every job runs by the next day; then, mid-morning, one goes hourly.
+    let next_day = start + 86_400;
+    assert_eq!(scheduler::tick(&store, &config, next_day).await.len(), JOBS.len());
+    let change = next_day + 9_000;
+    let hourly = Timetable {
+        every: Every::Hour,
+        minute: 44,
+        day: 0,
+    };
+    assert!(
+        store
+            .set_job_timetable("time-records", hourly, change)
+            .await
+            .expect("set")
+    );
+    let s = store.job("time-records").await.expect("db").expect("job");
+    let tz = scheduler::board_time_zone(&store).await;
+    let next = scheduler::next_of(&s, &tz);
+    assert!(
+        next > change && next <= change + 3_600,
+        "next {next}, changed at {change}"
+    );
+    let ran = scheduler::tick(&store, &config, change + 1).await;
+    assert!(
+        !ran.iter().any(|(n, _)| *n == "time-records"),
+        "it does not run at once: {ran:?}"
+    );
+
+    // Turned off for days and on again: it does not run the moment it is on.
+    assert!(
+        store
+            .set_job_enabled("records", false, change)
+            .await
+            .expect("off")
+    );
+    let back = change + 5 * 86_400;
+    assert!(store.set_job_enabled("records", true, back).await.expect("on"));
+    let ran = scheduler::tick(&store, &config, back + 1).await;
+    assert!(!ran.iter().any(|(n, _)| *n == "records"), "{ran:?}");
 }

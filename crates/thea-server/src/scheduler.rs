@@ -151,7 +151,7 @@ pub fn when(t: i64, tz: &TimeZone) -> String {
 
 /// When `j` runs next.
 pub fn next_of(j: &JobState, tz: &TimeZone) -> i64 {
-    next_run(j.timetable, j.last_run.unwrap_or(j.since), tz)
+    next_run(j.timetable, j.last_run.unwrap_or(j.since).max(j.since), tz)
 }
 
 /// Makes a row for every job the board does not know yet.

@@ -68,7 +68,9 @@ fn title(name: &str) -> Result<&'static str, String> {
 
 pub fn set_enabled(board: &Board, name: &str, on: bool) -> Result<String, String> {
     let title = title(name)?;
-    board.run(board.store.set_job_enabled(name, on)).map_err(words)?;
+    board
+        .run(board.store.set_job_enabled(name, on, thea_store::now()))
+        .map_err(words)?;
     let state = if on { "on" } else { "off" };
     board.note(Kind::Setting, None, format!("the job {name} is {state}"));
     Ok(format!("{title}: {state}."))
@@ -79,7 +81,9 @@ pub fn set_timetable(board: &Board, name: &str, t: Timetable) -> Result<String, 
     if !t.valid() {
         return Err("That is not a time the scheduler can keep.".into());
     }
-    board.run(board.store.set_job_timetable(name, t)).map_err(words)?;
+    board
+        .run(board.store.set_job_timetable(name, t, thea_store::now()))
+        .map_err(words)?;
     board.note(Kind::Setting, None, format!("the job {name} runs {t}"));
     Ok(format!("{title}: {t}."))
 }
