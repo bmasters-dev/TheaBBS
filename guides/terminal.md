@@ -375,6 +375,12 @@ passphrase you chose there). **Keep this computer's keys** makes this
 computer's keys the ones others write to, and the other computer's stop
 working for new mail. **Later** decides nothing for now.
 
+**"Keys from before on this computer"** means this computer has keys
+for your handle on this board, but the board has none for your account:
+usually a new account with a handle used before. **Make new keys** puts
+the old file aside (renamed, beside the new one) and starts fresh; **Use
+the old keys** sends them to the board if they really are yours.
+
 **Window → Keys and safety numbers** shows the state of your keys, and
 offers **Change the key passphrase** (or **Back up my keys**, if the board
 has no backup yet). Changing it asks for the passphrase you have now

@@ -150,6 +150,10 @@ pub enum Next {
     Replaced,
     /// Nothing anywhere: make keys.
     Make,
+    /// This computer has keys for the handle but the board has none for
+    /// the account, as when a handle is used again by a new account (the
+    /// guide test's A26): ask before using them.
+    Leftover,
 }
 
 pub fn next(local: &Local, board: &MyKeys) -> Next {
@@ -161,6 +165,7 @@ pub fn next(local: &Local, board: &MyKeys) -> Next {
         sign: k.sign.clone(),
     });
     match (local, theirs) {
+        (Local::Locked | Local::Open(_), None) if board.backup.is_none() => Next::Leftover,
         (Local::Locked, _) => Next::Unlock,
         (Local::Open(_), None) => Next::Send,
         (Local::Open(mine), Some(t)) if *mine == t => {
@@ -192,6 +197,8 @@ enum Step {
     Restore,
     NoBackup,
     Replaced,
+    /// Keys from before on this computer, none on the board: ask.
+    Leftover,
     /// Set the key passphrase (and make the backup).
     Protect,
     /// Show the recovery code once.
@@ -547,6 +554,7 @@ impl Keys {
             Next::Restore => Step::Restore,
             Next::NoBackup => Step::NoBackup,
             Next::Replaced => Step::Replaced,
+            Next::Leftover => Step::Leftover,
             Next::Make => self.make(),
         };
     }
@@ -630,6 +638,7 @@ impl Keys {
             }
             Step::Protect if self.id.is_some() => "Keys not backed up",
             Step::Unlock => "Keys locked",
+            Step::Leftover => "Keys from before",
             Step::Later if self.file.exists() => "Keys locked",
             Step::Off | Step::Waiting => "",
             Step::Keyring => "Waiting for the system keyring",
@@ -658,6 +667,7 @@ impl Keys {
             Step::Restore => "Bring your keys to this computer",
             Step::NoBackup => "Your keys are on another computer",
             Step::Replaced => "The board has other keys for you",
+            Step::Leftover => "Keys from before on this computer",
             Step::Protect if self.id.is_some() && self.board.as_ref().is_some_and(|m| m.backup.is_some()) => {
                 "Change the key passphrase"
             }
@@ -690,7 +700,7 @@ impl Keys {
         let Some(id) = &self.id else { return };
         let p = id.public();
         self.step = match next(&Local::Open(p.clone()), &m) {
-            Next::Send => {
+            Next::Send | Next::Leftover => {
                 self.outbox.push(ToServer::PutKeys(wire(&p)));
                 Step::Ready
             }
@@ -756,6 +766,38 @@ impl Keys {
             ..Form::default()
         };
         self.step = self.make();
+    }
+
+    /// "Use them": the keys from before are this account's after all.
+    fn use_leftover(&mut self) {
+        self.form = Form {
+            code_too: true,
+            ..Form::default()
+        };
+        self.step = match &self.id {
+            Some(id) => {
+                self.outbox.push(ToServer::PutKeys(wire(&id.public())));
+                Step::Protect
+            }
+            None => Step::Unlock,
+        };
+    }
+
+    /// "Make new keys": the old file is kept beside the new one, renamed,
+    /// in case it was wanted after all.
+    fn retire_leftover(&mut self) {
+        let old = self.file.with_extension(format!(
+            "old-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs())
+        ));
+        if let Err(e) = std::fs::rename(&self.file, &old) {
+            self.form.error = Some(format!("Could not put the old keys aside: {e}"));
+            return;
+        }
+        self.id = None;
+        self.make_new();
     }
 
     /// "Restore from the backup" (the board has other keys).
@@ -921,6 +963,7 @@ enum Kind {
     Restore,
     NoBackup,
     Replaced,
+    Leftover,
     Protect,
     ShowCode(String),
 }
@@ -932,6 +975,7 @@ impl Step {
             Step::Restore => Kind::Restore,
             Step::NoBackup => Kind::NoBackup,
             Step::Replaced => Kind::Replaced,
+            Step::Leftover => Kind::Leftover,
             Step::Protect => Kind::Protect,
             Step::ShowCode(c) => Kind::ShowCode(c.clone()),
             _ => Kind::None,
@@ -1182,6 +1226,18 @@ impl Dialog {
                         button("Later", "", || here().run(Keys::later)),
                         button("Keep this computer's keys", "", || here().run(Keys::keep_these)),
                         restore,
+                    ]));
+                    cancel = Keys::later;
+                }
+                Kind::Leftover => {
+                    body.append(&label(&format!(
+                        "This computer has keys for {} on {board} from before, but the board has none for your account. That happens when a handle is used again by a new account. Make new keys for this account (the old ones are kept beside them, renamed), or use the old ones if they really are this account's.",
+                        k.handle
+                    ), &[]));
+                    body.append(&buttons(vec![
+                        button("Later", "", || here().run(Keys::later)),
+                        button("Use the old keys", "", || here().run(Keys::use_leftover)),
+                        button("Make new keys", "", || here().run(Keys::retire_leftover)),
                     ]));
                     cancel = Keys::later;
                 }
@@ -1469,7 +1525,8 @@ mod tests {
         assert_eq!(next(&Local::Nothing, &board(Some(&other), true)), Next::Restore);
         assert_eq!(next(&Local::Nothing, &board(Some(&other), false)), Next::NoBackup);
         assert_eq!(next(&Local::Locked, &board(Some(&mine), true)), Next::Unlock);
-        assert_eq!(next(&open, &board(None, false)), Next::Send);
+        assert_eq!(next(&open, &board(None, false)), Next::Leftover);
+        assert_eq!(next(&Local::Locked, &board(None, false)), Next::Leftover);
         assert_eq!(next(&open, &board(Some(&mine), true)), Next::Ready);
         assert_eq!(next(&open, &board(Some(&mine), false)), Next::ReadyNoBackup);
         assert_eq!(next(&open, &board(Some(&other), true)), Next::Replaced);

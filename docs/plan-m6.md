@@ -384,6 +384,9 @@ Fixed so far:
   still on hears it was forgotten, drops its token and offers "Forget
   them all"; a dead token tried at Connect is dropped, logged, and the
   caller told why the board asks for the password.
+- **A26** joining again with a handle whose old key file was on the
+  computer reused it silently: the terminal asks, "Keys from before on
+  this computer", and making new keys puts the old file aside.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).
