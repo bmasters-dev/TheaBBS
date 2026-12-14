@@ -140,7 +140,7 @@ impl Session {
         let (users, files) = (may(USERS), may(FILES));
         let done = match (page, ask) {
             (SysopPage::Who, SysopAsk::Disconnect { node, reason }) => self.disconnect(node, &reason).await,
-            (SysopPage::Who, SysopAsk::Message { node, text }) => self.sysop_message(node, &text),
+            (SysopPage::Who, SysopAsk::Message { node, text }) => self.sysop_message(node, &text).await,
             (SysopPage::Log, SysopAsk::Log { kind, handle, days }) => {
                 let kind = match kind {
                     None => None,
@@ -238,7 +238,7 @@ impl Session {
         Ok(format!("{} on node {node} is disconnected.", callee.handle))
     }
 
-    fn sysop_message(&mut self, node: u32, text: &str) -> Result<String, String> {
+    async fn sysop_message(&mut self, node: u32, text: &str) -> Result<String, String> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > MAX_TEXT {
             return Err(format!("A message is 1 to {MAX_TEXT} characters."));
@@ -251,6 +251,12 @@ impl Session {
         if !self.board.post(node, Live::Notice(notice)) {
             return Err(format!("Nobody is on node {node} now."));
         }
+        self.log(
+            Kind::PageUser,
+            format!("sent {} on node {node} a message: {text}", callee.handle),
+            None,
+        )
+        .await;
         Ok(format!("Sent to {}.", callee.handle))
     }
 

@@ -55,7 +55,17 @@ mod tests {
         assert!(running(&dir));
         assert!(hold(&dir).unwrap_err().contains("in use"));
         drop(held);
-        assert!(!running(&dir));
+        // Another test in this process may have forked a child at the
+        // moment the lock was held: until it execs, the child's copy of
+        // the descriptor keeps the lock, so allow it a moment.
+        let free = (0..100).any(|_| {
+            let free = !running(&dir);
+            if !free {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            free
+        });
+        assert!(free);
         assert!(hold(&dir).is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
     }

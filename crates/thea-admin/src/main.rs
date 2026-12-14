@@ -549,6 +549,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 }
                 .map_err(words_of)?;
                 let flag = flag.to_ascii_lowercase();
+                if changed {
+                    let text = if add {
+                        format!("gave the flag {flag} to {}", u.handle)
+                    } else {
+                        format!("took the flag {flag} from {}", u.handle)
+                    };
+                    note_about(&store, Kind::Setting, None, Some(u.id), text).await;
+                }
                 println!(
                     "{}",
                     match (add, changed) {
@@ -571,6 +579,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let own = store.own_flags(u.id).await.map_err(words_of)?;
             let how = if minimum { Apply::Minimum } else { Apply::Absolute };
             store.apply_template(u.id, t.id, how).await.map_err(words_of)?;
+            let text = if minimum {
+                format!("gave {} at least what {} gives", u.handle, t.name)
+            } else {
+                format!("put {} on {}", u.handle, t.name)
+            };
+            note_about(&store, Kind::Setting, None, Some(u.id), text).await;
             if minimum {
                 println!("{} has at least what {} gives.", u.handle, t.name);
             } else {
@@ -680,11 +694,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .set_template_screen_applicable(t.id, *on == "on")
                 .await
                 .map_err(words_of)?;
-            println!(
-                "Screens {} apply {}.",
-                if *on == "on" { "may" } else { "may not" },
-                t.name
-            );
+            let may = if *on == "on" { "may" } else { "may not" };
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("screens {may} apply {}", t.name),
+            )
+            .await;
+            println!("Screens {may} apply {}.", t.name);
             Ok(())
         }
         ["flag", "list"] => {
@@ -720,6 +738,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 })
                 .await
                 .map_err(words_of)?;
+            let mut text = format!("defined the flag {}", name.to_ascii_lowercase());
+            if everyone {
+                text.push_str(", which everyone has");
+            }
+            if settable {
+                text.push_str(", which screens may set");
+            }
+            note(&store, Kind::Setting, None, text).await;
             println!("Defined {}.", name.to_ascii_lowercase());
             Ok(())
         }
@@ -1001,6 +1027,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .set_permission(scope, p, expression)
                 .await
                 .map_err(words_of)?;
+            let place = scope_words(conference.as_deref(), library.as_deref());
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("set {p} {place} to {}", expression.trim()),
+            )
+            .await;
             println!("{p}: {}", expression.trim());
             Ok(())
         }
@@ -1011,6 +1045,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             let scope = permission_scope(&store, conference.as_deref(), library.as_deref()).await?;
             store.clear_permission(scope, p).await.map_err(words_of)?;
+            let place = scope_words(conference.as_deref(), library.as_deref());
+            note(&store, Kind::Setting, None, format!("cleared {p} {place}")).await;
             match store.permission_set(scope, p).await.map_err(words_of)? {
                 Some(e) => println!("{p}: {e}  (from the whole board)"),
                 None => println!("{p}: {}  (default)", default_expression(p)),
@@ -1435,6 +1471,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             let who = user.map_or("nobody".to_string(), |u| u.handle);
+            note_about(
+                &store,
+                Kind::Setting,
+                None,
+                Some(f.id),
+                format!("{} counts as uploaded by {who}", f.name),
+            )
+            .await;
             println!("{} counts as uploaded by {who}.", f.name);
             Ok(())
         }
@@ -1465,15 +1509,25 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let n = whole(n)?;
             let amount = if *verb == "give" { n } else { -n };
             let why = reason.as_deref().unwrap_or("from the sysop");
+            let before = store.balance(u.id).await.map_err(words_of)?;
             let now = store
                 .add_credits(u.id, amount, thea_store::credits::Source::Grant, why)
                 .await
                 .map_err(words_of)?;
+            // A balance never goes below nothing: what was really taken.
+            let taken = before - now;
+            if *verb == "take" && taken < n {
+                println!(
+                    "{} had only {}: that much was taken.",
+                    u.handle,
+                    credits_words(before)
+                );
+            }
             println!("{} now has {}.", u.handle, credits_words(now));
             let text = if *verb == "give" {
                 format!("gave {} to {} ({why})", credits_words(n), u.handle)
             } else {
-                format!("took {} from {} ({why})", credits_words(n), u.handle)
+                format!("took {} from {} ({why})", credits_words(taken), u.handle)
             };
             note(&store, Kind::Credit, Some(u.id), text).await;
             Ok(())
@@ -1486,6 +1540,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .set_template_start_balance(t.id, n)
                 .await
                 .map_err(words_of)?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("new accounts on {} start with {}", t.name, credits_words(n)),
+            )
+            .await;
             println!("New accounts on {} start with {}.", t.name, credits_words(n));
             Ok(())
         }
@@ -1683,6 +1744,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["guests", on @ ("on" | "off")] => {
             let store = open(config.as_deref()).await?;
             join::set_guests(&store, *on == "on").await.map_err(words_of)?;
+            note(&store, Kind::Setting, None, format!("guests {on}")).await;
             println!("{}", guests_line(*on == "on"));
             Ok(())
         }
@@ -1708,12 +1770,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 list.push(handle.to_string());
             } else if list.len() == had {
                 if store.release_handle(handle).await.map_err(words_of)? {
+                    note(&store, Kind::Setting, None, format!("let the handle {handle} go")).await;
                     println!("{handle} was a removed member's handle: anyone may join with it now.");
                     return Ok(());
                 }
                 return Err(format!("{handle} was not reserved."));
             }
             join::set_reserved(&store, &list).await.map_err(words_of)?;
+            let did = if *verb == "reserve" { "reserved" } else { "allowed" };
+            note(&store, Kind::Setting, None, format!("{did} the handle {handle}")).await;
             println!("Nobody may join as: {}.", list.join(", "));
             Ok(())
         }
@@ -2354,6 +2419,13 @@ async fn activity(
         }
         ["keep", "all"] => {
             store.set_activity_kinds(&Kind::ALL).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                "the activity log keeps every kind".into(),
+            )
+            .await;
             println!("Every kind of entry is kept.");
             return Ok(());
         }
@@ -2661,6 +2733,15 @@ async fn sure_to_erase(store: &Store, u: &thea_store::User) -> Result<(), String
         Ok(())
     } else {
         Err("nothing was erased".into())
+    }
+}
+
+/// Where a permission was set, for the activity log.
+fn scope_words(conference: Option<&str>, library: Option<&str>) -> String {
+    match (conference, library) {
+        (_, Some(l)) => format!("for the library {l}"),
+        (Some(c), None) => format!("for the conference {c}"),
+        (None, None) => "for the whole board".to_string(),
     }
 }
 

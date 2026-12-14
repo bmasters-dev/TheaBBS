@@ -764,6 +764,19 @@ fn credits_prices_and_starting_balances() {
         ok && out.contains("Ann now has 0 credits"),
         "never below 0: {out}"
     );
+    assert!(out.contains("Ann had only 30 credits"), "{out}");
+    let (_, out) = admin(&["--config", b, "activity", "--kind", "credit"], "");
+    assert!(
+        out.contains("took 30 credits from Ann") && !out.contains("took 50"),
+        "the log says what was really taken: {out}"
+    );
+    assert!(admin(&["--config", b, "guests", "on"], "").0);
+    assert!(admin(&["--config", b, "user", "flag", "ann", "+Chat"], "").0);
+    let (_, out) = admin(&["--config", b, "activity", "--kind", "setting"], "");
+    assert!(
+        out.contains("guests on") && out.contains("gave the flag chat to Ann"),
+        "{out}"
+    );
     let (_, out) = admin(&["--config", b, "credits", "ann"], "");
     assert!(
         out.contains("Ann has 0 credits") && out.contains("+30  grant    contest prize"),

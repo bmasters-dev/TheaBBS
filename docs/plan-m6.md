@@ -339,6 +339,14 @@ Fixed so far:
 - **A17** a message after a flag or template change could vanish: it
   now comes after the screen is drawn again.
 - **B10** the guide's month of VIP: a purchase has no end of its own.
+- **A15** changes missing from the activity log: thea-admin's
+  `permission`, `user flag`, `user template`, `template screens` and
+  `balance`, `file uploader`, `guests`, `handles`, `flag define` and
+  `activity keep all`; thea-conf's settings file, broadcast, deleted
+  messages and moved profile fields; a password change, Forget the
+  others, the sysop's Message to one caller, and flags and templates
+  set by screens now all write an entry. `credits take` logs what was
+  really taken, and says when that is less than asked (half of C16).
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

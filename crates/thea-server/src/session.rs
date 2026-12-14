@@ -870,6 +870,15 @@ impl Session {
         match done {
             Ok(changed) => {
                 info!(user = %user.1, %flag, on, %screen, "flag changed by a screen");
+                if changed {
+                    let did = if on { "got" } else { "lost" };
+                    self.log(
+                        activity::Kind::Setting,
+                        format!("{did} the flag {flag} from the screen {screen}"),
+                        None,
+                    )
+                    .await;
+                }
                 changed
             }
             Err(e) => {
@@ -910,6 +919,12 @@ impl Session {
         match store.apply_template(id, t.id, how).await {
             Ok(()) => {
                 info!(user = %handle, template = %t.name, ?how, %screen, "template applied by a screen");
+                self.log(
+                    activity::Kind::Setting,
+                    format!("put on {} by the screen {screen}", t.name),
+                    None,
+                )
+                .await;
                 true
             }
             Err(e) => {
@@ -1564,6 +1579,8 @@ impl Session {
                 .await;
         }
         info!(user = %user.handle, "password changed");
+        self.log(activity::Kind::Setting, "changed their password", None)
+            .await;
         match remember {
             Some((remember, trusted)) => {
                 let mut user = user;
@@ -1683,6 +1700,17 @@ impl Session {
             }
         };
         info!(forgotten = n, this_one, "remembered computers forgotten");
+        let which = if this_one {
+            "every computer"
+        } else {
+            "the other computers"
+        };
+        self.log(
+            activity::Kind::Setting,
+            format!("had {which} forget them ({n} forgotten)"),
+            None,
+        )
+        .await;
         if this_one {
             self.token = None;
             self.out.push((CONTROL, ToTerminal::ForgetLogin));

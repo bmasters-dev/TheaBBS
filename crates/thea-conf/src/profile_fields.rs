@@ -73,6 +73,12 @@ pub fn shift(board: &Board, key: &str, up: bool) -> Result<String, String> {
     board
         .run(board.store.move_profile_field(key, up))
         .map_err(words)?;
+    let way = if up { "up" } else { "down" };
+    board.note(
+        LogKind::Setting,
+        None,
+        format!("moved the profile field {key} {way}"),
+    );
     Ok(String::new())
 }
 

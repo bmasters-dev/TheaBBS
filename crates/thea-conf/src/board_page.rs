@@ -250,6 +250,13 @@ fn control_for(state: &Shared, e: &thea_conf::settings::Entry) -> gtk::Widget {
             let Some(b) = s.board.as_mut() else { return false };
             let r = b.settings.set(&section, &key, &value);
             let ok = r.is_ok();
+            if ok {
+                b.note(
+                    thea_server::activity::Kind::Setting,
+                    None,
+                    format!("changed {section}.{key} in the settings file"),
+                );
+            }
             let said = r.map(|()| format!("Saved {section}.{key}. The board uses it from its next start."));
             s.say(said);
             ok

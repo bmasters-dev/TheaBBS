@@ -36,6 +36,11 @@ pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> 
         (u.handle, Some(u.id))
     };
     board.run(board.store.broadcast(text, user)).map_err(words)?;
+    board.note(
+        thea_server::activity::Kind::PageUser,
+        user,
+        format!("sent a broadcast to {who}: {text}"),
+    );
     Ok(format!(
         "Sent to {who}. A running board shows it within a second; nobody who calls later sees it."
     ))
@@ -66,6 +71,11 @@ pub fn left(board: &Board) -> Result<Vec<Left>, String> {
 
 pub fn delete(board: &Board, id: i64) -> Result<String, String> {
     if board.run(board.store.delete_sysop_message(id)).map_err(words)? {
+        board.note(
+            thea_server::activity::Kind::Setting,
+            None,
+            "deleted a message left for the sysop",
+        );
         Ok("Message deleted.".into())
     } else {
         Err("that message was already deleted".into())
