@@ -277,7 +277,8 @@ thea-admin user remove <handle> [--erase [--yes]]
 are** and **a line about them**, set on the Settings screen. You can add
 **profile fields** of your own: a line of text, a paragraph, a number, a
 date, yes or no, or a choice from a list, each seen by every member or
-only by you.
+only by you. Changing a field's kind or choices clears the answers that
+no longer fit it, and says how many.
 
 ```
 thea-admin profile-field list

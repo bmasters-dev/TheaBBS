@@ -185,6 +185,56 @@ async fn profile_fields() {
 }
 
 #[tokio::test]
+async fn changing_a_field_clears_only_the_answers_that_no_longer_fit() {
+    use thea_store::profile::{Kind, ProfileField, ShownTo};
+    let (_dir, s) = fresh().await;
+    let mut f = ProfileField {
+        key: "nickname".into(),
+        label: "Nickname".into(),
+        kind: Kind::Text,
+        choices: Vec::new(),
+        help: String::new(),
+        shown_to: ShownTo::Members,
+    };
+    s.add_profile_field(&f).await.expect("add");
+    let ann = s
+        .create_user("Ann", "another good one", false)
+        .await
+        .expect("ann");
+    let dot = s
+        .create_user("Dot", "another good one", false)
+        .await
+        .expect("dot");
+    let say = |v: &str| vec![("nickname".to_string(), v.to_string())];
+    s.set_profile_values(ann.id, &say("42")).await.expect("ann");
+    s.set_profile_values(dot.id, &say("Dotty the quokka fan"))
+        .await
+        .expect("dot");
+
+    f.kind = Kind::Number;
+    assert_eq!(s.unfit_answers(&f).await.expect("count"), 1);
+    assert_eq!(s.update_profile_field(&f).await.expect("change"), 1);
+    let left = s.field_values(&["nickname".into()]).await.expect("values");
+    assert_eq!(left, [(ann.id, "nickname".to_string(), "42".to_string())]);
+
+    // A choice taken off the list goes; the rest are kept, made tidy.
+    f.kind = Kind::Choice;
+    f.choices = vec!["Harbor".into(), "Hill".into()];
+    assert_eq!(
+        s.update_profile_field(&f).await.expect("choices"),
+        1,
+        "42 is no choice"
+    );
+    s.set_profile_values(ann.id, &say("hill")).await.expect("ann");
+    s.set_profile_values(dot.id, &say("harbor")).await.expect("dot");
+    f.choices = vec!["harbor".into(), "Valley".into()];
+    assert_eq!(s.unfit_answers(&f).await.expect("count"), 1);
+    assert_eq!(s.update_profile_field(&f).await.expect("choices"), 1);
+    let left = s.field_values(&["nickname".into()]).await.expect("values");
+    assert_eq!(left, [(dot.id, "nickname".to_string(), "harbor".to_string())]);
+}
+
+#[tokio::test]
 async fn invitations_and_approval() {
     let (_dir, s) = fresh().await;
     let ann = s.create_user("Ann", "another good one", true).await.expect("ann");

@@ -188,15 +188,46 @@ fn form(
                 ShownTo::Members
             },
         };
-        let ok = ui::change(&state, |b| {
-            if new {
-                pf::add(b, &field)
-            } else {
-                pf::update(b, &field)
+        let unfit = if new {
+            0
+        } else {
+            ui::read(&state, |b| pf::unfit(b, &field)).unwrap_or(0)
+        };
+        let save = {
+            let (state, redraw) = (state.clone(), redraw.clone());
+            move || {
+                let ok = ui::change(&state, |b| {
+                    if new {
+                        pf::add(b, &field)
+                    } else {
+                        pf::update(b, &field)
+                    }
+                });
+                if ok {
+                    redraw(None);
+                }
             }
-        });
-        if ok {
-            redraw(None);
+        };
+        if unfit == 0 {
+            return save();
         }
+        let (answers, them) = if unfit == 1 {
+            ("1 member's answer".to_string(), "it")
+        } else {
+            (format!("{unfit} members' answers"), "them")
+        };
+        ui::confirm(
+            &state,
+            &format!("Clear {answers}?"),
+            &format!(
+                "{answers} to this field would no longer fit it as changed, so the change clears {them}. They can answer again in About you."
+            ),
+            "Save and clear",
+            move |yes| {
+                if yes {
+                    save();
+                }
+            },
+        );
     });
 }

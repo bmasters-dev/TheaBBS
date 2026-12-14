@@ -2257,8 +2257,16 @@ async fn profile_field(
                 "shown-to" => f.shown_to = shown_of(&value)?,
                 other => return Err(format!("{other:?}: set name, kind, help, choices or shown-to")),
             }
-            store.update_profile_field(&f).await.map_err(words_of)?;
-            Ok(format!("changed the profile field {key}'s {part}"))
+            let cleared = store.update_profile_field(&f).await.map_err(words_of)?;
+            Ok(match cleared {
+                0 => format!("changed the profile field {key}'s {part}"),
+                1 => {
+                    format!("changed the profile field {key}'s {part}, clearing 1 answer that no longer fit")
+                }
+                n => format!(
+                    "changed the profile field {key}'s {part}, clearing {n} answers that no longer fit"
+                ),
+            })
         }
         [way @ ("up" | "down"), key] => {
             store

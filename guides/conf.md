@@ -86,7 +86,9 @@ Under the list:
   name it; it can't change later), **Name**, **Kind** (a line of text, a
   paragraph, a number, a date, yes or no, a choice from a list),
   **Choices** for a list, **Help** (a line under the field), and **Who
-  sees it** (every member, or only you).
+  sees it** (every member, or only you). A change that some members'
+  answers would no longer fit (words where a number is now asked for,
+  a choice taken off the list) asks first, then clears those answers.
 - **Reports…** opens the reported profiles: **Reports that hide a
   profile** (3 at first; 0 means reports never hide anything by
   themselves), then each reported or hidden profile with its picture and

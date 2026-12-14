@@ -50,13 +50,23 @@ pub fn add(board: &Board, f: &ProfileField) -> Result<String, String> {
 }
 
 pub fn update(board: &Board, f: &ProfileField) -> Result<String, String> {
-    board.run(board.store.update_profile_field(f)).map_err(words)?;
+    let cleared = board.run(board.store.update_profile_field(f)).map_err(words)?;
+    let gone = match cleared {
+        0 => String::new(),
+        1 => ", clearing 1 answer that no longer fit".to_string(),
+        n => format!(", clearing {n} answers that no longer fit"),
+    };
     board.note(
         LogKind::Setting,
         None,
-        format!("changed the profile field {}", f.key),
+        format!("changed the profile field {}{gone}", f.key),
     );
-    Ok(format!("Saved {}.", f.label))
+    Ok(format!("Saved {}{gone}.", f.label))
+}
+
+/// How many members' answers the change to `f` would clear.
+pub fn unfit(board: &Board, f: &ProfileField) -> Result<u64, String> {
+    board.run(board.store.unfit_answers(f)).map_err(words)
 }
 
 pub fn remove(board: &Board, key: &str) -> Result<String, String> {

@@ -308,11 +308,14 @@ impl Store {
         Ok(())
     }
 
-    /// Changes a field's definition (not its key). Values that no longer
-    /// fit, such as a choice taken off the list, are kept as they were
-    /// until the member saves again.
-    pub async fn update_profile_field(&self, f: &ProfileField) -> Result<(), StoreError> {
+    /// Changes a field's definition (not its key). Each member's answer
+    /// is checked again: one that still fits is kept (made tidy the new
+    /// way), one that no longer does, such as words where a number is now
+    /// asked for or a choice taken off the list, is cleared, so nobody is
+    /// left with an answer the board refuses. Says how many were cleared.
+    pub async fn update_profile_field(&self, f: &ProfileField) -> Result<u64, StoreError> {
         check_field(f).map_err(refused)?;
+        let mut tx = self.pool.begin().await?;
         let r = sqlx::query(
             "UPDATE profile_fields SET label = ?, kind = ?, choices = ?, help = ?, shown_to = ? WHERE key = ?",
         )
@@ -322,12 +325,58 @@ impl Store {
         .bind(f.help.trim())
         .bind(f.shown_to.name())
         .bind(&f.key)
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await?;
         if r.rows_affected() == 0 {
             return Err(refused(format!("There is no field called {}.", f.key)));
         }
-        Ok(())
+        let answers: Vec<(i64, String)> =
+            sqlx::query_as("SELECT user_id, value FROM user_fields WHERE key = ?")
+                .bind(&f.key)
+                .fetch_all(&mut *tx)
+                .await?;
+        let (mut cleared, mut changed) = (0, false);
+        for (user, value) in answers {
+            match check_value(f, &value) {
+                Ok(v) if v == value => {}
+                Ok(v) if !v.is_empty() => {
+                    changed = true;
+                    sqlx::query("UPDATE user_fields SET value = ? WHERE user_id = ? AND key = ?")
+                        .bind(v)
+                        .bind(user)
+                        .bind(&f.key)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+                _ => {
+                    sqlx::query("DELETE FROM user_fields WHERE user_id = ? AND key = ?")
+                        .bind(user)
+                        .bind(&f.key)
+                        .execute(&mut *tx)
+                        .await?;
+                    cleared += 1;
+                }
+            }
+        }
+        if changed || cleared > 0 {
+            // Open screens and windows show members' answers again.
+            crate::templates::bump(&mut tx).await?;
+        }
+        tx.commit().await?;
+        Ok(cleared)
+    }
+
+    /// How many members' answers would no longer fit `f`, the field as it
+    /// would be changed: the answers [`Store::update_profile_field`] clears.
+    pub async fn unfit_answers(&self, f: &ProfileField) -> Result<u64, StoreError> {
+        let answers: Vec<(String,)> = sqlx::query_as("SELECT value FROM user_fields WHERE key = ?")
+            .bind(&f.key)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(answers
+            .iter()
+            .filter(|(v,)| !matches!(check_value(f, v), Ok(v) if !v.is_empty()))
+            .count() as u64)
     }
 
     /// Removes a field and every member's value for it; says how many
