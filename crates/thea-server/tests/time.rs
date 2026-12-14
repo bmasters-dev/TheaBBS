@@ -35,6 +35,10 @@ async fn each_period_resets_at_its_start() {
     assert_eq!(mins(month).await, 2 + 4 + 8 + 16 + 32);
     assert_eq!(mins(ever).await, 63);
 
-    assert_eq!(s.prune_time(month).await.expect("prune"), 1);
-    assert_eq!(mins(ever).await, 62);
+    // Folding the old minutes into days keeps every total that spans
+    // them: the two rows of 16 December (UTC) become one.
+    assert_eq!(s.fold_time(call).await.expect("fold"), 1);
+    assert_eq!(mins(ever).await, 63);
+    assert_eq!(mins(month).await, 2 + 4 + 8 + 16 + 32);
+    assert_eq!(s.fold_time(call).await.expect("again"), 0);
 }

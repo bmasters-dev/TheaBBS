@@ -8,6 +8,7 @@ mod areas_page;
 mod backups_page;
 mod board_page;
 mod documents_page;
+mod jobs_page;
 mod members_page;
 mod messages_page;
 mod split;
@@ -211,6 +212,7 @@ pub fn fill_pages(state: &Shared) {
                 Page::Documents => documents_page::build(state),
                 Page::Statistics => stats_page::build(state),
                 Page::Activity => activity_page::build(state),
+                Page::Scheduler => jobs_page::build(state),
                 Page::Backups => backups_page::build(state),
             }
         };

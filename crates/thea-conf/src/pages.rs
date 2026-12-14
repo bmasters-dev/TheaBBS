@@ -11,11 +11,12 @@ pub enum Page {
     Documents,
     Statistics,
     Activity,
+    Scheduler,
     Backups,
 }
 
 impl Page {
-    pub const ALL: [Page; 9] = [
+    pub const ALL: [Page; 10] = [
         Page::Board,
         Page::Members,
         Page::Templates,
@@ -24,6 +25,7 @@ impl Page {
         Page::Documents,
         Page::Statistics,
         Page::Activity,
+        Page::Scheduler,
         Page::Backups,
     ];
 
@@ -38,6 +40,7 @@ impl Page {
             Page::Documents => "Documents and screens",
             Page::Statistics => "Statistics",
             Page::Activity => "Activity log",
+            Page::Scheduler => "Scheduled jobs",
             Page::Backups => "Backups",
         }
     }
@@ -53,6 +56,7 @@ impl Page {
             Page::Documents => "documents",
             Page::Statistics => "statistics",
             Page::Activity => "activity",
+            Page::Scheduler => "scheduler",
             Page::Backups => "backups",
         }
     }
@@ -68,6 +72,7 @@ impl Page {
             Page::Documents => "Importing documents, and checking screens.",
             Page::Statistics => "Downloads, views and streams by period, file and member.",
             Page::Activity => "The activity log, and which kinds of entry it keeps.",
+            Page::Scheduler => "The board's nightly clean-ups: when each runs, how it went, run now.",
             Page::Backups => "Back up the board, and restore it.",
         }
     }
@@ -85,6 +90,7 @@ pub fn page_for(command: &[&str]) -> Option<Page> {
         "doc" => Page::Documents,
         "stats" => Page::Statistics,
         "activity" => Page::Activity,
+        "job" => Page::Scheduler,
         "backup" | "restore" => Page::Backups,
         _ => return None,
     })

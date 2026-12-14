@@ -145,9 +145,29 @@ fn keeps(state: &Shared) -> Option<gtk::Expander> {
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     content.set_margin_top(8);
     let days = ui::read(state, |b| Ok(act::keep_days(b))).unwrap_or(90);
-    let note = gtk::Label::new(Some(&format!(
-        "Untick a kind to stop keeping it; entries already kept stay. Entries older than {days} days are pruned each night."
+    let keep = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    keep.append(&gtk::Label::new(Some("Keep entries for")));
+    keep.append(&ui::saving_entry(
+        state,
+        &days.to_string(),
+        "90",
+        5,
+        |b, typed| {
+            let days = typed
+                .trim()
+                .parse()
+                .map_err(|_| format!("{typed:?} is not a number of days."))?;
+            act::set_keep_days(b, days)
+        },
+        |b| Some(act::keep_days(b).to_string()),
+    ));
+    keep.append(&gtk::Label::new(Some(
+        "days. Older ones are deleted each night (Scheduled jobs), and so are login attempts.",
     )));
+    content.append(&keep);
+    let note = gtk::Label::new(Some(
+        "Untick a kind to stop keeping it; entries already kept stay.",
+    ));
     note.add_css_class("dim-label");
     note.set_xalign(0.0);
     note.set_wrap(true);

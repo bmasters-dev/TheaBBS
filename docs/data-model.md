@@ -72,7 +72,7 @@ activity_log                     addon_data, addon_settings, scheduled_jobs
 TheaBBS stores allowance rules and usage separately, not as a "bytes left today" counter on the user, which makes carry-over and resets simple.
 
 - `template_allowances(template_id, resource, period, amount)` and `user_allowances(user_id, resource, period, amount)`, two tables so both can have real foreign keys. `resource` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` or `view_files` (the last two from migration 0013, D-57); `period` is `call`, `day`, `week`, `month` or `ever`. A NULL `amount` means unlimited. The effective allowance is the user's row if there is one, else the template's, else unlimited.
-- Usage is not a counter: each period's use is summed from event rows since the period began (`facts::period_starts`, in the board's time zone; weeks start on Sunday). Downloads come from `file_downloads`, views and streams from `media_charges`, and time from `time_used(user_id, at, seconds)` (0020), one row per minute a member's clock ran. A guest's time is counted for the call only, in memory, since guests share one account. "Left" = allowance + carried over − used. Old rows are pruned by the scheduler (6.6).
+- Usage is not a counter: each period's use is summed from event rows since the period began (`facts::period_starts`, in the board's time zone; weeks start on Sunday). Downloads come from `file_downloads`, views and streams from `media_charges`, and time from `time_used(user_id, at, seconds)` (0020), one row per minute a member's clock ran. A guest's time is counted for the call only, in memory, since guests share one account. "Left" = allowance + carried over − used. The scheduler (6.6) folds `time_used` rows older than 100 days into one row per member per day, which keeps every total the same.
 - Ratios (D-72) are four more allowance resources for the period `ever` only (migration 0021, which makes both allowance tables again for their CHECK): `ratio_bytes`, `ratio_files`, `ratio_free_bytes`, `ratio_free_files`. They are measured against approved uploads (`files.status = 'approved'`, `uploaded_by`).
 - Carry-over (`[files] carry_over_percent`, `carry_over_cap_mib`) and the upload byte credit are board settings; the minutes to finish when time runs out and "stop the clock while uploading" are `[time] finish_minutes` (2) and `stop_for_uploads` (true) in `thea-server.toml`.
 - Defaults are **unlimited** everything (**D-15**). The machinery is there for a board that wants the retro feel of time limits.
@@ -159,9 +159,14 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 | `setting` | a board setting changed with `thea-admin` | `paging hours set to 18:00-23:00` |
 | `out_of_time` | a caller's time ran out (6.2) | `ran out of time` |
 | `expired` | an account past its last day logs in, and is put on a template or refused | `Ann expired, now on Lapsed` |
-| `kicked` | reserved for the sysop's kick (6.5) | |
+| `kicked` | the sysop disconnects a caller (6.4) | `disconnected by Sam: testing` |
+| `job` | a scheduled job runs (6.6) | `Prune the activity log: Deleted 12 entries older than 90 days.` |
 
-Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kinds are kept is the setting `activity.kinds`, a JSON list of names (unset: all); `activity.keep_days` (default 90) is how long the scheduler keeps rows (6.6). `thea-admin activity [user <handle>] [--days n] [--kind k] [--top n]` reads it, `activity kinds` and `activity keep all|<kind>,<kind>` choose.
+Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kinds are kept is the setting `activity.kinds`, a JSON list of names (unset: all); `activity.keep_days` (default 90) is how long the scheduler keeps rows (6.6), and login attempts too, since they hold addresses; `thea-admin activity days <n>` or the Activity log page sets it. `thea-admin activity [user <handle>] [--days n] [--kind k] [--top n]` reads it, `activity kinds` and `activity keep all|<kind>,<kind>` choose.
+
+### 3.11a Scheduled jobs
+
+`jobs(name, enabled, every, minute, day, since, last_run, last_ok, last_text)` (0024): one row per built-in job (`thea_server::scheduler::JOBS`), made the first time the board sees it. `every` is `hour`, `day`, `week` or `month`; `minute` the minute of the hour or of the day; `day` the weekday (0 is Monday) or the day of the month (1 to 28). A job is due when the first time its timetable names after its last run (or `since`) has come, in the board's time zone, so a job missed while the board was stopped runs once on starting. Each run writes its row and a `job` entry in the activity log.
 
 ### 3.12 Navigation
 

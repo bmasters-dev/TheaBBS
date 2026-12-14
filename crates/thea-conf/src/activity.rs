@@ -4,7 +4,7 @@
 use crate::board::Board;
 use thea_server::activity::Kind;
 use thea_server::facts;
-use thea_store::activity::{Filter, KEEP_DAYS, KEEP_DAYS_SETTING};
+use thea_store::activity::{Filter, KEEP_DAYS, MAX_KEEP_DAYS};
 
 fn words(e: thea_store::StoreError) -> String {
     e.to_string()
@@ -112,12 +112,19 @@ pub fn set_kept(board: &Board, kinds: &[Kind]) -> Result<String, String> {
 
 /// How many days entries are kept before the nightly job prunes them.
 pub fn keep_days(board: &Board) -> i64 {
+    board.run(board.store.activity_keep_days()).unwrap_or(KEEP_DAYS)
+}
+
+/// Keeps entries this many days (1 to ten years).
+pub fn set_keep_days(board: &Board, days: i64) -> Result<String, String> {
+    if !(1..=MAX_KEEP_DAYS).contains(&days) {
+        return Err(format!("Keep entries for 1 to {MAX_KEEP_DAYS} days."));
+    }
     board
-        .run(board.store.setting(KEEP_DAYS_SETTING))
-        .ok()
-        .flatten()
-        .and_then(|v| v.trim().parse().ok())
-        .unwrap_or(KEEP_DAYS)
+        .run(board.store.set_activity_keep_days(days))
+        .map_err(words)?;
+    board.note(Kind::Setting, None, format!("the activity log keeps {days} days"));
+    Ok(format!("The activity log keeps entries for {days} days."))
 }
 
 #[cfg(test)]

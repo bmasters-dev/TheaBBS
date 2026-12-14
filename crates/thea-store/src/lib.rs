@@ -10,6 +10,7 @@ pub mod credits;
 pub mod files;
 pub mod forums;
 pub mod handle;
+pub mod jobs;
 pub mod joining;
 pub mod keys;
 pub mod limiter;

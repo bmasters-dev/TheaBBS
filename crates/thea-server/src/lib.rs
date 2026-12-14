@@ -11,6 +11,7 @@ pub mod backup;
 pub mod board;
 pub mod config;
 pub mod documents;
+pub mod expiry;
 pub mod facts;
 pub mod files;
 pub mod form;
@@ -22,6 +23,7 @@ pub mod lock;
 pub mod mail;
 pub mod media;
 pub mod removal;
+pub mod scheduler;
 pub mod server;
 pub mod session;
 pub mod starter;
@@ -72,6 +74,7 @@ pub async fn start(config: Config, listen: Option<Vec<SocketAddr>>) -> Result<Ru
         tokio::spawn(server::serve(board.clone(), l));
     }
     tokio::spawn(board.clone().watch_screens());
+    tokio::spawn(scheduler::run(Arc::downgrade(&board)));
     Ok(Running {
         board,
         addresses: bound,

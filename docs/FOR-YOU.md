@@ -6,6 +6,11 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Look at the Scheduled jobs page (M6 step 6.6).** In the
+  configuration app (launcher, 7) there is a new **Scheduled jobs** page:
+  five clean-up jobs that run at night by themselves. Nothing to set up;
+  each can be turned off, moved to another time, or run now. The Activity
+  log page also has a "Keep entries for … days" box now (90 at first).
 - [ ] **Try the Sysop menu in the terminal (M6 step 6.4).** Call your
   board as yourself (a sysop): the menu bar has a **Sysop** menu with
   **Who is on (sysop)**, **Activity log**, **Waiting for approval** and

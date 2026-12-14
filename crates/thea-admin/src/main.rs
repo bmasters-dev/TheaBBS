@@ -183,6 +183,18 @@ usage:
   thea-admin [--config <file or board folder>] activity kinds
   thea-admin [--config <file or board folder>] activity keep all|<kind>,<kind>,...
       Which kinds of entry the board writes (every kind, at first).
+  thea-admin [--config <file or board folder>] activity days <n>
+      How many days entries are kept (90 at first); older ones go each
+      night, and so do login attempts.
+  thea-admin [--config <file or board folder>] job list
+      The board's scheduled jobs: when each runs next, and how its last
+      run went. Times are in the board's time zone.
+  thea-admin [--config <file or board folder>] job on|off <job>
+  thea-admin [--config <file or board folder>] job at <job> <timetable>
+      When it runs: daily at 03:15, weekly on Sunday at 04:00,
+      monthly on day 1 at 02:30, or hourly at :05.
+  thea-admin [--config <file or board folder>] job run <job>
+      Runs it now, on or off. Works while the board runs.
   thea-admin [--config <file or board folder>] backup [--folder <folder>] [--library-files]
       Backs the board up into one new file (the board's backups folder
       unless --folder names another): settings, database, screens, documents,
@@ -1823,6 +1835,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 Err(format!("there is no message {n}"))
             }
         }
+        ["job", rest @ ..] => job(config.as_deref(), rest).await,
         ["activity", rest @ ..] => {
             activity(config.as_deref(), rest, days.as_deref(), kind, top.as_deref()).await
         }
@@ -1879,6 +1892,87 @@ async fn note_about(store: &Store, kind: Kind, user: Option<i64>, about: Option<
 }
 
 /// `activity`: reading the log, and choosing which kinds it keeps.
+/// `job ...`: the scheduler's jobs (M6 step 6.6).
+async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
+    use thea_server::scheduler::{self, JOBS};
+    use thea_store::jobs::Timetable;
+    let store = open(config).await?;
+    let now = thea_store::now();
+    scheduler::ensure(&store, now).await;
+    let known = |name: &str| {
+        scheduler::job(name).ok_or_else(|| {
+            let names: Vec<&str> = JOBS.iter().map(|j| j.name).collect();
+            format!(
+                "there is no job called {name:?}: the jobs are {}",
+                names.join(", ")
+            )
+        })
+    };
+    let r = match rest {
+        ["list"] => {
+            let tz = scheduler::board_time_zone(&store).await;
+            let states = store.jobs().await.map_err(words_of)?;
+            for j in JOBS {
+                let Some(s) = states.iter().find(|s| s.name == j.name) else {
+                    continue;
+                };
+                println!("{}  ({})", j.name, j.title);
+                if s.enabled {
+                    println!(
+                        "    {}; next {}",
+                        s.timetable,
+                        scheduler::when(scheduler::next_of(s, &tz), &tz)
+                    );
+                } else {
+                    println!("    off ({})", s.timetable);
+                }
+                match s.last_run {
+                    Some(t) => println!("    last ran {}: {}", scheduler::when(t, &tz), s.last_text),
+                    None => println!("    not run yet"),
+                }
+            }
+            Ok(())
+        }
+        [on @ ("on" | "off"), name] => {
+            let j = known(name)?;
+            let on = *on == "on";
+            store.set_job_enabled(j.name, on).await.map_err(words_of)?;
+            let said = format!("the job {} is {}", j.name, if on { "on" } else { "off" });
+            note(&store, Kind::Setting, None, said.clone()).await;
+            println!("{}.", capitalized(&said));
+            Ok(())
+        }
+        ["at", name, timetable @ ..] if !timetable.is_empty() => {
+            let j = known(name)?;
+            let t = Timetable::parse(&timetable.join(" "))?;
+            store.set_job_timetable(j.name, t).await.map_err(words_of)?;
+            let said = format!("the job {} runs {t}", j.name);
+            note(&store, Kind::Setting, None, said.clone()).await;
+            println!("{}.", capitalized(&said));
+            Ok(())
+        }
+        ["run", name] => {
+            let j = known(name)?;
+            let board = thea_server::config::Config::load(&config_path(config))?;
+            let r = scheduler::run_job(&store, &board, j.name, now).await;
+            if let Ok(text) = &r {
+                println!("{}: {text}", j.title);
+            }
+            r.map(|_| ())
+        }
+        _ => Err(not_understood(&[&["job"], rest].concat(), "job")),
+    };
+    store.close().await;
+    r
+}
+
+fn capitalized(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+        .unwrap_or_default()
+}
+
 async fn activity(
     config: Option<&str>,
     rest: &[&str],
@@ -1899,6 +1993,28 @@ async fn activity(
                     k.name()
                 );
             }
+            return Ok(());
+        }
+        ["days", n] => {
+            let days: i64 = n
+                .parse()
+                .ok()
+                .filter(|d| (1..=thea_store::activity::MAX_KEEP_DAYS).contains(d))
+                .ok_or_else(|| {
+                    format!(
+                        "{n:?}: give the days to keep, 1 to {}",
+                        thea_store::activity::MAX_KEEP_DAYS
+                    )
+                })?;
+            store.set_activity_keep_days(days).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("the activity log keeps {days} days"),
+            )
+            .await;
+            println!("The activity log keeps entries for {days} days.");
             return Ok(());
         }
         ["keep", "all"] => {

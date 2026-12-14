@@ -7,6 +7,7 @@
 use crate::activity;
 use crate::board::{Board, Online};
 use crate::documents;
+use crate::expiry::{self, Expiry};
 use crate::facts::{self, Table};
 use crate::form::{self, Form, Refusal};
 use crate::forums;
@@ -47,7 +48,7 @@ pub const NEW_USER_TEMPLATE: &str = "board.new_user_template";
 /// What happens to an account past its end date (accounts.md §5): a
 /// template's name (JSON text) to put it on, or `"refuse"`. Unset, the
 /// account carries on and screens see `session.expired`.
-pub const EXPIRED: &str = "board.expired";
+pub use crate::expiry::EXPIRED;
 use thea_screen::FORMLESS;
 /// The account number guests are given: no account has it.
 pub const GUEST_ID: i64 = 0;
@@ -1498,54 +1499,25 @@ impl Session {
         }
     }
 
-    /// An account past its end date gets what the board says (`EXPIRED`):
-    /// a template, after which it no longer expires, or a refusal (`None`).
+    /// An account past its end date gets what the board says
+    /// ([`expiry::EXPIRED`]): a template, after which it no longer
+    /// expires, or a refusal (`None`).
     async fn expire(&mut self, user: User) -> Option<User> {
-        let now = thea_store::now();
-        if self.guest || user.expires_at.is_none_or(|e| e > now) {
+        if self.guest {
             return Some(user);
         }
         let board = self.board.clone();
         let store = &board.store;
-        let what = facts::json_string(store.setting(EXPIRED).await.ok().flatten().as_deref());
-        match what.as_deref() {
-            None => Some(user),
-            Some("refuse") => {
-                info!(user = %user.handle, "login refused: the account expired");
-                let text = format!("{} was refused at login: the account expired", user.handle);
-                activity::log(
-                    store,
-                    activity::Entry::new(activity::Kind::Expired, Some(user.id), text),
-                )
-                .await;
+        match expiry::expire(store, &user, thea_store::now(), true).await {
+            Expiry::Carries => Some(user),
+            Expiry::Refused => {
                 self.end("Your account has expired. Please contact the sysop.");
                 None
             }
-            Some(name) => {
-                let Ok(Some(t)) = store.template(name).await else {
-                    warn!(
-                        template = name,
-                        "the expired template does not exist: the account carries on"
-                    );
-                    return Some(user);
-                };
-                if let Err(e) = store.apply_template(user.id, t.id, Apply::Absolute).await {
-                    warn!("applying the expired template: {e}");
-                    return Some(user);
-                }
-                if let Err(e) = store.set_expires(user.id, None).await {
-                    warn!("clearing the end date: {e}");
-                }
-                info!(user = %user.handle, template = %t.name, "account expired");
-                let text = format!("{} expired, now on {}", user.handle, t.name);
-                activity::log(
-                    store,
-                    activity::Entry::new(activity::Kind::Expired, Some(user.id), text),
-                )
-                .await;
+            Expiry::Moved(t) => {
                 self.notify(
                     NoticeKind::Board,
-                    format!("Your account reached its end date: it is now on {}.", t.name),
+                    format!("Your account reached its end date: it is now on {t}."),
                 );
                 Some(store.user(user.id).await.ok().flatten().unwrap_or(user))
             }

@@ -855,3 +855,56 @@ fn removing_a_member() {
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase"], "");
     assert!(ok && out.contains("erased what they wrote"), "{out}");
 }
+
+#[test]
+fn scheduled_jobs() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    let (ok, out) = admin(&["init", b], "");
+    assert!(ok, "{out}");
+    let (ok, out) = admin(&["--config", b, "job", "list"], "");
+    assert!(
+        ok && out.contains("activity-log") && out.contains("not run yet"),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "job", "off", "records"], "");
+    assert!(ok && out.contains("The job records is off."), "{out}");
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "job",
+            "at",
+            "attachments",
+            "weekly",
+            "on",
+            "Sunday",
+            "at",
+            "04:00",
+        ],
+        "",
+    );
+    assert!(ok && out.contains("runs weekly on Sunday at 04:00"), "{out}");
+    let (ok, out) = admin(
+        &["--config", b, "job", "at", "attachments", "now", "and", "then"],
+        "",
+    );
+    assert!(!ok && out.contains("Write it like"), "{out}");
+    let (ok, out) = admin(&["--config", b, "job", "run", "records"], "");
+    assert!(
+        ok && out.contains("Clear expired records: Nothing to clear."),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "job", "list"], "");
+    assert!(
+        ok && out.contains("off (daily at 03:40)") && out.contains("last ran"),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "job", "run", "nothing"], "");
+    assert!(!ok && out.contains("the jobs are"), "{out}");
+    let (ok, out) = admin(&["--config", b, "activity", "days", "30"], "");
+    assert!(ok && out.contains("30 days"), "{out}");
+    let (ok, out) = admin(&["--config", b, "activity", "days", "0"], "");
+    assert!(!ok, "{out}");
+}

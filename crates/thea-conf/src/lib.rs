@@ -8,6 +8,7 @@ pub mod backups;
 pub mod board;
 pub mod board_settings;
 pub mod documents;
+pub mod jobs;
 pub mod members;
 pub mod messages;
 pub mod pages;

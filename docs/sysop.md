@@ -25,6 +25,20 @@ The two-step key, `keys/secret.key`, is never in a backup: it unseals the two-st
 
 **Restore** (the page's **Restore…**, or `thea-admin restore <file>`) needs the board stopped: `thea-server` holds a lock on `thea-server.lock` in the board folder while it runs, and a second server, or a restore, is refused. A restore deletes nothing. What it replaces goes to a `before-restore-<time>` folder in the board folder. Library folders the backup did not hold, and the two-step key, are left where they are. Nightly backups come with the scheduler (M8).
 
+## 2b. Scheduled jobs
+
+The board tidies up after itself. Five jobs run on their own, at night in the board's time zone unless you change it:
+
+| Job | What it does | At first |
+|---|---|---|
+| Prune the activity log | Deletes entries older than the log keeps (90 days; the Activity log page sets it) | daily at 03:10 |
+| Fold old time records | Folds members' minute-by-minute time older than 100 days into a record a day; totals stay the same | daily at 03:20 |
+| Apply end dates | Moves members past their end date to the template the board names, as their next login would | daily at 00:05 |
+| Clear unsent attachments | Deletes files uploaded for letters not sent within a day, sealed files no letter needs, and uploads left half done for a week | daily at 03:30 |
+| Clear expired records | Deletes remember-me tokens past their date, login attempts older than the log keeps, used-up invitations, and holds on removed members' handles that ran out | daily at 03:40 |
+
+On `thea-conf`'s **Scheduled jobs** page each job has an on/off switch, its timetable (hourly, daily, weekly on a day, or monthly on a day from 1 to 28, at a time), when it runs next, how its last run went, and **Run now**. The same from the command line: `thea-admin job list`, `job on|off <job>`, `job at <job> daily at 03:15`, `job run <job>`. A job that was due while the board was stopped runs once when it starts. Every run writes a line in the activity log.
+
 ## 3. Building screens without an editor
 
 Until there is a graphical editor (**D-22**), screens are RON files written by hand, with fast feedback:

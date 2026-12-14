@@ -220,6 +220,25 @@ impl Store {
         Ok(unused)
     }
 
+    /// Of these attachment hashes, the ones no letter and no upload in
+    /// progress needs: their files can go.
+    pub async fn unused_attachments(&self, hashes: Vec<Vec<u8>>) -> Result<Vec<Vec<u8>>, StoreError> {
+        let mut tx = self.pool.begin().await?;
+        let unused = unused_hashes(&mut tx, hashes).await?;
+        tx.commit().await?;
+        Ok(unused)
+    }
+
+    /// Members whose end date has come, by id.
+    pub async fn users_past_end(&self, now: i64) -> Result<Vec<i64>, StoreError> {
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM users WHERE expires_at IS NOT NULL AND expires_at <= ? ORDER BY id",
+        )
+        .bind(now)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     /// A folder, newest first, at most `limit` copies.
     pub async fn mail_folder(&self, user: i64, folder: Folder, limit: u32) -> Result<Vec<Copy>, StoreError> {
         let rows = sqlx::query(concat!(

@@ -19,7 +19,7 @@ pub const MAX_DAYS: u32 = 366;
 
 /// The kinds of activity-log entry, by their stored names, for the log's
 /// filter (the board's own list; a test keeps the two the same).
-pub const LOG_KINDS: [&str; 20] = [
+pub const LOG_KINDS: [&str; 21] = [
     "login",
     "logout",
     "lost_connection",
@@ -40,6 +40,7 @@ pub const LOG_KINDS: [&str; 20] = [
     "credit",
     "setting",
     "expired",
+    "job",
 ];
 
 /// One of the Sysop menu's windows.

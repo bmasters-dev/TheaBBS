@@ -28,10 +28,12 @@ pub enum Kind {
     Setting,
     /// An account past its end date (accounts.md §5).
     Expired,
+    /// A scheduled job ran (M6 step 6.6).
+    Job,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 20] = [
+    pub const ALL: [Kind; 21] = [
         Kind::Login,
         Kind::Logout,
         Kind::LostConnection,
@@ -52,6 +54,7 @@ impl Kind {
         Kind::Credit,
         Kind::Setting,
         Kind::Expired,
+        Kind::Job,
     ];
 
     pub fn name(self) -> &'static str {
@@ -76,6 +79,7 @@ impl Kind {
             Kind::Credit => "credit",
             Kind::Setting => "setting",
             Kind::Expired => "expired",
+            Kind::Job => "job",
         }
     }
 
@@ -89,6 +93,8 @@ pub const KINDS_SETTING: &str = "activity.kinds";
 /// How many days entries are kept (Q4); not set means [`KEEP_DAYS`].
 pub const KEEP_DAYS_SETTING: &str = "activity.keep_days";
 pub const KEEP_DAYS: i64 = 90;
+/// The most days a sysop may keep entries: ten years.
+pub const MAX_KEEP_DAYS: i64 = 3650;
 
 /// One event to write.
 #[derive(Debug, Clone)]
@@ -173,6 +179,20 @@ impl Store {
     pub async fn set_activity_kinds(&self, kinds: &[Kind]) -> Result<(), StoreError> {
         let list: Vec<String> = kinds.iter().map(|k| format!("\"{}\"", k.name())).collect();
         self.set_setting(KINDS_SETTING, &format!("[{}]", list.join(", ")))
+            .await
+    }
+
+    /// How many days entries are kept (at least 1).
+    pub async fn activity_keep_days(&self) -> Result<i64, StoreError> {
+        Ok(self
+            .setting(KEEP_DAYS_SETTING)
+            .await?
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .map_or(KEEP_DAYS, |d| d.clamp(1, MAX_KEEP_DAYS)))
+    }
+
+    pub async fn set_activity_keep_days(&self, days: i64) -> Result<(), StoreError> {
+        self.set_setting(KEEP_DAYS_SETTING, &days.clamp(1, MAX_KEEP_DAYS).to_string())
             .await
     }
 
