@@ -75,6 +75,7 @@ PAGES = {
     "docs/plan-m6.md": "Plan-M6",
     "docs/tests/m4-guide-test.md": "Guide-Test-M4",
     "docs/tests/m5-guide-test.md": "Guide-Test-M5",
+    "docs/tests/m6-guide-test.md": "Guide-Test-M6",
     "docs/FOR-YOU.md": "For-You",
 }
 
@@ -112,6 +113,7 @@ SIDEBAR = [
             "Plan-M6",
             "Guide-Test-M4",
             "Guide-Test-M5",
+            "Guide-Test-M6",
             "For-You",
         ],
     ),
