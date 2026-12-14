@@ -1,10 +1,21 @@
 # Running a TheaBBS board: the sysop guide
 
 This guide is for the **sysop**, the person who runs a board. It covers
-TheaBBS 0.1 as of milestone M5: forums, file libraries, search, mail
-with attachments, chat rooms, private chat, paging and documents. The
-sysop windows in the terminal come in M6. Until then, you run the board from the command
-line with `thea-admin`.
+TheaBBS 0.1 as of milestone M6: forums, file libraries, search, mail
+with attachments, chat rooms, private chat, paging, documents, time
+limits, credits, members' profiles, and the sysop's own tools.
+
+You run the board three ways, and can mix them freely:
+
+- **`thea-conf`**, the configuration app, on the board's own computer:
+  every setting, member, template, area and backup, in one window, with
+  the board running or stopped. It has its own guide, `conf.md`.
+- The **Sysop menu** in the terminal, for the day-to-day work while you
+  are on the board: who is on, the activity log, what waits for your
+  approval, broadcasts (section 16).
+- **`thea-admin`** on the command line. Everything `thea-conf` does,
+  `thea-admin` does too; this guide gives the commands, since they are
+  short to write down.
 
 Callers use the terminal described in `terminal.md`. Read that guide
 too: a sysop is also a caller.
@@ -14,7 +25,8 @@ too: a sysop is also a caller.
 | Program | What it is |
 |---|---|
 | `thea-server` | The board itself: the server callers connect to |
-| `thea-admin` | Your tool on the board's machine: accounts, settings, rooms, documents |
+| `thea-conf` | The configuration app: the board's settings, members and areas in a window |
+| `thea-admin` | The same on the command line, plus `init` |
 | `thea-term` | The terminal callers (and you) call the board with |
 | `thea-view` | A viewer for screens, so you can check them before callers see them |
 
@@ -29,7 +41,7 @@ terminal guide, section 1). In the `TheaBBS` folder:
 cargo build --release
 ```
 
-The four programs end up in `target/release/`. The examples in this guide
+The five programs end up in `target/release/`. The examples in this guide
 call them by name alone: either copy them to a folder on your `PATH`
 (such as `~/.local/bin`), or type the whole path
 (`~/TheaBBS/target/release/thea-admin`).
@@ -58,6 +70,13 @@ thea-server ~/myboard/thea-server.toml
   board's own steps. `THEABBS_LOG=warn` shows only trouble, which is
   quiet indeed: not even the board key. Stop it with Ctrl+C.
 - Call it with `thea-term localhost:28800`.
+- Open the configuration app with `thea-conf ~/myboard`. With no folder,
+  it opens the last board it had, or asks for one.
+
+The launcher in the TheaBBS folder, `TheaBBS.sh`, does all of this from
+a menu: it makes the board the first time, starts it, opens a terminal,
+and has entries for another terminal, `thea-view`, approving a member,
+the board's log, restarting, and **7) Configuration** for `thea-conf`.
 
 Every `thea-admin` command finds the board with
 `--config <file or board folder>`. Without it, the command looks for
@@ -111,8 +130,16 @@ upload_credit = 0           # percent of a file's size its uploader earns per me
 credit_cap = 10             # the most members whose downloads of one file earn credit
 video_frames = true         # thumbnails of videos, through ffmpeg if installed
 
+carry_over_percent = 0      # percent of unused download bytes that carries into the next period
+carry_over_cap_mib = 0      # the most that carries over; 0 = no cap
+credit_share_percent = 0    # percent of what members pay for a file that goes to its uploader
+
 [search]
 hide_documents = []         # documents (or folders, "staff/") Search never shows
+
+[time]
+finish_minutes = 2          # minutes to finish after time runs out
+stop_for_uploads = true     # the clock stops while a caller uploads
 ```
 
 - A misspelled setting is refused with its name, so the board doesn't
@@ -161,8 +188,8 @@ Each command with no value after it shows the current setting.
   Codes work in capitals or small letters.
 - **guests**: `on` lets callers visit without an account on the `guest`
   template: read-only, with no mail, chat or paging. A guest's **F5 Page
-  sysop** leaves you a message. (The template's 30 minutes a call is
-  stored but not counted yet: see section 6.)
+  sysop** leaves you a message. The template gives them 30 minutes a
+  call.
 - **two-step**: who must use two-step login. `none` (the default) leaves
   it to each member; `sysops` or `everyone` sends those people to set it
   up at their next login. Requiring it for sysops is wise.
@@ -174,12 +201,17 @@ Each command with no value after it shows the current setting.
 ## 5. Members
 
 ```
+thea-admin user list [<search>]
 thea-admin user create <handle> [--sysop]
 thea-admin user password <handle>
 thea-admin user show <handle>
 thea-admin user flag <handle> +<flag> -<flag> ...
 thea-admin user template <handle> <template> [--minimum]
 thea-admin user two-step <handle> off
+thea-admin user expires <handle> <YYYY-MM-DD | never>
+thea-admin expired [<template> | refuse | keep]
+thea-admin user wait <handle>
+thea-admin user remove <handle> [--erase]
 ```
 
 - **password** sets a temporary password. The member picks a new one at
@@ -187,9 +219,12 @@ thea-admin user two-step <handle> off
 - **create** makes an approved account with no template, so no limits.
   The handle rules are the same as for joining (2 to 24 characters,
   starting with a letter).
+- **list** lists members by handle, or those whose handle or name
+  contains a word.
 - **show** prints the account: the real name they gave when joining,
   whether they are approved, template, flags (all, and their own), calls,
-  two-step and any limits.
+  two-step, credits, what they wrote about themselves, their last day,
+  and each allowance with what is used and left.
 - **flag** gives (+) or takes away (−) a member's own flags. Flags that
   come from their template stay.
 - **template** puts a member on a template. Without `--minimum`, their
@@ -205,9 +240,84 @@ thea-admin user two-step <handle> off
   the screens show members who are approved (on the starter board, Mail
   and Chat): `restricted` only takes their downloads away. Approving
   sends a member who is on a notice, and the closed tiles open.
-- There are no commands yet to list all members, or to remove a member,
-  room, conference, template or flag. They come with the sysop windows
-  (M6).
+- **expires** gives an account a **last day**, in the board's time zone
+  (`never` takes it away). What happens after it is the board's choice,
+  `expired`: put the account on a template (it then no longer expires,
+  so a lapsed club member drops back to `new user`, say), `refuse` it at
+  the door, or `keep` it as it is (the default; screens can test
+  `session.expired` and say something). Each is in the activity log.
+- **wait** puts a member back in the waiting room, as if new, until you
+  approve them again.
+- **remove** closes an account. They can no longer log on, and if they
+  are on they are logged off within a second. What they wrote for others
+  stays, shown as by "a former member": posts, uploads, chat lines. What
+  was theirs alone goes: their copies of mail, keys, flags, allowances,
+  credits and remembered logins. **`--erase`** is for a member who asks
+  you to erase their data (the GDPR, and laws like it, give people that
+  right): it also deletes their posts (each keeps its place in the
+  thread, empty), uploads and files, chat lines, the messages they left
+  you and their activity-log entries. Either way nobody may join with the
+  handle for 90 days, so nobody can pass for them (`handles allow
+  <handle>` lets it go sooner). The board's only sysop can't be removed.
+  Backups made before still hold the member. Rooms, conferences,
+  templates and flags can't be removed yet.
+
+**What members say about themselves.** Each member has **where they
+are** and **a line about them**, set on the Settings screen. You can add
+**profile fields** of your own: a line of text, a paragraph, a number, a
+date, yes or no, or a choice from a list, each seen by every member or
+only by you.
+
+```
+thea-admin profile-field list
+thea-admin profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|sysop]
+thea-admin profile-field set <key> name|kind|help|choices|shown-to <value>
+thea-admin profile-field up|down <key>
+thea-admin profile-field remove <key>
+thea-admin user field <handle> <key> [<value>]
+```
+
+- Kinds are `text`, `paragraph`, `number`, `date`, `yes-no` and
+  `choice`. For example: `profile-field add computer choice "First
+  computer" --choices "Amiga,Atari ST,C64"`, or `profile-field add
+  birthday date Birthday --shown-to sysop`.
+- The **key** is how screens show an answer (`{user.field.computer}`). It
+  can't change later. Up to 40 fields.
+- Members fill them in from **Settings → More about you…**. All are
+  optional. Search shows and finds the ones every member may see; fields
+  only you see are shown and searched for members holding `admin.users`,
+  marked "sysop only".
+- Removing a field removes every member's answer to it.
+
+**Pictures and reports.** Members can give themselves a **picture**, and
+it shows at once: in their About you window and beside them in Search.
+The board makes a 256-pixel square of the middle of whatever they send,
+and keeps nothing else of the file (no camera notes, no GPS position).
+Since nobody checks pictures first, every member's profile in Search has
+**Report…**: a member says what is wrong, and you are told. A member
+reports a profile once, never their own. When **3** different members
+have reported a profile, it is **hidden**: other members see only the
+handle, and Search no longer finds them by what they wrote. Its member
+sees a note in their About you window.
+
+```
+thea-admin report list
+thea-admin report fine|hide <handle>
+thea-admin report limit [<n>]
+thea-admin user picture <handle> <file> | remove
+```
+
+- `report list` shows the reported profiles, with each reason.
+- `report fine` means you have looked and it's fine: the reports go and
+  the profile is shown again. `report hide` hides one yourself.
+- `report limit` sets how many reports hide a profile; `0` means reports
+  never hide anything, and you decide alone.
+- `user picture … remove` takes a picture away; `user picture <handle>
+  <file>` gives a member one.
+- The same is in the terminal's **Sysop → Waiting for approval**
+  (section 16) and in `thea-conf`'s Members page (**Reports…**), with
+  **Clear what they wrote** as well. Every report, hiding and answer is
+  in the activity log.
 
 ## 6. Templates and flags
 
@@ -223,6 +333,8 @@ The starter board has these templates:
 | `restricted` | Members waiting for approval: no downloads |
 | `guest` | Visitors without an account: 30 minutes a call, no downloads |
 
+(30 minutes a call is the only time limit on the starter board.)
+
 It also has these flags: `sysop` (every admin power) and `games` (an
 example that members turn on and off themselves in Settings).
 
@@ -231,6 +343,7 @@ thea-admin template list | show <name>
 thea-admin template create <name> [--description <text>]
 thea-admin template flags <name> [<flag> ...]
 thea-admin template allow <name> <resource> <period> <amount | unlimited>
+thea-admin template balance <name> <credits>
 thea-admin template screens <name> on|off
 thea-admin flag list
 thea-admin flag define <name> [--description <text>] [--screen-settable] [--everyone]
@@ -238,15 +351,32 @@ thea-admin flag define <name> [--description <text>] [--screen-settable] [--ever
 
 - Allowances are `minutes`, `download_bytes`, `download_files`,
   `stream_bytes` and `view_files`, per `call`, `day`, `week`, `month` or
-  `ever`, in the board's time zone (weeks start on Sunday). Amounts are
-  whole numbers: bytes for `download_bytes` and `stream_bytes` (5 MiB is
-  `5242880`), a count for the others. Downloads are
+  `ever`, in the board's time zone (weeks start on Sunday). Amounts can
+  be typed the way you'd say them: `30 min`, `2 h`, `5 MB`, `1.5 GB`, or
+  a plain number of files. `unlimited` takes a limit away. Downloads are
   counted: a download that would not fit what is left is refused before
   it starts, bytes are charged as they arrive, and a file counts once, at
   its last byte. Watching a video in the viewer counts against
   `stream_bytes` and opening a picture against `view_files`, never
   against the download allowances; downloading either still counts as a
-  download. Minutes are stored but not counted yet.
+  download.
+- **Minutes** are counted while the caller is on (not while they upload,
+  unless `[time] stop_for_uploads` is false). They are told at 5 minutes
+  and at 1 minute left. At zero they get `[time] finish_minutes` (2) to
+  finish, then the **out_of_time** screen (with Log off and Page the
+  sysop) that they can't leave, and two minutes later they are logged
+  off. Each is an `out_of_time` entry in the activity log. **Who is on
+  (sysop)** shows each caller's minutes left.
+- **Ratios** ask for uploads in return, for the period `ever` only:
+  `template allow <name> ratio_bytes ever 3:1` lets a member download 3
+  bytes for each byte of their approved uploads (`ratio_files` counts
+  files). Before that bites, they have a free start:
+  `ratio_free_bytes ever 10 MB` and `ratio_free_files ever 10`.
+- **Carry-over**: with `[files] carry_over_percent` above 0, that percent
+  of a day's, week's or month's unused download bytes is added to the
+  next one, up to `carry_over_cap_mib`.
+- **balance** is the credits a new account on the template starts with
+  (section 15).
 - Guests only ever see file lists: no pictures, videos or downloads,
   whatever the permissions say. New boards give the `guest` template 0 of
   all four file allowances to show it.
@@ -548,19 +678,32 @@ log (what `thea-server` prints) always uses UTC, ending in `Z`.
 
 ## 14. Backups
 
-There is no backup command yet (it comes in M8). Until then:
+```
+thea-admin backup [--folder <folder>] [--library-files]
+thea-admin backup list [--folder <folder>]
+thea-admin restore <backup file>
+```
 
-1. Stop `thea-server` (Ctrl+C).
-2. Copy the **whole board folder**. That includes `board.db` (and
-   `board.db-wal` and `board.db-shm`, if they are there; a clean stop
-   folds them in), the `tls/` and `keys/` folders (`keys/` once members
-   have keys), the screens, the documents, the `files/` libraries (and any
-   library folder kept elsewhere) and the `attachments/` folder (there
-   once a letter has carried a file).
-3. Start it again.
+- **backup** makes one zip file holding the whole board: the settings, a
+  snapshot of the database (taken safely while the board runs), the
+  screens, documents, certificates and mail attachments. With
+  `--library-files` it also takes the files of libraries inside the board
+  folder (they can be big; a library folder kept elsewhere is never
+  taken). Backups go to `backups/` in the board folder unless `--folder`
+  names another, and only you can read them.
+- **`keys/secret.key` is never in a backup.** It unlocks the members'
+  two-step secrets, so a stolen backup mustn't carry both. Keep a copy of
+  it somewhere apart, once.
+- **restore** needs the board stopped (`thea-server` holds a lock on its
+  folder while it runs, and a restore is refused). It deletes nothing:
+  what it replaces goes to a `before-restore-<time>` folder in the board
+  folder. Library folders the backup didn't hold, and the two-step key,
+  stay as they are.
+- `thea-conf`'s **Backups** page does the same with buttons.
+- Copy backups to another disk or computer now and then: a backup on the
+  same disk as the board goes with it.
 
-Keep the copy private (the board makes `board.db` readable by you
-alone, and so should the copy be). Three things in it matter most:
+Three things matter most:
 
 - `tls/key.pem` is the board's identity. If it's lost, the board makes
   a new one when it starts, saying only "board key:" with the new key in
@@ -573,3 +716,111 @@ alone, and so should the copy be). Three things in it matter most:
 - The database holds the accounts, forums, rooms and sealed mail. Mail
   in a backup stays sealed: a stolen backup reveals who wrote to whom,
   not what they wrote.
+
+## 15. Credits
+
+Credits are points, not money. A member's balance changes only by
+entries in a ledger, which you can read.
+
+```
+thea-admin credits <handle>
+thea-admin credits give|take <handle> <credits> [--reason <text>]
+thea-admin template balance <name> <credits>
+thea-admin library price <name> <credits>
+thea-admin file price <library> <name> <credits>
+thea-admin file uploader <library> <name> <handle | nobody>
+```
+
+- **credits** shows a member's balance and their latest entries; **give**
+  and **take** change it, with a reason they can be told.
+- A template's **balance** is what a new account on it starts with.
+- **Prices**: a library's price applies to each of its files, and a file
+  can have its own (`0` takes the library's). A member pays once per
+  file; later downloads of it are free. They are asked first, and nothing
+  is spent if they say no or can't afford it. The uploader never pays.
+  With `[files] credit_share_percent` above 0, that percent of what others
+  pay goes to the file's uploader (`file uploader` sets who that is; files
+  you put in the folder have nobody).
+- **Buying things on screens**: a `Purchase` button asks the caller to
+  confirm, spends the credits, then does what it says. For example, a
+  month of a better template:
+  `Button(…, actions: [Purchase(item: "VIP for a month", price: 50, then:
+  [ApplyTemplate(id: "VIP", mode: Absolute)]), …])`. The template needs
+  `template screens VIP on`. Give the VIP template a last day with
+  `expired` (section 5) if a month should end. Screens read the balance
+  as `{user.balance}`.
+
+## 16. The Sysop menu in the terminal
+
+When you call your board, the terminal's menu bar has a **Sysop** menu.
+Each item is a window of its own, and shown only to members holding its
+power (section 7), so you can give a helper just one:
+
+- **Who is on (sysop)** (`admin.monitor`): every call, with node, member,
+  address, the screen they are on, what their windows are doing, minutes
+  on and left. Type in the box at the top, then **Message** sends it to
+  them as a notice from the sysop, or **Disconnect** ends their call
+  with it as the reason they see. Your own line has neither.
+- **Activity log** (`admin.monitor`): what happened on the board, newest
+  first, chosen by kind, member and how many days; new entries appear
+  within a second (section 17).
+- **Waiting for approval**: new members to **Approve** or **Turn away**
+  (`admin.users`; turning away removes the account), uploads in the
+  libraries you moderate to **Approve**, or **Turn down** with the reason
+  typed at the top (`admin.files`), and **Reported** profiles, each with
+  its picture, what the member wrote and every report, with **Looks
+  fine**, **Hide it**, **Remove the picture** and **Clear what they
+  wrote** (`admin.users`).
+- **Broadcast** (`admin.chat`): type the notice, then **Send to
+  everyone**. Callers who come later don't see it.
+
+A window closes by itself if its power is taken away while it is open.
+Moderating forum topics and chat rooms stays where it is, in the Forums
+and Chat windows.
+
+## 17. The activity log and scheduled jobs
+
+The board keeps an **activity log**: logins and logoffs, lost lines, bad
+logins, new members and approvals, uploads and what became of them,
+downloads, posts and replies, letters sent (never their words), pages,
+disconnects, running out of time, credits, settings you changed, ended
+accounts, scheduled jobs, reports and pictures.
+
+```
+thea-admin activity [user <handle>] [--days <n>] [--kind <kind>] [--top <n>]
+thea-admin activity kinds
+thea-admin activity keep all|<kind>,<kind>,...
+thea-admin activity days <n>
+```
+
+- `activity` shows the last day, oldest first (`--days` for more, `--top`
+  for more than 50). Changes made with `thea-admin` or `thea-conf` end
+  "(by the sysop, with thea-admin)".
+- `activity keep` chooses which kinds are written; `activity days` how
+  long entries are kept (90 days at first). Login records, which hold
+  addresses, go after the same number of days.
+
+**Scheduled jobs** keep the board tidy on their own, at night in the
+board's time zone:
+
+| Job | Runs | Does |
+|---|---|---|
+| `activity-log` | daily at 03:10 | deletes log entries older than the days kept |
+| `time-records` | daily at 03:20 | folds old minute-by-minute time records into days |
+| `end-dates` | daily at 00:05 | applies `expired` to accounts past their last day |
+| `attachments` | daily at 03:30 | deletes unsent attachments and half-done uploads |
+| `records` | daily at 03:40 | deletes expired remembered logins, invitations and held handles |
+
+```
+thea-admin job list
+thea-admin job on|off <job>
+thea-admin job at <job> daily at 03:15
+thea-admin job run <job>
+```
+
+- `job list` shows when each runs next and how its last run went.
+- `job at` takes `hourly at :05`, `daily at 03:15`, `weekly on Sunday at
+  04:00` or `monthly on day 1 at 02:30` (days 1 to 28).
+- A job that was due while the board was stopped runs once when it
+  starts. Every run is in the activity log.
+- `thea-conf` has a **Scheduled jobs** page with the same.

@@ -234,3 +234,12 @@ fn entry(out: &mut Vec<Reported>, what: What, target: i64) -> usize {
     });
     out.len() - 1
 }
+
+/// "1 report", "3 reports".
+pub fn reports_words(n: u64) -> String {
+    if n == 1 {
+        "1 report".into()
+    } else {
+        format!("{n} reports")
+    }
+}

@@ -445,7 +445,11 @@ impl Session {
             .map_err(|e| e.to_string())?;
         self.log(
             Kind::Report,
-            format!("looked at {}'s profile: fine ({n} reports cleared)", u.handle),
+            format!(
+                "looked at {}'s profile: fine ({} cleared)",
+                u.handle,
+                thea_store::moderation::reports_words(n)
+            ),
             Some(u.id),
         )
         .await;

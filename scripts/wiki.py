@@ -50,6 +50,7 @@ PAGES = {
     "README.md": "Home",
     "guides/terminal.md": "Terminal-Guide",
     "guides/sysop.md": "Sysop-Guide",
+    "guides/conf.md": "Configuration-Guide",
     "docs/README.md": "Specifications",
     "docs/architecture.md": "Architecture",
     "docs/screen-format.md": "Screen-Format",
@@ -76,7 +77,7 @@ PAGES = {
 }
 
 SIDEBAR = [
-    ("Guides", ["Terminal-Guide", "Sysop-Guide"]),
+    ("Guides", ["Terminal-Guide", "Sysop-Guide", "Configuration-Guide"]),
     (
         "Specifications",
         [

@@ -1,0 +1,204 @@
+# Setting up a TheaBBS board: the configuration guide
+
+This guide is for the **sysop**. It covers `thea-conf`, the
+configuration app, as of TheaBBS 0.1 (milestone M6): one window where you
+set up the whole board without typing a command. The sysop guide
+(`sysop.md`) explains what each thing does and gives the `thea-admin`
+command for it. This guide says where to find it in the window.
+
+## 1. Opening it
+
+- From the launcher (`TheaBBS.sh` in the TheaBBS folder), choose
+  **7) Configuration**.
+- Or run `thea-conf ~/myboard` (the board folder, or its
+  `thea-server.toml`). With no folder, it opens the board it had last
+  time, or asks for one.
+- **Open board…** (top left) switches to another board folder.
+
+`thea-conf` runs on the board's own computer and works on the board's
+files directly. The board may be running or stopped: **changes reach a
+running board within a second**, as the status bar at the bottom says.
+The few things that need the board stopped (a restore) say so. What you
+change is written to the activity log, ending "(by the sysop, with
+thea-conf)".
+
+The pages are listed on the left. Text boxes save when you press
+**Enter** or leave the box. A value the board would refuse (a
+misspelled time zone, an expression that doesn't parse) is refused with
+the reason in the status bar, and the box shows what is kept. Anything
+hard to undo asks first.
+
+## 2. Board
+
+How people join and call, the time, and the settings file.
+
+- **Joining and calling**: **How people join** (open, approval, invite,
+  closed), **Guests**, **Hide locked tiles** (gray or hide what callers
+  can't use yet), **Two-step login** (up to each member, sysops, or
+  everyone), **Who may call** (this computer and the local network, or the
+  internet too), **Reserved handles**.
+- **Invitations**, for the invite way of joining: **Make an invitation**
+  for so many joins and so many days (0: no end date) and **Make one**.
+  The new code is shown at the top this once: give it to whoever you
+  invite. The codes still good are listed by number, each with
+  **Revoke**.
+- **Time**: the board's **Time zone** (a name such as
+  `America/Chicago`; empty for the server's own), **Paging hours**
+  (`always`, `never`, or `18:00-23:00`), and **Accounts past their last
+  day** (kept as they are, refused at login, or put on a template).
+- **The settings file**: every setting of `thea-server.toml`, section by
+  section (`[board]`, `[server]`, `[files]`, `[time]` and so on). A change
+  is checked the way the board checks the file and saved with your
+  comments kept. These are used the **next time the board starts**:
+  restart it from the launcher (**5) Restart the board**).
+
+## 3. Members
+
+The member list is on the left; **Find a member** narrows it. Choose one
+to see their details on the right:
+
+- **Account**: approved or waiting, template, flags (all, and their own),
+  calls, last call, credits, two-step, last day.
+- **About them**: their picture (with **Remove**), where they are, their
+  line, and their answers to the profile fields ("only the sysop sees
+  it" under the private ones). If reports hid their profile, **Hidden**
+  has **Looks fine**.
+- **Allowances**: each limit with what is used and left.
+- **Change**: **Approve**, or **Back to the waiting room**; **Turn
+  two-step login off**; a **Temporary password** (type it and press
+  Enter: they choose their own at their next login); **Template** (with
+  **only what is better** for the gentle way) and **Apply**; **Their own
+  flags**; **Credits** to **Give** or **Take**, with a reason; and their
+  **last day** (`2027-06-30`, or `never`).
+- **Remove**: **Remove…** asks how: **Remove** (what they wrote for
+  others stays, as by "a former member") or **Remove and erase** (for a
+  member who asks you to erase their data). The sysop guide, section 5,
+  says what each deletes.
+
+Under the list:
+
+- **Profile fields…** opens the fields members fill in about themselves
+  (the sysop guide, section 5): the fields in order, with **↑** **↓**,
+  **Change** and **Remove…**, and a form to add one: **Key** (how screens
+  name it; it can't change later), **Name**, **Kind** (a line of text, a
+  paragraph, a number, a date, yes or no, a choice from a list),
+  **Choices** for a list, **Help** (a line under the field), and **Who
+  sees it** (every member, or only you).
+- **Reports…** opens the reported profiles: **Reports that hide a
+  profile** (3 at first; 0 means reports never hide anything by
+  themselves), then each reported or hidden profile with its picture and
+  every reason, and **Looks fine** (shown again, reports cleared),
+  **Hide**, **Remove picture** and **Clear words** (where they are, their
+  line and their fields).
+
+## 4. Templates and flags
+
+Three tabs at the top.
+
+- **Templates**: the list on the left, and **Make the template** under
+  it (a name and what it is for). Choose one to set:
+  - **Gives**: its **Flags**, its **Starting credits**, and whether
+    **Screens may apply it** (for `ApplyTemplate`, as in a `Purchase`).
+  - **Allowances**: minutes online, download size, files downloaded,
+    streamed size and files viewed, per call, day, week, month and ever.
+    Type amounts as you'd say them (`30 min`, `5 MB`, `10`); empty is
+    unlimited.
+  - **Ratios**: download ratio by size and by files (`3:1`), and the free
+    start before each counts.
+  A change reaches every member on the template.
+- **Flags**: the **Defined flags**, each with **Change…**, and **Define a
+  flag, or change one**: its name, **What it means**, and **Who has it**
+  (**everyone has it**; **screens may set it**).
+- **Permissions**: who may do what on the whole board. **Sysop powers**
+  (`admin.users`, `admin.files`, `admin.forums`, `admin.screens`,
+  `admin.settings`, `admin.chat`, `admin.monitor`) and **Files and
+  forums** (read, write, upload and the rest), each a condition such as
+  `sysop or cosysop`, checked as you type. Empty goes back to the
+  default.
+
+## 5. Areas
+
+Four tabs: **Conferences**, **Libraries**, **Waiting files** and **Chat
+rooms**.
+
+- **Conferences**: the list in the order callers see it; make one with
+  a short name (what screens use, such as `games`) and a title (what
+  callers see). Choose one for its **Title**, **Description**, **Order**,
+  its libraries, and **Who may, in this conference** (read, write, start
+  topics, delete).
+- **Libraries**: make one (name, title, conference, folder, **callers may
+  upload**). Choose one for its title and description, **Callers**
+  (**Uploads**; **Uploads wait for approval**; **Shown as** a list or a
+  gallery at first), **Who may, in this library** (view, download, upload
+  and the rest, each a condition, empty to follow the conference),
+  **Folder and library** (**Scan** reads the folder for new and
+  changed files, in the background; **Remove…** forgets the library but
+  keeps the folder), and **Files**. Choose a file (**Open…**) for its
+  details: title and description (**Save the description**), **Price and
+  uploader**, and **Approve or remove**. **← Back to the library** goes
+  back.
+- **Waiting files**: uploads waiting for approval, in every library. Choose
+  one to **Approve**, or **Reject…** with a reason; the uploader gets a
+  letter either way.
+- **Chat rooms**: make one, and set each room's **Topic**, **Who may come
+  in** (a condition, or empty for every member) and **Keep a log**
+  (turning it off deletes what was kept). A new room
+  needs a button on a screen before callers can reach it.
+
+## 6. Messages
+
+- **Broadcast**: a **Message** (up to 500 characters) **To** one member
+  or, left empty, everyone who is on now; **Send**. Callers who come
+  later don't see it.
+- **Left for you**: what callers left when nobody answered "Page the
+  sysop", newest first, each with **Delete…**.
+
+## 7. Documents and screens
+
+Read again each time you come to the page.
+
+- **Screens**: the screens folder, with **Open thea-view** to see them
+  as callers do, and each screen with "checks clean" or its problems.
+- **Documents**: each document, checked the same way.
+- **Import a document from Markdown**: **Choose…** a Markdown file, give
+  the **Document name** screens will open it by, tick **write over one
+  already there** if you mean to, and **Import**.
+
+## 8. Statistics
+
+Views, streams and downloads of the board's files. Choose what about
+(**the whole board**, **one member** by handle, or **one file** as
+`library/file`, such as `main/welcome.txt`), how far back the lists go
+(ever, or the last 7, 30 or 365 days),
+and **Show**: the counts today, this week, this month and ever, then the
+**most used files** and the **most active members**. Each use counts
+once per member, file and day.
+
+## 9. Activity log
+
+What happened on the board, newest first. Choose a kind (or every kind),
+a member (or everyone) and how far back, then **Show**. It works with
+the board stopped too. **What the log keeps** opens the kinds the board
+writes (tick or untick each) and **Keep entries for … days** (90 at
+first; older entries go each night).
+
+## 10. Scheduled jobs
+
+The five jobs that keep the board tidy at night (the sysop guide,
+section 17). Each has **On**, its timetable (hourly, daily, weekly on a
+day, or monthly on a day from 1 to 28, at a time, in the board's time
+zone), **Next run**, **Last run** (when, and what it did), and **Run
+now**.
+
+## 11. Backups
+
+- **Back up now** makes one file holding the whole board, into the
+  **Folder** shown (the board's `backups/` at first). Tick **Library
+  files too** to include the files of libraries inside the board folder.
+  It works while the board runs.
+- **Backups in the folder** lists them, newest first, each with
+  **Restore…**. Restoring needs the board stopped (the button is grayed
+  out while it runs). It deletes nothing: what it replaces is moved to a
+  `before-restore-<time>` folder in the board folder.
+- The two-step key, `keys/secret.key`, is never in a backup. Keep a copy
+  of it somewhere apart, and copy backups off this computer now and then.

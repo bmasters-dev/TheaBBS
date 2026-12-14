@@ -2037,10 +2037,18 @@ async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
                 &store,
                 Kind::Report,
                 Some(u.id),
-                format!("looked at {}'s profile: fine ({n} reports cleared)", u.handle),
+                format!(
+                    "looked at {}'s profile: fine ({} cleared)",
+                    u.handle,
+                    thea_store::moderation::reports_words(n)
+                ),
             )
             .await;
-            println!("{}'s profile is shown again; {n} reports cleared.", u.handle);
+            println!(
+                "{}'s profile is shown again; {} cleared.",
+                u.handle,
+                thea_store::moderation::reports_words(n)
+            );
             Ok(())
         }
         ["hide", handle] => {

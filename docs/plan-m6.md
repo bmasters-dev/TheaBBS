@@ -283,6 +283,15 @@ things later. Friends, followers and a wall are a later wish (#82).
 
 ## 6.8 Guides and the end of M6
 
+**Progress.** The guides are up to date: the terminal guide (time on
+the board, credits, ratios, the new Settings, members in Search with
+Report…), the sysop guide (thea-conf and the Sysop menu, time,
+ratios, carry-over, last days, removing members, profile fields,
+pictures and reports, credits, the activity log, scheduled jobs and
+backups), and a new **configuration guide**, `guides/conf.md`, page by
+page. Writing it found that thea-conf could not make invitations; the
+Board page now has an Invitations section. Next: the test session.
+
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).
 

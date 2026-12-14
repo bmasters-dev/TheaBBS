@@ -99,6 +99,10 @@ pub fn build(state: &Shared) -> gtk::Widget {
         &reserved,
     );
 
+    let invitations = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    content.append(&invitations);
+    fill_invites(state, &invitations, None);
+
     let time = ui::section(&content, "Time");
     let zone = ui::entry(cur.time_zone.as_deref().unwrap_or(""), "the server's", 22);
     {
@@ -303,4 +307,67 @@ fn control_for(state: &Shared, e: &thea_conf::settings::Entry) -> gtk::Widget {
             entry.upcast()
         }
     }
+}
+
+/// The Invitations section, made again after each change; `code` is a
+/// new code to show, once.
+fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<String>) {
+    while let Some(c) = holder.first_child() {
+        holder.remove(&c);
+    }
+    let rows = ui::section(holder, "Invitations");
+    let list = ui::read(state, bs::invites).unwrap_or_default();
+    let now = thea_store::now();
+    if let Some(code) = code {
+        let shown = gtk::Label::new(Some(&code));
+        shown.set_selectable(true);
+        shown.add_css_class("title-3");
+        shown.add_css_class("monospace");
+        ui::row(
+            &rows,
+            "The new code",
+            "Give it to whoever you invite. This is the only time it is shown; capitals or small letters both work.",
+            &shown,
+        );
+    }
+    for i in &list {
+        let revoke = gtk::Button::with_label("Revoke");
+        let (st, h, id) = (state.clone(), holder.clone(), i.id);
+        revoke.connect_clicked(move |_| {
+            if ui::change(&st, |b| bs::revoke_invite(b, id)) {
+                fill_invites(&st, &h, None);
+            }
+        });
+        ui::row(&rows, &format!("#{}", i.id), &bs::invite_words(i, now), &revoke);
+    }
+    let make = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let uses = gtk::SpinButton::with_range(1.0, 1000.0, 1.0);
+    uses.set_value(1.0);
+    let days = gtk::SpinButton::with_range(0.0, 3650.0, 1.0);
+    days.set_value(14.0);
+    days.set_tooltip_text(Some("0: no end date"));
+    make.append(&gtk::Label::new(Some("joins")));
+    make.append(&uses);
+    make.append(&gtk::Label::new(Some("days")));
+    make.append(&days);
+    let button = gtk::Button::with_label("Make one");
+    make.append(&button);
+    {
+        let (st, h) = (state.clone(), holder.clone());
+        button.connect_clicked(move |_| {
+            #[expect(clippy::cast_possible_truncation, reason = "whole numbers in range")]
+            let (n, d) = (uses.value() as i64, days.value() as i64);
+            let d = (d > 0).then_some(d);
+            if let Some(code) = ui::read(&st, |b| bs::make_invite(b, n, d)) {
+                st.borrow().say(Ok("Made an invitation.".to_string()));
+                fill_invites(&st, &h, Some(code));
+            }
+        });
+    }
+    ui::row(
+        &rows,
+        "Make an invitation",
+        "For the invite way of joining: good for this many joins, for this many days (0: no end date).",
+        &make,
+    );
 }

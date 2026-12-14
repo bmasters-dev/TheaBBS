@@ -1,7 +1,7 @@
 # Calling a TheaBBS board: the terminal guide
 
 This guide is for callers: the people who use a board. It covers
-`thea-term`, the program you call with, as of version 0.1 (milestone M5).
+`thea-term`, the program you call with, as of version 0.1 (milestone M6).
 Board screens differ from board to board. This guide describes the
 **starter board** every new board begins with, so your board's menus may
 look different.
@@ -35,6 +35,9 @@ The terminal opens on your **board list**.
   **Notes**. Then **Save**.
 - **Connect** calls the board. **Edit** changes its entry.
   **Remove** asks again before it removes the board.
+- **Someone else** shows once this computer remembers your login
+  (section 3). It calls without it, so another member at the same
+  computer can log in; your remembered login stays for next time.
 - The **Key** column shows the start of the board's key (point at it to
   see the whole key). The terminal learns the key
   the first time it connects and checks it on every call after that. If
@@ -123,6 +126,22 @@ the sysop to turn it off for you: you can't turn it off yourself.
   remembers their sizes.
 - **Notices** (a page, new mail, a forum message to you, a word from the
   sysop) pop up in the top corner and stay in the status bar.
+- Members the sysop has given sysop powers also have a **Sysop** menu
+  at the top; the sysop guide describes it.
+
+**Time on the board.** A board can limit how long you are on: per call,
+day, week, month or ever. Notices tell you when **5 minutes** and **1
+minute** are left. When the time is up, you get a few minutes to finish
+(two on the starter board: "Your time is up. You have 2 minutes to
+finish."), then the **Out of time** screen, with **Log off** and **Page
+the sysop**; two minutes later the board hangs up. Your time comes back
+at the start of the next day, week or month, whichever ran out. On the
+starter board the clock stops while you upload.
+
+An account can also have a **last day**, for example a paid-up month on
+a club board. What happens after it is up to the board: you may be put
+back on what new members get, or be told at login that the account has
+ended.
 
 ## 5. Bulletins and house rules
 
@@ -236,6 +255,20 @@ costs only what arrived. Watching a video counts against streaming and
 looking at pictures against viewing, never against downloads; both are
 refused politely when used up.
 
+Some boards also ask for uploads in return (a **ratio**, such as three
+downloads for each of your approved uploads, after a free start), and
+some let part of a day's, week's or month's unused downloads carry over
+into the next.
+
+**Credits.** A board can give you **credits**: points, not money. Some
+files cost credits to download. The terminal asks first, for example
+"sunset.png costs 5 credits to download (once: later downloads of it are
+free). You have 20. Download it?", and nothing is spent if you say no or
+don't have enough. Whoever uploaded a file never pays for it, and on some
+boards they get a share of what others pay. A board's screens may also
+offer things to buy with credits, such as a month of extra time; they ask
+before spending anything.
+
 **Guests** see the file lists only: no thumbnails, viewing, downloading or
 uploading.
 
@@ -246,10 +279,22 @@ some words and press **Enter**. It finds files, forum messages, documents
 and members: only what you may see. Every word must be there, and the last
 may be the start of a word (`sun` finds "sunset"). Click a result to open
 it: a file opens in its library, a forum message in its topic, scrolled to
-the message and framed in yellow, and a document in its window. Members
-are found by handle, and show when they joined and last called; guests
-don't get members. At most 50 of each kind come back: add a word to
-narrow the search.
+the message and framed in yellow, and a document in its window. At most
+50 of each kind come back: add a word to narrow the search.
+
+**Members** are found by their handle and by what they wrote about
+themselves (section 15): where they are, their line and the board's
+own profile fields. Each shows their picture, when they joined and
+last called, and those answers. Fields only the sysop may see are not
+shown to you, and not searched. Guests don't get members.
+
+- **Write to …** starts a letter to them.
+- **Report…** tells the sysop something is wrong with that profile (a
+  rude picture, say). Say what in the box (one line) and choose
+  **Report**. The member isn't told who reported them. You can report a
+  profile once. When enough members have, the board hides it until the
+  sysop has looked: you then see the handle with "Hidden from members
+  after reports" and nothing else.
 
 ## 9. Chat rooms
 
@@ -420,9 +465,35 @@ without posting anything from **Window → Try the editor**.
 
 ## 15. Settings
 
-**Settings** (bottom left of the main menu) has your own choices on the
-starter board: the **games corner** on or off, and **two-step login**
-(section 3).
+**Settings** (bottom left of the main menu, key **E**) has four panels
+on the starter board:
+
+- **Games**: the games corner on or off.
+- **Two-step login** (section 3).
+- **About you**: **Where you are** (a town, a state or a country, at
+  most 40 characters) and **A line about you** (at most 160). **Save**
+  keeps them. Other members see them when they find you in Search.
+  **More about you…** opens the **About you** window:
+  - **Your picture**: **Choose a picture…** takes any photo or drawing
+    (PNG, JPEG, GIF, WebP or BMP). The board makes a square of its middle
+    and keeps nothing else of the file, camera notes and all. It shows at
+    once. **Remove the picture** takes it away.
+  - Where you are and your line again, then the fields your sysop added
+    (a birthday, your first computer, a paragraph about you…). All are
+    optional; a list or yes-or-no left at "(not said)" says nothing.
+    Fields marked **sysop only** are seen by you and the sysop alone.
+  - **Save** keeps everything at once. If one answer isn't right (a date
+    that doesn't exist, say), nothing is saved and the window says which.
+  - If members reported your profile and the board hid it, a red line at
+    the top says so. Other members don't see it until the sysop has
+    looked.
+- **Your login**: **Change your password** asks for the one you use now,
+  then the new one twice. Other computers that remember you must log in
+  again; this one carries on. Below, the **computers that remember you**,
+  newest first, with what each terminal calls itself and the day it last
+  logged in. **Forget the others** (or **Forget them all**, when this
+  computer isn't remembered) makes them ask for the password again;
+  **Forget this one too** also forgets this computer.
 
 ## 16. Logging off
 

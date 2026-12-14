@@ -212,6 +212,42 @@ pub fn set_reserved(board: &Board, list: &str) -> Result<String, String> {
     Ok(format!("{} reserved handles.", list.len()))
 }
 
+/// Invitations that can still be used, for invite mode.
+pub fn invites(board: &Board) -> Result<Vec<thea_store::Invite>, String> {
+    board.run(board.store.invites()).map_err(words)
+}
+
+/// "3 uses left, 12 days left".
+pub fn invite_words(i: &thea_store::Invite, now: i64) -> String {
+    let left = i.expires_at.map_or("no end date".to_string(), |e| {
+        let d = ((e - now).max(0) + 86_399) / 86_400;
+        format!("{d} day{} left", if d == 1 { "" } else { "s" })
+    });
+    format!(
+        "{} use{} left, {left}",
+        i.uses_left,
+        if i.uses_left == 1 { "" } else { "s" }
+    )
+}
+
+/// A new code, good for `uses` joins for `days` days (or no end date).
+/// The code is shown this once.
+pub fn make_invite(board: &Board, uses: i64, days: Option<i64>) -> Result<String, String> {
+    let code = board
+        .run(board.store.create_invite(uses, days, None))
+        .map_err(words)?;
+    note(board, format!("made an invitation for {uses} join(s)"));
+    Ok(code)
+}
+
+pub fn revoke_invite(board: &Board, id: i64) -> Result<String, String> {
+    if !board.run(board.store.revoke_invite(id)).map_err(words)? {
+        return Err(format!("There is no invitation #{id}."));
+    }
+    note(board, format!("revoked invitation #{id}"));
+    Ok(format!("Invitation #{id} can no longer be used."))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

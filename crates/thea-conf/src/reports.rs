@@ -52,7 +52,10 @@ pub fn fine(board: &Board, user: i64) -> Result<String, String> {
     board.note(
         LogKind::Report,
         Some(user),
-        format!("looked at {h}'s profile: fine ({n} reports cleared)"),
+        format!(
+            "looked at {h}'s profile: fine ({} cleared)",
+            thea_store::moderation::reports_words(n)
+        ),
     );
     Ok(format!("{h}'s profile is shown again."))
 }

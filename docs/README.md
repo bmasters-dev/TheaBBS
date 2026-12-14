@@ -1,6 +1,6 @@
 # TheaBBS specifications
 
-These are the specifications, for building TheaBBS. The guides for the people who use it are `guides/terminal.md` for callers and `guides/sysop.md` for sysops (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
+These are the specifications, for building TheaBBS. The guides for the people who use it are `guides/terminal.md` for callers, `guides/sysop.md` for sysops and `guides/conf.md` for the configuration app (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
 
 The files in the repository are the master copy. The wiki is published from them (`scripts/wiki.py`, D-69): change a file, commit, then publish.
 
