@@ -309,7 +309,7 @@ screen("welcome", "Welcome", [
     + button(760, 520, 400, 90, "You have &mail!", ['Goto("mail")'], tip="{user.new.mail} new letters")
     + " ])",
     'If(when: "session.expired", then: [ '
-    + text(0, 640, 1920, 50, "Your membership has run out: some areas are closed until the sysop renews it.",
+    + text(0, 640, 1920, 50, "Your membership has run out: ask the sysop to renew it.",
            size=30, color="#ffb0b0", align="Center")
     + " ])",
     button(760, 760, 400, 90, "&Continue", ['Goto("main")'], tip="On to the main menu"),

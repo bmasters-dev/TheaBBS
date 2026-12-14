@@ -25,7 +25,7 @@ thea-term board.example:4000
 ```
 
 Calling an address this way also adds it to your board list, named after
-the address until the board says its name; you can rename it there.
+the address; you can rename it there.
 ## 2. Your list of boards
 
 The terminal opens on your **board list**.
@@ -112,12 +112,14 @@ the sysop to turn it off for you: you can't turn it off yourself.
   - **Terminal → Disconnect** hangs up.
   - **Go → Back, Forward, Home** (Alt+Left, Alt+Right, Alt+Home) move
     between screens like a web browser.
-  - **Window** lists the windows you have open, and has **Bring all to
+  - **Window** lists the windows you have open ("No windows open" when
+    there are none), and has **Bring all to
     the front**, **Keys and safety numbers** (section 11) and **Try the
     editor** (section 14).
   - **Board** is the board's own menu: Main menu, Back, Forums, Files,
-    Mail, Chat, Who is on and Log off. House rules and Bulletins are on
-    the main menu only.
+    Mail, Chat, Who is on, Settings and Log off. House rules and
+    Bulletins are on the main menu only, and so is its **Sysop** button
+    (the sysop's notes), for those who may use it.
 - The **status bar** at the very bottom shows the board, your handle, the
   screen you're on, the last notice, **Do not disturb**, whether your keys
   for private messages are ready, and **N new letters**.

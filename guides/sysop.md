@@ -81,8 +81,9 @@ the board's log, restarting, and **7) Configuration** for `thea-conf`.
 Every `thea-admin` command finds the board with
 `--config <file or board folder>`. Without it, the command looks for
 `./thea-server.toml`, then `/etc/theabbs/thea-server.toml`. The examples below
-leave `--config` out. `thea-admin --help` lists every command; a
-command it doesn't understand shows the usage of that command only.
+leave `--config` out. `thea-admin help` (or `--help`) lists every
+command; a word it doesn't understand after a command, such as
+`user bogus`, shows the usage of that command only.
 
 Most settings changed with `thea-admin` reach a running board within
 a second. Changes to `thea-server.toml` itself need `thea-server` restarted.
@@ -311,8 +312,10 @@ and is on sees a notice at once, with the reason, and another when
 reports hide a profile; later, **Sysop**, then **Waiting for approval**,
 lists every report. A member
 reports a profile once, never their own. When **3** different members
-have reported a profile, it is **hidden**: other members see only the
-handle, and Search no longer finds them by what they wrote. Its member
+have reported a profile, it is **hidden**: other members see the
+handle, when they joined and called, a line saying it is hidden until
+you look at it, and **Write to**, but not the picture, the words or the
+answers; Search no longer finds them by what they wrote. Its member
 sees a note in their About you window.
 
 ```
@@ -381,7 +384,9 @@ thea-admin flag define <name> [--description <text>] [--screen-settable] [--ever
   finish, then the **out_of_time** screen (with Log off and Page the
   sysop) that they can't leave; their other windows close. Two minutes
   later they are logged off, or a minute after a private chat with you
-  ends, if you took their page. Each is an `out_of_time` entry in the activity log. **Who is on
+  ends, if you took their page. The activity log gets one "ran out of
+  time" entry when the screen appears; the logoff that follows is a
+  plain "logged off". **Who is on
   (sysop)** shows each caller's minutes left.
 - **Ratios** ask for uploads in return, for the period `ever` only:
   `template allow <name> ratio_bytes ever 3:1` lets a member download 3
@@ -724,8 +729,10 @@ thea-admin restore <backup file>
 - **restore** needs the board stopped (`thea-server` holds a lock on its
   folder while it runs, and a restore is refused). It deletes nothing:
   what it replaces goes to a `before-restore-<time>` folder in the board
-  folder. Library folders the backup didn't hold, and the two-step key,
-  stay as they are.
+  folder. A backup made with library files replaces the board's
+  `files` folder as a whole, so a library folder made after the backup
+  moves to `before-restore-<time>` with the rest. Library folders
+  outside the board folder, and the two-step key, stay as they are.
 - `thea-conf`'s **Backups** page does the same with buttons.
 - Copy backups to another disk or computer now and then: a backup on the
   same disk as the board goes with it.

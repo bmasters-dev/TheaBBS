@@ -415,6 +415,15 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
                 .as_ref()
                 .map(|b| members::set_own_flags(b, id, &text));
             if let Some(r) = r {
+                if r.is_err() {
+                    // The box shows what is kept, as elsewhere.
+                    let kept = ui::read(&state, |b| {
+                        b.run(b.store.own_flags(id)).map_err(|e| e.to_string())
+                    });
+                    if let Some(kept) = kept {
+                        e.set_text(&kept.join(", "));
+                    }
+                }
                 redo(r);
             }
         });

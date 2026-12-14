@@ -401,6 +401,14 @@ Fixed so far:
   out; thea-admin's conference, library, file and room changes are
   logged too; "1 credit", "1 file", "1 post", "No one can join as Cat
   for 90 days".
+- **B2–B7, B9, B11–B13** the guides now say what the program does: one
+  "ran out of time" entry; a library's folder is set on its page; what
+  a hidden profile still shows; the Board and Window menus; a called
+  address keeps its name; a backup with files replaces `files`; when
+  Restore is grayed out; `help` and a command's own usage. Two were the
+  program's: a member's refused flags now leave the box showing what is
+  kept (B5), and the starter welcome screen no longer says areas are
+  closed when a membership runs out (B11).
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).
