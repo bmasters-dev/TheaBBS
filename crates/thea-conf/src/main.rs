@@ -3,6 +3,7 @@
 //!
 //! `thea-conf [board folder]`; without one it opens the last board used.
 
+mod activity_page;
 mod areas_page;
 mod board_page;
 mod documents_page;
@@ -213,6 +214,8 @@ pub fn fill_pages(state: &Shared) {
             documents_page::build(state)
         } else if page == Page::Statistics {
             stats_page::build(state)
+        } else if page == Page::Activity {
+            activity_page::build(state)
         } else {
             ui::placeholder(page.title(), &format!("{} Coming in M6 step 6.5.", page.about()))
         };

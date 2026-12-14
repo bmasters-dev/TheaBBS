@@ -27,8 +27,9 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   **Documents and screens** (part 5) checks every screen and document
   and imports Markdown; worth trying its **Choose…** button, which opens
   KDE's file dialog (I never open file dialogs on my test screen).
-  **Statistics** (part 6) shows the `stats` numbers as tables. The other
-  pages say what is coming. Changes reach the running board
+  **Statistics** (part 6) shows the `stats` numbers as tables.
+  **Activity log** (part 7) reads the log, newest first, and chooses
+  which kinds it keeps. Backups is still to come. Changes reach the running board
   within a second, except the settings file, which is read when the board
   starts (5 restarts it). Worth a look on KDE: the **Open board…**
   folder dialog, and whether it follows your colors.

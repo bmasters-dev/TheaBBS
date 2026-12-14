@@ -83,6 +83,7 @@ impl Page {
                 | Page::Messages
                 | Page::Documents
                 | Page::Statistics
+                | Page::Activity
         )
     }
 }
