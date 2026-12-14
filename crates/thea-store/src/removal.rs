@@ -45,6 +45,37 @@ fn refused(why: impl Into<String>) -> StoreError {
     StoreError::Refused(why.into())
 }
 
+/// `s` for a LIKE pattern, with `\\` as the escape.
+fn like_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+}
+
+/// `text` with every whole-word `handle` (any case) put as
+/// [`FORMER_MEMBER`]; `None` if it names nobody.
+pub fn unname(text: &str, handle: &str) -> Option<String> {
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+    let lower = text.to_lowercase();
+    let key = handle.to_lowercase();
+    if key.is_empty() || lower.len() != text.len() {
+        return None;
+    }
+    let mut out = String::new();
+    let (mut from, mut changed) = (0, false);
+    while let Some(i) = lower[from..].find(&key).map(|i| i + from) {
+        let end = i + key.len();
+        if !word(text[..i].chars().next_back()) && !word(text[end..].chars().next()) {
+            out.push_str(&text[from..i]);
+            out.push_str(FORMER_MEMBER);
+            changed = true;
+        } else {
+            out.push_str(&text[from..end]);
+        }
+        from = end;
+    }
+    out.push_str(&text[from..]);
+    changed.then_some(out)
+}
+
 impl Store {
     /// The files `user` uploaded, by id.
     pub async fn uploads_by(&self, user: i64) -> Result<Vec<i64>, StoreError> {
@@ -156,6 +187,37 @@ impl Store {
             ] {
                 sqlx::query(sql).bind(user).execute(&mut *tx).await?;
             }
+            // Other entries that name them (a sysop's "kicked Cat", a
+            // job's "Moved Cat to lapsed") keep what happened, not who.
+            let pattern = format!("%{}%", like_escape(&handle));
+            let named: Vec<(i64, String)> =
+                sqlx::query_as("SELECT id, text FROM activity_log WHERE text LIKE ? ESCAPE '\\'")
+                    .bind(&pattern)
+                    .fetch_all(&mut *tx)
+                    .await?;
+            for (id, text) in named {
+                if let Some(new) = unname(&text, &handle) {
+                    sqlx::query("UPDATE activity_log SET text = ? WHERE id = ?")
+                        .bind(new)
+                        .bind(id)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+            }
+            let jobs: Vec<(String, String)> =
+                sqlx::query_as("SELECT name, last_text FROM jobs WHERE last_text LIKE ? ESCAPE '\\'")
+                    .bind(&pattern)
+                    .fetch_all(&mut *tx)
+                    .await?;
+            for (name, text) in jobs {
+                if let Some(new) = unname(&text, &handle) {
+                    sqlx::query("UPDATE jobs SET last_text = ? WHERE name = ?")
+                        .bind(new)
+                        .bind(name)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+            }
             for sql in [
                 "UPDATE mail SET sender_handle = ?1 WHERE sender_id = ?2",
                 "UPDATE mail_recipients SET handle = ?1 WHERE user_id = ?2",
@@ -196,6 +258,14 @@ impl Store {
         let unused_attachments = crate::mail::unused_hashes(&mut tx, hashes).await?;
         crate::templates::bump(&mut tx).await?;
         tx.commit().await?;
+        if how == How::Erase {
+            // Deleted rows are overwritten (secure_delete, set when the
+            // store opens); this also empties the write-ahead log, which
+            // still held the old pages (the guide test's A11).
+            let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+                .execute(&self.pool)
+                .await;
+        }
         Ok(Removed {
             handle,
             unused_attachments,
@@ -225,5 +295,25 @@ impl Store {
             .await?
             .rows_affected()
             > 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_handle_is_unnamed_as_a_whole_word_only() {
+        assert_eq!(
+            unname("kicked Sam: disconnected Cat on node 4, sorry cat", "Cat").as_deref(),
+            Some("kicked Sam: disconnected a former member on node 4, sorry a former member")
+        );
+        assert_eq!(
+            unname("Moved Cat to lapsed.", "cat").as_deref(),
+            Some("Moved a former member to lapsed.")
+        );
+        assert_eq!(unname("catfile.txt approved", "Cat"), None);
+        assert_eq!(unname("Catherine joined", "Cat"), None);
+        assert_eq!(like_escape("a_b%"), "a\\_b\\%");
     }
 }

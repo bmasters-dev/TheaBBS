@@ -256,8 +256,14 @@ thea-admin user remove <handle> [--erase [--yes]]
   you to erase their data (the GDPR, and laws like it, give people that
   right): it also deletes their posts (each keeps its place in the
   thread, empty), uploads and files, chat lines, the messages they left
-  you and their activity-log entries. It first lists the files that will
-  go and asks you to type the handle; a script gives `--yes` instead.
+  you and their activity-log entries; other entries that named them say
+  "a former member" instead, and what was deleted is overwritten in the
+  database file, not just marked free. Letters are sealed, so the board
+  can't change them: the copies others hold (the board's letters that
+  passed on the messages they left you too) keep what was written in
+  them, but the board no longer names the sender. It first lists the
+  files that will go and asks you to type the handle; a script gives
+  `--yes` instead.
   Either way nobody may join with the
   handle for 90 days, so nobody can pass for them (`handles allow
   <handle>` lets it go sooner). The board's only sysop can't be removed,

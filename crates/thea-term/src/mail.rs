@@ -44,6 +44,9 @@ enum Trust {
     Unknown,
     /// The letter claims another sender than the board delivered it from.
     WrongSender(String),
+    /// The sender's account was erased: the board names them only as a
+    /// former member, and their keys are gone.
+    Erased,
 }
 
 struct Opened {
@@ -860,6 +863,10 @@ fn trust_words(t: &Trust, item: &MailItem, letter: &Letter) -> (String, bool) {
             ),
             true,
         ),
+        Trust::Erased => (
+            "From a former member whose account was erased: the signature can't be checked.".to_string(),
+            false,
+        ),
         Trust::WrongSender(claimed) => (
             format!(
                 "Careful: the letter says it is from {claimed}, but {} sent it.",
@@ -1487,12 +1494,17 @@ fn delete_dialog(parent: Option<&gtk::Window>, copy: i64, here: Here<MailWin>) {
     *holder.borrow_mut() = Some(w);
 }
 
+/// What the board calls the sender of a letter whose account was erased
+/// (thea-store's `FORMER_MEMBER`).
+const FORMER_MEMBER: &str = "a former member";
+
 /// What a letter's signature says, checked against remembered keys.
 fn trust(item: &MailItem, letter: &Letter, signer: &Signer, keys: &Keys) -> Trust {
     match signer {
         Signer::System if item.from_system => Trust::System,
         // An unsigned letter from a member: nobody vouches for it.
         Signer::System => Trust::NotTheirs,
+        Signer::Key(_) if item.from == FORMER_MEMBER && !item.from_system => Trust::Erased,
         Signer::Key(k) => {
             if !letter.from.eq_ignore_ascii_case(&item.from) {
                 return Trust::WrongSender(letter.from.clone());

@@ -497,9 +497,18 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
 }
 
 fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i64, handle: &str) {
+    let files = ui::read(state, |b| Ok(members::upload_names(b, id))).unwrap_or_default();
+    let files = if files.is_empty() {
+        "They uploaded no files.".to_string()
+    } else {
+        format!(
+            "Erasing deletes these files they uploaded, from the libraries' folders too: {}.",
+            files.join(", ")
+        )
+    };
     let detail = format!(
         "Remove: {handle} can no longer log on. Their posts, uploads and chat lines stay, shown as by a former member; their mail, keys, flags, allowances and credits are deleted.\n\n\
-         Remove and erase: for when {handle} asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and letters others hold no longer show their name.\n\n\
+         Remove and erase: for when {handle} asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and the log no longer names them. {files} Letters are sealed so the board can't change them: the copies others hold keep what was written in them, but no longer name the sender.\n\n\
          Either can be undone only by restoring a backup. If they are on now, they are logged off."
     );
     let (state2, pane, refill) = (state.clone(), pane.clone(), refill.clone());

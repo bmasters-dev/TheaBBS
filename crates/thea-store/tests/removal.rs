@@ -106,6 +106,16 @@ async fn removing_keeps_what_they_wrote_for_others() {
 async fn erasing_takes_what_they_wrote() {
     let b = board().await;
     let s = &b.s;
+    s.set_real_name(b.ann, Some("Annabel Quillfeather"))
+        .await
+        .expect("name");
+    s.log_activity(&Entry::new(
+        Kind::Setting,
+        None,
+        "kicked Sam: disconnected Ann, sorry Ann",
+    ))
+    .await
+    .expect("activity");
     let r = s.remove_user(b.ann, How::Erase).await.expect("erase");
     assert_eq!((r.posts, r.chat_lines), (2, 1));
 
@@ -128,7 +138,22 @@ async fn erasing_takes_what_they_wrote() {
         .await
         .expect("log");
     assert!(log.iter().all(|e| !e.text.contains("Ann")), "{log:?}");
+    assert!(
+        log.iter()
+            .any(|e| e.text == "kicked Sam: disconnected a former member, sorry a former member"),
+        "{log:?}"
+    );
     assert!(s.handle_held("Ann").await.expect("held"));
+    // Nor is her name left in the database's files, in free pages or the
+    // write-ahead log (the guide test's A11).
+    s.close().await;
+    for end in ["board.db", "board.db-wal"] {
+        let bytes = std::fs::read(b._dir.path().join(end)).unwrap_or_default();
+        assert!(
+            !bytes.windows(9).any(|w| w == b"Quillfeat"),
+            "{end} still holds her real name"
+        );
+    }
 }
 
 #[tokio::test]

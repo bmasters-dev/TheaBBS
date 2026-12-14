@@ -314,6 +314,12 @@ Fixed so far:
   terminal; Remove picture, Clear words, a member's picture and an
   invitation's Revoke in thea-conf; and `user remove --erase`, which now
   lists the files and asks for the handle (or `--yes`).
+- **A11** erasing left the member's name behind: other log entries and
+  the jobs' last results say "a former member", deleted rows are
+  overwritten (`secure_delete`), the terminal no longer calls an erased
+  member's letters a forgery, and thea-conf lists the files that go. The
+  sealed letters others hold keep their words: the board can't read or
+  change them, and the guide says so.
 - **A8** restore put an unreadable database in place: a backup whose
   database is not one is refused before anything is touched.
 - **A9** thea-conf went on changing the replaced database after a

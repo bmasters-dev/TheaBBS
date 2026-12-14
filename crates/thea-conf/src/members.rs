@@ -291,6 +291,15 @@ pub fn remove(board: &Board, id: i64, erase: bool) -> Result<String, String> {
     Ok(r.text)
 }
 
+/// The names of the files `id` uploaded, which erasing deletes.
+pub fn upload_names(board: &Board, id: i64) -> Vec<String> {
+    let ids = board.run(board.store.uploads_by(id)).unwrap_or_default();
+    ids.into_iter()
+        .filter_map(|f| board.run(board.store.file(f)).ok().flatten())
+        .map(|f| f.name)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
