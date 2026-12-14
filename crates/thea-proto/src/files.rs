@@ -86,6 +86,9 @@ pub struct LibraryInfo {
     /// the sysop does not moderate it, or the caller is trusted (D-62).
     #[serde(default)]
     pub straight_in: bool,
+    /// The caller's own uploads here still waiting for approval.
+    #[serde(default)]
+    pub yours_waiting: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,6 +129,10 @@ pub struct FileInfo {
     /// One line for lists: the title, or the description's first line.
     #[serde(default)]
     pub summary: String,
+    /// Credits a download costs (0: free); a file paid for once is not
+    /// charged again.
+    #[serde(default)]
+    pub price: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

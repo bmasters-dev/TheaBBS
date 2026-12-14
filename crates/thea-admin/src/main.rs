@@ -1256,6 +1256,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             );
             println!("  shown as (--view): {}", l.view.word());
             println!(
+                "  price:   {}",
+                if l.price > 0 {
+                    format!("{} a download, unless a file has its own", credits_words(l.price))
+                } else {
+                    "free, unless a file has its own".into()
+                }
+            );
+            println!(
                 "  files:   {} ({}), {pending} waiting for approval, {missing} missing",
                 files.len(),
                 thea_server::files::size_words(u64::try_from(bytes).unwrap_or(0))
@@ -1428,7 +1436,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 );
             }
             for f in files {
-                println!("{}", file_line(&f));
+                println!("{}", file_line(&f, l.price));
             }
             Ok(())
         }
@@ -1439,12 +1447,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 println!("No files are waiting for approval.");
             }
             for f in files {
-                let lib = store
+                let (lib, price) = store
                     .library(f.library_id)
                     .await
                     .map_err(words_of)?
-                    .map_or_else(|| "?".to_string(), |l| l.name);
-                println!("{lib:<16} {}", file_line(&f));
+                    .map_or_else(|| ("?".to_string(), 0), |l| (l.name, l.price));
+                println!("{lib:<16} {}", file_line(&f, price));
                 for other in thea_server::files::looks_like(&store, &cfg, &f).await {
                     println!("{:<16}   looks like {other}", "");
                 }
@@ -1472,6 +1480,19 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  BLAKE3:      {}", hex(&f.hash));
             println!("  uploaded by: {}", f.uploader.as_deref().unwrap_or("the sysop"));
             println!("  downloads:   {}", f.download_count);
+            let lib_price = store
+                .library(f.library_id)
+                .await
+                .map_err(words_of)?
+                .map_or(0, |l| l.price);
+            println!(
+                "  price:       {}",
+                match (f.price, lib_price) {
+                    (0, 0) => "free".to_string(),
+                    (0, p) => format!("{} (the library's)", credits_words(p)),
+                    (p, _) => credits_words(p),
+                }
+            );
             println!(
                 "  status:      {}{}",
                 match f.status {
@@ -2810,7 +2831,9 @@ fn uploader(f: &FileRow) -> String {
     f.uploader.clone().unwrap_or_else(|| "The uploader".into())
 }
 
-fn file_line(f: &FileRow) -> String {
+/// A file on one line; `library_price` is its library's, which it costs
+/// unless it has its own.
+fn file_line(f: &FileRow, library_price: i64) -> String {
     let mut s = format!(
         "{:<32} {:>10}",
         f.name,
@@ -2824,6 +2847,10 @@ fn file_line(f: &FileRow) -> String {
     }
     if f.missing {
         s += "  [missing]";
+    }
+    let price = if f.price > 0 { f.price } else { library_price };
+    if price > 0 {
+        s += &format!("  [{}]", credits_words(price));
     }
     s
 }

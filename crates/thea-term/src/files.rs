@@ -659,6 +659,8 @@ pub struct View {
     say: gtk::Label,
     columns: gtk::ColumnView,
     cols: Vec<(Sort, gtk::ColumnViewColumn)>,
+    /// What a download costs, after Size; shown when something costs (C1).
+    price_col: gtk::ColumnViewColumn,
     store: gio::ListStore,
     selection: gtk::SingleSelection,
     /// What the list was drawn from: the model's count, and the ids.
@@ -890,6 +892,16 @@ impl View {
             columns.append_column(&c);
             cols.push((sort, c));
         }
+        let price_col = list_column("Price", 80, |f| {
+            let words = if f.price > 0 {
+                plural(u32::try_from(f.price).unwrap_or(u32::MAX), "credit")
+            } else {
+                String::new()
+            };
+            (words, false)
+        });
+        price_col.set_visible(false);
+        columns.insert_column(2, &price_col);
         let marks_col = list_column("", 170, |f| (marks(f), false));
         columns.append_column(&marks_col);
         if let Some(sorter) = columns.sorter().and_downcast::<gtk::ColumnViewSorter>() {
@@ -1006,6 +1018,7 @@ impl View {
                 say,
                 columns,
                 cols,
+                price_col,
                 store,
                 selection,
                 list_drawn: None,
@@ -1083,7 +1096,7 @@ impl View {
             f.moderates,
             f.libraries
                 .iter()
-                .map(|l| (l.id, &l.title, l.files, l.new))
+                .map(|l| (l.id, &l.title, l.files, l.new, l.yours_waiting))
                 .collect::<Vec<_>>()
         );
         if self.libs_drawn.as_ref() != Some(&key) {
@@ -1137,6 +1150,12 @@ impl View {
                 let mut sub = plural(l.files, "file");
                 if l.new > 0 {
                     sub.push_str(&format!(" \u{b7} {} new", l.new));
+                }
+                if l.yours_waiting > 0 {
+                    sub.push_str(&format!(
+                        " \u{b7} {} of yours waiting for approval",
+                        l.yours_waiting
+                    ));
                 }
                 add(&format!("lib:{}", l.id), &l.title, l.new > 0, Some(&sub), "");
             }
@@ -1227,6 +1246,7 @@ impl View {
                 c.set_visible(mixed);
             }
         }
+        self.price_col.set_visible(shown.iter().any(|x| x.price > 0));
         if self.sort_drawn != Some((f.sort, f.ascending)) {
             self.sort_drawn = Some((f.sort, f.ascending));
             if let Some((_, c)) = self.cols.iter().find(|(s, _)| *s == f.sort) {
@@ -1338,6 +1358,17 @@ impl View {
             ),
             ("File date", day(d.file.file_date)),
             ("Downloads", d.file.downloads.to_string()),
+            (
+                "Price",
+                if d.file.price > 0 {
+                    format!(
+                        "{} a download (once paid for, never again)",
+                        plural(u32::try_from(d.file.price).unwrap_or(u32::MAX), "credit")
+                    )
+                } else {
+                    "free".into()
+                },
+            ),
             ("Library", d.file.library_title.clone()),
         ];
         let m = marks(&d.file);
@@ -1918,6 +1949,7 @@ mod tests {
             thumbnail: None,
             seconds: None,
             summary: String::new(),
+            price: 0,
         }
     }
 

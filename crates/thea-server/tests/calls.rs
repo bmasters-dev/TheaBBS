@@ -4687,6 +4687,21 @@ async fn a_priced_file_is_paid_for_once_with_a_share_for_its_uploader() {
 
     let (mut term, _) = Term::dial(b.port, None, None).await;
     term.log_in_to_main("Pat", "correct horse battery").await;
+    // The list says the price before Download asks (C1).
+    let files_ch = term.open_files().await;
+    let FileNews::Files { files, .. } = term
+        .files(
+            files_ch,
+            FileAsk::Library {
+                library: f.library_id,
+            },
+        )
+        .await
+    else {
+        panic!("files")
+    };
+    let listed = files.iter().find(|i| i.id == file).expect("listed");
+    assert_eq!(listed.price, 10, "the library's price");
     let ch = term.open_transfers().await;
     let ask = TransferAsk::Download { file, from: 0 };
 

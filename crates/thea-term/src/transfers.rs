@@ -1213,6 +1213,7 @@ mod tests {
             thumbnail: None,
             seconds: None,
             summary: String::new(),
+            price: 0,
         }
     }
 

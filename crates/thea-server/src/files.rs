@@ -442,8 +442,20 @@ pub async fn new_files(store: &Store, table: &Table, user: i64, guest: bool) -> 
     n
 }
 
-fn file_info(f: &FileRow, library_title: &str, seen_until: i64, guest: bool) -> FileInfo {
+fn file_info(f: &FileRow, l: (&str, i64), seen_until: i64, who: Option<&Who<'_>>) -> FileInfo {
+    let (library_title, library_price) = l;
+    let guest = who.is_some_and(|w| w.guest);
+    // The uploader never pays for their own file.
+    let theirs = who.is_some_and(|w| !w.guest && f.uploaded_by == Some(w.user));
     FileInfo {
+        // Its own price, else its library's (D-73): shown before Download.
+        price: if theirs {
+            0
+        } else if f.price > 0 {
+            f.price
+        } else {
+            library_price
+        },
         id: f.id,
         library: f.library_id,
         library_title: library_title.to_string(),
@@ -544,6 +556,18 @@ async fn library_info(store: &Store, who: &Who<'_>, library: &Library, may: May)
         new: u32::try_from(new).unwrap_or(u32::MAX),
         thumbnails: !who.guest && library.view == thea_store::files::View::Thumbnails,
         straight_in: !who.guest && straight_in(who, library, may),
+        // So an uploader sees where theirs wait (C25).
+        yours_waiting: if who.guest {
+            0
+        } else {
+            u32::try_from(
+                files
+                    .iter()
+                    .filter(|f| f.status == FileStatus::Pending && f.uploaded_by == Some(who.user))
+                    .count(),
+            )
+            .unwrap_or(u32::MAX)
+        },
     }
 }
 
@@ -589,7 +613,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, conference: i64, ask: FileAsk)
             let files = visible_files(store, who, &l, may)
                 .await
                 .iter()
-                .map(|f| file_info(f, &l.title, seen, who.guest))
+                .map(|f| file_info(f, (&l.title, l.price), seen, Some(who)))
                 .collect();
             if !who.guest
                 && let Err(e) = store.mark_library_seen(who.user, l.id).await
@@ -634,7 +658,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, conference: i64, ask: FileAsk)
                 .map(Box::new);
             FileNews::Details {
                 listing,
-                file: Box::new(file_info(&f, &l.title, seen, who.guest)),
+                file: Box::new(file_info(&f, (&l.title, l.price), seen, Some(who))),
                 description: f.description,
                 pictures: Vec::new(),
                 rights,
@@ -665,7 +689,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, conference: i64, ask: FileAsk)
                     let seen = store.library_seen_until(who.user, l.id).await.unwrap_or(0);
                     for f in store.files(l.id, false, None).await.unwrap_or_default() {
                         if f.uploaded_at > seen && !f.missing {
-                            out.push(file_info(&f, &l.title, seen, false));
+                            out.push(file_info(&f, (&l.title, l.price), seen, Some(who)));
                         }
                     }
                 }
@@ -747,7 +771,7 @@ pub async fn waiting(store: &Store, who: &Who<'_>) -> Vec<FileInfo> {
     let mut titles = std::collections::HashMap::new();
     for l in store.libraries(None).await.unwrap_or_default() {
         if may(store, who, &l).await.manage {
-            titles.insert(l.id, l.title);
+            titles.insert(l.id, (l.title, l.price));
         }
     }
     store
@@ -756,8 +780,8 @@ pub async fn waiting(store: &Store, who: &Who<'_>) -> Vec<FileInfo> {
         .unwrap_or_default()
         .iter()
         .filter_map(|f| {
-            let title = titles.get(&f.library_id)?;
-            Some(file_info(f, title, 0, false))
+            let (title, price) = titles.get(&f.library_id)?;
+            Some(file_info(f, (title, *price), 0, Some(who)))
         })
         .collect()
 }

@@ -58,15 +58,16 @@ mod tests {
         // Another test in this process may have forked a child at the
         // moment the lock was held: until it execs, the child's copy of
         // the descriptor keeps the lock, so allow it a moment.
-        let free = (0..100).any(|_| {
-            let free = !running(&dir);
+        // The same goes for the descriptor `running` opens to look: so
+        // taking it again is tried for a while too.
+        let free = (0..200).any(|_| {
+            let free = !running(&dir) && hold(&dir).is_ok();
             if !free {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
             free
         });
         assert!(free);
-        assert!(hold(&dir).is_ok());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

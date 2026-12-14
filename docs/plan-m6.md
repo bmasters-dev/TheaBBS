@@ -442,6 +442,12 @@ Fixed so far:
 - **C11**: the remembered computers mark "(this computer)", and Forget
   the others / Forget them all ask first (a `Confirm` around the
   `Submit` on the starter settings screen).
+- **C1, C25**: the terminal's file list and details show a file's price
+  (its own or its library's; nothing for its uploader) in a Price column,
+  and `file list`, `file show` and `library
+  show` do too; viewing and streaming stay free, as the guides now say.
+  The library list says how many of the caller's own uploads wait for
+  approval there.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

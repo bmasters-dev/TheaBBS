@@ -776,7 +776,10 @@ thea-admin file uploader <library> <name> <handle | nobody>
 - A template's **balance** is what a new account on it starts with.
 - **Prices**: a library's price applies to each of its files, and a file
   can have its own (`0` takes the library's). A member pays once per
-  file; later downloads of it are free. They are asked first, and nothing
+  file; later downloads of it are free. Members see the price in the
+  file list before they download, and viewing a picture or playing a
+  video is free; `file list`, `file show` and `library show` show prices
+  too. They are asked first, and nothing
   is spent if they say no or can't afford it. The uploader never pays.
   With `[files] credit_share_percent` above 0, that percent of what others
   pay goes to the file's uploader (`file uploader` sets who that is; files

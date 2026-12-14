@@ -265,7 +265,9 @@ some let part of a day's, week's or month's unused downloads carry over
 into the next.
 
 **Credits.** A board can give you **credits**: points, not money. Some
-files cost credits to download. The terminal asks first, for example
+files cost credits to download: the list shows the price beside the
+file, and its details under **Price**. Viewing a picture or playing a
+video costs nothing. The terminal asks first, for example
 "sunset.png costs 5 credits to download (once: later downloads of it are
 free). You have 20. Download it?", and nothing is spent if you say no or
 don't have enough. Whoever uploaded a file never pays for it, and on some
