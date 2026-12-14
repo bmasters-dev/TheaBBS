@@ -453,6 +453,15 @@ Fixed so far:
   balance on screen follows credits given or taken while it shows. The
   ledger says "taken" (thea-admin) and thea-conf's **Take** says how much
   was really taken.
+- **C20**: notices pop up in every window, not only the main one; the
+  starter footer says the time left (`{session.time_left}`, which ticks
+  like `{session.minutes_on}`); a caller who logs in with 5 minutes or
+  less is told at once; logging off from Out of time leaves "Your time
+  was up." on the board list.
+- **C28**: Search sets each field's name apart, in gray over the answer,
+  and the guides and thea-conf say a name reads best as a label ("Age",
+  not "Your age"); an open Search window searches again when a profile
+  is hidden, shown or cleared, and redraws only if that changed it.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

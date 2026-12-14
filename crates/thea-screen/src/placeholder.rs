@@ -63,7 +63,10 @@ fn is_var(inner: &str) -> bool {
 /// Whether a placeholder's value changes as time passes, with nothing
 /// else happening: the board fills such text in again each minute (#57).
 pub fn ticks(name: &str) -> bool {
-    name.starts_with("time.") || name.starts_with("date.") || name == "session.minutes_on"
+    name.starts_with("time.")
+        || name.starts_with("date.")
+        || name == "session.minutes_on"
+        || name == "session.time_left"
 }
 
 /// Whether text has a placeholder that [`ticks`].

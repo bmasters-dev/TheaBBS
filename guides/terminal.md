@@ -127,13 +127,17 @@ the sysop to turn it off for you: you can't turn it off yourself.
   can move them, resize them and keep several open at once. The terminal
   remembers their sizes.
 - **Notices** (a page, new mail, a forum message to you, a word from the
-  sysop) pop up in the top corner and stay in the status bar.
+  sysop, the time left) pop up in the top corner of every window, so you
+  see them while you write in one, and stay in the status bar. Click
+  one to put it away.
 - Members the sysop has given sysop powers also have a **Sysop** menu
   at the top; the sysop guide describes it.
 
 **Time on the board.** A board can limit how long you are on: per call,
-day, week, month or ever. Notices tell you when **5 minutes** and **1
-minute** are left. When the time is up, you get a few minutes to finish
+day, week, month or ever. The bar at the bottom of the starter screens
+says how long you have been on and how long you have left. Notices tell
+you when **5 minutes** and **1 minute** are left, and as you log in if
+you start with that little. When the time is up, you get a few minutes to finish
 (two on the starter board: "Your time is up. You have 2 minutes to
 finish."), then the **Out of time** screen, with **Log off** and **Page
 the sysop**. Your other windows close, and nothing else opens. Two

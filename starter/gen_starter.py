@@ -181,8 +181,9 @@ parts_footer = [
     button(780, 1012, 260, 56, "F4 Who is on", ['Goto("whoison")'], key="F4"),
     button(1060, 1012, 260, 56, "F5 Page sysop", ["Page"], key="F5",
            tip="Ask {bbs.sysop} to chat"),
-    text(1340, 1024, 340, 36, "{user.handle} · on for {session.minutes_on} min", size=24, color="black",
+    text(1340, 1008, 340, 32, "{user.handle} · on for {session.minutes_on} min", size=22, color="black",
          align="Right"),
+    text(1340, 1040, 340, 32, "{session.time_left}", size=22, color="black", align="Right"),
     button(1700, 1012, 200, 56, "F10 Log off", ['Goto("logoff")'], key="F10"),
 ]
 d = os.path.join(OUT, "parts", "footer.screen")

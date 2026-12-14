@@ -302,10 +302,14 @@ thea-admin user field <handle> <key> [<value>]
   birthday date Birthday --shown-to sysop`.
 - The **key** is how screens show an answer (`{user.field.computer}`). It
   can't change later. Up to 40 fields.
+- The **name** shows over the box as a member fills it in, and over
+  their answer in Search, so give it as a label ("Age", "First
+  computer") rather than a question to the member ("Your age").
 - Members fill them in from **Settings → More about you…**. All are
   optional. Search shows and finds the ones every member may see; fields
   only you see are shown and searched for members holding `admin.users`,
-  marked "sysop only".
+  marked "sysop only". A Search window that is open follows a profile
+  as it is hidden, shown again or cleared.
 - Removing a field removes every member's answer to it.
 
 **Pictures and reports.** Members can give themselves a **picture**, and

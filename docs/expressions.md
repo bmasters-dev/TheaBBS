@@ -98,6 +98,7 @@ list       = "[" (expr ("," expr)*)? "]"
 | `session.remembered` | this computer remembers the login (it holds a remember-me token) |
 | `session.node` | node number (integer) |
 | `session.minutes_on` | minutes into this session (integer) |
+| `session.time_left` | the time left in words, for a footer: "45 min left", or "no time limit" |
 | `session.address` | the caller's IP address (text); blank unless the caller holds `admin.monitor` |
 
 ### 3.3 The terminal: `client.*`

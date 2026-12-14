@@ -79,8 +79,10 @@ impl Session {
     pub(super) async fn start_clock(&mut self) {
         self.clock.next = Some(Instant::now() + self.board.minute());
         self.report_left().await;
-        if self.minutes_left().await == Some(0) {
-            self.run_out().await;
+        match self.minutes_left().await {
+            Some(0) => self.run_out().await,
+            Some(left) => self.warn_if_low(left),
+            None => {}
         }
     }
 
@@ -125,6 +127,8 @@ impl Session {
             }
         }
         self.report_left().await;
+        // A footer's time left follows the board's minute, not the clock's.
+        self.tick_screen().await;
         if self.clock.out || self.clock.finish.is_some() {
             return;
         }
@@ -146,12 +150,21 @@ impl Session {
                 NoticeKind::Board,
                 format!("Your time is up. You have {words} to finish."),
             );
-        } else if left <= 1 && self.clock.warned != Some(1) {
+        } else {
+            self.warn_if_low(left);
+        }
+    }
+
+    /// The 5 and 1 minute warnings, each once: at login too, so a caller
+    /// who starts with little time knows it (the guide test's C20).
+    fn warn_if_low(&mut self, left: i64) {
+        if left <= 1 && self.clock.warned != Some(1) {
             self.clock.warned = Some(1);
             self.notify(NoticeKind::Board, "1 minute left on the board.");
         } else if left <= 5 && self.clock.warned.is_none() {
             self.clock.warned = Some(left);
-            self.notify(NoticeKind::Board, format!("{left} minutes left on the board."));
+            let words = crate::words::count(left, "minute", "minutes");
+            self.notify(NoticeKind::Board, format!("{words} left on the board."));
         }
     }
 

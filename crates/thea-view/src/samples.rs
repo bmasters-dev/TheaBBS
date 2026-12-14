@@ -122,6 +122,7 @@ fn default_text(name: &str) -> &'static str {
         "date.year" => "2027",
         "session.node" => "1",
         "session.minutes_on" => "12",
+        "session.time_left" => "48 min left",
         "session.address" => "192.168.1.20",
         "client.version" => "0.1.0",
         "client.os" => "linux",

@@ -199,6 +199,11 @@ pub fn build(i: &Inputs) -> Table {
             }
         }
         t.set(&format!("user.left.{r}"), least);
+        if r == "minutes" {
+            // Words for a footer, which ticks (the guide test's C20).
+            let words = least.map_or_else(|| "no time limit".to_string(), |m| format!("{m} min left"));
+            t.set("session.time_left", words);
+        }
     }
     // Ratios (D-72): everything downloaded against approved uploads, after
     // the free start; what they leave also bounds `user.left.download_*`.

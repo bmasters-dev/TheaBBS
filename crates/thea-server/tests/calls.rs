@@ -706,6 +706,44 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
 }
 
 #[tokio::test]
+async fn a_caller_starting_with_little_time_is_told_at_once() {
+    let b = board().await;
+    second_sysop(&b).await;
+    let store = &b.running.board.store;
+    let t = store
+        .create_template("Short", "one minute")
+        .await
+        .expect("template");
+    store
+        .set_template_allowance(t.id, "minutes", "call", Some(1))
+        .await
+        .expect("allowance");
+    let owl = store
+        .user_by_handle("Night Owl")
+        .await
+        .expect("read")
+        .expect("owl");
+    store
+        .apply_template(owl.id, t.id, thea_store::Apply::Absolute)
+        .await
+        .expect("apply");
+    let (mut term, _) = Term::dial(b.port, None, None).await;
+    term.screen().await;
+    term.login("Night Owl", "correct horse battery", false).await;
+    // The board's minute is a real one here: this comes from the login.
+    let said = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let ToTerminal::Notify(n) = term.next().await {
+                break n.text;
+            }
+        }
+    })
+    .await
+    .expect("a notice");
+    assert_eq!(said, "1 minute left on the board.");
+}
+
+#[tokio::test]
 async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
     let b = board().await;
     member(&b, "Pat").await;
@@ -5055,12 +5093,23 @@ impl Term {
     }
 
     async fn find(&mut self, channel: u32, words: &str) -> Results {
-        match self
+        let mut news = self
             .search(channel, SearchAsk::Find { words: words.into() })
-            .await
-        {
-            SearchNews::Results(r) => *r,
-            other => panic!("expected results, got {other:?}"),
+            .await;
+        loop {
+            match news {
+                // A search the board ran again (a profile hidden or shown)
+                // may come first.
+                SearchNews::Results(r) if r.words != words => {}
+                SearchNews::Results(r) => return *r,
+                other => panic!("expected results, got {other:?}"),
+            }
+            news = self
+                .until(|m| match m {
+                    ToTerminal::Search(n) => Some(n.clone()),
+                    _ => None,
+                })
+                .await;
         }
     }
 }
@@ -6624,6 +6673,17 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
             .contains("is hidden after its reports")
     );
     assert!(store.is_hidden(What::Profile, owl_id).await.expect("db"));
+    // Pat's open Search window follows (the guide test's C28): it
+    // searched for "owl" last, and now shows the profile hidden.
+    let again = pat
+        .until(|m| match m {
+            ToTerminal::Search(SearchNews::Results(r)) if r.members.first().is_some_and(|m| m.hidden) => {
+                Some(r.words.clone())
+            }
+            _ => None,
+        })
+        .await;
+    assert_eq!(again, "owl");
     assert!(pat.find(sc, "lisbon").await.members.is_empty());
     let r = pat.find(sc, "owl").await;
     let m = &r.members[0];

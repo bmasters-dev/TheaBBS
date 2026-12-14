@@ -55,7 +55,11 @@ impl Session {
                 let news = if words.len() > MAX_WORDS {
                     SearchNews::Refused("That is too long to search for.".into())
                 } else {
-                    SearchNews::Results(Box::new(self.find(&words).await))
+                    let found = self.find(&words).await;
+                    if let Some(slot) = self.slots.get_mut(&channel) {
+                        slot.searched = Some(words);
+                    }
+                    SearchNews::Results(Box::new(found))
                 };
                 self.out.push((channel, ToTerminal::Search(news)));
             }
@@ -71,6 +75,21 @@ impl Session {
                         .push((channel, ToTerminal::Search(SearchNews::Refused(why.into()))));
                 }
             }
+        }
+    }
+
+    /// Runs each open Search window's last search again: a profile was
+    /// hidden or shown, or its words cleared (the guide test's C28).
+    pub(super) async fn search_again(&mut self) {
+        let open: Vec<(u32, String)> = self
+            .slots
+            .iter()
+            .filter_map(|(c, s)| Some((*c, s.searched.clone()?)))
+            .collect();
+        for (channel, words) in open {
+            let found = self.find(&words).await;
+            self.out
+                .push((channel, ToTerminal::Search(SearchNews::Results(Box::new(found)))));
         }
     }
 

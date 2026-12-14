@@ -415,6 +415,10 @@ impl Session {
         if rows.iter().any(|r| r.kind == credit && r.user == Some(me)) {
             self.reshow_if_changed().await;
         }
+        // Open Search windows follow profiles hidden, shown or cleared.
+        if rows.iter().any(|r| r.kind == Kind::Report.name()) {
+            self.search_again().await;
+        }
         // Open Waiting for approval windows follow what they list (A21).
         let listed = [
             Kind::NewUser,

@@ -1292,6 +1292,7 @@ impl App {
         {
             let mut view = view.borrow_mut();
             let renderer = view.renderer();
+            let toasts = o.live.toasts();
             for (channel, w) in o.slots.iter_mut() {
                 // A forum window is named after the conference it shows now.
                 let title = w
@@ -1319,6 +1320,7 @@ impl App {
                 ) {
                     sizes.set(&board, w.kind, now);
                 }
+                w.toasts(&toasts);
             }
         }
         // Files chosen for download, and what the queue asks.

@@ -128,7 +128,12 @@ fn form(
     );
     let label = ui::entry(&f.label, "Home town", 30);
     label.set_max_length(MAX_LABEL as i32);
-    ui::row(&rows, "Name", "What members see beside it.", &label);
+    ui::row(
+        &rows,
+        "Name",
+        "Shown over it, and over each answer in Search: \"Age\" reads better there than \"Your age\".",
+        &label,
+    );
     if !new {
         // The form is below the list: bring it into view (C23).
         let label = label.clone();

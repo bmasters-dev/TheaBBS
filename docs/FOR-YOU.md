@@ -32,8 +32,9 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `~/myboard/screens/welcome.screen/screen.ron` with a text editor, or
   leave it. Likewise the starter `settings.screen` now asks before
   **Forget the others** (copy `starter/screens/settings.screen` over
-  yours if you haven't changed it), and `documents/sysop.rtext` now
-  names thea-conf.
+  yours if you haven't changed it), `documents/sysop.rtext` now
+  names thea-conf, and `screens/parts/footer.screen` shows the time
+  left under "on for N min" (copy it over yours the same way).
 - [ ] **Try pictures and reports (D-75).** In **Settings → More about
   you…**, **Choose a picture…** and pick any photo: it shows at once,
   and beside you in Search. From a second terminal, as another member,

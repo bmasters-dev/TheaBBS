@@ -105,7 +105,7 @@ pub fn builtin(name: &str) -> Option<Type> {
         | "session.new_mail"
         | "session.remembered" => Bool,
         "session.node" | "session.minutes_on" => Int,
-        "session.address" => Text,
+        "session.address" | "session.time_left" => Text,
         "client.current" => Bool,
         "client.version" | "client.os" => Text,
         "client.window_width" | "client.window_height" => Int,

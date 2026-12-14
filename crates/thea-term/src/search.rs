@@ -45,8 +45,12 @@ impl SearchWin {
                     self.asked = None;
                 }
                 self.notice = None;
-                self.results = Some(*r);
-                self.shown += 1;
+                // A search run again by the board (a profile hidden or
+                // shown) redraws only when something changed.
+                if self.results.as_ref() != Some(&*r) {
+                    self.results = Some(*r);
+                    self.shown += 1;
+                }
             }
             SearchNews::Refused(why) => {
                 self.asked = None;
@@ -246,13 +250,14 @@ impl View {
                 if !m.about.is_empty() {
                     b.append(&label(&m.about, &[]));
                 }
+                // Each field's name in gray over what the member wrote, so
+                // a name and an answer are not read as one sentence (C28).
                 for (name, value) in &m.fields {
-                    let shown = if value.contains('\n') {
-                        format!("{name}:\n{value}")
-                    } else {
-                        format!("{name}: {value}")
-                    };
-                    b.append(&label(&shown, &[]));
+                    let f = column(0);
+                    f.set_margin_top(4);
+                    f.append(&label(name, &["dim-label", "caption"]));
+                    f.append(&label(value, &[]));
+                    b.append(&f);
                 }
                 let report = gtk::Button::with_label("Report\u{2026}");
                 report.add_css_class("flat");

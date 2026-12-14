@@ -183,6 +183,9 @@ struct Slot {
     sysop: Option<thea_proto::sysop::SysopPage>,
     /// An Activity log window's filter, to follow new rows.
     log: Option<sysop::LogWatch>,
+    /// A Search window's last words, to search again when a profile is
+    /// hidden or shown (the guide test's C28).
+    searched: Option<String>,
 }
 
 #[derive(Debug)]
@@ -760,7 +763,15 @@ impl Session {
                 Action::Back => return self.back().await,
                 Action::Forward => return self.forward().await,
                 Action::Home => return self.home().await,
-                Action::Logoff => return self.end("Goodbye. Thanks for calling."),
+                Action::Logoff => {
+                    // The board list says why the call ended (C20).
+                    let why = if self.clock.out {
+                        "Your time was up. Thanks for calling."
+                    } else {
+                        "Goodbye. Thanks for calling."
+                    };
+                    return self.end(why);
+                }
                 Action::If {
                     when,
                     then,
@@ -1131,6 +1142,7 @@ impl Session {
                 document: None,
                 sysop: None,
                 log: None,
+                searched: None,
             },
         );
         self.out.push((

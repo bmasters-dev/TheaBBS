@@ -76,12 +76,7 @@ impl MainUi {
         let list = BoardList::new();
         let menubar = gtk::PopoverMenuBar::from_model(None::<&gio::MenuModel>);
         let status = StatusBar::new();
-        let toasts = column(6);
-        toasts.set_halign(gtk::Align::End);
-        toasts.set_valign(gtk::Align::Start);
-        toasts.set_margin_top(8);
-        toasts.set_margin_end(16);
-        toasts.set_width_request(360);
+        let toasts = toast_box();
         let overlay = gtk::Overlay::builder().child(&area.widget).build();
         overlay.add_overlay(&toasts);
         let online = column(0);
@@ -224,32 +219,7 @@ impl MainUi {
     fn toasts(&mut self, app: &mut App) {
         let Some(o) = &mut app.online else { return };
         let now = o.live.toasts();
-        let keys: Vec<String> = now.iter().map(|n| format!("{:?}{}", n.kind, n.text)).collect();
-        if keys == self.drawn_toasts {
-            return;
-        }
-        empty(&self.toasts);
-        // Newest on top.
-        for (i, n) in now.iter().enumerate().rev() {
-            let body = column(2);
-            body.append(&label(kind_label(n.kind), &["heading"]));
-            body.append(&label(&n.text, &[]));
-            pad(&body, 6);
-            let b = gtk::Button::builder()
-                .child(&body)
-                .tooltip_text("Click to dismiss")
-                .build();
-            b.add_css_class("osd");
-            b.connect_clicked(move |_| {
-                act(|a| {
-                    if let Some(o) = &mut a.online {
-                        o.live.dismiss(i);
-                    }
-                })
-            });
-            self.toasts.append(&b);
-        }
-        self.drawn_toasts = keys;
+        draw_toasts(&self.toasts, &now, &mut self.drawn_toasts);
     }
 
     /// Opens the questions the app is asking, closes the ones it no longer is.
@@ -872,4 +842,45 @@ fn page_window(parent: &gtk::Window, p: &crate::live::PageAsk) -> gtk::Window {
     // A page does not stop the caller using the board meanwhile.
     w.set_modal(false);
     w
+}
+
+/// The box notices pop up in, at a window's top right, over its contents.
+pub fn toast_box() -> gtk::Box {
+    let toasts = column(6);
+    toasts.set_halign(gtk::Align::End);
+    toasts.set_valign(gtk::Align::Start);
+    toasts.set_margin_top(8);
+    toasts.set_margin_end(16);
+    toasts.set_width_request(360);
+    toasts
+}
+
+/// Puts `now`'s notices in `holder`, newest on top, unless they are the
+/// ones `drawn` there already. Clicking one dismisses it everywhere.
+pub fn draw_toasts(holder: &gtk::Box, now: &[thea_proto::live::Notice], drawn: &mut Vec<String>) {
+    let keys: Vec<String> = now.iter().map(|n| format!("{:?}{}", n.kind, n.text)).collect();
+    if keys == *drawn {
+        return;
+    }
+    empty(holder);
+    for (i, n) in now.iter().enumerate().rev() {
+        let body = column(2);
+        body.append(&label(kind_label(n.kind), &["heading"]));
+        body.append(&label(&n.text, &[]));
+        pad(&body, 6);
+        let b = gtk::Button::builder()
+            .child(&body)
+            .tooltip_text("Click to dismiss")
+            .build();
+        b.add_css_class("osd");
+        b.connect_clicked(move |_| {
+            act(|a| {
+                if let Some(o) = &mut a.online {
+                    o.live.dismiss(i);
+                }
+            })
+        });
+        holder.append(&b);
+    }
+    *drawn = keys;
 }

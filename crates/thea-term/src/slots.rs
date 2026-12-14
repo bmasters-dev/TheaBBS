@@ -59,6 +59,10 @@ pub struct SlotWin {
 #[derive(Debug)]
 struct Frame {
     window: gtk::Window,
+    /// The window's child: the body, with notices over it (C20).
+    overlay: gtk::Overlay,
+    toasts: gtk::Box,
+    drawn_toasts: Vec<String>,
     body: Body,
 }
 
@@ -137,7 +141,7 @@ impl SlotWin {
             SlotKind::WhoIsOn => {
                 if !matches!(frame.body, Body::Who(_)) {
                     let (view, root) = WhoView::new(crate::App::slot_here(channel));
-                    frame.window.set_child(Some(&root));
+                    frame.overlay.set_child(Some(&root));
                     frame.body = Body::Who(view);
                 }
                 if let Body::Who(v) = &mut frame.body {
@@ -149,7 +153,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Search(_)) {
                         let here = crate::App::slot_part(channel, |w| w.search.as_mut());
                         let (view, root) = crate::search::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Search(view);
                     }
                     if let Body::Search(v) = &mut frame.body {
@@ -162,7 +166,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Profile(_)) {
                         let here = crate::App::slot_part(channel, |w| w.profile.as_mut());
                         let (view, root) = crate::profile::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Profile(view);
                     }
                     if let Body::Profile(v) = &mut frame.body {
@@ -177,7 +181,7 @@ impl SlotWin {
                             a.online.as_mut()?.transfers.as_mut()
                         });
                         let (view, root) = crate::transfers::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Transfers(view);
                     }
                     if let Body::Transfers(v) = &mut frame.body {
@@ -191,7 +195,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Chat(_)) {
                         let here = crate::App::slot_part(channel, |w| w.chat.as_mut());
                         let (view, root) = crate::chat::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Chat(view);
                     }
                     if let Body::Chat(v) = &mut frame.body {
@@ -205,7 +209,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Private(_)) {
                         let here = crate::App::slot_part(channel, |w| w.private.as_mut());
                         let (view, root) = crate::private::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Private(view);
                     }
                     if let Body::Private(v) = &mut frame.body {
@@ -220,7 +224,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Mail(_)) {
                         let here = crate::App::slot_part(channel, |w| w.mail.as_mut());
                         let (view, root) = crate::mail::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Mail(Box::new(view));
                     }
                     if let Body::Mail(v) = &mut frame.body {
@@ -235,7 +239,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Files(_)) {
                         let here = crate::App::slot_part(channel, |w| w.files.as_mut());
                         let (view, root) = crate::files::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Files(Box::new(view));
                     }
                     if let Body::Files(v) = &mut frame.body {
@@ -249,7 +253,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Forums(_)) {
                         let here = crate::App::slot_part(channel, |w| w.forum.as_mut());
                         let (view, root) = crate::forums::View::new(here);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Forums(Box::new(view));
                     }
                     if let Body::Forums(v) = &mut frame.body {
@@ -262,7 +266,7 @@ impl SlotWin {
                 (Some(r), _) => {
                     if !matches!(frame.body, Body::Document(_)) {
                         let (view, root) = crate::reader::ReaderView::new();
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Document(view);
                     }
                     if let Body::Document(v) = &mut frame.body {
@@ -277,7 +281,7 @@ impl SlotWin {
                     if !matches!(frame.body, Body::Sysop(_)) {
                         let here = crate::App::slot_part(channel, |w| w.sysop.as_mut());
                         let (view, root) = crate::sysop::View::new(here, page);
-                        frame.window.set_child(Some(&root));
+                        frame.overlay.set_child(Some(&root));
                         frame.body = Body::Sysop(view);
                     }
                     if let Body::Sysop(v) = &mut frame.body {
@@ -290,6 +294,15 @@ impl SlotWin {
         }
         let (w, h) = frame.window.default_size();
         (w > 0 && h > 0).then_some([w as f32, h as f32])
+    }
+
+    /// Shows the notices popped up now. They show in every window, so
+    /// one written in on top of the main window is seen too (the guide
+    /// test's C20).
+    pub fn toasts(&mut self, now: &[thea_proto::live::Notice]) {
+        if let Some(f) = &mut self.frame {
+            crate::window::draw_toasts(&f.toasts, now, &mut f.drawn_toasts);
+        }
     }
 
     /// What closing this window now would throw away, if anything (#59).
@@ -318,7 +331,7 @@ impl Frame {
         let l = label(text, &[]);
         pad(&l, 24);
         l.set_valign(gtk::Align::Start);
-        self.window.set_child(Some(&l));
+        self.overlay.set_child(Some(&l));
         self.body = Body::Words(l);
     }
 
@@ -326,10 +339,13 @@ impl Frame {
         let opening = label("Opening\u{2026}", &[]);
         pad(&opening, 24);
         opening.set_valign(gtk::Align::Start);
+        let overlay = gtk::Overlay::builder().child(&opening).build();
+        let toasts = crate::window::toast_box();
+        overlay.add_overlay(&toasts);
         let window = gtk::Window::builder()
             .default_width(size[0] as i32)
             .default_height(size[1] as i32)
-            .child(&opening)
+            .child(&overlay)
             .build();
         // The app decides: closed on the board too, or asked about first.
         window.connect_close_request(move |_| {
@@ -339,6 +355,9 @@ impl Frame {
         window.present();
         Frame {
             window,
+            overlay,
+            toasts,
+            drawn_toasts: Vec::new(),
             body: Body::Words(opening),
         }
     }
