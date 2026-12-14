@@ -1,0 +1,167 @@
+# RetroBBS data model (draft)
+
+Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`.
+
+## 1. Storage
+
+- **SQLite**, one database file `/var/lib/retrobbs/retrobbs.db`, WAL mode, foreign keys on (**D-03**).
+- Access through `sqlx` (async, migrations kept in the repository, queries checked at build time).
+- **Files** (library files, mail attachments, assets, screens, add-ons) live in directories; the database holds their metadata and a BLAKE3 hash.
+- All times are UTC (`INTEGER` Unix seconds). Each user has a time zone for display. Day, week and month boundaries for allowances follow the **board's** time zone, so they are the same for everyone (`accounts.md`).
+- Text is UTF-8 with no fixed lengths, apart from sanity limits enforced in code.
+
+## 2. Map
+
+```
+settings (key/value)                 flag_definitions        templates ──< template_flags
+                                                                 │      ──< template_allowances
+users ──< user_flags, user_fields                                │
+  │  ──< user_allowances (overrides)   ──< usage                  │ (users.template_id links each user to one)
+  │  ──< credit_ledger
+  │  ──< auth_tokens, login_attempts, invites
+  │  ──< bookmarks, mail_access
+  │
+conferences ──< libraries ──< files ──< file_downloads
+     │                          └── thumbnail (asset hash)
+     ├──< topics ──< messages (parent_id: tree)
+     └──< permissions (also with scope = system or library)
+
+mail ──< mail_recipients        mail ──< mail_attachments
+topic_reads, library_seen         (per-user reading state)
+chat_rooms ──< chat_lines (optional log)
+activity_log                     addon_data, addon_settings, scheduled_jobs
+```
+
+## 3. Tables
+
+### 3.1 Board settings
+
+`settings(key TEXT PRIMARY KEY, value TEXT)`, with values in JSON. It holds the board-wide settings: board name, sysop handle, time zone, adult age, whether handles may be changed, paging hours, accounting rules, what to log, and so on. Things a board may have several of (chat lines, ports, mail hooks) are lists, not a fixed number of slots. Each key is defined in code with a type and a default, so a missing key means "default".
+
+### 3.2 Users
+
+`users`:
+
+| Column | Notes |
+|---|---|
+| `id` | integer key |
+| `handle` | what everyone sees; ASCII letters, digits, space, `_`, `-` and `.` (**D-33**) |
+| `handle_key` | the handle folded to lower case with spaces collapsed; UNIQUE. Uniqueness and the reserved-name check use this column |
+| `real_name` | optional, one free-text field (**D-13**) |
+| `email` | optional, for password reset only if the sysop turns that on |
+| `password_hash` | Argon2id, never the password |
+| `must_change_password` | set when a sysop gives a temporary password |
+| `totp_secret` | for two-step login; sealed (XChaCha20-Poly1305, bound to the account's id) with the key in the file `paths.secret_key` (`keys/secret.key` beside the settings, owner-only, made on the first start; `/etc/retrobbs/` for the system board), so a stolen database alone does not reveal it |
+| `totp_last_step` | the 30-second step of the last code used, so each code works once |
+| `status` | `active`, `locked`, `deleted` |
+| `created_at`, `first_call_at`, `last_call_at`, `calls` | history |
+| `expires_at` | optional account expiry |
+| `template_id` | the user's membership template. It stays **linked**: allowances and flags the user does not override come from it, so changing a template changes everyone on it |
+| `language`, `time_zone` | presentation |
+| `birth_date` | optional; used for the adult check if the board wants one |
+| `location`, `about`, `sysop_note` | free text; `sysop_note` is only visible to sysops |
+| `uploads`, `upload_bytes`, `downloads`, `download_bytes` | lifetime counters |
+
+- There are no fixed extra profile fields (no title, company, address or phone numbers). A board that wants more profile fields defines them in settings, and they are stored in `user_fields(user_id, key, value)`.
+- **Deleting a user** keeps their posts and uploads: the row stays with status `deleted`, the handle is replaced by "Former member #id", and personal fields are cleared. Mail *to* them is deleted.
+
+`user_flags(user_id, flag)`: one row per flag held. `flag_definitions(name, description, granted_to_all, screen_settable)`: the sysop's list, used for pick lists and descriptions. A flag does not have to be defined to be held, but screens can change only flags defined as `screen_settable` (**D-41**). Flag names are stored in lower case.
+
+### 3.3 Allowances and usage
+
+RetroBBS stores allowance rules and usage separately, not as a "bytes left today" counter on the user, which makes carry-over and resets simple.
+
+- `template_allowances(template_id, resource, period, amount)` and `user_allowances(user_id, resource, period, amount)`, two tables so both can have real foreign keys. `resource` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` or `view_files` (the last two from migration 0013, D-57); `period` is `call`, `day`, `week`, `month` or `ever`. A NULL `amount` means unlimited. The effective allowance is the user's row if there is one, else the template's, else unlimited.
+- `usage(user_id, resource, period, period_start, used)`: one row per period actually used. "Left" = allowance + carried over − used. Old rows are pruned.
+- Ratios (download:upload by bytes and by files) are settings on the template, overridable per user.
+- Carry-over percentages and caps, the upload byte credit and the "stop the clock while uploading" switch are board settings.
+- Defaults are **unlimited** everything (**D-15**). The machinery is there for a board that wants the retro feel of time limits.
+
+### 3.4 Templates
+
+`templates(id, name, description, start_balance, screen_applicable)` plus `template_flags` and `template_allowances`. `screen_applicable` lets screens apply it with `ApplyTemplate` (**D-41**). A user's flags are the template's flags plus their own `user_flags`. Applying a template:
+
+- **Absolute**: `template_id` changes to the new template and the user's own overrides (flags and allowances) are removed, so the user gets exactly the template.
+- **Minimum**: `template_id` stays. For each allowance where the new template is better than the user's effective value, a user override is written, and the template's flags are added to `user_flags`.
+
+Templates are used for new users (per listener or board setting), for guests, and by the `ApplyTemplate` screen action (for example after a purchase).
+
+### 3.5 Credits
+
+`credit_ledger(id, user_id, at, amount, reason, related)`: every change to a user's balance is a row, in whole points; the balance is the sum. Files may have a price in credits. Credits are a **points system with no real money** (**D-14**).
+
+### 3.6 Permissions
+
+`permissions(scope, scope_id, permission, expression)`:
+
+- `scope` is `system`, `conference` or `library`; `scope_id` is NULL for `system`.
+- `permission` is one of the eleven: `upload`, `view`, `download`, `view_new`, `download_new`, `replace`, `read`, `write`, `add_topic`, `delete_own`, `delete_any`, or one of the admin powers `admin.*` (`accounts.md` §4.2), which exist only at `system` scope.
+- `expression` is a condition in the expression language (`expressions.md`).
+- The most specific scope that has a row wins (library over conference over system). When no row is set at any level: the eleven area permissions are open, except `delete_any` and `replace`, which are closed (**D-16**); every `admin.*` power defaults to the expression `sysop`. A test checks that a fresh board grants no admin power to a caller without the `sysop` flag.
+
+### 3.7 Conferences, libraries, files
+
+- `conferences(id, name, title, description, sort_order)`: `name` is the short name screens use (`OpenForums(conference: "main")`), `title` what callers see.
+- `libraries(id, conference_id, name, title, description, path, writable, sort_order, view, moderated)`: one directory on disk each (`files/<name>` in the board folder unless the sysop gives another). Read-only libraries (for example a mounted archive) are allowed. `view` is `details` or `thumbnails`, how the library shows at first (D-54). `moderated` (default 1) makes callers' uploads wait for a moderator (D-62). Built in M5 step 5.1 (migration 0011; `view` from 0013, `moderated` from 0018). Members with the flag `trusted_uploader` (defined by 0018) skip moderation everywhere.
+- `files(id, library_id, name, title, description, size, hash, file_date, uploaded_at, uploaded_by, status, price, download_count, thumbnail, listing, missing)`. `status` is `pending` (waiting for sysop approval) or `approved`. `description` is a rich-text document in CBOR. `hash` is BLAKE3. `thumbnail` is the hash of a small image, made automatically for pictures and videos (`files/.media/<hash>`); `listing` an archive's contents (CBOR: entries of name, size, date and folder, at most 10,000, with the total and any problem in words). `missing` marks a file a scan no longer found in the folder. From migration 0013: `media` (`picture`, `video` or NULL), `preview` (the hash of a picture's large copy, up to 1600 px, made on first view) and `duration` (a video's seconds). From 0017: `look`, a 64-bit "looks like" fingerprint of the thumbnail, worked out when first needed, so moderators see look-alikes (D-61).
+- `upload_credits(file_id, downloader_id, at, bytes)` (0017): credit an uploader earned when another member downloaded their file, once per member and file, up to `[files] credit_cap`; the credit itself is a negative row in `file_downloads` (D-61).
+- `files_fts`: full-text search over each file's name, title and description (FTS5, rowid = file id), kept by the store.
+- `file_downloads(file_id, user_id, at, bytes)` for statistics and "what did I download". With `media_charges` (views and streams), it is what the sysop's statistics read (D-60; migration 0016 indexes both by time and by file).
+- `media_charges(user_id, file_id, at, kind, amount)`: what the viewer used, `kind` `view` (pictures, amount 1) or `stream` (video bytes), counted against `view_files` and `stream_bytes` (D-57).
+- `library_seen(user_id, library_id, seen_until)`: for "new files since your last visit".
+- `transfer_progress(user_id, file_id, confirmed)`: the furthest a download was confirmed, so a resumed one is never charged twice (`protocol.md` §8).
+
+### 3.8 Forums
+
+- `topics(id, conference_id, title, created_by, created_at, last_post_at, sticky, locked)`.
+- `messages(id, topic_id, parent_id, author_id, to_user_id, body, created_at, edited_at, deleted)`. `body` is a rich-text document in CBOR; a deleted message keeps its row (and its place in the reply tree) with an empty body. `parent_id` makes a reply tree. `to_user_id` is for a public message addressed to someone.
+- `topic_reads(user_id, topic_id, last_read_message_id)`: unread tracking in the database.
+- `messages_fts(title, body)`: full-text search over forum messages (FTS5, rowid = message id): the topic's title and the body as plain text. Kept by the store on posting, editing, deleting and renaming a topic; messages it lacks (a board from before M5 step 5.6) are added when the store opens.
+
+### 3.9 Mail
+
+Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores only what it needs to deliver it.
+
+- `mail(id, sender_id, sender_handle, sent_at, size, envelope BLOB, from_system BOOL)`: `envelope` holds the encrypted subject, body and attachment keys. `from_system` marks mail the server or an add-on wrote. `sender_handle` keeps the name after an account is gone. Built in M4 step 4.8 (migration 0010).
+- `mail_recipients(mail_id, user_id, handle)`: who a letter was addressed to.
+- `mail_boxes(id, mail_id, user_id, folder, read_at)`: each person's own copy, `sent` for the sender and `inbox` for each recipient, movable to `archive`. Deleting a copy removes its row; the letter goes with its last copy.
+- `mail_waiting(id, user_id, created_at, subject, body)`: mail the board wrote to someone without keys yet, sealed and sent when they make them. Only the board's own words ever wait here unsealed.
+- `mail_attachments(id, mail_id, size, hash)`: encrypted files kept in the attachment directory under their BLAKE3 hash; names and keys are inside the envelope. Built in M5 step 5.7 (migration 0015), with `attachment_uploads(user_id, hash, size, done, created_at)` for files uploaded but not yet sent with a letter. A file goes when no letter uses it.
+- `user_keys(id, user_id, encryption_key, signing_key, created_at, revoked_at)`: public keys only: `encryption_key` is an age hybrid recipient (`age1pq…`, D-49), `signing_key` 32 bytes of Ed25519. Putting new keys sets `revoked_at` on the old row, so at most one row per user is current. Built in M4 step 4.7 (migration 0009).
+- `key_backups(user_id PRIMARY KEY, blob, updated_at)`: the locked key backup (**D-37**), at most 64 KiB; the server cannot open it.
+- Shared mailboxes apply to system mail only (`e2e.md` §6): `mail_access(owner_id, reader_id)`.
+
+### 3.10 Sessions and security
+
+- `auth_tokens(id, user_id, hash, created_at, last_used_at, expires_at, trusted, label)`: "remember me" tokens, stored hashed; `trusted` if issued after a two-step login.
+- `invites(code_hash, created_by, created_at, used_by, used_at, template_id)`: invitation codes for the `invite` join mode.
+- `login_attempts(at, user_id, address, ok)`: for rate limiting and the sysop's view.
+
+### 3.11 Activity log
+
+`activity_log(id, at, user_id, node, kind, related_id, text)`. `kind` is a short name (`login`, `logout`, `kicked`, `lost_connection`, `idle_timeout`, `out_of_time`, `bad_login`, `new_user`, `mail_sent`, `upload`, `download`, `preview`, `post`, `reply`, `page_user`, `page_sysop`, `addon_used`, `credit`, `misc`, …). Which kinds get logged is a board setting.
+
+### 3.12 Navigation
+
+`bookmarks(user_id, screen, label, created_at)`, kept on the server so they follow the caller to any terminal. Screen history is per session and not stored.
+
+### 3.13 Chat
+
+`chat_rooms(id, name, title, topic, access, keep_log, sort_order)`: `name` is the short name screens use (`Chat("lobby")`), `access` an expression over the caller's facts (NULL: every member). Lines are stored only while the room keeps a log (`chat_lines(id, room_id, at, user_id, handle, action, text)`); turning the log off deletes them. Who is in a room is kept in the server's memory.
+
+### 3.14 Add-ons
+
+- `addon_settings(addon, key, value)`: typed settings declared by the add-on, edited by the sysop.
+- `addon_data(addon, user_id NULL, key, value BLOB)`: a namespaced store per add-on, global or per user. An add-on cannot see another's data.
+- `scheduled_jobs(id, owner, schedule, last_run, next_run, enabled)`.
+
+### 3.11 Live events
+
+- `broadcasts(id, text, to_user_id, created_at)`: written by `retrobbs-admin broadcast`; the running server reads new rows every second and shows them to the callers who are on (`to_user_id` NULL: everyone). Rows from before the server started are not shown.
+- `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `retrobbs-admin sysop-messages` lists them.
+- Paging hours are the setting `paging.hours` (`"always"`, `"never"`, or `"18:00-23:00"` in the board's time zone; unset means always). Pages themselves and "do not disturb" live only in the server's memory, for the call.
+
+## 4. Migrations and backup
+
+- Schema changes are numbered migrations applied at server start; the server refuses to start on a database newer than itself.
+- `retrobbs-admin backup` asks the running server for a snapshot made with SQLite's `VACUUM INTO`, which is safe while callers are online, then archives the directories. (sqlx has no binding for SQLite's backup API; `VACUUM INTO` needs none.)

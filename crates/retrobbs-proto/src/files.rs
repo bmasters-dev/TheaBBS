@@ -1,0 +1,252 @@
+//! The Files window's messages (protocol.md §6, content.md §2, M5 step
+//! 5.2): asked on the window's own channel with `ToServer::Files`,
+//! answered there with `ToTerminal::Files`. Descriptions are rich-text
+//! documents in their CBOR form; the terminal checks them before showing
+//! them.
+
+use serde::{Deserialize, Serialize};
+
+/// What the Files window asks for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FileAsk {
+    /// The libraries of the window's conference that the caller may see.
+    Libraries,
+    /// A library's files. The library counts as seen from then on.
+    Library {
+        library: i64,
+    },
+    /// One file's details.
+    Details {
+        file: i64,
+    },
+    /// Files added since the caller last looked, in every library they
+    /// may see on the board.
+    NewFiles,
+    /// A picture's large copy for the viewer (D-55); counts against the
+    /// viewing allowance once a call (D-57).
+    View {
+        file: i64,
+    },
+    /// Play a video in the viewer (D-56): send its bytes from `from`.
+    /// Asking again (a seek) ends the stream before; `id` tells the
+    /// streams apart.
+    Stream {
+        file: i64,
+        id: u32,
+        from: u64,
+    },
+    /// The player has stored up to `upto`; send on from there. The
+    /// terminal confirms only a little ahead of what it played, so the
+    /// charge follows the watching (D-57).
+    StreamAck {
+        id: u32,
+        upto: u64,
+    },
+    StreamStop {
+        id: u32,
+    },
+    /// Uploads waiting for approval in every library the caller moderates
+    /// (`admin.files`), oldest first (D-61).
+    Waiting,
+    /// A moderator approves a pending upload, with a one-off `bonus` of
+    /// download allowance for the uploader (0 for none; at most
+    /// [`MAX_BONUS_MIB`]).
+    Approve {
+        file: i64,
+        bonus_mib: u32,
+    },
+    /// A moderator turns a pending upload down: it is deleted, and the
+    /// uploader gets `reason` (at most [`MAX_REASON`] characters) by mail.
+    Reject {
+        file: i64,
+        reason: String,
+    },
+}
+
+/// The largest one-off bonus a moderator can give at approval, in MiB.
+pub const MAX_BONUS_MIB: u32 = 1_000_000;
+/// The longest reason for turning an upload down, in characters.
+pub const MAX_REASON: usize = 1000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryInfo {
+    pub id: i64,
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    /// Files the caller can see in it.
+    pub files: u32,
+    /// Of those, added since the caller last opened it.
+    pub new: u32,
+    /// The sysop shows it as a gallery at first (D-54); never for guests,
+    /// who only see lists (D-57).
+    #[serde(default)]
+    pub thumbnails: bool,
+    /// The caller's uploads here are approved at once: they moderate it,
+    /// the sysop does not moderate it, or the caller is trusted (D-62).
+    #[serde(default)]
+    pub straight_in: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileInfo {
+    pub id: i64,
+    pub library: i64,
+    /// The library's title, for lists that mix libraries.
+    pub library_title: String,
+    pub name: String,
+    pub title: String,
+    pub size: u64,
+    /// BLAKE3 of the bytes (names the terminal's partial file).
+    #[serde(with = "serde_bytes")]
+    pub hash: Vec<u8>,
+    /// The file's own date, seconds since 1970.
+    pub file_date: i64,
+    /// When it came to the board.
+    pub uploaded_at: i64,
+    /// Who sent it; `None` for files the sysop put in the folder.
+    pub uploader: Option<String>,
+    pub downloads: u32,
+    /// Waiting for the sysop's approval.
+    pub pending: bool,
+    /// Its bytes are gone from the board's folder.
+    pub missing: bool,
+    /// Added since the caller last opened the library.
+    pub new: bool,
+    /// A picture or a video, for galleries (D-54).
+    #[serde(default)]
+    pub media: Option<MediaKind>,
+    /// Its thumbnail (at most 320 pixels on the long side), fetched with
+    /// `GetAsset`; never sent to guests (D-57).
+    #[serde(default)]
+    pub thumbnail: Option<retrobbs_screen::AssetHash>,
+    /// A video's length in seconds.
+    #[serde(default)]
+    pub seconds: Option<u32>,
+    /// One line for lists: the title, or the description's first line.
+    #[serde(default)]
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MediaKind {
+    Picture,
+    Video,
+}
+
+/// What the caller may do in the library on show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct FileRights {
+    pub download: bool,
+    pub upload: bool,
+    /// `admin.files`: approve, edit and remove.
+    pub manage: bool,
+    /// Pictures open in the viewer and the gallery shows thumbnails;
+    /// never for guests (D-57).
+    #[serde(default)]
+    pub view: bool,
+}
+
+/// The server's answers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum FileNews {
+    Libraries(Vec<LibraryInfo>),
+    Files {
+        library: LibraryInfo,
+        files: Vec<FileInfo>,
+        rights: FileRights,
+    },
+    Details {
+        /// Boxed: the largest answer would make every message bigger.
+        file: Box<FileInfo>,
+        /// Rich text in CBOR, or empty.
+        #[serde(with = "serde_bytes")]
+        description: Vec<u8>,
+        /// Board pictures the description shows, by name.
+        #[serde(default)]
+        pictures: Vec<(String, retrobbs_screen::AssetHash)>,
+        rights: FileRights,
+        /// What an archive holds (plan-m5.md 5.5).
+        #[serde(default)]
+        listing: Option<Box<Listing>>,
+        /// For moderators, a pending upload's look-alikes already on the
+        /// board, as "library/name" (D-61).
+        #[serde(default)]
+        looks_like: Vec<String>,
+    },
+    /// Newest first, at most [`MAX_NEW_FILES`].
+    NewFiles(Vec<FileInfo>),
+    /// How many files are new to the caller in every library they may see
+    /// on the board, sent after `Libraries`: the count for **New files**,
+    /// which lists other conferences' libraries too.
+    NewTotal(u32),
+    /// Something asked for could not be done; said in plain words.
+    Refused(String),
+    /// A screen's `Upload(library)`: offer to upload into this library.
+    UploadHere {
+        library: i64,
+    },
+    /// The large copy to show for `View`, fetched with `GetAsset`.
+    Viewing {
+        file: i64,
+        picture: retrobbs_screen::AssetHash,
+    },
+    /// `View` could not be done, and why.
+    ViewRefused {
+        file: i64,
+        why: String,
+    },
+    /// A stream begins at the `from` asked.
+    StreamStart {
+        id: u32,
+        file: i64,
+        size: u64,
+    },
+    StreamChunk {
+        id: u32,
+        offset: u64,
+        #[serde(with = "serde_bytes")]
+        data: Vec<u8>,
+    },
+    /// The stream cannot go ahead or on; said in plain words.
+    StreamRefused {
+        id: u32,
+        why: String,
+    },
+    /// Answers `Waiting`.
+    Waiting(Vec<FileInfo>),
+    /// A pending upload was approved or turned down; `text` says which.
+    Moderated {
+        file: i64,
+        text: String,
+    },
+}
+
+/// What an archive holds: names, sizes and dates, never the files.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Listing {
+    /// At most [`MAX_LISTING`], in the archive's order.
+    pub entries: Vec<ListEntry>,
+    /// The archive holds more than are listed.
+    pub more: bool,
+    /// How many it says it holds, when it says.
+    pub total: Option<u64>,
+    /// Why the list could not be read (or not all of it), in words.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListEntry {
+    /// Cleaned for showing: no control or direction-changing characters.
+    pub name: String,
+    pub size: u64,
+    /// Seconds since 1970, if the archive keeps dates.
+    pub date: Option<i64>,
+    pub folder: bool,
+}
+
+/// The most entries a listing keeps.
+pub const MAX_LISTING: usize = 10_000;
+
+/// The most files a New files list carries.
+pub const MAX_NEW_FILES: usize = 500;

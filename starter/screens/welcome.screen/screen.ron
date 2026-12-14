@@ -1,0 +1,43 @@
+// The first screen after login. Goes on by itself to the board's home screen (`home` in retrobbsd.toml).
+Screen(
+    format: 1,
+    title: "Welcome",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    timers: [
+        Timer(after: 20, actions: [Home]),
+    ],
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Forums", actions: [Goto("forums")]),
+            Item(text: "F&iles", actions: [Goto("files")]),
+            Item(text: "Ma&il", actions: [Goto("mail")]),
+            Item(text: "&Chat", actions: [Goto("chat")]),
+            Item(text: "&Who is on", actions: [Goto("whoison")]),
+            Separator,
+            Item(text: "&Log off", actions: [Goto("logoff")]),
+        ]),
+    ],
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Welcome", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+        If(when: "session.newuser or session.guest or user.calls <= 1",
+           then: [ Text(rect: (0, 220, 1920, 160), text: "Welcome, {user.handle}!", font: Font(face: "script", size: (0, 120), style: []), color: "gold", align: Center, shadow: Some(Shadow(depth: 4, color: "black"))) ],
+           else: [ Text(rect: (0, 220, 1920, 160), text: "Welcome back, {user.handle}!", font: Font(face: "script", size: (0, 120), style: []), color: "gold", align: Center, shadow: Some(Shadow(depth: 4, color: "black"))) ]),
+        If(when: "session.guest", then: [ Text(rect: (0, 400, 1920, 50), text: "You are visiting as a guest: look around, and join when you like.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center) ], else: [
+        If(when: "session.newuser or user.calls <= 1", then: [ Text(rect: (0, 400, 1920, 50), text: "This is your first call. Make yourself at home.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center) ], else: [ Text(rect: (0, 400, 1920, 50), text: "Call number {user.calls} · last time {user.last_call_at:relative}", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center) ]) ]),
+        If(when: "session.new_mail", then: [ Button(rect: (760, 650, 400, 80), style: Raised(caption: "You have &mail!"), tip: "{user.new.mail:count(new letter)}", actions: [Goto("mail")]) ]),
+        If(when: "session.expired", then: [ Text(rect: (0, 470, 1920, 50), text: "Your membership has run out: some areas are closed until the sysop renews it.", font: Font(face: "sans", size: (0, 30), style: []), color: "#ffb0b0", align: Center) ]),
+        Button(rect: (760, 770, 400, 90), style: Raised(caption: "&Continue"), tip: "On to the board", actions: [Home]),
+        Text(rect: (0, 880, 1920, 40), text: "Goes on by itself after 20 seconds", font: Font(face: "sans", size: (0, 24), style: []), color: "#c0d8ff", align: Center),
+        Include("parts/footer"),
+    ],
+)

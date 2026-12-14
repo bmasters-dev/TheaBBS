@@ -1,0 +1,296 @@
+# For the sysop, when you are back at the machine
+
+Things only you can do, and choices I made on your behalf so work could
+go on. Nothing here blocks the work; each choice can be changed later.
+Items are deleted as they're done (tell Claude, which keeps this file).
+
+## To do
+
+- [ ] **Keep your email address off GitHub commits.** GitHub's setup page
+  made its first commit with your personal address (it is gone now: the
+  history was replaced with a clean commit). To stop that for anything made
+  on the website: github.com → your picture → Settings → Emails → tick
+  **Keep my email addresses private** and **Block command line pushes that
+  expose my email**. Commits made here already use GitHub's no-reply
+  address.
+- [ ] **Try the terminal on GTK4 (M6 step 6.0).** `retroterm` and
+  `retroview` are GTK4 programs now, like Leah; egui is gone. Everything
+  should work as before and only look different. Worth a look on KDE,
+  which my test screen can't show: window placement, the KDE file dialog
+  (Upload…, Attach…), full screen in the picture viewer (F11), sound in
+  videos, and whether the windows follow your KDE colors. Tell me
+  anything that changed beyond the look.
+- [ ] **A file dialog may have flashed on your desktop (about 00:25
+  today).** While testing Mail's Attach… on my test screen, the terminal
+  found your desktop's session by itself and asked KDE for a file dialog
+  there. I stopped it at once; nothing was chosen or sent, and no request
+  was left open. My test terminals now run cut off from your desktop (no
+  session bus, no portals, no keyring), checked each time. Nothing to do
+  unless you saw something else odd.
+- [ ] **Does a question come to the front? (#72)** Write a few words in
+  a Mail reply, then close the Mail window: the "Not sent yet" question
+  appears in the main window. On my test screen (no desktop) I can't
+  tell whether KDE brings the main window forward. Tell me if it stays
+  hidden behind the Mail window.
+- [ ] **Try the file dialog for uploads (M5).** In Files, open Uploads,
+  press **Upload…**, then **Choose…**: KDE's own file dialog should
+  open. I could only test typing a path, because my test screen has no
+  desktop behind it. Dragging a file from Dolphin onto the form should
+  fill it in too.
+- [ ] **Try a picture gallery (M5 step 5.5).** Put some photos in a
+  library's folder, run `retrobbs-admin library scan <name>`, and
+  `retrobbs-admin library set <name> --view thumbnails`. In Files, the
+  library opens as a gallery: try the size slider, scroll far down,
+  click a picture, step with the left and right arrows, then **F11**.
+  On my test screen F11 hid the viewer's bars but could not make the
+  window full screen (there's no desktop there to ask), so please check
+  it fills your screen on KDE and that F11 again brings the window back.
+- [ ] **Try approving a new member (M3, D-17).** In the launcher's menu
+  choose 1 for a second terminal and press **New user** there (call it
+  Pat, say). Pat sees only Forums. Back in the launcher, choose 3,
+  "Approve a new member", and type `Pat`: Pat's Files, Mail and Chat
+  open. (Optional, later: `join open`, `join invite`, `join closed` and
+  `guests on` change who may join; ask Claude for menu entries.)
+- [ ] **Your board's time zone (M3).** Screens show times in the board's
+  zone, which is the server's own until you set it:
+  `target/release/retrobbs-admin --config ~/myboard time-zone Europe/London`
+  (any IANA name; `time-zone` alone shows it).
+- [ ] **Try sample values in `retroview` (M3).** `target/release/retroview
+  starter/screens main`, then tick "Sample values in placeholders" and the
+  `sysop` box in the side panel (I sent you a screenshot of this).
+
+- [ ] **Two-step login with your phone (M3).** Install an authenticator
+  app (any that takes a QR code: Aegis, FreeOTP, Google Authenticator,
+  1Password and so on), then make it compulsory for sysops and log in:
+  `target/release/retrobbs-admin --config ~/myboard two-step sysops`.
+  The set-up screen shows a QR code to scan; tell me if your app does not
+  take it. There is no menu entry for members who want it by choice yet
+  (that comes with the starter board's end check, step 3.8).
+- [ ] **Back up `~/myboard/keys/secret.key` (M3).** The server made it on
+  its first start; two-step secrets in the database are sealed with it. If
+  it is lost, everyone with two-step login needs
+  `retrobbs-admin user two-step <handle> off`. Keep it out of anything
+  that also holds `board.db`, or a stolen backup gives both away.
+
+- [ ] **Grayed out or hidden (your question, M3).** Locked tiles are
+  grayed out by default. To hide them instead:
+  `target/release/retrobbs-admin --config ~/myboard locked hide`
+  (`locked gray` puts them back). Screens you write can follow the same
+  setting with `If(when: "not bbs.hide_locked", ...)`.
+
+- [ ] **Read `docs/plan-m4.md` when convenient.** You said "onto the
+  next", so I wrote the M4 plan (forums, mail, chat, paging, rich text,
+  end-to-end keys) and started on it. Its three questions (editor scope,
+  where the terminal keeps private keys, attachments now or with files)
+  will each be logged below as I reach them.
+
+- [ ] **Documents (M4 step 4.2).** House rules, Bulletins and the Sysop
+  button now open real documents in their own windows. They live in your
+  board's `documents/` folder; to try writing one in Markdown:
+  `target/release/retrobbs-admin --config ~/myboard doc import news.md bulletins --replace`.
+  A board made before this step has no `documents/` folder: copy
+  `starter/documents/` into it (or the three tiles say the document is
+  not on the board).
+
+- [ ] **Try the editor (M4 step 4.3).** Once logged in, Window → Try the
+  editor. Nothing you write there is sent. Markdown shortcuts work as you
+  type (`# `, `- `, `**bold**`), misspelled words get a red wave, and a
+  right click offers fixes. To offer pictures, put PNG or JPEG files in
+  your board's `documents/pictures/` folder. Tell me what feels off: this
+  is the editor forums and mail will use.
+
+- [ ] **Forums (M4 step 4.4).** A board made before this step has no
+  conference, so the Forums screen's "General discussion" says it is not
+  on the board. Make it once:
+  `target/release/retrobbs-admin --config ~/myboard conference create main "General"`.
+  More conferences: `conference create games "Games"`, and to keep one
+  for sysops only:
+  `permission set read sysop --conference staff`. How long members may
+  change a message after posting is `[forums] edit_minutes` in
+  `retrobbsd.toml` (15 unless you add it).
+
+- [ ] **Paging and broadcasts (M4 step 4.5).** With two terminals
+  logged in as different members: Who is on → Show the list → Page.
+  F5 pages you as sysop. "Do not disturb" is in the status bar. To send
+  everyone a notice:
+  `target/release/retrobbs-admin --config ~/myboard broadcast "Back in ten minutes"`
+  (`--to <handle>` for one member). Your paging hours:
+  `paging-hours 18:00-23:00` (or `always`, the default, or `never`);
+  messages left outside them: `sysop-messages`.
+
+- [ ] **Chat rooms (M4 step 4.6).** A board made before this step has
+  no rooms, so the chat screen's buttons say the room is not on the
+  board. Make them once:
+  `target/release/retrobbs-admin --config ~/myboard room create lobby "Lobby" --topic "Say hello"`
+  and `room create games "Games room"`. To keep a log (latecomers see
+  the last lines): `room log lobby on`. A sysops-only room:
+  `room create staff "Staff" ` then `room access staff sysop`.
+
+- [ ] **Keys for private messages (M4 step 4.7).** Log in with the new
+  terminal on your own desktop: it makes your keys, saves the master key
+  in your keyring (an item called "retroterm master key"; your desktop may
+  ask to unlock the keyring once), and asks for a **key passphrase**. Pick
+  a few words you won't forget, and write down the recovery code it shows.
+  Then Window → "Keys and safety numbers": type another member's handle
+  to see your safety number with them. I tested only with a throwaway
+  keyring in a test session, never yours, so this is the first time it
+  meets your real one.
+
+- [ ] **Private mail (M4 step 4.8).** Main menu → Mail → Open my mail,
+  then Write. The person you write to needs keys first (they get them at
+  their next call). Your board's `retrobbsd.toml` has no `[mail]` section
+  yet, so the defaults apply (20 recipients, 256 KiB, 50 letters a day);
+  copy the section from a new template if you want to change them.
+
+- [ ] **Private chat (M4 step 4.9).** Have someone page you (or page
+  them from Who is on) and accept: a "Private chat with …" window opens
+  on both sides. Both of you need keys. The history stays on each
+  computer only, beside the keys.
+
+## Choices made for you (check when convenient)
+
+- **After the M5 test session (2026-12-14):** a duplicate upload of a
+  file the caller can't see is refused with just "The board has that
+  file already." (it can't say less without letting copies in).
+  **Cancel** in Transfers still throws away what arrived; I changed the
+  guide to say so rather than keep half-files around. A download or
+  upload the board refused now waits for **Retry**, even at your next
+  call. Recorded in `docs/tests/m5-guide-test.md`; what is left is
+  #72 to #78 in `docs/ISSUES.md`.
+
+- **What Search covers (M5 step 5.6, D-58):** every document in your
+  `documents/` folder can be found, because documents have no
+  permissions of their own. If one is meant only for some callers (say,
+  sysop notes linked from a sysop-only screen), hide it from Search in
+  `retrobbsd.toml`: `[search]` then `hide_documents = ["sysop-notes"]`
+  (a folder's name hides everything in it). Members are found by handle,
+  location and the first line of their "about", never by real name or
+  e-mail, and guests don't get members at all.
+
+- **Galleries and viewing (M5 step 5.5, D-54 to D-57):** thumbnails
+  are made when a library is scanned or a file uploaded, and kept in
+  `files/.media` in the board folder, along with the large copies the
+  viewer makes. Video thumbnails come from `ffmpeg` (you have it), only
+  ever reading the one file; `[files] video_frames = false` keeps it away
+  from uploads altogether, and videos then get a plain tile. Opening a
+  picture counts once a call against `view_files`; the thumbnails
+  themselves cost nothing. The Details list gained **By** and **About**
+  (the title, or the description's first line).
+- **Uploads (M5 step 5.4):** the largest upload is 100 MiB
+  (`[files] max_upload_mib` in `retrobbsd.toml`). Your own uploads, and
+  anyone's holding `admin.files`, skip approval. "Upload credit" (a share
+  of an approved upload given back as download allowance) is off;
+  `[files] upload_credit = 50` would give half back.
+- **Unchecked uploads stay private (D-53):** the permissions for seeing
+  and downloading files that wait for your approval (`view_new`,
+  `download_new`) were open to everyone by default, like most others.
+  Now they are closed until you set them, so only the uploader and you
+  see a new upload until you approve it.
+- **The M5 plan (files), drafted while you were at work:**
+  `docs/plan-m5.md`. Eight steps: libraries, the Files window,
+  downloads with a queue and resume, uploads, thumbnails and archive
+  listings, search, mail attachments (your D-50 condition), then the
+  guides and a test session. Its seven questions have recommended
+  answers, which I'm building on until you say otherwise. The two most
+  worth a look: **Q2**, downloads go to `Downloads/<board name>` and
+  never overwrite; **Q7**, download allowances get counted in M5 with
+  the transfers, not in M6 as the roadmap says, so that code is written
+  once.
+- **Q1, counts in placeholders (M3):** you agreed to the recommendation:
+  `{bbs.users:count(member)}` gives "1 member", "3 members";
+  `count(person, people)` for irregular words.
+- **Q2, which flags screens may change (M3, D-41):** I took the
+  recommendation: only flags marked screen-settable
+  (`retrobbs-admin flag define games --screen-settable`). I added the same
+  rule for templates (`retrobbs-admin template screens <name> on`),
+  because otherwise a screen's `ApplyTemplate` could hand out any flag a
+  template carries, `sysop` included.
+- **Q3, the two "Go" menus (M3, #24):** I took the recommendation: the
+  starter screens' menu is now called "Board", and the terminal's own Go
+  menu (Back, Forward, Home) is unchanged.
+- **D-44, closing a conference (M4 4.4):** The rule that `write`
+  and `add_topic` imply `read` meant that, with our open defaults,
+  setting only `read` to `sysop` left a conference open to all. I made
+  unset `write` and `add_topic` follow `read` instead, so
+  `permission set read sysop --conference staff` hides the staff room as
+  you would expect. Setting `write` for someone still lets them read.
+- **D-45, paging (M4 4.5):** paging hours are "always" until you set
+  them; "do not disturb" lasts one call; guests may page you but not
+  other members; a page rings for a minute; F5 rings everyone holding
+  `admin.chat`, and the first to accept takes it.
+- **D-47, chat (M4 4.6):** guests can't chat; `@handle` mentions send a
+  notice; 5 lines in 10 seconds is the flood limit (`[chat]` in
+  `retrobbsd.toml`); turning a room's log off deletes what it kept.
+- **D-49, keys (M4 4.7):** the plan said X25519 keys, but the encryption
+  library now treats those as legacy, so I used its post-quantum hybrid
+  keys instead (still X25519 inside, plus ML-KEM). Bigger public keys,
+  and old recordings of mail stay safe from future quantum computers.
+  Also, under D-48, it is one key file per board rather than one file
+  for all, still with a single keyring entry.
+- **D-51, mail (M4 4.8):** each person's copy of a letter is their own;
+  limits are in `[mail]`; mail the board writes to someone without keys
+  waits for them; messages left for you outside paging hours now also
+  arrive as mail; a letter signed with an unexpected key shows a red
+  warning rather than being hidden.
+- **D-52, private chat (M4 4.9):** the plan put spare one-time chat keys
+  on the server; since both people are always online for a private
+  chat, I made the keys fresh for each chat and swapped them inside the
+  chat itself, signed with each person's normal keys. Nothing new on
+  the server, and nothing left behind when the window closes.
+- **After the end-of-M4 test session (2026-12-13):** the report is in
+  `docs/tests/m4-guide-test.md`; fixes go in three batches, each logged
+  in `ISSUES.md` (#37 on). Choices in the first batch:
+  - Members waiting for approval can't use Mail, Chat or paging (the
+    guides already said so; the board didn't hold to it). Their **F5**
+    leaves you a message, so they can still ask you for approval.
+  - Guests can no longer page you live: a page is now an encrypted
+    private chat, and guests have no keys. Their **F5** leaves you a
+    message instead (a change to D-45).
+  - Time limits (the guest template's 30 minutes) are not counted yet,
+    so the footer now shows how long the caller has been on, not
+    "30 min left". Counting comes with allowances in a later milestone.
+  - Existing boards keep their own copy of the screens: to get the new
+    footer on your board, copy
+    `starter/screens/parts/footer.screen/screen.ron` over yours.
+- **Third batch (2026-12-13):** your own board keeps its copy of the
+  starter screens, so these changes only reach new boards unless you copy
+  them over: `starter/screens/welcome.screen` (it now goes to your `home`
+  screen, greets guests, and moves the mail button clear of the keys
+  dialog), `starter/screens/main.screen` (tips name the keys) and
+  `starter/documents/sysop.rtext`. What wasn't fixed is open in
+  `ISSUES.md` (#57 to #63), mostly for M5 and M6.
+
+- **Mail attachments (M5 5.7, D-59):** I took the plan's recommendation:
+  at most 10 files and 25 MiB together per letter, set in `[mail]` as
+  `attachments = 10` and `attachment_mib = 25`. Change them there if you
+  want other numbers. Each file is encrypted on the sender's computer, so
+  the board's `attachments` folder holds only scrambled bytes. Saving an
+  attachment doesn't use up anyone's download allowance.
+- **New-file counts on the starter screens (M5 5.8):** the main menu's
+  Files tile now says "N new" (and Forums says how many new messages),
+  and the Files screen says how many files are new since your last
+  visit. Your own board keeps its copy of the screens, so to get these,
+  copy `starter/screens/main.screen/screen.ron` and
+  `starter/screens/files.screen/screen.ron` over yours.
+
+- **Statistics (D-60):** `retrobbs-admin stats` (whole board), `stats
+  user Ann` and `stats file main big.bin`, with `--days 7` and `--top 25`.
+  The window comes with the other sysop windows in M6. The starter house
+  rules now say the sysop can see what members download and watch: to
+  put that line on your own board, copy `starter/documents/rules.rtext`
+  over yours (or add the line to your own rules).
+
+- **Upload moderation (D-61):** credit for uploads is now earned when
+  other members download the file (`[files] upload_credit`, a percent,
+  still 0 = off until you set it; `credit_cap = 10` members per file).
+  You (and anyone you give `admin.files`) check uploads in the Files
+  window under **Waiting for approval**: free to download, view or play,
+  with a "Looks like" warning for near-copies; then Approve, Approve with
+  bonus, or Reject with a reason. Command line: `file approve <lib>
+  <name> --bonus 50`, `file reject <lib> <name> --reason "…"`.
+
+- **Switching moderation off (D-62):** every library stays moderated
+  until you say otherwise: `retrobbs-admin library set uploads
+  --moderated no` lets uploads there in at once. To trust a member in
+  every library instead: `retrobbs-admin user flag Pat +trusted_uploader`.
+  Credit is still earned only by other members' downloads.

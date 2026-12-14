@@ -1,0 +1,18 @@
+// A shared part, not a screen of its own: other screens Include("parts/footer").
+Screen(
+    format: 1,
+    background: Solid("black"),
+    items: [
+        // The bar along the bottom of every logged-in screen. Edit it here once.
+        Rect(rect: (0, 1000, 1920, 80), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(1, 1078), (1, 1001), (1918, 1001)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(1, 1078), (1918, 1078), (1918, 1001)], pen: Pen(color: "gray", width: 2)),
+        Button(rect: (20, 1012, 220, 56), style: Raised(caption: "Back"), key: Some(Key("Backspace")), tip: "The screen before this one", actions: [Back]),
+        Button(rect: (260, 1012, 260, 56), style: Raised(caption: "F2 Main menu"), key: Some(Key("F2")), actions: [Goto("main")]),
+        Button(rect: (540, 1012, 220, 56), style: Raised(caption: "F3 Mail"), key: Some(Key("F3")), actions: [Goto("mail")]),
+        Button(rect: (780, 1012, 260, 56), style: Raised(caption: "F4 Who is on"), key: Some(Key("F4")), actions: [Goto("whoison")]),
+        Button(rect: (1060, 1012, 260, 56), style: Raised(caption: "F5 Page sysop"), key: Some(Key("F5")), tip: "Ask {bbs.sysop} to chat", actions: [Page]),
+        Text(rect: (1340, 1024, 340, 36), text: "{user.handle} · on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 24), style: []), color: "black", align: Right),
+        Button(rect: (1700, 1012, 200, 56), style: Raised(caption: "F10 Log off"), key: Some(Key("F10")), actions: [Goto("logoff")]),
+    ],
+)

@@ -1,0 +1,12 @@
+Welcome to the file libraries!
+
+This is the Main library. The sysop puts files here for everyone:
+programs, pictures, documents and whatever else the board is about.
+
+To send a file of your own, open the Uploads library and press Upload.
+The sysop looks at new uploads before others can see them.
+
+Downloads may count against a daily allowance; the Files window shows
+what you have left.
+
+Have fun, and keep it legal.

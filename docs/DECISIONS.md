@@ -1,0 +1,526 @@
+# RetroBBS decisions
+
+Updated 2026-12-14. Every open question from the specifications, with options and a recommendation. The drafts already assume each recommendation, so answering "agree" changes nothing; answering otherwise tells me what to rewrite.
+
+Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
+
+## Already decided
+
+| # | Decision | Date |
+|---|---|---|
+| — | Project name **RetroBBS** | 2026-12-13 |
+| D-66 | The code lives in its own repository, **`~/RetroBBS`**, with a fresh history; private GitHub **bmasters-dev/RetroBBS** (issues, wiki); replaces D-07 | 2026-12-14 |
+| — | Screen files in **RON** | 2026-12-13 |
+| — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
+| — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
+| — | No text (ANSI) view of screens; plain telnet callers get a one-line greeting | 2026-12-13 |
+| D-03 | Database: **SQLite** ("can't see RetroBBS having enough users to justify PostgreSQL") | 2026-12-13 |
+| D-09 | Transport: **TCP + TLS 1.3** over the internet (no dial-up or phone lines) | 2026-12-13 |
+| D-10 | Message encoding: **CBOR** | 2026-12-13 |
+| D-36 | Private mail and private chat are **end-to-end encrypted** ("even sysop can't read it if not addressed to him"), from their first version in M4 (`e2e.md`); start confirmed by the user | 2026-12-13 |
+| D-37 | Key backup **on the server, locked with a separate passphrase**; optional printed recovery code | 2026-12-13 |
+| D-38 | Private chat history kept **only in each user's terminal**, encrypted there | 2026-12-13 |
+| D-24 | Terminal toolkit: **egui (eframe)** | 2026-12-13 |
+| D-25 | Screen renderer: **tiny-skia + cosmic-text**; images (JPEG, PNG and others) placed on screens, proven in the prototype | 2026-12-13 |
+| D-04 | Rust toolchain: **rustup stable** (1.99), pinned in `rust-toolchain.toml` | 2026-12-13 |
+| D-07 | Version control: replaced by D-66 | 2026-12-13 |
+| D-01 | Program names: **retrobbsd, retroterm, retrobbs-admin**; our own names only | 2026-12-13 |
+| D-02 | Server: **one async process** for every caller | 2026-12-13 |
+| D-05 | Packaging: **.deb** via cargo-deb, with a systemd service | 2026-12-13 |
+| D-06 | Default port **28800** (a 28.8k modem; unassigned at IANA, below Linux's temporary ports) | 2026-12-13 |
+| D-08 | Board trust: **trust on first use** without a domain, name-checked certificates with one | 2026-12-13 |
+| D-11 | Terminal updates: **board announces, caller downloads**; no self-updater | 2026-12-13 |
+| D-12 | Dropped connection: session **held 60 seconds** for reconnecting | 2026-12-13 |
+| D-13 | Profile: **handle + optional real name**; board-defined extra fields; collect as little personal data as possible | 2026-12-13 |
+| D-14 | Credits: **points only** in RetroBBS; real payments (PayPal and similar) belong to the later modern edition | 2026-12-13 |
+| D-15 | Limits: **a full system of time and download limits**, unlimited by default | 2026-12-13 |
+| D-16 | Unset permissions: **open**, except replace files and delete anyone's messages (closed) | 2026-12-13 |
+| D-17 | Joining: all four modes available, chosen at setup (`init`), changeable later; **default sysop approval** | 2026-12-13 |
+| D-18 | Two-step login: **optional per user**; the sysop has the **option** to require it for sysops or for everyone (`require_two_step`, off by default) | 2026-12-13 |
+| D-19 | Sysop powers: **seven separate admin powers**, each defaulting to the `sysop` flag | 2026-12-13 |
+| D-20 | Internet e-mail and message networks: **not in the first version**; room left for later | 2026-12-13 |
+| D-29 | Text format: **our own rich text** with a WYSIWYG editor of our own design; Markdown only as typing shortcuts and import | 2026-12-13 |
+| D-30 | Forums: **flat by default**, tree view as a per-user option | 2026-12-13 |
+| D-26 | Fonts: **Liberation Serif/Sans/Mono** plus Cinzel, a script face and symbol fonts | 2026-12-13 |
+| D-27 | Platforms: **Linux and Windows** (Windows tested in VirtualBox); macOS untested until a Mac is available | 2026-12-13 |
+| D-28 | Slot windows: **separate desktop windows** ("MDI is basically out these days") | 2026-12-13 |
+| D-21 | Door games: **yes, after M8**, through an emulator bridge | 2026-12-13 |
+| D-22 | Screen editor: **after M8**; hand-written RON screens with live reload until then | 2026-12-13 |
+| D-23 | Add-ons: **WebAssembly** (the old-plugin part was dropped, D-67) | 2026-12-13 |
+| D-31 | Screen format 1 includes **gradients, rounded/transparent images and animated GIF/WebP** | 2026-12-13 |
+| D-32 | Form validation: **rules in the screen file**, checked in the terminal and again on the server | 2026-12-13 |
+| D-33 | Handles: **ASCII only** (letters, digits, space, _ - .) | 2026-12-13 |
+| D-34 | Remember me after two-step login: **trusted device for up to 90 days**, revocable from the profile | 2026-12-13 |
+| D-35 | Add-on items: **RON text in the screen format**, with a Rust helper library | 2026-12-13 |
+| D-39 | Screens are **one-file packages** (zip: screen.ron + images, sounds, fonts), with an unpacked folder form for editing | 2026-12-13 |
+| D-67 | The old-plugin track is **dropped**; new add-ons stay WebAssembly (D-23) | 2026-12-14 |
+| D-68 | License: **Apache 2.0**; the repository is private for now and meant to go public later | 2026-12-14 |
+
+## Decide first (they shape M0 to M2)
+
+These affect the first code. The rest can wait until their milestone.
+
+### D-03 Database: SQLite or PostgreSQL? (`data-model.md`)
+- **A. SQLite** in one file: nothing to install or run, trivial backups, plenty for a personal board.
+- B. PostgreSQL: a separate server; worth it only for very many simultaneous callers or several server machines.
+- **Recommendation: A.** The data layer is kept behind one module, so a later switch stays possible.
+- **Decided 2026-12-13: A (SQLite).**
+
+### D-09 Transport: TCP + TLS or QUIC? (`protocol.md`)
+- **A. TCP + TLS 1.3**: works through every firewall and router; our own framing gives each slot its own channel.
+- B. QUIC (UDP): built-in streams, so a stalled download cannot hold up a screen even on a lossy line; but UDP is blocked on some networks, and it needs more code.
+- **Recommendation: A.** The framing keeps the door open to QUIC later.
+- **Decided 2026-12-13: A (TCP + TLS 1.3).**
+
+### D-10 Message encoding: CBOR, postcard or Protocol Buffers? (`protocol.md`)
+- **A. CBOR**: newer versions can add fields that older ones ignore; works directly with Rust types.
+- B. postcard: smallest and fastest, but any change to a message breaks older terminals.
+- C. Protocol Buffers: the best tooling for versioning, but a separate schema language and generated code.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A (CBOR).** The user asked about end-to-end encryption at the same time: see D-36.
+
+### D-24 Terminal toolkit (`terminal.md`)
+- **A. egui (eframe)**: quickest to build, cross-platform, floating windows built in, can be themed retro.
+- B. iced: tidier structure, more work for free-form drawing and floating windows.
+- C. Slint: polished declarative UI, less suited to many floating windows.
+- D. All custom on winit + wgpu: full control of every pixel, by far the most work.
+- **Recommendation: A**, with the screen renderer in its own crate so the toolkit can be swapped later.
+- **Decided 2026-12-13: A (egui).** Replaced by **D-65** (GTK4, done in M6 step 6.0).
+
+### D-25 Screen renderer (`terminal.md`)
+- **A. tiny-skia (CPU) + cosmic-text**: simple, identical output everywhere, fast enough for screens that change only on navigation.
+- B. vello (GPU): faster for animation-heavy screens, but newer and more moving parts.
+- **Recommendation: A.** Transitions still run on the GPU. Checked 2026-12-13: `prototypes/render/` draws a gradient background, a rounded button, a hatch fill clipped to an ellipse, a Bézier, and rotated, wrapped, gradient-filled text with a shadow (Liberation fonts only). It compiled first time against tiny-skia 0.12.0 and cosmic-text 0.19.0; see `prototypes/render/expected.png`.
+- **Decided 2026-12-13: A. The user added: screens must be able to place images (JPEG, PNG and so on); the prototype now draws a JPEG (Cover, rounded) and a PNG with transparency (Contain, 80 % opacity).**
+
+### D-04 Rust toolchain (`architecture.md`)
+- **A. rustup stable** (1.99 here), pinned per project in `rust-toolchain.toml`.
+- B. Debian 13's packaged Rust (1.85): steadier, but older, and many current libraries need a newer compiler.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-07 Version control (`architecture.md`)
+- **Replaced by D-66** (2026-12-14).
+
+## Architecture
+
+### D-01 Component names (`architecture.md`)
+- **A. Plain names**: `retrobbsd` (server), `retroterm` (terminal), `retrobbs-admin` (admin tool).
+- **Recommendation: A** for program and package names. Boards are free to use their own themes on their screens.
+- **Decided 2026-12-13: program names retrobbsd, retroterm, retrobbs-admin; our own names only.**
+
+### D-02 One server process (`architecture.md`)
+- **A. One async process** for everything.
+- B. A split: a database server plus one program per line.
+- **Recommendation: A.** Changes then reach every live session at once.
+- **Decided 2026-12-13: A.**
+
+### D-05 Packaging (`architecture.md`)
+- **A. `.deb` packages** built with cargo-deb, with a systemd service.
+- B. A plain tarball and a manual install.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-06 Network port (`architecture.md`)
+- **28800**: a 28.8k modem, a nod to BBSing in general. It sits below Linux's temporary ports.
+- **Decided 2026-12-13: 28800, chosen by me at the user's request. Checked: IANA lists 28590-28999 as unassigned.**
+
+## Protocol
+
+### D-08 How the terminal trusts a board (`protocol.md`)
+- **A. Trust on first use** for boards without a domain (remember the board's key, warn if it changes, as SSH does), and normal name-checked certificates (not pinned, since they are renewed) for boards with a domain.
+- B. Normal certificates only: every board needs a domain name and Let's Encrypt.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-11 Terminal updates (`protocol.md`, `terminal.md`)
+- **A. No automatic updates.** The board says a newer terminal exists; the caller downloads it from the board's library or a release page.
+- B. Self-updating terminal with signed packages.
+- **Recommendation: A** for now. A self-updating program is a security feature to do well or not at all.
+- **Decided 2026-12-13: A.**
+
+### D-12 Surviving a dropped connection (`protocol.md`)
+- **A. Keep the session for 60 seconds** so a reconnecting terminal gets its windows back.
+- B. A dropped connection ends the session, as with a modem.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+## Accounts and data
+
+### D-13 Real names (`data-model.md`)
+- **A. Handle required; one optional free-text "real name"**; boards can add their own profile fields.
+- B. Fixed first/middle/last name and address fields.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A. The user's reason: privacy matters far more now, and laws (such as the GDPR) limit what may be collected. Treat this as a principle: collect the minimum.**
+
+### D-14 Credits (`accounts.md`)
+- **A. Points only, no real money.** Boards use them for file prices, game prizes and "buying" templates.
+- B. Real payments through a payment provider.
+- C. No credits at all.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A for RetroBBS. The later ultra-modern edition should support real payments such as PayPal (the user may run it for a model railroading board).**
+
+### D-15 Time and download limits (`accounts.md`)
+- **A. A full system of time and download limits, with unlimited defaults.** Retro limits are available for a board that wants them.
+- B. Drop limits entirely.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-16 Permissions nobody set (`accounts.md`)
+- **A. Open, except "replace files" and "delete anyone's messages"**, which stay closed until set.
+- B. Everything open.
+- C. Everything closed until set.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-17 How new users join (`accounts.md`)
+- Options: open / **sysop approval** / invitation code / closed. A board can change it at any time.
+- **Recommendation: sysop approval as the default**, since this is a private board.
+- **Decided 2026-12-13: all four modes offered at setup and changeable later; default sysop approval.**
+
+### D-18 Two-step login (`accounts.md`)
+- **A. Optional TOTP (authenticator app) for any user**, not required.
+- B. Required for sysops.
+- C. None.
+- **Recommendation: A**, with B one setting away.
+- **Decided 2026-12-13: A, plus a board setting require_two_step = none | sysops | everyone (user's addition). Users who must have it are taken to set-up at their next login.**
+
+### D-19 Sysop powers (`accounts.md`)
+- **A. Seven separate admin powers** (users, files, forums, screens, settings, chat, monitor), each defaulting to the `sysop` flag.
+- B. One `sysop` flag that allows everything.
+- **Recommendation: A.** With the defaults it behaves like B until you hand out a single power.
+- **Decided 2026-12-13: A.**
+
+## Content
+
+### D-20 Internet e-mail and message networks (`content.md`)
+- **A. Not in the first version.** The design leaves room for them.
+- B. Internet e-mail in the first version.
+- C. A classic message network (FidoNet, QWK) in the first version.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-29 Text format for documents, messages and mail (`content.md`)
+- **A. Markdown** with a few retro extensions (color, font, centering).
+- B. A rich-text editor format of our own.
+- **Recommendation: A.**
+- **Decided 2026-12-13: B. Own rich-text format (blocks and styled runs; RON files, CBOR in the database) with a WYSIWYG editor built on cosmic-text; Markdown kept as typing shortcuts and for import. See content.md §1.**
+
+### D-30 Forum display (`content.md`)
+- **A. Flat by default, with a tree view** as an option per user.
+- B. Tree only.
+- C. Flat only.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+## Terminal
+
+### D-26 Font set (`terminal.md`)
+- **A. Liberation Serif, Sans and Mono** (the same letter widths as Times New Roman, Arial and Courier New, so text laid out for those fonts wraps the same), plus Cinzel, a script face and symbol/dingbat fonts.
+- B. Another set you prefer.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-27 Terminal platforms (`terminal.md`)
+- **A. Linux and Windows from the start, macOS best effort.**
+- B. Linux only at first.
+- **Recommendation: A**, if any of your callers use Windows. Otherwise B saves a little work early on.
+- **Decided 2026-12-13: A, with testing: Windows in a VirtualBox guest, cross-built on Debian; macOS cannot be tested here (Snow Leopard is too old for Rust programs, which need 10.12+, and macOS VMs are licensed only on Apple hardware).**
+
+### D-28 Slot windows (`terminal.md`)
+- **A. Windows inside the main window**, as in Windows 3.1 programs.
+- B. Separate desktop windows.
+- **Recommendation: A.**
+- **Decided 2026-12-13: B. Separate desktop windows via egui viewports; the main window keeps the screen, menus and status bar.**
+
+## Later
+
+### D-21 Door games (`addons.md`)
+- **A. Later**: an add-on bridge that runs classic doors in an emulator and shows them in a window.
+- B. Never.
+- **Recommendation: A, after M8.**
+- **Decided 2026-12-13: A, after M8.**
+
+### D-22 Screen editor (`sysop.md`)
+- **A. After M8**, as a mode of the terminal. Until then: hand-written screens with live reload, error overlays and coordinate helpers.
+- B. Build the editor early, before the board itself.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+### D-23 Add-on technology (`addons.md`)
+- **A. WebAssembly components** (sandboxed, stable versioned interface, hot reload, CPU and memory limits).
+- B. Native Rust libraries: fastest, but unsafe and tied to the compiler version.
+- C. Separate processes over a local socket: any language, crash-proof, more machinery.
+- D. A scripting language (Rhai or Lua): easiest for small things, weak for games.
+- **Recommendation: A.** C is planned anyway as the local automation interface for scripts on the host.
+- **Decided 2026-12-13: A. WebAssembly components for new add-ons.** (The old-plugin part was dropped, D-67.)
+
+## Screens
+
+### D-31 Modern visual extras (`screen-format.md` §6.1)
+- **A. In format 1: linear and radial gradient fills, rounded corners and opacity on images, and animated GIF/WebP.** The renderer handles them at little cost.
+- B. Only the classic feature set in format 1; extras in a later format version.
+- C. Also video and animated vector items now.
+- **Recommendation: A.** It's the "cheat a little" for a modern look. Video and animation can come with a later format version.
+- **Decided 2026-12-13: A.**
+
+### D-32 Form validation (`screen-format.md` §7.3)
+- **A. Basic rules in the screen file**: required, maximum length, number ranges, and a pattern. The terminal shows problems before sending, and the server checks again.
+- B. Validation only in the handler that receives the form.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+## Added after the review of the drafts
+
+### D-33 Characters allowed in handles (`accounts.md` §1)
+- **A. ASCII only**: letters, digits, space, `_`, `-`, `.`. No look-alike tricks ("Ѕysop" with a Cyrillic S), simple and retro.
+- B. Any language's letters, with normalization and a check against mixing alphabets. Friendlier for non-English names, and a fair amount of care to get right.
+- **Recommendation: A.** Real names (free text) can use any characters.
+- **Decided 2026-12-13: A.**
+
+### D-34 Does "remember me" skip the two-step code? (`accounts.md` §2)
+- **A. Yes, for a token issued after a two-step login, for at most 90 days** (a "trusted device").
+- B. No: the code is asked at every login, even with a token.
+- **Recommendation: A**, which is how most services behave.
+- **Decided 2026-12-13: A.**
+
+### D-35 How add-ons hand screen items to the server (`addons.md` §4.1)
+- **A. As RON text in the screen format**, parsed and checked by the same code as screen files. The add-on interface does not change when the screen format gains an item kind.
+- B. As typed records in the WIT interface: errors show up when the add-on is compiled, not when it runs, but every new item kind means a new interface version.
+- **Recommendation: A**, with an SDK crate that builds the RON from Rust types, so Rust add-ons still get compile-time checks.
+- **Decided 2026-12-13: A.**
+
+## Added for end-to-end encryption (D-36)
+
+### D-36 End-to-end encryption of private messages (`e2e.md`)
+- **Decided 2026-12-13: yes**, for private mail and one-to-one chat. Built into M4 from the first version of mail, so no plain-text private mail ever needs converting.
+
+### D-37 How a user's keys reach their other computers (`e2e.md` §3)
+- **A. A backup on the server locked with a separate passphrase** (not the login password, which the server sees when checking it). A new computer downloads it and asks for the passphrase. A printed recovery code can be offered as well.
+- B. A recovery code only, shown once when the keys are made; the user keeps it on paper.
+- C. Keys stay on one computer; a lost computer means lost old mail.
+- **Recommendation: A**, with the recovery code as an option.
+- **Decided 2026-12-13: A.**
+
+### D-38 Private chat history (`e2e.md` §5)
+- **A. Kept only in each user's terminal, encrypted there**; the server forgets each line once delivered.
+- B. Not kept at all: a private chat disappears when the window closes.
+- C. Kept on the server, encrypted, so it follows the user to other computers. Older lines then depend on the key backup, which weakens forward secrecy.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A.**
+
+## Added while deciding (2026-12-13)
+
+### D-39 Screens carry their own images (`screen-format.md` §3)
+- A. **Screen package**: a `.screen` is a zip with `screen.ron` and its images, sounds and fonts; an unpacked folder form for hand-editing and live reload.
+- B. Images inside the RON text as base64.
+- C. Keep separate files and links, with link checking.
+- **Recommendation: A.**
+- **Decided 2026-12-13: A (the user asked for one file per screen so that moved images cannot break it).**
+
+### D-40 Local-network-only mode (asked for 2026-12-13)
+- The user asked for a switch so the server takes calls only from the local network; off, it takes calls from the internet.
+- As built: the setting `server.local_only` in the board's database, off by default, read again every second so it changes without a restart. Local means this machine and private addresses (10/8, 172.16/12, 192.168/16, link-local, IPv6 fc00::/7 and fe80::/10); 100.64/10 (shared by internet providers) is not local. Callers from elsewhere are dropped at once, without a greeting, so the board does not announce itself.
+- Switched with `retrobbs-admin access local | internet` until the sysop windows (M6) get it.
+- **Decided 2026-12-13 by the user's request; details as above.**
+
+### D-41 Which flags and templates screens may use (plan-m3.md Q2)
+- A. **Only marked ones**: screens may set, clear and toggle only flags defined as screen-settable, and apply only templates marked screen-applicable.
+- B. Any flag and any template.
+- **Recommendation: A**, so a mistake in a screen cannot grant `sysop` or other powers. The template half was added while building: without it, `ApplyTemplate` could hand out any flag a template carries.
+- **Decided 2026-12-13: A, taken on the user's standing instruction to go with recommendations while they are away (`FOR-YOU.md`).**
+
+### D-42 Spell check (asked for 2026-12-13)
+- The user asked for built-in spell checking in mail, forum posts and chat, "with its own non external library".
+- **Our own code**, a `retrobbs-spell` crate: no system spell checker (Hunspell, Aspell, the desktop's), no online service and no spell-checking crate. It runs **in the terminal only**, so drafts never leave the caller's machine; that matters most for end-to-end encrypted mail and private chat (D-36).
+- **The dictionary is bundled** in the terminal: English from SCOWL (Kevin Atkinson's word lists, under a permissive license that is kept with the list).
+- **American spelling by default** ("color", "center"); a caller can switch to British or to both in the terminal (D-43).
+- Wrong words are underlined as you type. Suggestions come from edit distance with a keyboard-aware ranking. Each caller has their own "add to my dictionary" list kept in the terminal, and "ignore" lasts for one message. URLs, numbers, handles, placeholders and code are not checked.
+- **Decided 2026-12-13 by the user.** The spelling was first "Both", then changed to American by default (D-43).
+
+### D-43 American English (asked for 2026-12-13)
+- The user: "This is an American program", with American English the default.
+- The program's own text is in **American English**: code, messages, screens, the starter board, file formats and docs. The early drafts had been written with British spelling by mistake; nobody had decided it.
+- **Formats keep reading old files**: `colour` and `Centre` in screens and documents load as `color` and `Center`, so boards made before the change keep working. CSS color names accept "grey" and "gray", as CSS does, and `retrobbs-admin locked grey` still works.
+- The spell checker is **American by default**, with British or both as a choice per caller (D-42).
+
+### D-44 Unset forum permissions follow the one below them (found while building 4.4)
+- The forum "implies" rules say `write` and `add_topic` give `read`. With RetroBBS's open defaults (D-16), that meant setting only `read` to `sysop` left the conference open to everyone, because the unset `write` and `add_topic` are open and imply `read`. A sysop would expect closing `read` to close the conference.
+- **Rule**: an unset `write` is as open as `read`; an unset `add_topic` is as open as `write`; an unset `delete_own` is as open as `write`. Only a permission the sysop **set** gives the ones it implies, so `write: "helpers"` still lets helpers read a conference whose `read` is closed.
+- Moderators (`admin.forums`) may do everything in every conference. Guests may read where `read` allows but never write.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-45 Paging details (found while building 4.5)
+- **Paging hours default to "always"** when the sysop has not set them: a new board's sysop can be paged at once, and `retrobbs-admin paging-hours 18:00-23:00` (or `never`) narrows it.
+- **"Do not disturb" lasts for the call**, so nobody stays unreachable by forgetting it.
+- **Guests may page the sysop** (the usual way a visitor asks for access) **but not other callers**, so an anonymous visitor cannot pester members.
+  - *Changed 2026-12-13 after the end-of-M4 test session (#45):* a page now opens an end-to-end private chat (4.9, D-52), and guests have no keys, so a guest's **Page sysop** offers to leave the sysop a message instead. The same goes for members waiting for approval (#38). The way a visitor asks for access is kept; only the live chat is gone.
+- **A page rings for one minute**; a caller may have one page ringing at a time.
+- **"Page the sysop" rings every caller holding `admin.chat`** who is not busy; the first to accept takes it. When nobody can be paged, the caller may leave a message, kept in `sysop_messages` until mail (4.8) turns such messages into system mail.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-46 Guides and a test session at the end of each milestone (asked for 2026-12-13)
+- The user asked for a documentation session followed by a testing session with the most capable model at max effort, starting at the next whole-numbered milestone (the end of M4).
+- **Two separate guides**: one for the terminal (callers) and one for sysops, each written for its reader.
+- **Then a test session by Fable 5.2 at max effort** (the user wrote "Febel 5.5 Max"; there is no Fable 5.5, so this is taken to mean the current Fable at max effort). It works only from the guides and the programs, so it tests both.
+- **Every milestone from then on** (M5, M6, M7 and so on) ends the same way: both guides brought up to date, then a test session working from them.
+- **Decided 2026-12-13 by the user; first at the end of M4 (`plan-m4.md`), then at the end of each later milestone.**
+
+### D-47 Chat room details (found while building 4.6)
+- **Guests can't chat**: like forums, where guests read but never write. A visitor joins to talk.
+- **Mentions are `@handle`**, any case, with the whole handle (handles with spaces work: `@Night Owl`); the mentioned caller gets a notice wherever they are on the board.
+- **Flood limit**: 5 lines in 10 seconds by default, changed in `[chat]` in `retrobbsd.toml`; a line past it is not passed on, and only its sender is told.
+- **Logs**: a room keeps lines only while its log is on; latecomers see the last 30. Turning the log off deletes what was kept. Lines are at most 500 characters.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-48 Where the terminal keeps private keys (plan-m4.md Q2)
+- The user asked what storing many keys in the operating system's keyring would mean, since the keyring belongs to the OS account. Points raised: the keyring protects the account rather than the person (any program running as the user can usually read it once the desktop is unlocked); it is missing on headless machines, SSH sessions and some desktops; every entry shows in the user's password manager, where it can be deleted by mistake; it does not travel with a copied home folder; and the `keyring` crate brings D-Bus code and differs between systems. Only the terminal would use it, and only for the people who log in from that computer; the server never holds private keys.
+- **Decision**: **one entry** in the system keyring, a random retroterm master key. Every private key, for every board and handle, lives in **one file** in the terminal's folder, encrypted with that master key. Contacts' public keys are not secret and sit in an ordinary file.
+- **Without a keyring** (or when it fails), the same file is locked with the key passphrase instead, asked once per call.
+- **If the keyring entry is lost**, the keys come back from the server's key backup with the key passphrase (D-37).
+- **Decided 2026-12-13 by the user.**
+- Built (4.7) as one key file per board and handle, all locked with the same master key: the same single keyring entry, and a damaged file loses one board's keys, not all of them.
+
+### D-49 Hybrid post-quantum encryption keys (found while building 4.7)
+- `e2e.md` planned X25519 keys for age. age 0.13 now keeps plain X25519 only behind its "legacy" feature and offers **hybrid post-quantum** keys (`age1pq…`: ML-KEM-768 together with X25519) as the current kind.
+- **Decision**: use the hybrid keys. Mail kept on a server for years is exactly what someone could record now and open later with a quantum computer; the hybrid is still at least as strong as X25519 alone. The cost is bigger public keys (about 2 KB instead of 62 characters), which only matters on the wire, once per contact.
+- Signing stays Ed25519 (`ed25519-dalek` 3).
+- On Linux the keyring is reached with `secret-service` 6 directly; the `keyring` crate's Linux store pulled in old D-Bus crates flagged as unmaintained by `cargo audit`.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-50 Mail attachments come in M5 (plan-m4.md Q3)
+- Mail in M4 (step 4.8) is sent without attachments. Attachments come in **M5**, with file transfers, since they are files and use the same transfer, resume and allowance code (`e2e.md` §4: each encrypted with its own key, carried in the message).
+- The user's condition: **we must remember to go back and put them in.** So they are written into the M5 line of `roadmap.md` and kept open as `ISSUES.md` #33 until built, and M5's plan must list them as a step.
+- **Decided 2026-12-13 by the user.**
+
+### D-51 Mail details (found while building 4.8)
+- **Each person's copy is separate**: deleting or archiving a letter changes only your copy. A letter to yourself lands in both Sent and Inbox.
+- **Limits** in `[mail]` in `retrobbsd.toml`: 20 recipients a letter, 256 KiB sealed, 50 letters a day; 0 turns the daily limit off.
+- **A recipient without keys can't be written to yet** ("Pat has not set up private mail yet"); **system mail to them waits**, and is sealed and delivered when they make keys. It waits unsealed, so only the board's own words ever wait: never anything a member wrote.
+- **Messages for the sysop** left when paging is closed are kept as before and **also sent as system mail to everyone holding the `sysop` flag**, so the sysop sees them at the next call.
+- **Signature warnings**, not refusals, when the signing key isn't the one remembered for the sender or the letter names someone other than who sent it: the reader sees the letter with a red warning above it. A signature that doesn't verify at all hides the letter.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-52 Private chat keys made per chat (found while building 4.9)
+- `plan-m4.md` 4.9 planned Olm one-time keys published on the server beside the public keys. Both callers are online whenever a private chat happens (it starts from an accepted page), so the keys can be made fresh for each chat and swapped through the relay instead.
+- **Decision**: each chat makes **new Olm keys** on both sides; the offer and the opening are **signed with the long-term signing key**, checked against the keys the terminal remembers (and the "keys changed" warning). Nothing new is stored on the server, there is no pool of one-time keys to run out or be drained, and the keys are gone when the window closes.
+- **Olm v1**, because `vodozemac` keeps v2 behind an experimental feature.
+- History stays on each terminal (D-38): the last 1000 lines per contact, sealed to the caller's own keys.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-53 Files waiting for approval are closed by default (found while building 5.1)
+- D-16 left every area permission open except `replace` and `delete_any`, so `view_new` and `download_new` were open: every caller would have seen and fetched uploads the sysop hadn't looked at yet. `plan-m5.md` 5.2 says the opposite: pending files are seen only by their uploader and the sysop.
+- **Decision**: `view_new` and `download_new` are **closed until set**, like `replace`. The uploader always sees their own pending files, and `admin.files` sees them all. A sysop who wants them open sets them: `retrobbs-admin permission set view_new true`.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-54 Picture galleries (plan-m5.md 5.5)
+- A library can show as **thumbnails**, like any photo gallery, or as a **detailed list** (file name, title or description, size, uploader, date uploaded).
+- **The sysop sets each library's default view**; a caller can switch, and their choice is remembered.
+- **Scrolling, not pages**, with more thumbnails loaded as the caller scrolls ("Facebook style").
+- **A slider sets the thumbnail size.**
+- Details left to Claude: slider from 64 to 320 points, starting at 160; thumbnails made once on the board at 320 pixels; a "pictures 301–340 of 1,600" line for where you are.
+- **Decided 2026-12-13 by the user.**
+
+### D-55 The picture viewer (plan-m5.md 5.5)
+- **Clicking a thumbnail opens a viewer** in the Files window: the picture as large as the window allows.
+- **F11** makes the viewer full screen, and **F11** again leaves full screen.
+- **← and →** step to the previous and next picture in the library (in the order the gallery shows); **Esc** goes back to the gallery.
+- The board makes a large copy on request (at most about 1600 pixels on the long side) and keeps it; the original comes only with **Download**.
+- **Videos get the same**: thumbnails in the gallery, and a place in the viewer. How they play is still open (see the next decision).
+- **Decided 2026-12-13 by the user.**
+
+### D-56 Videos stream in the viewer; pictures are viewed (plan-m5.md 5.5b)
+- **Videos are streamed** in the viewer: playback starts while the rest arrives, with pause and seeking. **Download** is there as well, to keep the file.
+- **Pictures are viewed** in the viewer (the board's large copy, D-55), with **Download** to keep the original.
+- Built on **GStreamer** in the terminal (Debian and KDE ship it; it plays what the caller's computer has codecs for). The board sends the bytes asked for, by range, on the Transfers channel's way of doing things; it does not convert videos. A video the caller's computer cannot play says so, and offers Download.
+- Chosen over playing in the desktop's own player (simpler, but outside RetroBBS) and over playing after a whole download.
+- **Decided 2026-12-13 by the user.**
+
+### D-57 Separate allowances for streaming, viewing and downloading
+- **Streaming** a video counts against a new **streaming allowance**.
+- **Viewing** a picture (the board's large copy) counts against a new **viewing allowance**.
+- **Downloading** either one counts against the **download allowance**, as before; streaming and viewing never touch it.
+- Like the others (D-15), the new ones are set per template for call, day, week, month and ever, and are unlimited unless the sysop sets them.
+- **Units**: streaming counts **bytes** sent (`stream_bytes`), like downloads; seeking back over what already arrived in the same call is not charged again. Viewing counts **pictures** (`view_files`); the same picture again in the same call counts once.
+- **Guests only see file lists**: no viewing, no streaming, no downloading (the guest template gets 0 for all of them), and the gallery shows them the list (Details) rather than thumbnails.
+- Starter **new user** and **restricted** templates: unlimited, as every allowance is until the sysop sets it.
+- **Decided 2026-12-13 by the user.**
+
+### D-58 What Search covers (found while building 5.6)
+- Documents have no permissions of their own: the screens that link them decide who sees them, so a search of "all documents" could show one meant only for, say, sysops.
+- **Decision**: Search covers **every document** in the documents folder **except those the sysop lists** in `[search] hide_documents` (a name, or a folder for everything in it). Screens can still open hidden ones. Chosen over a list of searchable documents (safer, but a board would find no documents until the sysop wrote one) and over working out which screens a caller can reach (too easily wrong).
+- **Members** are found by handle, location and the first line of what they wrote about themselves, never by real name or e-mail. **Guests** get no members (they see file lists only, D-57); they can find files, messages in conferences open to them, and documents.
+- Every word must be there; the last may be the start of a word. At most 50 results of each kind.
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-59 How many attachments a letter may carry (plan-m5.md Q6, 5.7)
+- A letter carries **at most 10 files**, **25 MiB together** (the sizes after encryption), set in `[mail]` as `attachments` and `attachment_mib`. The terminal checks as files are added; the board checks again when the letter is sent.
+- Files go up encrypted before the letter is sent. Uploads not yet sent with a letter may take up to twice those limits, and go a day after they were uploaded (the board checks whenever someone uploads an attachment).
+- Saving an attachment is free: it doesn't count against the download allowance (D-57).
+- **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
+
+### D-60 Statistics for the sysop: views, streams and downloads (asked 2026-12-13)
+- **Where**: `retrobbs-admin stats` now (the whole board, `stats user <handle>`, `stats file <library> <name>`); a Statistics window among the sysop windows in M6, on the same numbers (`retrobbsd::stats`).
+- **What**: pictures viewed, videos streamed, files downloaded (finished, with unfinished ones apart), bytes streamed and downloaded, and different members; for today, this week, this month and ever, then the most used files and most active members (a member's files; a file's members), with `--days` and `--top`.
+- **Counting**: each counts **once per member, file and day** in the board's time zone, so seeking through a video, or downloading over two calls, is one use; bytes are summed exactly. Chosen over once per member and file ever (repeat use never shows) and over every start (one person scrubbing a film counts many times).
+- **Per member**: totals **and which files**, seen only by the sysop (in M6: whoever holds `admin.users`). The starter house rules say so: "What the sysop can see: which files you download, which pictures you view and which videos you watch, and when."
+- Built from what the allowances already record (`file_downloads`, `media_charges`), so the history starts with M5; migration 0016 only adds indexes.
+- **Decided 2026-12-13 by the user.**
+
+### D-61 Upload credit is earned, and moderators check uploads first (asked 2026-12-13)
+- **The worry**: someone uploads junk (a generated test-pattern video, say) just to earn download time. A test pattern is a perfectly valid file, so no automatic check can tell; exact copies were already refused by hash, and approval already came first, but approving gave credit at once, the same share for every file, so the biggest junk earned the most.
+- **Credit is earned by use**: after a moderator approves an upload, its uploader earns `[files] upload_credit` percent of its size each time a *different*, approved member finishes downloading it, for at most `credit_cap` members (10). The uploader's own downloads, members waiting for approval, and files the sysop put in the folder earn nothing. Junk nobody wants earns nothing, however big. Chosen over credit set by the moderator at approval (rests on judging every file) and over no credit at all.
+- **Moderators** (holders of `admin.files` on the library) check uploads **in the Files window**: a **Waiting for approval** list; a pending file's details show what it looks like; **Download**, **View** and **Play** are free for them (and for the uploader) while it waits. Then **Approve**, **Approve with bonus** (a one-off amount of download allowance, in MiB) or **Reject** with a reason, which deletes it. The uploader is told by system mail, at once if on, else at their next call. The command line has the same (`file approve --bonus`, `file reject --reason`).
+- **Near-copies are flagged, never refused**: the board compares a "looks like" fingerprint of each thumbnail (pictures, and a video's frame) and tells the moderator "Looks like: main/sunset.png". Look-alikes can be honest (a series of photos), so a person decides.
+- **Decided 2026-12-13 by the user** (four questions, each the recommendation).
+
+### D-62 The sysop can switch moderation off, per library, and trust members (asked 2026-12-13)
+- **Per library**: `library set <name> --moderated no` lets callers' uploads into that library in at once, with no moderator; `--moderated yes` puts the check back. Every library starts moderated, the starter's Uploads too, so nothing changes until the sysop says so.
+- **Trusted members**: whoever holds the flag `trusted_uploader` has uploads approved at once in every library (`user flag <handle> +trusted_uploader`, or a template that grants it). Every board defines the flag (migration 0018).
+- Moderators' own uploads skipped the wait already (D-61). The terminal's Send a file dialog says which applies: "Others can see it as soon as it arrives" or "A moderator looks at new files…".
+- **Credit is unchanged**: still earned only when other members download the file (D-61), so an unmoderated library is no faster way to earn allowance than a moderated one.
+- **Decided 2026-12-13 by the user**: a per-library switch, plus trusted members (asked as one question with a follow-up).
+
+### D-63 Buttons can carry icons (asked 2026-12-14)
+- **Asked**: "Buttons should also be capable of having icons. 16x16, 32x32 and so on. Icons are images. Not ico files."
+- **Decision**: every `Button` takes an optional `icon: Some(Icon(src, size, place))`. `src` is an ordinary picture asset in `img/` (PNG, JPEG, GIF, WebP, BMP); `.ico` is refused by the screen check with a plain message. `size` is square, in screen pixels (default 32, 8 to 512), so it scales with the screen. `place` is `Left` (default), `Above` or `Right` of the caption; with no caption it is centered. Too big for the button, it shrinks to fit. `ImageButton` draws no icon.
+- **Chosen for you** (the user asked for the feature, not the layout): left of the caption by default, as on 1990s toolbars; size in screen pixels rather than real pixels, as everything else on a screen is. Terminals from before this ignore the icon.
+- Also confirmed then: `tip` on buttons and hotspots already worked, and shows nothing when left out (the sysop guide now says so).
+
+### D-64 Moderation in the terminal, configuration in its own app, everything in a GUI (asked 2026-12-14)
+- **The worry**: sysop tools only inside the terminal need a running board and a login, so they can't set the board up or fix it when it won't start; and the sysop wants to be a caller and a sysop at once.
+- **Decision**: two places, split by the job.
+  - **The terminal** keeps the work done **while on the board**: moderation and watching callers (who is on, disconnecting, the activity log, approving uploads and members, forum and chat moderation, broadcasts, paging). These open as their own desktop windows beside the caller's own, and one member may be on from two terminals at once, so being a caller and a sysop at the same time is never in the way.
+  - **A separate configuration app** does the setting up: board settings, libraries, conferences, rooms, templates, flags, permissions, members' accounts, screens' checks, statistics, backups. It works on the board's own files, so it works whether the board is running or not.
+- **Where the app runs**: on the board's own computer, working on the board folder whether the board is running or not; nothing new faces the internet. Changes reach a running board at once, as the admin tool's do. Remote use, for a board on a server with no desktop, can come in M8 over the board's own TLS connection. (Asked 2026-12-14, the recommendation.)
+- **Its name**: `retroconf`, window title "RetroBBS Configuration". (Asked 2026-12-14, the recommendation.)
+- **Its look**: a modern desktop app, built with **GTK4** (the `gtk4` crate), the toolkit of the sysop's other programs (Leah), so all of them look and behave alike; on KDE it takes the Breeze GTK theme. (Asked 2026-12-14: "I want to keep that going across all my apps.")
+- **Everything has a GUI.** `retrobbs-admin` stays for scripts and for those who like it, but nothing may need it: every command gets a way in one of the two programs.
+- **Decided 2026-12-14 by the user**: "Perhaps the terminal tools should be restricted to moderation tasks and we use a separate app for configuration. What I don't want is to have to use command line for anything. We can have that but I want to be able to do everything with a gui too."
+
+### D-65 The terminal and the viewer move to GTK4 in M6 (asked 2026-12-14)
+- **Asked**: after `retroconf` was set on GTK4 (D-64) to match the sysop's other programs, whether `retroterm` (egui since M1) should follow. Answer: "Lets do it and get it over with": now, in M6.
+- **Decision**: `retroterm` and `retroview` are rebuilt on **GTK4** (the `gtk4` crate) in M6, before the new sysop windows, so those are written once. All RetroBBS desktop programs then share one toolkit and look like the sysop's other programs.
+- **What stays**: the screen renderer (`retrobbs-render`, tiny-skia) draws screens exactly as now, into a GTK drawing area; the protocol, the network, keys, transfers, the rich-text format, the cache, and every behavior and test of M1 to M5. What changes is the windows and widgets around them: the board list, login dialogs, Files, gallery and viewer, Mail and its editor, Forums, Chat, Search, Transfers, Keys, Settings.
+- **Gained**: GTK's own text editing and spelling hooks, native file dialogs and drag and drop, real separate windows on Wayland, and GStreamer's GTK video sink for the player.
+- **Cost**: M6 is much bigger; Windows builds (M8) must bundle GTK.
+
+### D-66 The code moves to its own repository and a private GitHub (decided 2026-12-14)
+- **Decision**: the code lives in its own repository, `~/RetroBBS`, with a **fresh git history** that starts from one clean first commit.
+- **Where it goes**: a **private GitHub repository**, `bmasters-dev/RetroBBS`. Issues go to its issue tracker, and the documentation to its wiki.
+- **Who commits**: commits are made as `bmasters-dev`, with GitHub's no-reply address.
+- **A commit check** refuses names that must stay out of the project. The list lives outside the repository, in `~/RetroBBS_Secrets/forbidden_names.txt`.
+- **Replaces D-07** (local git only, no GitHub).
+- **Decided 2026-12-14 by the user.**
+
+### D-67 The old-plugin track is dropped (decided 2026-12-14)
+- **Decision**: the old-plugin track is **dropped from RetroBBS**, by the owner's decision.
+- **New add-ons stay WebAssembly** (D-23).
+- Running old plugins may become a separate future project, with no connection to RetroBBS.
+- **Decided 2026-12-14 by the user.**
+
+### D-68 License: Apache 2.0 (decided 2026-12-14)
+- **Decision**: RetroBBS is licensed under the **Apache License 2.0** (`LICENSE`; `license = "Apache-2.0"` in `Cargo.toml`). The user: "I want to make it public, apache 2.0 but the repository is set to private for now."
+- **Checked**: every dependency allows it (all are MIT, Apache, BSD or similar; two offer a GPL or LGPL choice beside MIT or Apache). GTK and GStreamer are LGPL system libraries, loaded at run time. The bundled fonts (OFL) and word lists (SCOWL) keep their own licenses.
+- **Before going public**: the repository's visibility is the user's switch on GitHub.
+- **Decided 2026-12-14 by the user.**

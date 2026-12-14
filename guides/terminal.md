@@ -1,0 +1,461 @@
+# Calling a RetroBBS board: the terminal guide
+
+This guide is for callers: the people who use a board. It covers
+`retroterm`, the program you call with, as of version 0.1 (milestone M5).
+Board screens differ from board to board. This guide describes the
+**starter board** every new board begins with, so your board's menus may
+look different.
+
+## 1. Getting the terminal
+
+There are no ready-made packages yet. Ask your sysop for the `retroterm`
+program, or build it from the RetroBBS source with
+`cargo build --release` (it ends up in `target/release/retroterm`).
+Videos play through GStreamer: on Debian, install `gstreamer1.0-plugins-base`,
+`gstreamer1.0-plugins-good` and `gstreamer1.0-libav` (building also needs
+`libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev`). Without the plugins
+everything else works, and a video offers Download instead.
+
+Start it with:
+
+```
+retroterm                  # opens your list of boards
+retroterm board.example    # calls a board at once (port 28800)
+retroterm board.example:4000
+```
+
+Calling an address this way also adds it to your board list, named after
+the address until the board says its name; you can rename it there.
+## 2. Your list of boards
+
+The terminal opens on your **board list**.
+
+- **Add a board**: give it a **Name** (anything you like), an
+  **Address** (`host` or `host:port`, as your sysop gave it) and any
+  **Notes**. Then **Save**.
+- **Connect** calls the board. **Edit** changes its entry.
+  **Remove** asks again before it removes the board.
+- The **Key** column shows the start of the board's key (point at it to
+  see the whole key). The terminal learns the key
+  the first time it connects and checks it on every call after that. If
+  you want to be sure you reached the real board, compare the key with
+  the one your sysop published.
+- If a board ever shows a different key, you get a red warning,
+  **"this board's key has changed"**. Someone may be pretending to be
+  the board. Choose **Don't connect**, unless the sysop told you the key
+  changed and the new key matches the one they gave you. In that case,
+  choose **Trust the new key**.
+
+If the line drops during a call, the terminal offers **Call again**, or
+**Back to the board list**. A call that comes back within about a minute
+carries on where it was, windows and all. Later, or after the board has
+restarted, you are back at the login screen: the windows of the old call
+close, and you log in again.
+
+## 3. Logging in and joining
+
+- **Log in** with your **handle** (your name on the board) and your
+  password. **Tab** moves from field to field, and **Enter** in a field
+  logs you in. The board's fields are simple: you type at the end and
+  **Backspace** takes back the last letter; **Ctrl+A** selects the whole
+  field, so what you type next replaces it. Tick **Remember this computer** if this computer is yours
+  alone: next time it logs you in without asking. You can be logged in
+  on two computers at once.
+- **New user** opens the joining form: a handle, a password twice, and
+  optionally your real name and an invitation code (some boards need one).
+  The house rules are on the right; tick **I agree to the house rules**
+  to join.
+  - A **handle** has 2 to 24 characters: it starts with a letter, and
+    may have letters, digits, spaces, `_`, `-` and `.`. Case doesn't
+    matter when you log in (`ann` is `Ann`), and nobody else can take a
+    handle that differs from yours only in case.
+  - A **password** has at least 10 characters. A few words make a good
+    one.
+  - If the board turns the form down for something else (a handle
+    already taken, say), your passwords stay filled in; if the passwords
+    were the problem, type them again.
+- On most boards, a new account is **waiting for the sysop's approval**.
+  You can look around, read and post in the forums. Files, Mail and Chat
+  show as closed ("after approval") until the sysop approves you, and they
+  open at once, without logging in again, with a notice that you were
+  approved. Meanwhile **F5 Page sysop**
+  lets you leave the sysop a message.
+- Some boards let you **visit as a guest**, without an account: choose
+  **Visit as a guest**, with the handle and password left empty. Guests
+  can read but not write. Their **F5 Page sysop** leaves the sysop a
+  message.
+- If the sysop has reset your password, the board asks you to choose a
+  new one when you log in.
+
+**Two-step login.** With two-step login, the board asks for a six-digit
+code from an app on your phone after your password. Any authenticator
+app that reads a QR code works (Aegis, FreeOTP, Google Authenticator,
+1Password and others). Turn it on in **Settings → Turn two-step on**: scan
+the QR code, then type a code to prove it works. Some boards require it,
+and take you to set it up when you log in. If you lose your phone, ask
+the sysop to turn it off for you: you can't turn it off yourself.
+**Remember this computer** also skips the code on that computer. Choosing
+**Log out** on the set-up screen makes the board forget that computer.
+
+## 4. Finding your way around
+
+- The **main menu** has eight tiles. Click one, or press its key (the
+  tile's tip shows it): **F** Forums, **I** Files, **M** Mail, **C** Chat,
+  **W** Who is on, **R** House rules, **B** Bulletins and **L** Log off.
+  Forums and Files say how many messages and files are new for you.
+- The bar along the bottom: **Back** (Backspace), **F2 Main menu**,
+  **F3 Mail**, **F4 Who is on**, **F5 Page sysop** and **F10 Log off**.
+- The menu bar at the top:
+  - **Terminal → Disconnect** hangs up.
+  - **Go → Back, Forward, Home** (Alt+Left, Alt+Right, Alt+Home) move
+    between screens like a web browser.
+  - **Window** lists the windows you have open, and has **Bring all to
+    the front**, **Keys and safety numbers** (section 11) and **Try the
+    editor** (section 14).
+  - **Board** is the board's own menu: Main menu, Back, Forums, Files,
+    Mail, Chat, Who is on and Log off. House rules and Bulletins are on
+    the main menu only.
+- The **status bar** at the very bottom shows the board, your handle, the
+  screen you're on, the last notice, **Do not disturb**, whether your keys
+  for private messages are ready, and **N new letters**.
+- Forums, files, mail, chats, search and documents open in **windows of their own**. You
+  can move them, resize them and keep several open at once. The terminal
+  remembers their sizes.
+- **Notices** (a page, new mail, a forum message to you, a word from the
+  sysop) pop up in the top corner and stay in the status bar.
+
+## 5. Bulletins and house rules
+
+**Bulletins** and **House rules** open as formatted documents in a
+window: headings, bold, lists, pictures and links. Links to the web ask
+before they open your browser. Pressing the button again brings the
+open window to the front rather than opening another.
+
+## 6. Forums
+
+Open **Forums**, then a conference (on the starter board, **General
+discussion**). The window shows the topics on the left and the open
+topic on the right.
+
+- The conference menu at the top left shows **(N new)** for messages you
+  haven't read. **Next unread** jumps to the next one. **Mark all read**
+  clears them. **Refresh** fetches the latest.
+- A topic shows each message with **new** beside the ones you haven't
+  seen. Tick **Replies under what they answer** to see replies as a
+  tree, not in date order.
+- **New topic**: a title, optionally **To** a member (it lands in their
+  notices), and the message, written in the editor (section 14). Then
+  **Send**.
+- **Reply** answers the topic; **Quote** starts a reply with the message
+  quoted. While you write a reply or change a message, the topic stays
+  above the editor to read (drag the line between them to make either
+  bigger); its buttons come back when you send or cancel.
+- Your own messages have **Change** (for a while after posting,
+  15 minutes on the starter board) and **Delete**.
+- The board shows the forum screen's "N new messages since your last
+  call" on the way in.
+
+## 7. Files
+
+Open **Files** (key **I**). The starter board's Files screen says how many
+files there are, how many are new since your last visit, and how many you
+can still download today. Its buttons: **Browse the libraries**, **Upload a
+file**, **Search for a file** (section 8), **Transfers** and **Main menu**.
+
+**The Files window.** Libraries are on the left, each with its number of
+files and **N new**; opening a library counts its files as seen.
+**New files** at the top lists what was added since you last looked, in
+every library.
+
+- **Details** lists the files: name, size, date, downloads, who sent it
+  and what it is about (and, in **New files**, the library). Click a column heading to sort by it, and again to
+  turn the order around. **Find** narrows the list to names and titles
+  with what you type.
+- **Thumbnails** shows the library as a gallery of small pictures; the
+  slider makes them bigger or smaller. The terminal remembers your choice
+  for each library. Files that aren't pictures show as a tile with their
+  kind and name; a video shows a frame from it when the board could make
+  one.
+- Click a file to see its details: the description, who sent it, when,
+  the size, how often it was downloaded, and for an archive (zip, tar)
+  **What it holds**. **Download** adds it to your transfers.
+
+**Viewing pictures and videos.** In the gallery, click a picture to see
+it as large as the window allows. **←** and **→** go to the previous and
+next picture, **F11** makes it full screen (and back), and **Esc** goes back
+to the gallery. The board sends a large copy for viewing; **Download**
+keeps the original.
+
+A video plays in the same viewer: **Space** (or **Play**/**Pause**)
+starts and stops it, the bar below seeks, and **Sound** sets the
+volume. It plays while the rest
+arrives. It needs GStreamer (section 1); without it, the viewer says the
+video can't be played here and offers **Download**.
+
+**Transfers.** Downloads and uploads go through the **Transfers** window,
+in order, one download and one upload at a time (the two can run
+together); you can keep using the board meanwhile, and keep adding files. Downloads go to your Downloads folder, in a folder named for
+the board (the window says where). A file that is already there gets a
+new name, such as `notes (2).txt`, and characters some systems refuse
+in names (such as `"`) become `_`. **Cancel** stops one and takes it off
+the list: what had arrived is thrown away (and still counts against your
+allowance), so sending it again starts from the beginning. A transfer the
+board refused shows why, with **Retry** to try again (say, once the sysop
+has given you more) and **Remove**; it waits for you, even at your next
+call. **Clear finished** tidies up. If the line drops, the queue is kept:
+the next call carries on from where it stopped. Unfinished downloads wait
+in the same folder as hidden `.part` files. Sizes are counted in 1024s:
+the terminal's MB is the settings' MiB.
+
+**Uploads.** **Upload…** in a library (or **Upload a file** on the Files
+screen) opens **Send a file**: choose the file, give it a title and a
+description if you like (both are optional), then **Send**. Pictures you
+download are the files as sent, with anything the camera stored in them
+(such as where a photo was taken); the board's thumbnails and viewing
+copies leave that out, the originals don't. So check your own photos
+before uploading them. On the starter board, the
+sysop or a moderator looks at new files first: until then, only you and
+they see yours. (Some libraries, or some members, the sysop lets in
+without a check: the Send a file dialog says so.) You get a letter from the board when it is approved, or
+turned down (with the reason; a file turned down is deleted). A file the
+board already has is refused, with where to find it. On some boards you
+earn download allowance each time another member downloads your file.
+
+**Moderators** (members the sysop has made moderators) also see **Waiting
+for approval** in the Files window. Click an upload to check it:
+**Download**, **View** and **Play** cost nothing while it waits, and
+**Looks like** names files on the board it resembles. Then choose
+**Approve**, **Approve with bonus** (some MiB of download allowance for
+the uploader), or type a **Reason** and choose **Reject…**, then
+**Reject** to confirm.
+
+**Allowances.** A board can limit how much you download, stream and view
+(per call, day, week, month or ever). A download that would go past what
+you have left is refused before it starts, and an interrupted download
+costs only what arrived. Watching a video counts against streaming and
+looking at pictures against viewing, never against downloads; both are
+refused politely when used up.
+
+**Guests** see the file lists only: no thumbnails, viewing, downloading or
+uploading.
+
+## 8. Search
+
+**Search for a file** on the Files screen opens the **Search** window. Type
+some words and press **Enter**. It finds files, forum messages, documents
+and members: only what you may see. Every word must be there, and the last
+may be the start of a word (`sun` finds "sunset"). Click a result to open
+it: a file opens in its library, a forum message in its topic, scrolled to
+the message and framed in yellow, and a document in its window. Members
+are found by handle, and show when they joined and last called; guests
+don't get members. At most 50 of each kind come back: add a word to
+narrow the search.
+
+## 9. Chat rooms
+
+Open **Chat**, then a room (the starter board has **the Lobby** and
+**the Games room**). Everyone in the room is listed on the right.
+
+- Type a line and press **Enter** (or **Send**).
+- **/me** at the start makes an action: `/me waves` shows as
+  "* Ann waves".
+- **@handle** mentions someone: they get a notice wherever they are on
+  the board.
+- Some rooms keep a log, and show the last lines when you come in. The
+  room says so at the top right.
+- Sending lines too quickly is refused: past the limit (on the starter
+  board, 5 lines in 10 seconds) a line is not sent, and you are told
+  "Slow down". Wait a moment and send it again.
+- **/me** is the only command. Anything else starting with a slash, and
+  "/me" with nothing after it, is not sent.
+
+## 10. Who is on, paging and do not disturb
+
+**Who is on** (F4, then **Show the list**) lists everyone on the board:
+their node number, handle, what they're doing ("in the forums,
+chatting") and how long they've been on. It updates by itself.
+
+- **Page** asks someone to chat privately. A private chat is sealed like
+  mail, so both of you need your keys (section 11); the terminal tells you
+  if either side has none yet. You can add a short **note**
+  with the page first. The other caller sees "Ann would like to chat with
+  you" and can **Accept**, choose **Not now** or choose **Do not disturb**.
+  You hear the answer as a notice. A page rings for a minute.
+- **Accept** opens a private chat (section 13) on both sides.
+- **F5 Page sysop** rings the sysop, if the board's paging hours allow.
+  Otherwise it offers to take a message for the sysop.
+- **Do not disturb**, in the status bar, refuses pages until you turn it
+  off or log off. Others see "(do not disturb)" beside you.
+
+## 11. Your keys for private messages
+
+Mail and private chats are **sealed on your own computer**. Only the
+people you write to can open them: not the board, not even the sysop.
+For this, the terminal makes **keys** for you on each board.
+
+**The first time** you log in, the terminal makes your keys and asks you
+to choose a **key passphrase** (a few words). The passphrase locks a
+backup copy of your keys that the board keeps, so you can read your mail
+on another computer. The board never sees the passphrase, and nobody can
+reset it. Leave **Also make a recovery code** ticked: the terminal then
+shows a **recovery code** once, which also opens the backup. Write it
+down or print it, and keep it somewhere safe.
+
+**On later calls:**
+
+- On a computer with a system keyring (most Linux desktops, Windows), the
+  keys open by themselves.
+- Without a keyring, the terminal asks for your key passphrase once per
+  call (**Unlock**). **Later** skips it. You can still use the board, but
+  you can't read or send private messages until you unlock: **Window →
+  Keys and safety numbers → Unlock my keys** brings the question back
+  (or **Set up my keys**, if you chose **Not now** the first time).
+- **I forgot it** lets you use the recovery code instead, and then choose
+  a new passphrase.
+
+**On another computer**, the terminal says **"Bring your keys to this
+computer"**. Type your key passphrase (or recovery code) and choose
+**Restore**. With the recovery code, you then choose a new key passphrase
+(and get a new code), as with **I forgot it**. Back on your first
+computer, the new passphrase unlocks too: the terminal finds it works for
+the board's backup and locks that computer's copy with it. **Make new keys** starts over instead, at once and without
+asking again. Old letters can then no longer be opened, and the people
+you write to are warned that your keys changed.
+
+**"The board has other keys for you"** means you made new keys on
+another computer. **Restore from the backup** brings those here (type the
+passphrase you chose there). **Keep this computer's keys** makes this
+computer's keys the ones others write to, and the other computer's stop
+working for new mail. **Later** decides nothing for now.
+
+**Window → Keys and safety numbers** shows the state of your keys, and
+offers **Change the key passphrase** (or **Back up my keys**, if the board
+has no backup yet). Changing it asks for the passphrase you have now
+first, so nobody at your computer while you're away can change it. A
+new passphrase replaces the old one both on this computer and in the
+board's backup. It also replaces the recovery code:
+the old code stops working, and with **Also make a recovery code**
+unticked you are left with no code at all.
+It also shows **safety numbers**: type someone's handle and choose
+**Show**. If you and they see the same number (compare by phone or in
+person), nobody is in the middle of your private messages.
+
+If someone's keys change, the terminal warns you (**"A contact's keys
+changed"**). Usually they've simply moved to a new computer. Ask them,
+compare safety numbers, and then choose **Accept their new keys**. Until
+then, the terminal won't send them anything private.
+
+## 12. Mail
+
+**F3 Mail** (or the Mail tile), then **Open my mail**. On the starter
+board, **Write to the sysop** starts a letter to the sysop.
+
+- **Inbox**, **Sent** and **Archive** are your folders. Search finds
+  letters in the open folder by their words, which the terminal checks on
+  your computer.
+- Click a letter to read it. Under the subject, the terminal says who
+  signed it: **"Signed by Bob."** A red warning means the signature isn't
+  from the keys the terminal knows for that person. Read
+  section 11 before you trust it.
+- **Reply**, **Reply to all** and **Forward** start a new letter with the
+  original quoted (Forward leaves attachments behind: save them and
+  attach them again). **Archive** moves a letter out of the inbox.
+  **Delete** asks first. Deleting changes only your copy.
+- **Write**: **To** takes handles separated by commas. Then a
+  **Subject**, and the letter in the editor (section 14). **Send** seals it
+  for each person and sends it.
+- You can only write to members who have keys. A new member gets keys at
+  their first call.
+- Letters from the board itself are marked as system mail.
+- New mail shows as a notice and as **N new letters** in the status bar.
+  The welcome screen has **You have mail!**.
+- **Attach…** adds files to a letter (or type a file's path and choose
+  **Add**); **Remove** takes one off. On **Send**, each file is sealed on
+  your computer, sent up, and then the letter goes: the window says how far
+  it has got. The board keeps only the sealed files.
+- A letter's attachments are listed under it, with **Save**: the file goes
+  through your transfers, is unsealed on arrival and lands in your
+  Downloads folder. Saving attachments doesn't use your download
+  allowance.
+- The starter board allows up to 20 people per letter, 50 letters a day,
+  and 10 attachments of 25 MiB together.
+
+## 13. Private chat
+
+When a page is accepted, both callers get a **"Private chat with …"**
+window. It says **Connecting…** and then **Connected. Only you and Ann
+can read this chat**. Lines are sealed on your computer; the board only
+passes them along and keeps nothing.
+
+- Type and press **Enter**. **/me** works here too.
+- When the other caller closes the window or hangs up, you see
+  "Ann left the chat."
+- **History** stays only on your computer, sealed with your keys. It
+  comes back the next time you chat with the same person.
+- If the window says the secure connection couldn't be made, someone
+  may be in the middle. Compare safety numbers (section 11) before trying
+  again. A chat also won't start while the other person's keys show as
+  changed.
+
+## 14. The editor and spelling
+
+Forum messages and letters are written in the same editor. Try it
+without posting anything from **Window → Try the editor**.
+
+- **Text**: B (Ctrl+B), *I* (Ctrl+I), U (Ctrl+U), S (strike through),
+  **Color**, **Highlight**, **Font** and **Size**.
+- **Paragraphs**: **• List**, **1. List**, **Outdent** (Shift+Tab) and
+  **Indent** (Tab), **Quote**, and the paragraph menu at the end of the
+  row (Paragraph, Title, Heading, Subheading or Code: it shows what the
+  paragraph is now).
+- **Line up**: **Left / Center / Right / Justify**.
+- **Link** (Ctrl+K), **Picture** (from the board's own pictures),
+  **Table** and **Line** (a line across the page).
+- **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y).
+- **As readers see it** shows the message as it will look.
+- **Spelling**: misspelled words are underlined in red. Right-click one
+  for suggestions, **Add "word" to my dictionary** or **Ignore in this
+  message**. **Which spelling** chooses **American** (the default),
+  **British** or **Either**. The chat line is checked too.
+
+## 15. Settings
+
+**Settings** (bottom left of the main menu) has your own choices on the
+starter board: the **games corner** on or off, and **two-step login**
+(section 3).
+
+## 16. Logging off
+
+**F10 Log off**, then **Log off now** (or **Stay a while**). The
+terminal goes back to your board list. Closing the window hangs up too.
+
+If a letter or forum message you have typed into is still unsent, the
+terminal asks first ("Not sent yet"), whether you log off, use
+**Terminal → Disconnect**, close the main window or close the window
+the letter is in. **Go back to it** (or Escape) keeps it; **Throw it
+away** goes on. A half-typed line in Chat is not asked about.
+
+## 17. What the terminal keeps on your computer
+
+In `~/.config/retrobbs` (or the folder named by `RETROTERM_HOME`;
+downloads go to your Downloads folder, or the one `RETROTERM_DOWNLOADS`
+names):
+
+- your board list (`boards.ron`) and window sizes;
+- your spelling choice (`spelling.ron`) and own words (`my-words.txt`);
+- your download queue for each board (`transfers/`) and gallery choices
+  (`galleries/`); mail attachments are never kept in the queue, since they
+  carry their keys;
+- under `keys/`: your keys for each board, locked (with the master key in
+  your system keyring, or with your key passphrase), your contacts' public
+  keys, and your sealed private chat histories.
+
+Your keys, contacts, chat histories and window sizes are filed under the
+**board's key**, not its address. The same board reached as `localhost`
+and as `127.0.0.1`, or after it moves to a new host name, finds the same
+keys. A new entry or a changed address learns the board key again on its
+first call (section 2), so check it then as for any new board.
+
+Pictures and screens the boards send are cached in `~/.cache/retrobbs`
+(or `cache/` inside the `RETROTERM_HOME` folder). That cache can be
+deleted at any time.

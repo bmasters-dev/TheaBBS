@@ -1,0 +1,29 @@
+// First screen of every session (screen-format.md §1). Its form goes to the built-in login handler.
+Screen(
+    format: 1,
+    title: "Log in",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Text(rect: (0, 120, 1920, 180), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 150), style: [Bold]), color: "gold", align: Center, shadow: Some(Shadow(depth: 6, color: "black"))),
+        Text(rect: (0, 300, 1920, 90), text: "a RetroBBS board", font: Font(face: "script", size: (0, 72), style: []), color: "#ffe0a0", align: Center),
+        Rect(rect: (618, 438, 700, 460), fill: Solid("#00000060")),
+        Rect(rect: (610, 430, 700, 460), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(611, 888), (611, 431), (1308, 431)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(611, 888), (1308, 888), (1308, 431)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (616, 436, 688, 48), fill: Gradient(Linear(from: (610, 0), to: (1310, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (630, 442, 660, 40), text: "Log in", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (650, 510, 620, 36), text: "Handle", font: Font(face: "sans", size: (0, 28), style: []), color: "black"),
+        Field(id: "handle", rect: (650, 550, 620, 52), kind: Text(max: 24), label: "Your handle", required: true),
+        Text(rect: (650, 620, 620, 36), text: "Password", font: Font(face: "sans", size: (0, 28), style: []), color: "black"),
+        Field(id: "password", rect: (650, 660, 620, 52), kind: Password, label: "Your password", required: true),
+        Field(id: "remember", rect: (650, 722, 620, 44), kind: Check, label: "Remember this computer"),
+        If(when: "form.error != blank", then: [ Text(rect: (650, 768, 620, 50), text: "{form.error}", font: Font(face: "sans", size: (0, 20), style: [Bold]), color: "maroon", wrap: true) ]),
+        Button(rect: (650, 820, 290, 56), style: Raised(caption: "&Log in"), tip: "Log in with your handle and password", actions: [Submit(to: "login")]),
+        Button(rect: (980, 820, 290, 56), style: Raised(caption: "&New user"), tip: "Join this board", actions: [Goto("newuser")]),
+        If(when: "bbs.guests", then: [ Button(rect: (810, 900, 300, 48), style: Raised(caption: "Visit as a &guest"), tip: "Look around without an account", actions: [Submit(to: "guest")]) ]),
+        Text(rect: (0, 960, 1920, 40), text: "{bbs.users:count(member)} · {bbs.online} online now · {bbs.calls_today:count(call)} today", font: Font(face: "sans", size: (0, 28), style: []), color: "#c0d8ff", align: Center),
+    ],
+)

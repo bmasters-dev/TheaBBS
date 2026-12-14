@@ -1,0 +1,35 @@
+// Saying goodbye. Logoff asks once more before it ends the session.
+Screen(
+    format: 1,
+    title: "Log off",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: ToBlack,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Forums", actions: [Goto("forums")]),
+            Item(text: "F&iles", actions: [Goto("files")]),
+            Item(text: "Ma&il", actions: [Goto("mail")]),
+            Item(text: "&Chat", actions: [Goto("chat")]),
+            Item(text: "&Who is on", actions: [Goto("whoison")]),
+            Separator,
+            Item(text: "&Log off", actions: [Goto("logoff")]),
+        ]),
+    ],
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Log off", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+        Text(rect: (0, 260, 1920, 160), text: "Thanks for calling, {user.handle}!", font: Font(face: "script", size: (0, 110), style: []), color: "gold", align: Center, shadow: Some(Shadow(depth: 4, color: "black"))),
+        Text(rect: (0, 450, 1920, 50), text: "You were on for {session.minutes_on:count(minute)}. Come back soon.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center),
+        Button(rect: (560, 600, 380, 90), style: Raised(caption: "&Log off now"), actions: [Logoff]),
+        Button(rect: (980, 600, 380, 90), style: Raised(caption: "&Stay a while"), actions: [Back]),
+        Include("parts/footer"),
+    ],
+)

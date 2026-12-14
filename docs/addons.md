@@ -1,0 +1,104 @@
+# RetroBBS add-ons (draft)
+
+Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`.
+
+## 1. What add-ons need
+
+- Sysops want add-ons for what the base program lacks: games, forms, statistics on screens, the clock in conditions, navigation history, scheduled housekeeping, file search, Internet mail.
+- An add-on must never run code on the caller's PC, and must not be able to run any program the board sends.
+- Add-ons need storage, settings and events of their own, and an interface that does not break when the server changes.
+
+RetroBBS builds the most-wanted features in (forms, placeholders, clock, history, scheduler, search) and gives add-ons a safe, stable way to do the rest.
+
+## 2. The model
+
+**Add-ons run on the server only, inside a sandbox.** The terminal never runs add-on code. An add-on that needs a window gets an `AddOn` slot and draws into it with the same items as screens; the terminal sends back input.
+
+**Format: WebAssembly components** (**D-23**), run by Wasmtime:
+
+- **Sandboxed**: an add-on can do only what the host functions allow, and only what the sysop granted it. A buggy add-on cannot crash the server or read the disk.
+- **Stable interface**: defined once in a WIT file (`retrobbs:addon@1.0.0`) and versioned. Old add-ons keep working when the server changes.
+- **Any language** that compiles to WebAssembly components: Rust first (with an SDK crate), others possible.
+- **Hot reload**: drop in a new version and the server loads it after the current users of the old one finish. If the new manifest asks for **any capability the old one did not have**, it is not loaded until the sysop grants the new list.
+- **Limits**: memory and CPU per call (fuel), so a runaway loop stops instead of stalling every caller.
+
+Alternatives considered, in `DECISIONS.md` D-23: native Rust libraries (fast, but unsafe, tied to the compiler version and able to crash the server), separate processes (any language, but more machinery and slower round trips), an embedded scripting language such as Rhai or Lua (easy for small things, but weak for large add-ons and games).
+
+## 3. What an add-on can be
+
+One add-on can do several of these:
+
+| Hook | Called when |
+|---|---|
+| **Window** | A screen runs `Plugin(name, args)`. The add-on gets an `AddOn` slot, draws items and receives clicks, keys and timer ticks |
+| **Shared state** | Every caller using the add-on talks to one instance, so multi-user games and chat-like add-ons need nothing special |
+| **Screen generator** | A screen contains `Generated(plugin, args)` |
+| **Values and functions** | Expressions and placeholders use `<addon>.<name>` |
+| **Form handler** | A form is submitted with `Submit(to: "<addon>")` |
+| **Event subscriber** | Login, logoff, new user, upload, download, post, mail, flag change, chat, credit |
+| **Scheduled job** | On a timetable |
+| **Upload check** | After an upload, before it is accepted: scan, tag, reject |
+| **Mail filter** | Before mail is stored |
+| **Viewer** | A caller views a file whose type the add-on handles (archive listings, documents) |
+
+## 4. What an add-on is allowed to do
+
+The host exposes functions grouped into **capabilities**. An add-on's manifest declares which it needs; the sysop sees the list and grants them when installing.
+
+| Capability | Functions |
+|---|---|
+| `users.read` | Look up users and their public fields |
+| `users.flags` | Read, set and clear flags |
+| `users.credits` | Read balances; add ledger entries |
+| `users.allowances` | Read and change allowances and usage |
+| `mail.send` | Send mail as the add-on ("TriviaBot") or as the system |
+| `forums.read`, `forums.post` | Read and post messages |
+| `files.read`, `files.write` | Read file records and contents; add files |
+| `screens.navigate` | Send the caller to a screen, open slots |
+| `notify` | Page users, send notifications, broadcast to the board |
+| `storage` | Its own key-value store, global and per user (always granted) |
+| `http` | Outgoing HTTP to hosts listed in its manifest (for news feeds, weather) |
+| `log` | Write to the activity log and the server log (always granted) |
+
+| `ui` | Draw items into the add-on's own windows (granted to add-ons that have a window) |
+| `clock` | The time in the board's time zone (always granted) |
+
+There is no general file system or network access.
+
+**Items an add-on draws** (in its window or through `Generated`) carry only `Callback(name)` actions, which hand the click back to the add-on, plus `Goto`, `Back` and `Home` if it holds `screens.navigate`. The server rejects any other action in add-on items. An add-on that wants to set a flag or apply a template calls the host function, and the capability check applies there. Without this rule an add-on could hand out flags through a button.
+
+### 4.1 Interface draft
+
+A first WIT draft is in `../prototypes/addon-wit/wit/addon.wit`; its test parses it with `wit-parser` and resolves three worlds. Three rules shape it:
+
+- **One imported interface per capability.** When the server loads a component it reads the component's imports and refuses it if any is not granted. The manifest's capability list cannot understate what the add-on uses, and no call is denied at run time.
+- **One exported interface per hook.** An add-on exports only the hooks it implements (`window`, `generator`, `values`, `form-handler`, `events`, `scheduled`, `upload-check`, `mail-filter`, `viewer`), plus `lifecycle` (`init` with the settings, `shutdown` before a reload).
+- **Screen items cross as RON text** (**D-35**), checked by the screen parser and the add-on item rule above.
+
+The SDK generates an add-on's world from its `addon.toml`, so the capabilities listed there and the imports always agree.
+
+## 5. Package
+
+An add-on is a directory or a `.rbaddon` archive:
+
+```
+trivia/
+  addon.toml        name, version, author, description, capabilities, settings schema, hooks
+  trivia.wasm       the component
+  screens/          screens it ships (installed under screens/addons/trivia/)
+  assets/           images, sounds
+  README.md
+```
+
+An add-on's name is lower-case ASCII (`[a-z][a-z0-9_]*`) and may not be one of the reserved names of `expressions.md` §2 (`user`, `session`, `client`, `bbs`, `time`, `date`, `form`, `flag`, function names, keywords), because its values appear in expressions as `<name>.<value>`. The manifest also declares the **types** of the values and functions it provides, so expressions using them are checked when they load.
+
+`addon.toml` declares typed **settings** (with defaults and descriptions), which the sysop edits from the admin screens.
+
+## 6. Built in, not add-ons
+
+Chat, who-is-on, paging, mail, forums, file libraries, the transfer manager, bulletins/documents, bookmarks and history, the scheduler, forms and search are part of RetroBBS.
+
+## 7. Later
+
+- **Door games** (**D-21**): a bridge that runs a classic DOS or Linux door game in an emulator and shows its text screen in an `AddOn` window with an ANSI renderer.
+- **Outside programs**: a local automation API (a socket with the same capabilities) for scripts on the host.

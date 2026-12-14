@@ -1,0 +1,1874 @@
+//! `retrobbs-admin`: the sysop's tool on the board's own machine
+//! (docs/sysop.md, plan-m2.md §2.5).
+//!
+//! M2 talks to the database directly; the admin socket comes with M6.
+
+mod stats;
+
+use retrobbs_store::files::{FileRow, FileStatus, Library};
+use retrobbs_store::permissions::{
+    ADMIN_POWERS, AREA_PERMISSIONS, FORUM_PERMISSIONS, LIBRARY_PERMISSIONS, Scope, default_expression,
+    is_permission,
+};
+use retrobbs_store::{Apply, FlagDefinition, Store, StoreError};
+use retrobbsd::access::LOCAL_ONLY;
+use retrobbsd::facts::{TIME_ZONE, json_string, known_time_zone};
+use retrobbsd::join::{self, JoinMode};
+use retrobbsd::live::{PAGING_HOURS, PagingHours};
+use retrobbsd::twostep::{self, Required};
+use std::io::{BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const USAGE: &str = "\
+usage:
+  retrobbs-admin init <folder> [--name <board name>] [--screens <folder>]
+      Makes a board in <folder>: settings, database, certificate, and
+      the starter screens and documents.
+  retrobbs-admin [--config <file or board folder>] user create <handle> [--sysop]
+  retrobbs-admin [--config <file or board folder>] user password <handle>
+      Asks for the password twice (never on the command line). `password`
+      sets a temporary one: the user picks a new one at the next login.
+  retrobbs-admin [--config <file or board folder>] user show <handle>
+  retrobbs-admin [--config <file or board folder>] user flag <handle> +<flag> -<flag> ...
+      Gives (+) or takes away (-) the user's own flags. Flags from their
+      template stay. A caller who is online sees the change at once.
+  retrobbs-admin [--config <file or board folder>] user template <handle> <template> [--minimum]
+      Puts the user on a template: exactly the template (their own flags
+      and allowances are removed), or with --minimum only what is better.
+  retrobbs-admin [--config <file or board folder>] template list
+  retrobbs-admin [--config <file or board folder>] template show <name>
+  retrobbs-admin [--config <file or board folder>] template create <name> [--description <text>]
+  retrobbs-admin [--config <file or board folder>] template flags <name> [<flag> ... | none]
+      Alone it shows the template's flags; with flags it sets them, and
+      `none` takes them all away.
+  retrobbs-admin [--config <file or board folder>] template allow <name> <resource> <period> <amount | unlimited>
+      Resources: minutes, download_bytes, download_files, stream_bytes,
+      view_files. Periods: call, day, week, month, ever. Amounts are whole
+      numbers (bytes for the _bytes ones). Downloads, streaming and viewing
+      are counted; minutes not yet.
+  retrobbs-admin [--config <file or board folder>] template screens <name> on|off
+      Whether screens may apply the template (ApplyTemplate).
+  retrobbs-admin [--config <file or board folder>] flag list
+  retrobbs-admin [--config <file or board folder>] flag define <name> [--description <text>]
+      [--screen-settable] [--everyone]
+      --screen-settable lets screens set and clear it (SetFlag, ...);
+      --everyone gives it to every user.
+  retrobbs-admin [--config <file or board folder>] join [open | approval | invite | closed]
+      Shows or sets how people join: at once, after your approval (the
+      default), with an invitation code, or not at all.
+  retrobbs-admin [--config <file or board folder>] user pending
+  retrobbs-admin [--config <file or board folder>] user approve <handle>
+      Lists the accounts waiting for approval, or approves one: it gets
+      the new-user template, at once even if they are online.
+  retrobbs-admin [--config <file or board folder>] user two-step <handle> off
+      Turns two-step login off for someone who lost their phone. They
+      log in with the password alone, and set it up again if they like
+      (at once, if the board requires it). Their trusted devices are
+      no longer trusted.
+  retrobbs-admin [--config <file or board folder>] two-step [none | sysops | everyone]
+      Shows or sets who must use two-step login: nobody (each member
+      chooses; the default), sysops, or everyone. Those who must are
+      taken to set it up at their next login.
+  retrobbs-admin [--config <file or board folder>] invite create [--uses <n>] [--days <n>]
+  retrobbs-admin [--config <file or board folder>] invite list
+  retrobbs-admin [--config <file or board folder>] invite revoke <number>
+      Invitation codes for the invite join mode: one use and 14 days
+      unless you say otherwise. The code is shown once.
+  retrobbs-admin [--config <file or board folder>] permission [list]
+  retrobbs-admin [--config <file or board folder>] permission set <permission> <expression>
+  retrobbs-admin [--config <file or board folder>] permission clear <permission>
+      Who may do what, for the whole board: each permission is a
+      condition such as `sysop or cosysop`. The admin powers (admin.users,
+      admin.files, admin.forums, admin.screens, admin.settings, admin.chat,
+      admin.monitor) default to `sysop`; the area permissions are open,
+      except replace and delete_any. Conferences and libraries get their
+      own with forums and files.
+  retrobbs-admin [--config <file or board folder>] permission ... --conference <name>
+      The same for one conference: read, write, add_topic, delete_own and
+      delete_any. A caller who may not read a conference never sees it.
+  retrobbs-admin [--config <file or board folder>] permission ... --library <name>
+      The same for one library: view, download, view_new, download_new,
+      upload and replace. Unset ones follow the library's conference,
+      then the whole board.
+  retrobbs-admin [--config <file or board folder>] conference [list]
+  retrobbs-admin [--config <file or board folder>] conference create <name> <title> [--description <text>]
+  retrobbs-admin [--config <file or board folder>] conference rename <name> <title> [--description <text>]
+  retrobbs-admin [--config <file or board folder>] conference order <name> <name> ...
+      Forum conferences. <name> is the short name screens use
+      (OpenForums(conference: \"main\", ...)); the title is what callers see.
+  retrobbs-admin [--config <file or board folder>] library [list]
+  retrobbs-admin [--config <file or board folder>] library create <name> <title> [--conference <name>]
+      [--folder <path>] [--description <text>] [--writable yes|no] [--moderated yes|no]
+      [--view details|thumbnails]
+  retrobbs-admin [--config <file or board folder>] library show <name>
+  retrobbs-admin [--config <file or board folder>] library set <name> [--title <text>] [--description <text>]
+      [--folder <path>] [--writable yes|no] [--moderated yes|no] [--view details|thumbnails]
+  retrobbs-admin [--config <file or board folder>] library remove <name>
+  retrobbs-admin [--config <file or board folder>] library scan [<name> ...]
+      File libraries. Each is a folder: files/<name> in the board folder
+      unless --folder says otherwise (a relative path is under the board
+      folder). The conference is \"main\" unless --conference says
+      otherwise; --writable yes lets callers upload; --moderated no lets
+      their uploads in without a moderator's approval (libraries start
+      moderated; members with the flag trusted_uploader skip it
+      everywhere); --view thumbnails
+      shows it as a picture gallery at first (callers can switch, guests
+      always get the list). `scan` reads the
+      folder (all libraries when none is named): new files come in
+      approved, changed ones are rehashed, gone ones are marked missing.
+      `remove` forgets the records and keeps the folder. Who may view,
+      download and upload: permission ... --library <name>.
+  retrobbs-admin [--config <file or board folder>] file list <library>
+  retrobbs-admin [--config <file or board folder>] file show <library> <name>
+  retrobbs-admin [--config <file or board folder>] file set <library> <name> [--title <text>]
+      [--description <Markdown text>]
+  retrobbs-admin [--config <file or board folder>] file approve <library> <name> [--bonus <MiB>]
+  retrobbs-admin [--config <file or board folder>] file reject <library> <name> [--reason <text>]
+  retrobbs-admin [--config <file or board folder>] file pending
+  retrobbs-admin [--config <file or board folder>] file remove <library> <name>
+      Single files. `pending` lists uploads waiting for approval, with any
+      files on the board they look like. `approve` publishes one (--bonus
+      gives the uploader that much download allowance at once); `reject`
+      deletes it. Either way the uploader gets a letter, with the reason
+      if given. `remove` deletes the file from the folder as well as its
+      record.
+  retrobbs-admin [--config <file or board folder>] stats [--days <n>] [--top <n>]
+  retrobbs-admin [--config <file or board folder>] stats user <handle> [--days <n>] [--top <n>]
+  retrobbs-admin [--config <file or board folder>] stats file <library> <name> [--days <n>] [--top <n>]
+      Pictures viewed, videos streamed and files downloaded: today, this
+      week, this month and ever, then the most used files and most active
+      members (for one member: their files; for one file: who used it).
+      Each counts once per member, file and day; downloads count when
+      finished. --days limits the lists to the last n days; --top sets
+      their length (10).
+  retrobbs-admin [--config <file or board folder>] locked [gray | hide]
+      Shows or sets what callers see of things they may not use yet (for
+      example Files before you approve them): grayed out, the default, or
+      hidden altogether. Screens follow it with bbs.hide_locked.
+  retrobbs-admin [--config <file or board folder>] guests [on | off]
+      Shows or sets whether callers may visit as a guest.
+  retrobbs-admin [--config <file or board folder>] handles [reserve <handle> | allow <handle>]
+      Shows the handles nobody may join with, or adds or removes one.
+  retrobbs-admin [--config <file or board folder>] access [local | internet]
+      Shows or sets who may call: only the local network (this machine and
+      private addresses such as 192.168.x.x), or the internet too. A
+      running server picks the change up within a second.
+  retrobbs-admin [--config <file or board folder>] time-zone [<zone> | server]
+      Shows or sets the board's time zone, an IANA name such as
+      Europe/London. `server` goes back to the server's own zone.
+  retrobbs-admin [--config <file or board folder>] room [list]
+  retrobbs-admin [--config <file or board folder>] room create <name> <title> [--topic <text>]
+  retrobbs-admin [--config <file or board folder>] room topic <name> <text>
+  retrobbs-admin [--config <file or board folder>] room access <name> <expression | everyone>
+  retrobbs-admin [--config <file or board folder>] room log <name> on|off
+      Chat rooms. <name> is the short name screens use (Chat(\"lobby\"));
+      access is a condition such as `sysop or cosysop`; a room with a log
+      shows latecomers its last lines (off deletes what was kept).
+  retrobbs-admin [--config <file or board folder>] broadcast <text> [--to <handle>]
+      Shows <text> to everyone who is on (or to one member), at once on
+      a running server. Callers who come later do not see it.
+  retrobbs-admin [--config <file or board folder>] paging-hours [always | never | <from>-<to>]
+      Shows or sets when \"Page the sysop\" rings: at any hour (the
+      default), never, or between two times such as 18:00-23:00 in the
+      board's time zone. It rings every caller holding admin.chat; when
+      nobody is there, callers may leave a message instead.
+  retrobbs-admin [--config <file or board folder>] sysop-messages [delete <number>]
+      The messages callers left for the sysop.
+  retrobbs-admin [--config <file or board folder>] doc import <file.md> <name> [--replace]
+      Turns a Markdown file into the document <name> (<name>.rtext in the
+      board's documents folder), for Document(name: ...) on screens.
+  retrobbs-admin [--config <file or board folder>] doc check
+      Checks every document in the documents folder.
+
+The board is found with --config, else ./retrobbsd.toml, else
+/etc/retrobbs/retrobbsd.toml.";
+
+/// The starter board in the source tree (until packaging, ISSUES.md #4).
+const STARTER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../starter/screens");
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    quiet_on_closed_pipe();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(args).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e == USAGE => {
+            eprintln!("{USAGE}");
+            ExitCode::from(2)
+        }
+        Err(e) => {
+            eprintln!("retrobbs-admin: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Ends quietly when the reader of our output goes away (`... | head`),
+/// as other command-line tools do, instead of reporting a panic. Exit
+/// status 141 is what a shell shows for a tool stopped that way.
+fn quiet_on_closed_pipe() {
+    let usual = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let text = info
+            .payload()
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| info.payload().downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        if text.starts_with("failed printing to stdout") && text.contains("os error 32") {
+            std::process::exit(141);
+        }
+        usual(info);
+    }));
+}
+
+/// Takes `--flag value` out of `args`.
+fn option(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, String> {
+    match args.iter().position(|a| a == flag) {
+        None => Ok(None),
+        Some(i) if i + 1 < args.len() => {
+            let v = args.remove(i + 1);
+            args.remove(i);
+            Ok(Some(v))
+        }
+        Some(_) => Err(format!("{flag} needs a value")),
+    }
+}
+
+/// Takes `--flag` out of `args`.
+fn switch(args: &mut Vec<String>, flag: &str) -> bool {
+    let before = args.len();
+    args.retain(|a| a != flag);
+    args.len() != before
+}
+
+async fn run(mut args: Vec<String>) -> Result<(), String> {
+    if args.iter().any(|a| a == "--help" || a == "-h" || a == "help") {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("retrobbs-admin {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let config = option(&mut args, "--config")?;
+    let name = option(&mut args, "--name")?;
+    let screens = option(&mut args, "--screens")?;
+    let description = option(&mut args, "--description")?;
+    let uses = option(&mut args, "--uses")?;
+    let days = option(&mut args, "--days")?;
+    let bonus = option(&mut args, "--bonus")?
+        .map(|n| {
+            n.parse::<u32>()
+                .ok()
+                .filter(|n| *n <= retrobbs_proto::files::MAX_BONUS_MIB)
+                .ok_or_else(|| format!("--bonus {n:?} is not a number of MiB"))
+        })
+        .transpose()?;
+    let reason = option(&mut args, "--reason")?;
+    let top = option(&mut args, "--top")?;
+    let sysop = switch(&mut args, "--sysop");
+    let minimum = switch(&mut args, "--minimum");
+    let settable = switch(&mut args, "--screen-settable");
+    let everyone = switch(&mut args, "--everyone");
+    let replace = switch(&mut args, "--replace");
+    let conference = option(&mut args, "--conference")?;
+    let to = option(&mut args, "--to")?;
+    let topic = option(&mut args, "--topic")?;
+    let library = option(&mut args, "--library")?;
+    let folder = option(&mut args, "--folder")?;
+    let title = option(&mut args, "--title")?;
+    let writable = option(&mut args, "--writable")?
+        .map(|w| yes_no(&w, "--writable"))
+        .transpose()?;
+    let moderated = option(&mut args, "--moderated")?
+        .map(|w| yes_no(&w, "--moderated"))
+        .transpose()?;
+    let view = option(&mut args, "--view")?
+        .map(|v| {
+            retrobbs_store::files::View::from_word(&v)
+                .ok_or_else(|| format!("--view takes details or thumbnails, not {v:?}"))
+        })
+        .transpose()?;
+    if let Some(a) = args.iter().find(|a| a.starts_with("--")) {
+        return Err(format!("unknown option {a}\n\n{USAGE}"));
+    }
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    match words.as_slice() {
+        ["init", folder] => {
+            init(
+                Path::new(folder),
+                name.as_deref().unwrap_or("My RetroBBS"),
+                screens.as_deref().map(Path::new),
+            )
+            .await
+        }
+        ["init"] => Err("the system board (/etc, /var/lib) comes with packaging in M8: give a folder".into()),
+        ["user", "create", handle] => {
+            let store = open(config.as_deref()).await?;
+            let password = ask_twice(&format!("Password for {handle}"))?;
+            let u = store
+                .create_user(handle, &password, sysop)
+                .await
+                .map_err(words_of)?;
+            println!("Made {}{}.", u.handle, if u.sysop { ", a sysop" } else { "" });
+            if u.sysop {
+                let board = retrobbsd::config::Config::load(&config_path(config.as_deref()))?
+                    .board
+                    .name;
+                if retrobbsd::starter::welcome(&store, u.id, &board)
+                    .await
+                    .map_err(words_of)?
+                {
+                    println!("Posted a welcome topic in General, signed by {}.", u.handle);
+                }
+            }
+            Ok(())
+        }
+        ["user", "password", handle] => {
+            let store = open(config.as_deref()).await?;
+            let u = store
+                .user_by_handle(handle)
+                .await
+                .map_err(words_of)?
+                .ok_or_else(|| format!("no user called {handle:?}"))?;
+            let password = ask_twice(&format!("Temporary password for {}", u.handle))?;
+            store
+                .set_password(u.id, &password, true)
+                .await
+                .map_err(words_of)?;
+            println!(
+                "{} must choose a new password at the next login. Remembered computers ask for it again; a call already on carries on.",
+                u.handle
+            );
+            Ok(())
+        }
+        ["user", "show", handle] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let own = store.own_flags(u.id).await.map_err(words_of)?;
+            let allowances = store.allowances(u.id).await.map_err(words_of)?;
+            println!("{} (#{})", u.handle, u.id);
+            if let Some(n) = u.real_name.as_deref().filter(|n| !n.is_empty()) {
+                println!("  name:     {n}");
+            }
+            println!("  approved: {}", if u.approved { "yes" } else { "no, waiting" });
+            println!("  template: {}", u.template.as_deref().unwrap_or("none"));
+            println!("  flags:    {}", list(&u.flags));
+            println!("  own:      {}", list(&own));
+            println!("  calls:    {}", u.calls);
+            println!("  two-step: {}", if u.two_step { "on" } else { "off" });
+            for a in allowances.iter().filter(|a| a.amount.is_some()) {
+                println!(
+                    "  allowed:  {} {} per {}",
+                    a.amount.unwrap_or(0),
+                    a.resource,
+                    a.period
+                );
+            }
+            Ok(())
+        }
+        ["user", "flag", handle, changes @ ..] if !changes.is_empty() => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            for c in changes {
+                let (add, flag) = match c.split_at_checked(1) {
+                    Some(("+", f)) => (true, f),
+                    Some(("-", f)) => (false, f),
+                    _ => return Err(format!("{c:?}: write +flag to give it or -flag to take it away")),
+                };
+                if add && store.flag_definition(flag).await.map_err(words_of)?.is_none() {
+                    println!(
+                        "Note: no flag \"{flag}\" is defined (`flag list` shows them). It is given anyway; screens can test it."
+                    );
+                }
+                let changed = if add {
+                    store.add_flag(u.id, flag).await
+                } else {
+                    store.remove_flag(u.id, flag).await
+                }
+                .map_err(words_of)?;
+                let flag = flag.to_ascii_lowercase();
+                println!(
+                    "{}",
+                    match (add, changed) {
+                        (true, true) => format!("{} now has {flag}.", u.handle),
+                        (true, false) => format!("{} already had {flag}.", u.handle),
+                        (false, true) => format!("{} no longer has {flag}.", u.handle),
+                        (false, false) => format!(
+                            "{} does not hold {flag} themselves (a flag from their template stays).",
+                            u.handle
+                        ),
+                    }
+                );
+            }
+            Ok(())
+        }
+        ["user", "template", handle, template] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let t = find_template(&store, template).await?;
+            let own = store.own_flags(u.id).await.map_err(words_of)?;
+            let how = if minimum { Apply::Minimum } else { Apply::Absolute };
+            store.apply_template(u.id, t.id, how).await.map_err(words_of)?;
+            if minimum {
+                println!("{} has at least what {} gives.", u.handle, t.name);
+            } else {
+                println!("{} is now on {}.", u.handle, t.name);
+                if !own.is_empty() {
+                    println!("Their own flags were removed: {}.", own.join(", "));
+                }
+            }
+            Ok(())
+        }
+        ["template", "list"] => {
+            let store = open(config.as_deref()).await?;
+            for t in store.templates().await.map_err(words_of)? {
+                println!("{:<20} {}", t.name, t.description);
+            }
+            Ok(())
+        }
+        ["template", "show", name] => {
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            println!("{}: {}", t.name, t.description);
+            println!("  flags:   {}", list(&t.flags));
+            println!(
+                "  screens may apply it: {}",
+                if t.screen_applicable { "yes" } else { "no" }
+            );
+            if t.allowances.is_empty() {
+                println!("  allowed: everything, without limit");
+            }
+            for a in &t.allowances {
+                let amount = a.amount.map_or("unlimited".to_string(), |n| n.to_string());
+                println!("  allowed: {amount} {} per {}", a.resource, a.period);
+            }
+            Ok(())
+        }
+        ["template", "create", name] => {
+            let store = open(config.as_deref()).await?;
+            let t = store
+                .create_template(name, description.as_deref().unwrap_or(""))
+                .await
+                .map_err(words_of)?;
+            println!("Made the template {}.", t.name);
+            Ok(())
+        }
+        ["template", "flags", name] => {
+            // Alone it shows them: clearing them all takes `none` (#54).
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            println!(
+                "{} gives: {}.",
+                t.name,
+                if t.flags.is_empty() {
+                    "no flags".into()
+                } else {
+                    t.flags.join(", ")
+                }
+            );
+            Ok(())
+        }
+        ["template", "flags", name, flags @ ..] => {
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            let flags: Vec<&str> = if flags == ["none"] {
+                Vec::new()
+            } else {
+                flags.to_vec()
+            };
+            for f in &flags {
+                if store.flag_definition(f).await.map_err(words_of)?.is_none() {
+                    println!(
+                        "Note: no flag \"{f}\" is defined (`flag list` shows them). It is given anyway."
+                    );
+                }
+            }
+            let flags = flags.as_slice();
+            store.set_template_flags(t.id, flags).await.map_err(words_of)?;
+            println!(
+                "{} gives: {}.",
+                t.name,
+                if flags.is_empty() {
+                    "no flags".into()
+                } else {
+                    flags.join(", ")
+                }
+            );
+            Ok(())
+        }
+        ["template", "allow", name, resource, period, amount] => {
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            let amount = match *amount {
+                "unlimited" => None,
+                n => Some(
+                    n.parse::<i64>()
+                        .ok()
+                        .filter(|n| *n >= 0)
+                        .ok_or_else(|| format!("{n:?} is not a whole number or \"unlimited\""))?,
+                ),
+            };
+            store
+                .set_template_allowance(t.id, resource, period, amount)
+                .await
+                .map_err(words_of)?;
+            println!("Set.");
+            Ok(())
+        }
+        ["template", "screens", name, on @ ("on" | "off")] => {
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            store
+                .set_template_screen_applicable(t.id, *on == "on")
+                .await
+                .map_err(words_of)?;
+            println!(
+                "Screens {} apply {}.",
+                if *on == "on" { "may" } else { "may not" },
+                t.name
+            );
+            Ok(())
+        }
+        ["flag", "list"] => {
+            let store = open(config.as_deref()).await?;
+            for d in store.flag_definitions().await.map_err(words_of)? {
+                let mut notes = Vec::new();
+                if d.screen_settable {
+                    notes.push("screens may set it");
+                }
+                if d.granted_to_all {
+                    notes.push("everyone has it");
+                }
+                let notes = if notes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", notes.join(", "))
+                };
+                println!("{:<16} {}{notes}", d.name, d.description);
+            }
+            Ok(())
+        }
+        ["flag", "define", name] => {
+            let store = open(config.as_deref()).await?;
+            let old = store.flag_definition(name).await.map_err(words_of)?;
+            store
+                .define_flag(&FlagDefinition {
+                    name: name.to_string(),
+                    description: description
+                        .or_else(|| old.map(|o| o.description))
+                        .unwrap_or_default(),
+                    granted_to_all: everyone,
+                    screen_settable: settable,
+                })
+                .await
+                .map_err(words_of)?;
+            println!("Defined {}.", name.to_ascii_lowercase());
+            Ok(())
+        }
+        ["join"] => {
+            let store = open(config.as_deref()).await?;
+            let m = join::join_mode(&store).await;
+            println!("Join mode: {m}: {}.", m.explain());
+            Ok(())
+        }
+        ["join", mode] => {
+            let m = JoinMode::parse(mode)
+                .ok_or_else(|| format!("{mode:?} is not a join mode: open, approval, invite or closed"))?;
+            let store = open(config.as_deref()).await?;
+            join::set_join_mode(&store, m).await.map_err(words_of)?;
+            println!("Join mode: {m}: {}.", m.explain());
+            Ok(())
+        }
+        ["user", "pending"] => {
+            let store = open(config.as_deref()).await?;
+            let list = store.awaiting_approval().await.map_err(words_of)?;
+            if list.is_empty() {
+                println!("Nobody is waiting for approval.");
+            }
+            for h in list {
+                println!("{h}");
+            }
+            Ok(())
+        }
+        ["user", "approve", handle] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            if u.approved {
+                println!("{} is already approved.", u.handle);
+                return Ok(());
+            }
+            let name = json_string(
+                store
+                    .setting(retrobbsd::session::NEW_USER_TEMPLATE)
+                    .await
+                    .map_err(words_of)?
+                    .as_deref(),
+            )
+            .unwrap_or_else(|| retrobbsd::session::DEFAULT_NEW_USER_TEMPLATE.into());
+            let t = find_template(&store, &name).await?;
+            store
+                .apply_template(u.id, t.id, Apply::Absolute)
+                .await
+                .map_err(words_of)?;
+            store.set_awaiting_approval(u.id, false).await.map_err(words_of)?;
+            println!("Approved {}: they are now on {}.", u.handle, t.name);
+            Ok(())
+        }
+        ["invite", "create"] => {
+            let uses = match &uses {
+                Some(n) => n.parse().map_err(|_| format!("--uses {n:?} is not a number"))?,
+                None => 1,
+            };
+            let days = match days.as_deref() {
+                Some("never") => None,
+                Some(n) => Some(n.parse().map_err(|_| format!("--days {n:?} is not a number"))?),
+                None => Some(14),
+            };
+            let store = open(config.as_deref()).await?;
+            let code = store.create_invite(uses, days, None).await.map_err(words_of)?;
+            println!("{code}");
+            println!(
+                "Good for {uses} join{}{}. This is the only time it is shown.",
+                if uses == 1 { "" } else { "s" },
+                days.map_or(String::new(), |d| format!(
+                    ", for {d} day{}",
+                    if d == 1 { "" } else { "s" }
+                ))
+            );
+            Ok(())
+        }
+        ["invite", "list"] => {
+            let store = open(config.as_deref()).await?;
+            let list = store.invites().await.map_err(words_of)?;
+            if list.is_empty() {
+                println!("No invitations can be used.");
+            }
+            let now = retrobbs_store::now();
+            for i in list {
+                let left = i.expires_at.map_or("no end date".to_string(), |e| {
+                    let d = ((e - now).max(0) + 86_399) / 86_400;
+                    format!("{d} day{} left", if d == 1 { "" } else { "s" })
+                });
+                println!(
+                    "#{}  {} use{} left, {left}",
+                    i.id,
+                    i.uses_left,
+                    if i.uses_left == 1 { "" } else { "s" }
+                );
+            }
+            Ok(())
+        }
+        ["invite", "revoke", n] => {
+            let id: i64 = n
+                .trim_start_matches('#')
+                .parse()
+                .map_err(|_| format!("{n:?} is not a number"))?;
+            let store = open(config.as_deref()).await?;
+            if store.revoke_invite(id).await.map_err(words_of)? {
+                println!("Invitation #{id} can no longer be used.");
+                Ok(())
+            } else {
+                Err(format!("there is no invitation #{id}"))
+            }
+        }
+        ["user", "two-step", handle, "off"] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            if !u.two_step {
+                println!("Two-step login is already off for {}.", u.handle);
+                return Ok(());
+            }
+            store.set_totp_secret(u.id, None).await.map_err(words_of)?;
+            println!(
+                "Two-step login is off for {}: the password alone logs them in. Computers they told to remember them still log them in.",
+                u.handle
+            );
+            Ok(())
+        }
+        ["two-step"] => {
+            let store = open(config.as_deref()).await?;
+            let r = twostep::required(&store).await;
+            println!("Two-step login: {r}: {}.", r.explain());
+            Ok(())
+        }
+        ["two-step", word] => {
+            let r =
+                Required::parse(word).ok_or_else(|| format!("{word:?} is not none, sysops or everyone"))?;
+            let store = open(config.as_deref()).await?;
+            twostep::set_required(&store, r).await.map_err(words_of)?;
+            println!("Two-step login: {r}: {}.", r.explain());
+            Ok(())
+        }
+        ["permission"] | ["permission", "list"] if library.is_some() => {
+            let store = open(config.as_deref()).await?;
+            let scope = permission_scope(&store, None, library.as_deref()).await?;
+            for p in LIBRARY_PERMISSIONS {
+                let e = store.permission(scope, p).await.map_err(words_of)?;
+                println!("{p:<15} {e}");
+            }
+            Ok(())
+        }
+        ["permission"] | ["permission", "list"] if conference.is_some() => {
+            let store = open(config.as_deref()).await?;
+            let scope = permission_scope(&store, conference.as_deref(), None).await?;
+            for p in FORUM_PERMISSIONS {
+                let e = store.permission(scope, p).await.map_err(words_of)?;
+                println!("{p:<15} {e}");
+            }
+            Ok(())
+        }
+        ["permission"] | ["permission", "list"] => {
+            let store = open(config.as_deref()).await?;
+            let rows = store.permissions().await.map_err(words_of)?;
+            for p in ADMIN_POWERS.iter().chain(&AREA_PERMISSIONS) {
+                match rows.iter().find(|r| r.scope == "system" && r.permission == *p) {
+                    Some(r) => println!("{p:<15} {}", r.expression),
+                    None => println!("{p:<15} {}  (default)", default_expression(p)),
+                }
+            }
+            Ok(())
+        }
+        ["permission", "set", p, expression] => {
+            if !is_permission(p) {
+                return Err(format!("{p:?} is not a permission (see: permission list)"));
+            }
+            retrobbs_expr::Expression::condition(expression, &retrobbs_expr::check::Builtin)
+                .map_err(|e| format!("{expression:?}: {e}"))?;
+            let store = open(config.as_deref()).await?;
+            let scope = permission_scope(&store, conference.as_deref(), library.as_deref()).await?;
+            store
+                .set_permission(scope, p, expression)
+                .await
+                .map_err(words_of)?;
+            println!("{p}: {}", expression.trim());
+            Ok(())
+        }
+        ["permission", "clear", p] => {
+            if !is_permission(p) {
+                return Err(format!("{p:?} is not a permission (see: permission list)"));
+            }
+            let store = open(config.as_deref()).await?;
+            let scope = permission_scope(&store, conference.as_deref(), library.as_deref()).await?;
+            store.clear_permission(scope, p).await.map_err(words_of)?;
+            match store.permission_set(scope, p).await.map_err(words_of)? {
+                Some(e) => println!("{p}: {e}  (from the whole board)"),
+                None => println!("{p}: {}  (default)", default_expression(p)),
+            }
+            Ok(())
+        }
+        ["conference"] | ["conference", "list"] => {
+            let store = open(config.as_deref()).await?;
+            let list = store.conferences().await.map_err(words_of)?;
+            if list.is_empty() {
+                println!("No conferences yet: conference create <name> <title>");
+            }
+            for c in list {
+                println!(
+                    "{:<16} {}{}",
+                    c.name,
+                    c.title,
+                    if c.description.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" \u{2014} {}", c.description)
+                    }
+                );
+            }
+            Ok(())
+        }
+        ["conference", "create", name, title] => {
+            let store = open(config.as_deref()).await?;
+            let c = store.create_conference(name, title).await.map_err(words_of)?;
+            if let Some(d) = &description {
+                store
+                    .rename_conference(&c.name, &c.title, Some(d))
+                    .await
+                    .map_err(words_of)?;
+            }
+            println!(
+                "Made the conference {} ({}). Screens open it with OpenForums(conference: {:?}, title: ...).",
+                c.name, c.title, c.name
+            );
+            Ok(())
+        }
+        ["conference", "rename", name, title] => {
+            let store = open(config.as_deref()).await?;
+            store
+                .rename_conference(name, title, description.as_deref())
+                .await
+                .map_err(words_of)?;
+            println!("{name} is now called {}.", title.trim());
+            Ok(())
+        }
+        ["conference", "order", names @ ..] if !names.is_empty() => {
+            let store = open(config.as_deref()).await?;
+            store.order_conferences(names).await.map_err(words_of)?;
+            let list: Vec<String> = store
+                .conferences()
+                .await
+                .map_err(words_of)?
+                .into_iter()
+                .map(|c| c.name)
+                .collect();
+            println!("In order: {}.", list.join(", "));
+            Ok(())
+        }
+        ["library"] | ["library", "list"] => {
+            let store = open(config.as_deref()).await?;
+            let list = store.libraries(None).await.map_err(words_of)?;
+            if list.is_empty() {
+                println!("No libraries yet: library create <name> <title>");
+            }
+            let conferences = store.conferences().await.map_err(words_of)?;
+            for l in list {
+                let conf = conferences
+                    .iter()
+                    .find(|c| c.id == l.conference_id)
+                    .map_or("?", |c| c.name.as_str());
+                let files = store.files(l.id, true, None).await.map_err(words_of)?.len();
+                println!(
+                    "{:<16} {:<24} {:>5} files  in {conf}{}",
+                    l.name,
+                    l.title,
+                    files,
+                    match (l.writable, l.moderated) {
+                        (false, _) => "",
+                        (true, true) => ", uploads allowed",
+                        (true, false) => ", uploads allowed unmoderated",
+                    }
+                );
+            }
+            Ok(())
+        }
+        ["library", "create", name, title] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let conf = conference.as_deref().unwrap_or("main");
+            let Some(c) = store.conference_by_name(conf).await.map_err(words_of)? else {
+                return Err(format!(
+                    "there is no conference called {conf:?} (see: conference list)"
+                ));
+            };
+            let path = folder
+                .clone()
+                .unwrap_or_else(|| retrobbsd::files::default_path(name));
+            let l = store
+                .create_library(c.id, name, title, &path, writable.unwrap_or(false))
+                .await
+                .map_err(words_of)?;
+            if let Some(d) = &description {
+                store
+                    .set_library(l.id, None, Some(d), None, None)
+                    .await
+                    .map_err(words_of)?;
+            }
+            if let Some(v) = view {
+                store.set_library_view(l.id, v).await.map_err(words_of)?;
+            }
+            if let Some(m) = moderated {
+                store.set_library_moderated(l.id, m).await.map_err(words_of)?;
+            }
+            let dir = retrobbsd::files::folder(&cfg, &l);
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            println!(
+                "Made the library {} ({}) in {}, folder {}.\nPut files there and run: library scan {}",
+                l.name,
+                l.title,
+                c.name,
+                dir.display(),
+                l.name
+            );
+            Ok(())
+        }
+        ["library", "show", name] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let l = find_library(&store, name).await?;
+            let files = store.files(l.id, true, None).await.map_err(words_of)?;
+            let pending = files.iter().filter(|f| f.status == FileStatus::Pending).count();
+            let missing = files.iter().filter(|f| f.missing).count();
+            let bytes: i64 = files.iter().map(|f| f.size).sum();
+            println!("{}: {}", l.name, l.title);
+            if !l.description.is_empty() {
+                println!("  {}", l.description);
+            }
+            println!("  folder:  {}", retrobbsd::files::folder(&cfg, &l).display());
+            println!(
+                "  uploads (--writable): {}",
+                if l.writable { "allowed" } else { "not allowed" }
+            );
+            println!(
+                "  moderated: {}",
+                if l.moderated {
+                    "yes: uploads wait for a moderator"
+                } else {
+                    "no: uploads are approved at once"
+                }
+            );
+            println!("  shown as (--view): {}", l.view.word());
+            println!(
+                "  files:   {} ({}), {pending} waiting for approval, {missing} missing",
+                files.len(),
+                retrobbsd::files::size_words(u64::try_from(bytes).unwrap_or(0))
+            );
+            let scope = Scope::Library {
+                id: l.id,
+                conference: l.conference_id,
+            };
+            println!("  who may (permission set ... --library {}):", l.name);
+            for p in LIBRARY_PERMISSIONS {
+                println!(
+                    "    {p:<13} {}",
+                    store.permission(scope, p).await.map_err(words_of)?
+                );
+            }
+            Ok(())
+        }
+        ["library", "set", name] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let l = find_library(&store, name).await?;
+            if title.is_none()
+                && description.is_none()
+                && folder.is_none()
+                && writable.is_none()
+                && moderated.is_none()
+                && view.is_none()
+            {
+                return Err(
+                    "give --title, --description, --folder, --writable yes|no, --moderated yes|no or --view details|thumbnails"
+                        .into(),
+                );
+            }
+            if let Some(v) = view {
+                store.set_library_view(l.id, v).await.map_err(words_of)?;
+            }
+            if let Some(m) = moderated {
+                store.set_library_moderated(l.id, m).await.map_err(words_of)?;
+            }
+            store
+                .set_library(
+                    l.id,
+                    title.as_deref(),
+                    description.as_deref(),
+                    folder.as_deref(),
+                    writable,
+                )
+                .await
+                .map_err(words_of)?;
+            let l = find_library(&store, name).await?;
+            println!(
+                "{}: {}, folder {}, uploads {}{}, shown as {}.",
+                l.name,
+                l.title,
+                retrobbsd::files::folder(&cfg, &l).display(),
+                if l.writable { "allowed" } else { "not allowed" },
+                if l.moderated { "" } else { " (unmoderated)" },
+                l.view.word()
+            );
+            if folder.is_some() {
+                println!("Run `library scan {}` to read the new folder.", l.name);
+            }
+            Ok(())
+        }
+        ["library", "remove", name] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let l = find_library(&store, name).await?;
+            store.remove_library(l.id).await.map_err(words_of)?;
+            println!(
+                "Removed the library {}. Its folder {} and the files in it are still there.",
+                l.name,
+                retrobbsd::files::folder(&cfg, &l).display()
+            );
+            Ok(())
+        }
+        ["library", "scan", names @ ..] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let list = if names.is_empty() {
+                store.libraries(None).await.map_err(words_of)?
+            } else {
+                let mut v = Vec::new();
+                for n in names {
+                    v.push(find_library(&store, n).await?);
+                }
+                v
+            };
+            for l in list {
+                let done = retrobbsd::files::scan(&store, &cfg, &l)
+                    .await
+                    .map_err(|e| format!("{}: {e}", l.name))?;
+                println!(
+                    "{}: {} added, {} changed, {} missing, {} back, {} skipped.",
+                    l.name,
+                    done.added.len(),
+                    done.changed.len(),
+                    done.missing.len(),
+                    done.back.len(),
+                    done.skipped.len()
+                );
+                for (what, list) in [
+                    ("added", &done.added),
+                    ("changed", &done.changed),
+                    ("missing", &done.missing),
+                    ("back", &done.back),
+                ] {
+                    // A big folder's names would scroll everything else away;
+                    // `file list` has them all. Skipped ones all show: their
+                    // reasons need reading.
+                    const SHOWN: usize = 20;
+                    for n in list.iter().take(SHOWN) {
+                        println!("  {what:<8} {n}");
+                    }
+                    if list.len() > SHOWN {
+                        println!("  {what:<8} and {} more", list.len() - SHOWN);
+                    }
+                }
+                for (n, why) in &done.skipped {
+                    println!("  skipped  {n}: {why}");
+                }
+            }
+            Ok(())
+        }
+        ["file", "list", lib] => {
+            let store = open(config.as_deref()).await?;
+            let l = find_library(&store, lib).await?;
+            let files = store.files(l.id, true, None).await.map_err(words_of)?;
+            if files.is_empty() {
+                println!(
+                    "{} has no files. Put some in its folder and run: library scan {}",
+                    l.name, l.name
+                );
+            }
+            for f in files {
+                println!("{}", file_line(&f));
+            }
+            Ok(())
+        }
+        ["file", "pending"] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let files = store.pending_files().await.map_err(words_of)?;
+            if files.is_empty() {
+                println!("No files are waiting for approval.");
+            }
+            for f in files {
+                let lib = store
+                    .library(f.library_id)
+                    .await
+                    .map_err(words_of)?
+                    .map_or_else(|| "?".to_string(), |l| l.name);
+                println!("{lib:<16} {}", file_line(&f));
+                for other in retrobbsd::files::looks_like(&store, &cfg, &f).await {
+                    println!("{:<16}   looks like {other}", "");
+                }
+            }
+            Ok(())
+        }
+        ["file", "show", lib, name] => {
+            let store = open(config.as_deref()).await?;
+            let (_, f) = find_file(&store, lib, name).await?;
+            println!("{}", f.name);
+            if !f.title.is_empty() {
+                println!("  title:       {}", f.title);
+            }
+            if let Ok(doc) = retrobbs_rtext::Doc::from_cbor(&f.description)
+                && !f.description.is_empty()
+            {
+                for line in retrobbs_rtext::plain(&doc).lines() {
+                    println!("  | {line}");
+                }
+            }
+            println!(
+                "  size:        {}",
+                retrobbsd::files::size_words(u64::try_from(f.size).unwrap_or(0))
+            );
+            println!("  BLAKE3:      {}", hex(&f.hash));
+            println!("  uploaded by: {}", f.uploader.as_deref().unwrap_or("the sysop"));
+            println!("  downloads:   {}", f.download_count);
+            println!(
+                "  status:      {}{}",
+                match f.status {
+                    FileStatus::Pending => "waiting for approval",
+                    FileStatus::Approved => "approved",
+                },
+                if f.missing {
+                    ", missing from the folder"
+                } else {
+                    ""
+                }
+            );
+            Ok(())
+        }
+        ["file", "set", lib, name] => {
+            let store = open(config.as_deref()).await?;
+            let (_, f) = find_file(&store, lib, name).await?;
+            if title.is_none() && description.is_none() {
+                return Err("give --title <text> and/or --description <Markdown text>".into());
+            }
+            let (body, text) = match &description {
+                Some(d) if d.trim().is_empty() => (Vec::new(), String::new()),
+                Some(d) => {
+                    let doc = retrobbs_rtext::from_markdown(d);
+                    retrobbs_rtext::check(&doc).map_err(|p| p.join("; "))?;
+                    (doc.to_cbor(), retrobbs_rtext::plain(&doc))
+                }
+                None => {
+                    let text = retrobbs_rtext::Doc::from_cbor(&f.description)
+                        .map(|d| retrobbs_rtext::plain(&d))
+                        .unwrap_or_default();
+                    (f.description.clone(), text)
+                }
+            };
+            let title = title.as_deref().map_or(f.title.as_str(), str::trim);
+            store
+                .set_file_text(f.id, title, &body, &text)
+                .await
+                .map_err(words_of)?;
+            println!("Changed {}.", f.name);
+            Ok(())
+        }
+        ["file", "approve", lib, name] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let (_, f) = find_file(&store, lib, name).await?;
+            if f.status != FileStatus::Pending {
+                println!("{} was already approved.", f.name);
+                return Ok(());
+            }
+            let said = retrobbsd::files::approve(&store, &cfg, &f, bonus.unwrap_or(0)).await?;
+            println!("{said} {} hears by mail at their next call.", uploader(&f));
+            Ok(())
+        }
+        ["file", "reject", lib, name] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let (l, f) = find_file(&store, lib, name).await?;
+            if f.status != FileStatus::Pending {
+                return Err(format!(
+                    "{} is approved already: `file remove {lib} {name}` deletes it",
+                    f.name
+                ));
+            }
+            let said =
+                retrobbsd::files::reject(&store, &cfg, &l, &f, reason.as_deref().unwrap_or("")).await?;
+            println!("{said} {} hears by mail at their next call.", uploader(&f));
+            Ok(())
+        }
+        ["file", "remove", lib, name] => {
+            let (cfg, store) = open_board(config.as_deref()).await?;
+            let (l, f) = find_file(&store, lib, name).await?;
+            let path = retrobbsd::files::folder(&cfg, &l).join(&f.name);
+            match std::fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(format!("{}: {e}", path.display())),
+            }
+            store.remove_file(f.id).await.map_err(words_of)?;
+            println!(
+                "Removed {} from {} and deleted {}.",
+                f.name,
+                l.name,
+                path.display()
+            );
+            Ok(())
+        }
+        ["stats", rest @ ..] => {
+            let days = days
+                .map(|n| {
+                    n.parse::<u32>()
+                        .map_err(|_| format!("--days {n:?} is not a number"))
+                })
+                .transpose()?;
+            let top = match top {
+                Some(n) => n
+                    .parse::<usize>()
+                    .map_err(|_| format!("--top {n:?} is not a number"))?,
+                None => 10,
+            };
+            let of = match rest {
+                [] => stats::Of::Board,
+                ["user", handle] => stats::Of::Member(handle),
+                ["file", lib, name] => stats::Of::File(lib, name),
+                _ => return Err(not_understood(&words, "stats")),
+            };
+            let store = open(config.as_deref()).await?;
+            stats::show(&store, of, days, top).await
+        }
+        ["doc", "import", file, name] => doc_import(config.as_deref(), Path::new(file), name, replace),
+        ["doc", "check"] => doc_check(config.as_deref()),
+        ["locked"] => {
+            let store = open(config.as_deref()).await?;
+            println!("{}", locked_line(join::hide_locked(&store).await));
+            Ok(())
+        }
+        ["locked", word @ ("gray" | "grey" | "hide")] => {
+            let store = open(config.as_deref()).await?;
+            let hide = *word == "hide";
+            join::set_hide_locked(&store, hide).await.map_err(words_of)?;
+            println!("{}", locked_line(hide));
+            Ok(())
+        }
+        ["guests"] => {
+            let store = open(config.as_deref()).await?;
+            println!("{}", guests_line(join::guests(&store).await));
+            Ok(())
+        }
+        ["guests", on @ ("on" | "off")] => {
+            let store = open(config.as_deref()).await?;
+            join::set_guests(&store, *on == "on").await.map_err(words_of)?;
+            println!("{}", guests_line(*on == "on"));
+            Ok(())
+        }
+        ["handles"] => {
+            let store = open(config.as_deref()).await?;
+            println!("Nobody may join as: {}.", join::reserved(&store).await.join(", "));
+            Ok(())
+        }
+        ["handles", verb @ ("reserve" | "allow"), handle] => {
+            let store = open(config.as_deref()).await?;
+            let mut list = join::reserved(&store).await;
+            let key = retrobbs_store::handle::key(handle);
+            let had = list.len();
+            list.retain(|h| retrobbs_store::handle::key(h) != key);
+            if *verb == "reserve" {
+                retrobbs_store::handle::check(handle).map_err(|e| e.to_string())?;
+                if let Ok(Some(u)) = store.user_by_handle(handle).await {
+                    println!(
+                        "Note: {} is already a member's handle. Reserving it only stops anyone new from joining with it.",
+                        u.handle
+                    );
+                }
+                list.push(handle.to_string());
+            } else if list.len() == had {
+                return Err(format!("{handle} was not reserved."));
+            }
+            join::set_reserved(&store, &list).await.map_err(words_of)?;
+            println!("Nobody may join as: {}.", list.join(", "));
+            Ok(())
+        }
+        ["access"] => {
+            let store = open(config.as_deref()).await?;
+            let v = store.setting(LOCAL_ONLY).await.map_err(words_of)?;
+            println!("{}", access_line(retrobbsd::access::parse(v.as_deref())));
+            Ok(())
+        }
+        ["access", mode @ ("local" | "internet")] => {
+            let store = open(config.as_deref()).await?;
+            let local = *mode == "local";
+            store
+                .set_setting(LOCAL_ONLY, if local { "true" } else { "false" })
+                .await
+                .map_err(words_of)?;
+            println!("{}", access_line(local));
+            Ok(())
+        }
+        ["time-zone"] => {
+            let store = open(config.as_deref()).await?;
+            let v = store.setting(TIME_ZONE).await.map_err(words_of)?;
+            match json_string(v.as_deref()) {
+                Some(zone) => println!("The board's time zone is {zone}."),
+                None => println!("The board uses the server's time zone."),
+            }
+            Ok(())
+        }
+        ["time-zone", "server"] => {
+            let store = open(config.as_deref()).await?;
+            store.set_setting(TIME_ZONE, "null").await.map_err(words_of)?;
+            println!("The board uses the server's time zone.");
+            Ok(())
+        }
+        ["time-zone", zone] => {
+            if !known_time_zone(zone) || zone.contains(['"', '\\']) {
+                return Err(format!(
+                    "{zone:?} is not a time zone this machine knows: use a name such as Europe/London"
+                ));
+            }
+            let store = open(config.as_deref()).await?;
+            store
+                .set_setting(TIME_ZONE, &format!("\"{zone}\""))
+                .await
+                .map_err(words_of)?;
+            println!("The board's time zone is now {zone}.");
+            Ok(())
+        }
+        ["room"] | ["room", "list"] => {
+            let store = open(config.as_deref()).await?;
+            let rooms = store.rooms().await.map_err(words_of)?;
+            if rooms.is_empty() {
+                println!("No chat rooms. Make one with: room create lobby \"Lobby\"");
+            }
+            for r in rooms {
+                println!("{}", room_line(&r));
+            }
+            Ok(())
+        }
+        ["room", "create", name, title] => {
+            let store = open(config.as_deref()).await?;
+            let mut r = store.create_room(name, title).await.map_err(words_of)?;
+            if let Some(t) = &topic {
+                r = store.set_room_topic(name, t).await.map_err(words_of)?;
+            }
+            println!(
+                "Made the room {}. Screens open it with Chat({:?}).",
+                room_line(&r),
+                r.name
+            );
+            Ok(())
+        }
+        ["room", "topic", name, text] => {
+            let store = open(config.as_deref()).await?;
+            let r = store.set_room_topic(name, text).await.map_err(words_of)?;
+            println!("{}  (callers who come in from now on see it)", room_line(&r));
+            Ok(())
+        }
+        ["room", "access", name, expression] => {
+            let access = if expression.eq_ignore_ascii_case("everyone") {
+                None
+            } else {
+                retrobbs_expr::Expression::condition(expression, &retrobbs_expr::check::Builtin)
+                    .map_err(|e| format!("{expression:?}: {e}"))?;
+                Some(expression.trim())
+            };
+            let store = open(config.as_deref()).await?;
+            let r = store.set_room_access(name, access).await.map_err(words_of)?;
+            println!("{}", room_line(&r));
+            Ok(())
+        }
+        ["room", "log", name, on @ ("on" | "off")] => {
+            let store = open(config.as_deref()).await?;
+            let r = store.set_room_log(name, *on == "on").await.map_err(words_of)?;
+            println!("{}", room_line(&r));
+            if *on == "off" {
+                println!("Lines kept so far were deleted.");
+            }
+            Ok(())
+        }
+        ["broadcast", text] => {
+            let text = text.trim();
+            if text.is_empty() || text.chars().count() > MAX_BROADCAST {
+                return Err(format!("a broadcast has 1 to {MAX_BROADCAST} characters"));
+            }
+            let store = open(config.as_deref()).await?;
+            let (who, user) = match to.as_deref() {
+                None => ("everyone who is on".to_string(), None),
+                Some(h) => match store.user_by_handle(h).await.map_err(words_of)? {
+                    Some(u) => (u.handle.clone(), Some(u.id)),
+                    None => return Err(format!("there is no user called {h}")),
+                },
+            };
+            store.broadcast(text, user).await.map_err(words_of)?;
+            println!(
+                "Sent to {who}. A running server shows it within a second; nobody who calls later sees it."
+            );
+            Ok(())
+        }
+        ["paging-hours"] => {
+            let store = open(config.as_deref()).await?;
+            let v = store.setting(PAGING_HOURS).await.map_err(words_of)?;
+            println!("{}", paging_line(PagingHours::from_setting(v.as_deref())));
+            Ok(())
+        }
+        ["paging-hours", hours] => {
+            let Some(h) = PagingHours::parse(hours) else {
+                return Err(format!(
+                    "{hours:?} is not paging hours: use always, never, or a range such as 18:00-23:00"
+                ));
+            };
+            let store = open(config.as_deref()).await?;
+            store
+                .set_setting(PAGING_HOURS, &format!("\"{h}\""))
+                .await
+                .map_err(words_of)?;
+            println!("{}", paging_line(h));
+            Ok(())
+        }
+        ["sysop-messages"] => {
+            let store = open(config.as_deref()).await?;
+            let list = store.sysop_messages().await.map_err(words_of)?;
+            if list.is_empty() {
+                println!("No messages for the sysop.");
+            }
+            let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+            let tz = retrobbsd::facts::time_zone(None, board_tz.as_deref());
+            for m in list {
+                println!(
+                    "{}. {} from {}:",
+                    m.id,
+                    retrobbsd::live::when(m.created_at, &tz),
+                    m.from_handle
+                );
+                for l in m.body.lines() {
+                    println!("    {l}");
+                }
+            }
+            Ok(())
+        }
+        ["sysop-messages", "delete", n] => {
+            let n: i64 = n.parse().map_err(|_| format!("{n:?} is not a message number"))?;
+            let store = open(config.as_deref()).await?;
+            if store.delete_sysop_message(n).await.map_err(words_of)? {
+                println!("Message {n} deleted.");
+                Ok(())
+            } else {
+                Err(format!("there is no message {n}"))
+            }
+        }
+        [] => Err(USAGE.into()),
+        [first, ..] => Err(not_understood(&words, first)),
+    }
+}
+
+/// A command that matched nothing: what was typed, and the usage lines
+/// for that command only, not all hundred of them (#54).
+fn not_understood(words: &[&str], first: &str) -> String {
+    let mut lines = Vec::new();
+    let mut taking = false;
+    for l in USAGE.lines() {
+        let command = l
+            .trim_start()
+            .strip_prefix("retrobbs-admin ")
+            .map(|rest| rest.trim_start_matches("[--config <file or board folder>] "));
+        match command {
+            Some(c) => {
+                taking = c.split_whitespace().next() == Some(first);
+                if taking {
+                    lines.push(l);
+                }
+            }
+            // The explanation under a command line belongs to it.
+            None if taking && l.starts_with("      ") => lines.push(l),
+            None => taking = false,
+        }
+    }
+    let typed = words.join(" ");
+    if lines.is_empty() {
+        format!("there is no command \"{first}\". `retrobbs-admin --help` lists them all.")
+    } else {
+        format!(
+            "\"{typed}\" is not a command this tool knows. For {first}:\n{}",
+            lines.join("\n")
+        )
+    }
+}
+
+/// One room, as `room list` shows it.
+fn room_line(r: &retrobbs_store::chat::Room) -> String {
+    let mut s = format!("{}: {}", r.name, r.title);
+    if !r.topic.is_empty() {
+        s += &format!(" \u{2014} {}", r.topic);
+    }
+    s += &format!(
+        " [{}; {}]",
+        r.access
+            .as_deref()
+            .map_or("every member".to_string(), |a| format!("if {a}")),
+        if r.keep_log { "keeps a log" } else { "no log" }
+    );
+    s
+}
+
+/// The longest broadcast, in characters.
+const MAX_BROADCAST: usize = 500;
+
+fn paging_line(h: PagingHours) -> String {
+    match h {
+        PagingHours::Always => "Callers may page the sysop at any hour.".into(),
+        PagingHours::Never => "Paging the sysop is off: callers may leave a message instead.".into(),
+        PagingHours::Between(..) => format!(
+            "Callers may page the sysop from {} (the board's time zone); outside those hours they may leave a message.",
+            h.to_string().replace('-', " to ")
+        ),
+    }
+}
+
+fn access_line(local_only: bool) -> &'static str {
+    if local_only {
+        "Local network only: callers from the internet are turned away."
+    } else {
+        "Open to the internet: anyone who can reach the server may call."
+    }
+}
+
+fn locked_line(hide: bool) -> &'static str {
+    if hide {
+        "Locked things are hidden: callers see only what they may use."
+    } else {
+        "Locked things are grayed out: callers see what opens up later."
+    }
+}
+
+fn guests_line(on: bool) -> &'static str {
+    if on {
+        "Guests are welcome: callers may look around without an account."
+    } else {
+        "No guests: callers need an account."
+    }
+}
+
+fn list(items: &[String]) -> String {
+    if items.is_empty() {
+        "none".into()
+    } else {
+        items.join(", ")
+    }
+}
+
+async fn find_user(store: &Store, handle: &str) -> Result<retrobbs_store::User, String> {
+    store
+        .user_by_handle(handle)
+        .await
+        .map_err(words_of)?
+        .ok_or_else(|| format!("no user called {handle:?}"))
+}
+
+async fn find_template(store: &Store, name: &str) -> Result<retrobbs_store::Template, String> {
+    store
+        .template(name)
+        .await
+        .map_err(words_of)?
+        .ok_or_else(|| format!("no template called {name:?} (see: template list)"))
+}
+
+fn yes_no(word: &str, flag: &str) -> Result<bool, String> {
+    match word {
+        "yes" | "on" | "true" => Ok(true),
+        "no" | "off" | "false" => Ok(false),
+        _ => Err(format!("{flag} takes yes or no")),
+    }
+}
+
+async fn find_library(store: &Store, name: &str) -> Result<Library, String> {
+    store
+        .library_by_name(name)
+        .await
+        .map_err(words_of)?
+        .ok_or_else(|| format!("there is no library called {name:?} (see: library list)"))
+}
+
+async fn find_file(store: &Store, library: &str, name: &str) -> Result<(Library, FileRow), String> {
+    let l = find_library(store, library).await?;
+    let f = store
+        .file_by_name(l.id, name)
+        .await
+        .map_err(words_of)?
+        .ok_or_else(|| {
+            format!(
+                "there is no file called {name:?} in {} (see: file list {})",
+                l.name, l.name
+            )
+        })?;
+    Ok((l, f))
+}
+
+/// One file, as `file list` shows it.
+/// Who sent a file, for messages.
+fn uploader(f: &FileRow) -> String {
+    f.uploader.clone().unwrap_or_else(|| "The uploader".into())
+}
+
+fn file_line(f: &FileRow) -> String {
+    let mut s = format!(
+        "{:<32} {:>10}",
+        f.name,
+        retrobbsd::files::size_words(u64::try_from(f.size).unwrap_or(0))
+    );
+    if !f.title.is_empty() {
+        s += &format!("  {}", f.title);
+    }
+    if f.status == FileStatus::Pending {
+        s += "  [waiting for approval]";
+    }
+    if f.missing {
+        s += "  [missing]";
+    }
+    s
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The board's settings and database, for commands that need its folders.
+async fn open_board(given: Option<&str>) -> Result<(retrobbsd::config::Config, Store), String> {
+    let store = open(given).await?;
+    let config = retrobbsd::config::Config::load(&config_path(given))?;
+    Ok((config, store))
+}
+
+fn words_of(e: StoreError) -> String {
+    e.to_string()
+}
+
+/// The board's settings file: `--config` (a file or a board folder), else
+/// `./retrobbsd.toml`, else the system one.
+fn config_path(given: Option<&str>) -> PathBuf {
+    match given {
+        Some(p) if Path::new(p).is_dir() => Path::new(p).join("retrobbsd.toml"),
+        Some(p) => PathBuf::from(p),
+        None if Path::new("retrobbsd.toml").exists() => PathBuf::from("retrobbsd.toml"),
+        None => PathBuf::from("/etc/retrobbs/retrobbsd.toml"),
+    }
+}
+
+async fn open(given: Option<&str>) -> Result<Store, String> {
+    let path = config_path(given);
+    if given.is_none() && !path.exists() {
+        return Err(format!(
+            "no board here: there is no retrobbsd.toml in this folder, and no {}. \
+             Run this in the board's folder, or name it with --config <board folder>.",
+            path.display()
+        ));
+    }
+    let config = retrobbsd::config::Config::load(&path)?;
+    Store::open(&config.path(&config.paths.database))
+        .await
+        .map_err(|e| format!("database: {e}"))
+}
+
+/// Asks for a password twice: without echo at a terminal, else one line
+/// each from standard input (for scripts).
+fn ask_twice(prompt: &str) -> Result<String, String> {
+    let read = |p: &str| -> Result<String, String> {
+        if std::io::stdin().is_terminal() {
+            rpassword::prompt_password(format!("{p}: ")).map_err(|e| e.to_string())
+        } else {
+            let mut line = String::new();
+            std::io::stdin()
+                .lock()
+                .read_line(&mut line)
+                .map_err(|e| e.to_string())?;
+            Ok(line.trim_end_matches(['\r', '\n']).to_string())
+        }
+    };
+    let first = read(prompt)?;
+    retrobbs_store::check_password(&first).map_err(words_of)?;
+    let second = read("The same again")?;
+    if first != second {
+        return Err("the two passwords are not the same".into());
+    }
+    Ok(first)
+}
+
+async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), String> {
+    if name.trim().is_empty() || name.chars().any(char::is_control) || name.chars().count() > 60 {
+        return Err("the board name has 1 to 60 characters, none of them control characters".into());
+    }
+    if dir.exists()
+        && std::fs::read_dir(dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .next()
+            .is_some()
+    {
+        return Err(format!("{} is not empty", dir.display()));
+    }
+    let from = screens
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from(STARTER));
+    if !from.join("login.screen").exists() {
+        return Err(format!(
+            "no starter screens in {} (give --screens <folder>)",
+            from.display()
+        ));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let toml = dir.join("retrobbsd.toml");
+    std::fs::write(&toml, retrobbsd::config::template(name)).map_err(|e| e.to_string())?;
+    let config = retrobbsd::config::Config::load(&toml)?;
+    copy_dir(&from, &config.path(&config.paths.screens)).map_err(|e| format!("copying the screens: {e}"))?;
+    // The starter documents sit beside the starter screens.
+    let docs = config.path(&config.paths.documents);
+    match from.parent().map(|p| p.join("documents")) {
+        Some(d) if d.is_dir() => copy_dir(&d, &docs).map_err(|e| format!("copying the documents: {e}"))?,
+        _ => std::fs::create_dir_all(&docs).map_err(|e| format!("{}: {e}", docs.display()))?,
+    }
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .map_err(|e| format!("database: {e}"))?;
+    retrobbsd::starter::seed(&store)
+        .await
+        .map_err(|e| format!("database: {e}"))?;
+    // The starter libraries' folders, with the starter files (beside the
+    // starter screens, like the documents), recorded by a scan.
+    for library in store.libraries(None).await.map_err(words_of)? {
+        let to = retrobbsd::files::folder(&config, &library);
+        match from.parent().map(|p| p.join("files").join(&library.name)) {
+            Some(d) if d.is_dir() => copy_dir(&d, &to).map_err(|e| format!("copying the files: {e}"))?,
+            _ => std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?,
+        }
+        retrobbsd::files::scan(&store, &config, &library)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    store.close().await;
+    let cert = config.path(&config.paths.certificate);
+    retrobbs_net::tls::load_or_make(&cert, &config.path(&config.paths.key), &config.server.names)
+        .map_err(|e| e.to_string())?;
+    let pem = std::fs::read(&cert).map_err(|e| e.to_string())?;
+    let pin = retrobbs_net::tls::pin_of_pem(&pem).map_err(|e| e.to_string())?;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(
+        out,
+        "Made the board {name:?} in {}.\n\
+         Its key is {pin}\n\
+         (callers see this the first time they connect).\n\n\
+         Next:\n  retrobbs-admin --config {} user create <your handle> --sysop\n  retrobbsd {}",
+        dir.display(),
+        dir.display(),
+        toml.display()
+    );
+    Ok(())
+}
+
+/// System scope, a conference's with --conference, or a library's with
+/// --library.
+async fn permission_scope(
+    store: &Store,
+    conference: Option<&str>,
+    library: Option<&str>,
+) -> Result<Scope, String> {
+    if let Some(name) = library {
+        if conference.is_some() {
+            return Err("give --conference or --library, not both".into());
+        }
+        let l = find_library(store, name).await?;
+        return Ok(Scope::Library {
+            id: l.id,
+            conference: l.conference_id,
+        });
+    }
+    let Some(name) = conference else {
+        return Ok(Scope::System);
+    };
+    match store.conference_by_name(name).await.map_err(words_of)? {
+        Some(c) => Ok(Scope::Conference(c.id)),
+        None => Err(format!(
+            "there is no conference called {name:?} (see: conference list)"
+        )),
+    }
+}
+
+/// The board's documents folder.
+fn documents_dir(given: Option<&str>) -> Result<PathBuf, String> {
+    let config = retrobbsd::config::Config::load(&config_path(given))?;
+    Ok(config.path(&config.paths.documents))
+}
+
+fn doc_import(given: Option<&str>, file: &Path, name: &str, replace: bool) -> Result<(), String> {
+    if !retrobbsd::documents::valid_name(name) {
+        return Err(format!(
+            "{name:?}: a document name is letters, digits, _ and -, with / between folder names"
+        ));
+    }
+    let meta = std::fs::metadata(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if meta.len() > retrobbs_rtext::MAX_BYTES as u64 {
+        return Err(format!("{}: too big for a document", file.display()));
+    }
+    let md = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let doc = retrobbs_rtext::from_markdown(&md);
+    retrobbs_rtext::check(&doc).map_err(|p| format!("{}: {}", file.display(), p.join("; ")))?;
+    let ron = doc.to_ron();
+    if ron.len() > retrobbs_rtext::MAX_BYTES {
+        return Err(format!("{}: too big for a document", file.display()));
+    }
+    let target = documents_dir(given)?.join(format!("{name}.rtext"));
+    if target.exists() && !replace {
+        return Err(format!(
+            "{} exists (add --replace to write over it)",
+            target.display()
+        ));
+    }
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    std::fs::write(&target, ron).map_err(|e| format!("{}: {e}", target.display()))?;
+    println!(
+        "Wrote {} ({} blocks). Screens open it with Document(name: {name:?}, title: \"...\").",
+        target.display(),
+        doc.blocks.len()
+    );
+    Ok(())
+}
+
+fn doc_check(given: Option<&str>) -> Result<(), String> {
+    let dir = documents_dir(given)?;
+    let mut files = Vec::new();
+    find_rtext(&dir, &mut files).map_err(|e| format!("{}: {e}", dir.display()))?;
+    files.sort();
+    let mut bad = 0;
+    for f in &files {
+        let shown = f.strip_prefix(&dir).unwrap_or(f).display().to_string();
+        let read = std::fs::read_to_string(f).map_err(|e| e.to_string());
+        match read.and_then(|t| retrobbs_rtext::Doc::from_ron(&t).map_err(|e| e.to_string())) {
+            Ok(doc) => {
+                // A picture the folder does not have shows as its words
+                // only: worth knowing before callers see it (#54).
+                let mut names = Vec::new();
+                picture_names(&doc.blocks, &mut names);
+                let missing: Vec<String> = names
+                    .into_iter()
+                    .filter(|n| !dir.join("pictures").join(n).is_file())
+                    .collect();
+                if missing.is_empty() {
+                    println!("ok    {shown}");
+                } else {
+                    bad += 1;
+                    println!(
+                        "BAD   {shown}: no {} in {}",
+                        missing.join(", "),
+                        dir.join("pictures").display()
+                    );
+                }
+            }
+            Err(e) => {
+                bad += 1;
+                println!("BAD   {shown}: {e}");
+            }
+        }
+    }
+    match (files.len(), bad) {
+        (0, _) => Err(format!("no documents in {}", dir.display())),
+        (_, 0) => Ok(()),
+        (n, b) => Err(format!("{b} of {n} documents have problems")),
+    }
+}
+
+/// The board pictures a document shows, by file name.
+fn picture_names(blocks: &[retrobbs_rtext::Block], out: &mut Vec<String>) {
+    for b in blocks {
+        match b {
+            retrobbs_rtext::Block::Image {
+                source: retrobbs_rtext::Source::Asset(n),
+                ..
+            } => out.push(n.clone()),
+            retrobbs_rtext::Block::Quote(inner) => picture_names(inner, out),
+            _ => {}
+        }
+    }
+}
+
+fn find_rtext(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        let kind = e.file_type()?;
+        if kind.is_dir() {
+            find_rtext(&e.path(), out)?;
+        } else if kind.is_file() && e.path().extension().is_some_and(|x| x == "rtext") {
+            out.push(e.path());
+        }
+    }
+    Ok(())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let kind = e.file_type()?;
+        let target = to.join(e.file_name());
+        if kind.is_symlink() {
+            continue;
+        } else if kind.is_dir() {
+            copy_dir(&e.path(), &target)?;
+        } else {
+            std::fs::copy(e.path(), target)?;
+        }
+    }
+    Ok(())
+}

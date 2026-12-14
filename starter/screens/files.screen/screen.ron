@@ -1,0 +1,43 @@
+// File libraries (content.md §4).
+Screen(
+    format: 1,
+    title: "File libraries",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Forums", actions: [Goto("forums")]),
+            Item(text: "F&iles", actions: [Goto("files")]),
+            Item(text: "Ma&il", actions: [Goto("mail")]),
+            Item(text: "&Chat", actions: [Goto("chat")]),
+            Item(text: "&Who is on", actions: [Goto("whoison")]),
+            Separator,
+            Item(text: "&Log off", actions: [Goto("logoff")]),
+        ]),
+    ],
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Files", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+        Rect(rect: (368, 198, 1200, 760), fill: Solid("#00000060")),
+        Rect(rect: (360, 190, 1200, 760), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(361, 948), (361, 191), (1558, 191)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(361, 948), (1558, 948), (1558, 191)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (366, 196, 1188, 48), fill: Gradient(Linear(from: (360, 0), to: (1560, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (380, 202, 1160, 40), text: "File libraries", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (400, 270, 1120, 120), text: "{bbs.files:count(file)} in the libraries, {user.new.files} new since your last visit. Files you can still download today: {user.left.download_files}.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
+        Button(rect: (560, 420, 800, 76), style: Raised(caption: "&Browse the libraries"), actions: [OpenLibraries(conference: "main", title: "Main libraries")]),
+        Button(rect: (560, 520, 800, 76), style: Raised(caption: "&Upload a file"), tip: "Files are checked by the sysop before others see them", actions: [Upload("uploads")]),
+        Button(rect: (560, 620, 800, 76), style: Raised(caption: "&Search for a file"), actions: [Search]),
+        Button(rect: (560, 720, 800, 76), style: Raised(caption: "&Transfers"), tip: "Your download and upload queue", actions: [Transfers]),
+        Button(rect: (560, 820, 800, 76), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),
+        Include("parts/footer"),
+    ],
+)

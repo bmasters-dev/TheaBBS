@@ -1,0 +1,25 @@
+// Shown in place of a screen that does not exist; the server logs the name.
+Screen(
+    format: 1,
+    title: "Screen missing",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Screen missing", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+        Rect(rect: (568, 308, 800, 420), fill: Solid("#00000060")),
+        Rect(rect: (560, 300, 800, 420), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(561, 718), (561, 301), (1358, 301)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(561, 718), (1358, 718), (1358, 301)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (566, 306, 788, 48), fill: Gradient(Linear(from: (560, 0), to: (1360, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (580, 312, 760, 40), text: "Nothing here yet", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (600, 380, 720, 160), text: "The screen you asked for is not on this board yet. The sysop has been told.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
+        Button(rect: (600, 600, 340, 70), style: Raised(caption: "&Back"), actions: [Back]),
+        Button(rect: (980, 600, 340, 70), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),
+    ],
+)

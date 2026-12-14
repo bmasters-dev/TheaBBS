@@ -1,0 +1,117 @@
+# RetroBBS expression language (draft)
+
+Status: draft, 2026-12-13, revised after review. Used by screen conditions (`If(when: …)`), permissions, chat room access and scheduled job conditions. Placeholders (`{…}` in text) use the same value names.
+
+## 1. Examples
+
+```
+sysop
+flag.games and not session.local
+user.calls > 50 or user.age >= 21
+date.weekday in ["sat", "sun"] and time.hour >= 18
+user.handle == "Zephyr"                      // text compares ignore case
+user.balance >= 500                          // credits are whole points
+user.expires_at != blank and user.expires_at < date.today + days(7)
+"vip" in user.flags or user.left.download_files.day > 0
+trivia.score(user.handle) > 100              // a function an add-on provides
+```
+
+## 2. Grammar
+
+```
+expr       = or
+or         = and ("or" and)*
+and        = not ("and" not)*
+not        = "not" not | compare
+compare    = sum (("==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in") sum)?
+sum        = term (("+" | "-") term)*
+term       = "(" expr ")" | literal | list | call | name
+call       = name "(" (expr ("," expr)*)? ")"
+name       = ident ("." ident)*
+ident      = letter (letter | digit | "_")*
+literal    = integer | string | "true" | "false" | "blank"
+list       = "[" (expr ("," expr)*)? "]"
+```
+
+- `and` binds tighter than `or`; parentheses as usual.
+- **Keywords** `and`, `or`, `not`, `in`, `true`, `false` and `blank` cannot be flag names.
+- **Reserved first names**: `user`, `session`, `client`, `bbs`, `time`, `date`, `form` and `flag`, the function names in this document, and the keywords. Add-ons cannot take these names (`addons.md` §5).
+- A **bare name** (no dot, no brackets) is a **flag**: true if the caller holds it. `flag.<name>` says the same thing explicitly.
+- A **dotted name** is a value (section 3). A name followed by brackets is a function call; add-on functions are dotted (`trivia.score(…)`).
+- Identifiers use ASCII letters, digits and `_`. That matches the rule for flag names (`accounts.md` §3), so every flag can be written bare.
+- Strings use double quotes. Comparisons of text ignore case.
+- `blank` is "no value": an unlimited allowance, no expiry date, an empty field. `blank` is not zero.
+
+### 2.1 Types and checking
+
+- Types: boolean, integer, text, date-time, duration, list.
+- Built-in names have fixed types, so a mismatch such as `user.handle > 5` is an error when the screen or permission is **loaded**, not when it runs. Mistakes show up when the sysop saves the file.
+- **Add-on values and functions** declare their types in the add-on's manifest, so they are checked at load time too.
+- **`form.*` values** are typed by the `Field` that produced them where the server can tell (the form was submitted from a known screen); otherwise they are text. A comparison that fails at run time evaluates to `false` and is logged for the sysop.
+- Evaluation cannot loop and has no side effects. Expressions longer than 2,000 characters are rejected.
+
+### 2.2 Functions
+
+`date("2027-01-31")`, `days(n)`, `hours(n)`, `minutes(n)`, `len(list)`, `lower(text)`, `contains(text, part)`, `starts_with(text, part)`, `has_flag(handle, flag)` (another user), `online(handle)`. Add-ons add functions under their own name: `trivia.score(handle)`.
+
+## 3. Names
+
+### 3.1 The caller: `user.*`
+
+| Name | Type | Meaning |
+|---|---|---|
+| `user.id`, `user.handle`, `user.real_name` | | identity |
+| `user.approved` | boolean | false while a new account waits for the sysop's approval (join mode `approval`) |
+| `user.two_step` | boolean | two-step login is on for this account |
+| `user.calls`, `user.created_at`, `user.first_call_at`, `user.last_call_at` | | history |
+| `user.age` | integer | from the birth date; `blank` if unknown |
+| `user.expires_at`, `user.days_left` | | expiry, and days until it |
+| `user.language`, `user.template` | text | |
+| `user.balance` | integer | credits (points) |
+| `user.uploads`, `user.upload_bytes`, `user.downloads`, `user.download_bytes` | integer | lifetime counters |
+| `user.flags` | list | the caller's flags |
+| `user.allow.<resource>.<period>` | integer | the allowance; `blank` = unlimited |
+| `user.left.<resource>.<period>` | integer | what is left in that period |
+| `user.left.<resource>` | integer | what is left now: the smallest of all periods |
+| `user.ratio.bytes`, `user.ratio.files` | integer | download:upload ratio limits |
+| `user.new.mail`, `user.new.files`, `user.new.messages` | integer | counts since the last call |
+| `user.field.<key>` | text | a custom profile field |
+| `user.may.admin.<power>` | boolean | the caller holds that sysop power (`accounts.md` §4.2): `users`, `files`, `forums`, `screens`, `settings`, `chat` or `monitor` |
+
+`<resource>` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` (bytes of video watched in the viewer) or `view_files` (pictures opened in the viewer); `<period>` is `call`, `day`, `week`, `month` or `ever`. Example: `user.left.minutes` is the time the caller has left right now.
+
+### 3.2 The session: `session.*`
+
+| Name | True when |
+|---|---|
+| `session.newuser` | first session of a new account |
+| `session.guest` | logged in as a guest |
+| `session.local` | connected from the server machine itself |
+| `session.expired` | account past its expiry date |
+| `session.adult` | age at or over the board's adult age |
+| `session.out_of_time` | time allowance used up |
+| `session.new_mail` | unread mail waiting |
+| `session.node` | node number (integer) |
+| `session.minutes_on` | minutes into this session (integer) |
+| `session.address` | the caller's IP address (text); blank unless the caller holds `admin.monitor` |
+
+### 3.3 The terminal: `client.*`
+
+`client.current` (terminal at or above the board's minimum version), `client.version`, `client.os`, `client.window_width`, `client.window_height` (kept up to date as the window is resized; `protocol.md` §7).
+
+There are no line-speed or Caller ID facts; they have no meaning on the Internet.
+
+### 3.4 The board and the clock
+
+- `bbs.*`: `name`, `sysop` (the sysop's handle), `users`, `online`, `calls_today`, `files`, `messages`, `sysop_available` (inside paging hours, and a caller holding `admin.chat` is on and not on "do not disturb"), `join_mode` (`"open"`, `"approval"`, `"invite"` or `"closed"`), `guests` (the board takes guests), `hide_locked` (the sysop wants things a caller may not use yet hidden rather than grayed out; `retrobbs-admin locked`).
+- `time.*` and `date.*` in the **caller's** time zone: `time.now`, `time.hour`, `time.minute`, `date.today`, `date.weekday` (`"mon"`…`"sun"`), `date.day`, `date.month`, `date.year`.
+
+### 3.5 Forms and add-ons
+
+`form.<field>` (values of the form just submitted; never password fields) and `<addon>.<name>` (values an add-on declares).
+
+`totp.secret` is the two-step secret being set up, in groups of four letters for typing into an authenticator app. It has a value only on the `totp_setup` screen, until the first code confirms it; at any other time it is blank.
+
+## 4. Placeholders
+
+`{name}` in screen text is any value name from section 3, with an optional format after a colon: `{user.last_call_at:date}`, `{user.last_call_at:relative}` ("3 days ago"), `{bbs.users:thousands}`, `{user.handle:upper}`, `{user.handle:lower}`, and `{bbs.files:count(file)}` ("1 file", "1,204 files"; `count(person, people)` gives the plural itself). Formats are `date`, `time`, `relative`, `thousands`, `upper`, `lower` and `count(...)`; checking a screen reports any other. Flags cannot be placeholders. Placeholders are filled in on the server and the result is plain text. In screens it goes into a text item. In rich-text documents it is inserted inside text runs only (`content.md` §1.3), so a caller's handle can never inject formatting or links.

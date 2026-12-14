@@ -1,0 +1,27 @@
+// Two-step login (accounts.md §2, D-18). The handler is the built-in totp.
+Screen(
+    format: 1,
+    title: "Two-step login",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Two-step login", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+        Rect(rect: (618, 308, 700, 420), fill: Solid("#00000060")),
+        Rect(rect: (610, 300, 700, 420), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(611, 718), (611, 301), (1308, 301)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(611, 718), (1308, 718), (1308, 301)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (616, 306, 688, 48), fill: Gradient(Linear(from: (610, 0), to: (1310, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (630, 312, 660, 40), text: "Your code", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (650, 380, 620, 80), text: "Open the authenticator app on your phone and type the six-digit code it shows for {bbs.name}.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+        Field(id: "code", rect: (810, 480, 300, 64), kind: Text(max: 6), label: "123456", required: true),
+        If(when: "form.error != blank", then: [ Text(rect: (650, 550, 620, 64), text: "{form.error}", font: Font(face: "sans", size: (0, 22), style: [Bold]), color: "maroon", wrap: true) ]),
+        Button(rect: (650, 620, 290, 60), style: Raised(caption: "&Check"), actions: [Submit(to: "totp")]),
+        Button(rect: (980, 620, 290, 60), style: Raised(caption: "Ca&ncel"), actions: [Goto("login")]),
+    ],
+)

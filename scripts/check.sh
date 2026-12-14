@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Everything a change must pass before it is committed. Run from anywhere.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "format"
+cargo fmt --all --check
+
+step "clippy (warnings are errors)"
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+step "tests"
+cargo test --workspace --all-features --locked
+
+step "security advisories"
+if command -v cargo-audit >/dev/null; then
+    cargo audit --deny warnings
+else
+    echo "cargo-audit not installed: skipped (cargo install cargo-audit)"
+fi
+
+step "forbidden names"
+scripts/check-names.sh
+
+printf '\nAll checks passed.\n'

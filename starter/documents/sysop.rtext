@@ -1,0 +1,19 @@
+// Notes for the sysop, opened by the Sysop button on the main menu (only
+// callers with the admin.settings power see it).
+(
+  version: 1,
+  blocks: [
+    Heading(level: 1, runs: [(text: "Sysop notes")]),
+    Para(runs: [(text: "The board's settings are changed with "), (text: "retrobbs-admin", style: (font: "mono")), (text: " on the server, for now. Some useful ones:")]),
+    Table(header: true, rows: [
+      [[(text: "Command", style: (bold: true))], [(text: "What it does", style: (bold: true))]],
+      [[(text: "user approve <handle>", style: (font: "mono"))], [(text: "Opens files, mail and chat to a new member")]],
+      [[(text: "join open|approval|invite|closed", style: (font: "mono"))], [(text: "Who may join")]],
+      [[(text: "two-step none|sysops|everyone", style: (font: "mono"))], [(text: "Who must use two-step login")]],
+      [[(text: "locked gray|hide", style: (font: "mono"))], [(text: "How locked menu items look")]],
+      [[(text: "doc import <file.md> <name>", style: (font: "mono"))], [(text: "Turns a Markdown file into a document")]],
+    ]),
+    Para(runs: [(text: "Documents are "), (text: ".rtext", style: (font: "mono")), (text: " files in the board's "), (text: "documents", style: (font: "mono")), (text: " folder. Edit them by hand, or write Markdown and import it.")]),
+    Para(runs: [(text: "The sysop guide that comes with RetroBBS ("), (text: "guides/sysop.md", style: (font: "mono")), (text: ") describes every command; "), (text: "retrobbs-admin --help", style: (font: "mono")), (text: " lists them.")]),
+  ],
+)

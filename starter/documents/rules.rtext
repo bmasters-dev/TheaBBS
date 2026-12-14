@@ -1,0 +1,23 @@
+// The house rules: shown by the "House rules" tile and the join screen.
+// RetroBBS rich text (docs/content.md §1). Placeholders such as {bbs.name}
+// are filled in when a caller opens the document.
+(
+  version: 1,
+  blocks: [
+    Heading(level: 1, align: Center, runs: [(text: "House rules of {bbs.name}")]),
+    Para(align: Center, runs: [(text: "Short, so you will read them.", style: (italic: true, color: "gray"))]),
+    Rule,
+    Item(list: Number, runs: [(text: "Be kind. ", style: (bold: true)), (text: "Disagree with ideas, not people.")]),
+    Item(list: Number, runs: [(text: "No adverts, ", style: (bold: true)), (text: "spam or chain letters.")]),
+    Item(list: Number, runs: [(text: "Keep it legal, ", style: (bold: true)), (text: "and only upload what you may share.")]),
+    Item(list: Number, runs: [(text: "One account each.", style: (bold: true))]),
+    Item(list: Number, runs: [(text: "Keep private things private. ", style: (bold: true)), (text: "Private mail and private chat are locked so only the people in them can read them; please do not copy them anywhere public.")]),
+    Item(list: Number, runs: [(text: "The sysop's word is final.", style: (bold: true))]),
+    Para(runs: [(text: "What the sysop can see: ", style: (bold: true)), (text: "which files you download, which pictures you view and which videos you watch, and when. Not what is in your private mail or private chats: those stay locked.")]),
+    Rule,
+    Quote([
+      Para(runs: [(text: "A board is only as friendly as the people who call it.")]),
+    ]),
+    Para(align: Right, runs: [(text: "{bbs.sysop}, your sysop", style: (italic: true))]),
+  ],
+)

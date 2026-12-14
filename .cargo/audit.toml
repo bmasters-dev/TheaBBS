@@ -1,0 +1,15 @@
+# cargo audit settings. Every ignored advisory needs a reason and a review date.
+
+[advisories]
+ignore = [
+    # ttf-parser is unmaintained (no known vulnerability). It comes in through
+    # cosmic-text -> fontdb, our text stack (D-25). Fonts in screen packages
+    # come from the board, so they are untrusted input: revisit when cosmic-text
+    # moves to a maintained parser (skrifa / read-fonts), or before M4 at the latest.
+    "RUSTSEC-2026-0192",
+    # basic-toml is unmaintained (no known vulnerability). It is used only
+    # while compiling, by the translation macros of age (i18n-embed-fl, via
+    # i18n-config) to read age's own i18n.toml; it never sees a board's or a
+    # caller's data. Revisit when age moves off it, or by 2027-06-30.
+    "RUSTSEC-2026-0374",
+]

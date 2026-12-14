@@ -1,0 +1,19 @@
+[package]
+name = "retrobbs-rtext"
+description = "RetroBBS rich text: the document model, its RON and CBOR forms, checks, plain text, placeholders and Markdown import (docs/content.md §1)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ciborium = "0.2.2"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+retrobbs-screen = { version = "0.1.0", path = "../retrobbs-screen" }
+ron = "0.12.3"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[lints]
+workspace = true

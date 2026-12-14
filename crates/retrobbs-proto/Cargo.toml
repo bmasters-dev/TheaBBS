@@ -1,0 +1,19 @@
+[package]
+name = "retrobbs-proto"
+description = "Wire protocol: framing, channels and CBOR messages (docs/protocol.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ciborium = "0.2.2"
+retrobbs-screen = { version = "0.1.0", path = "../retrobbs-screen" }
+serde = { version = "1", features = ["derive"] }
+serde_bytes = "0.11.19"
+thiserror = "2"
+zstd = { version = "0.14.5", default-features = false }

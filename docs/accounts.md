@@ -1,0 +1,98 @@
+# RetroBBS accounts, security and limits (draft)
+
+Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`. Tables are in `data-model.md`.
+
+## 1. Joining
+
+- **New users** fill in a form on the `newuser` screen: handle, password, and whatever else the board asks for (real name, birth date, location, custom fields).
+- What happens next is a board setting (**D-17**):
+  - `open`: the account works at once with the new-user template;
+  - `approval`: the account works with a restricted template until a sysop approves it;
+  - `invite`: joining needs an invitation code a member or sysop created;
+  - `closed`: only sysops create accounts.
+- Handles are 2 to 24 characters: ASCII letters, digits, space, `_`, `-` and `.`, starting with a letter (**D-33**). Uniqueness ignores case and repeated spaces (`data-model.md` §3.2), so "Night Owl" and "night  owl" are the same handle. ASCII only rules out look-alike letters from other alphabets (a Cyrillic "Ѕysop"). A list of reserved handles (`sysop`, `guest`, …) is a setting, checked the same way.
+- A **guest** account, if the board enables it, logs in with no password and gets the guest template. Several people can be guests at once. A guest call makes no account, is never remembered, and cannot change flags.
+- These are board settings in the database (`board.join_mode`, `board.guests`, `board.reserved_handles`), changed with `retrobbs-admin join`, `guests` and `handles` until the sysop windows (M6). Invitation codes (`retrobbs-admin invite create`) are stored hashed, with a number of uses and an expiry. Approval mode marks the account as waiting (`user.approved` is false) and gives it the `restricted` template; `retrobbs-admin user approve` gives it the new-user template.
+
+## 2. Logging in
+
+- Handle and password, through the `login` screen's form. Passwords are hashed with **Argon2id** and never stored or logged.
+- **Remember me**: a random token stored by the terminal for this board, stored hashed on the server, revocable by the user and the sysop.
+- **Two-step login** with a TOTP code from an authenticator app: optional per user (**D-18**). The board setting `require_two_step` (`none`, `sysops` or `everyone`; default `none`) lets the sysop make it compulsory. A user who must have it but has not set it up is sent to a `totp_setup` screen right after the password check (QR code, then one code to confirm) and can reach nothing else until it is done, like the temporary-password flow below. After the password, the `totp` screen asks for the code. A remember-me token issued after a two-step login marks a trusted device and skips the code for its lifetime, at most 90 days (**D-34**). The profile lists trusted devices (label, last used) and can revoke any or all of them. Codes are RFC 6238 (six digits, 30 seconds, one step either side allowed), each usable once; wrong codes count toward the login limits like wrong passwords. For a lost phone, `retrobbs-admin user two-step <handle> off` turns it off, and the user's devices stop being trusted; `retrobbs-admin two-step [none | sysops | everyone]` sets `require_two_step`.
+- Failed logins: after 5 failures for one account, a growing delay; after 20 from one address in an hour, that address waits an hour. Everything goes to the activity log (`bad_login`).
+- **Forgotten passwords**: a sysop sets a temporary password (`must_change_password`). At the next login the `change_password` screen comes straight after the password check, and nothing else is reachable until it is done. E-mail reset only if the board configures outgoing mail (off by default).
+- Only one session per account at a time, unless the template allows more. A second login offers to end the first.
+
+## 3. Flags
+
+- A flag is a name a user holds: ASCII letters, digits and `_`, starting with a letter, up to 32 characters, case-insensitive, and not one of the expression keywords (`expressions.md` §2).
+- Flags are set and cleared by screen actions, templates, sysops, add-ons and scheduled jobs. Changes take effect at once, including for a caller who is online.
+- `flag_definitions` describes flags for pick lists; flags need not be defined to be held.
+- **Screens** change only flags defined as screen-settable, and apply only templates marked screen-applicable (**D-41**), so a mistake in a screen cannot hand out `sysop` or other powers. `ClearFlag` removes the caller's own flag; a flag that comes from their template stays.
+- Flags are visible in expressions as bare names (`games`) or `flag.games`.
+
+## 4. Permissions
+
+### 4.1 Areas
+
+Eleven permissions, with "implies" rules:
+
+| Permission | Lets the user | Implies |
+|---|---|---|
+| `view` | See a library's file list | |
+| `download` | Download | `view` |
+| `view_new` | See files waiting for approval | `view` |
+| `download_new` | Download files waiting for approval | `view_new`, `download`, `view` |
+| `upload` | Add files | |
+| `replace` | Replace or delete files | `upload` |
+| `read` | Read a conference's forums | |
+| `write` | Reply | `read` |
+| `add_topic` | Start topics | `write`, `read` |
+| `delete_own` | Delete own messages | |
+| `delete_any` | Delete anyone's messages | |
+
+- Each is an expression at system, conference or library level (forum permissions stop at conference level). The most specific level that sets a permission wins.
+- A missing permission is **open**, except `replace` and `delete_any`, which are **closed** until set (**D-16**), so nobody can overwrite or delete other people's files by accident.
+- `view_new` and `download_new` are **closed** until set too (**D-53**): an upload nobody has looked at yet is seen only by its uploader and those holding `admin.files`.
+- An area the caller cannot see at all (no `view`, `upload`, `read`) does not appear in lists.
+- **Unset forum permissions follow the one below them (D-44)**: an unset `write` is as open as `read`, an unset `add_topic` and `delete_own` as open as `write`. Only a permission that is set gives the ones it implies. So `retrobbs-admin permission set read sysop --conference staff` closes the staff conference to everyone else.
+- On screens, things a caller may not use yet (Files before approval, say) are grayed out by default, so members see what opens up later. `retrobbs-admin locked hide` hides them instead (`board.hide_locked`, `bbs.hide_locked` in conditions); `locked gray` goes back.
+
+### 4.2 Sysop powers
+
+RetroBBS splits the sysop's powers into permissions, each an expression that defaults to `sysop` (**D-19**):
+
+| Power | Allows |
+|---|---|
+| `admin.users` | Edit accounts, flags, allowances, templates; approve new users |
+| `admin.files` | Approve uploads, edit and move files, manage libraries |
+| `admin.forums` | Moderate: edit, move, lock and delete topics and messages; manage conferences |
+| `admin.screens` | Reload screens, see screen errors, preview as another user |
+| `admin.settings` | Board settings, add-on settings, scheduled jobs |
+| `admin.chat` | Moderate chat rooms, page and break into chat |
+| `admin.monitor` | See who is on, what each slot is doing, the activity log; disconnect callers |
+
+A co-sysop can then be trusted with forums without seeing accounts: `retrobbs-admin permission set admin.forums "sysop or cosysop"` (`permission list` shows them all; `permission clear` goes back to the default). Screens test a power with `user.may.admin.forums` (`expressions.md` §3.1), and the server checks the same expression before it does the thing.
+
+## 5. Allowances
+
+Allowances come in full, with **unlimited** defaults (**D-15**):
+
+- **Time**: minutes per call, day, week, month and ever. The clock runs while the caller is connected. It can be stopped during uploads (setting). A warning comes at 5 minutes and 1 minute left. At zero the caller gets the board's "minimum time" (setting) to finish, then the `out_of_time` screen, then logoff.
+- **Downloads**: bytes and files per call, day, week, month and ever. A download that would exceed what is left is refused before it starts.
+- **Ratios**: download:upload by bytes and by files. Upload credit percentage: a successful upload adds that share of its size to the download allowance.
+- **Carry-over**: a percentage of unused daily, weekly and monthly bytes, with caps.
+- **Periods** follow the board's time zone: days start at midnight, weeks on a board-set weekday, months on the 1st.
+- **Expiry**: an account past `expires_at` gets the board's expired template (or is refused), and `session.expired` is true.
+- **Applying a template** (`ApplyTemplate`, sysop action, new user, expiry): Absolute or Minimum, as in `data-model.md` §3.4.
+
+## 6. Credits
+
+A balance of whole points per user, changed only by ledger entries: starting balance from a template, sysop grants, add-ons (game prizes, with the `users.credits` capability), file prices, and `Purchase` actions on screens. No real money (**D-14**). A purchase spends points: a screen offers "VIP for a month, 50 credits" with `Purchase(item: "VIP month", price: 50, then: [ApplyTemplate(…)])`. The server asks the caller to confirm, writes the ledger entry, then runs the `then` actions.
+
+## 7. Privacy and one account per person
+
+- **Collect the minimum** (**D-13**): a handle, and optionally a real name. Boards may add fields, but each extra field is optional for the caller unless the sysop marks it required and explains why on the join screen. This follows data-protection laws such as the GDPR.
+- The sysop sees handles, profile fields, the activity log and IP addresses. Callers see only what each user chose to show.
+- No machine fingerprinting to stop second accounts; RetroBBS relies on the `approval` or `invite` join modes instead.
+- A user can download their own data and ask for their account to be deleted (the deletion rules are in `data-model.md` §3.2).

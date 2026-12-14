@@ -1,0 +1,378 @@
+# RetroBBS screen format, version 1 (draft)
+
+Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** the `retrobbs-admin screen pack`, `screen unpack` and `check` commands named below (to check a screen, open it in `retroview`, which lists its problems). For running a board, read `guides/sysop.md` first; this is the reference behind it.
+
+## 1. Purpose and scope
+
+A RetroBBS screen is what a caller sees and clicks: a drawing, buttons, menus and the rules that decide what appears for whom. This document defines how a screen is written down. It is the contract between:
+
+- the **RetroBBS server**, which loads screens, works out the conditions for each caller and sends the result;
+- the **RetroBBS client**, which draws what it receives and reports clicks and keys;
+- **tools** that write screens, such as a future screen editor.
+
+Not covered here: the wire protocol, the client's look, and the plugin interface. Each will get its own document; this one names the hooks they use.
+
+## 2. Design principles
+
+1. **A screen is a sequence.** Items are drawn in list order and there is no separate depth order. The list is the real structure of a screen.
+2. **Conditions are decided on the server.** Only the parts a caller is allowed to see leave the server, and only the actions a button is allowed to run are run. The client never receives hidden content or the conditions themselves.
+3. **A virtual canvas.** Coordinates are in a virtual canvas, 1920 × 1080 by default, scaled to the caller's window with the aspect ratio kept. A screen may declare another size, such as 800 × 600. Space left over when the window has another shape is filled by the background, never by black bars (section 6.5).
+4. **Readable text files.** A screen is a text file a person can read, diff and keep in git. Binary encodings for the wire are the protocol's business.
+5. **Nothing in the format runs code on the caller's machine.** Plugins run on the server; the client only draws and reports input.
+
+## 3. Files and encoding
+
+- One screen per file, extension `.screen`, written in **RON** (Rusty Object Notation, UTF-8), read with `serde`. RON keeps order, has comments, and maps one-to-one onto Rust types. (Decided 2026-12-13.)
+- **A screen carries its own images, sounds and special fonts** (**D-39**), so copying, moving or sharing one file can never break it. A `.screen` is a **package** in one of two forms, which the loader treats the same:
+  - **Packed**: a single zip file. At its root, `screen.ron` (the screen) and the folders `img/`, `snd/` and `fonts/`. Images and sounds are stored without recompression, since they are already compressed.
+  - **Unpacked**: a folder named `main.screen/` with the same contents, for hand-editing and live reload. `retrobbs-admin screen pack` and `screen unpack` switch between the two; the future editor saves packed files.
+- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the sysop chooses to keep in one place. `retrobbs-admin check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
+- Duplicates cost nothing on the wire: assets travel by content hash (`protocol.md` §7), so a logo carried by fifty screens is sent to a terminal, and cached there, once.
+- Package safety: no paths with `..`, no links, size caps for the whole package (64 MiB) and each entry, and the zip is read with the `zip` crate (9.9.0).
+- A screen is referred to by its **name**: the file name without extension, relative to the screen directory. `main` means `screens/main.screen`; `games/chess` means `screens/games/chess.screen`. Names are lower case: letters, digits, `-`, `_` and `/`.
+- Every file starts with `format: 1`. A loader rejects any version it does not know.
+- Any field shown with a default in this document can be left out. `Option` fields default to `None`, lists to empty.
+- Required screens: `login` (first screen of a session, configurable per listener), `newuser` (joining), `totp`, `totp_setup` and `change_password` (login steps, `protocol.md` §5), `out_of_time`, `missing` (shown when a named screen does not exist) and `error`. The starter board supplies them all.
+
+## 4. Top-level structure
+
+```ron
+Screen(
+    format: 1,
+    title: "Main menu",                 // window title and history label
+    canvas: (1920, 1080),               // optional, default (1920, 1080)
+    background: Solid("#000040"),       // Solid(color) or Image(...), see 6.5
+    cache: Session,                     // see 4.1
+    transition: Fade,                   // see 4.2; default None
+    transition_ms: Some(400),           // optional duration
+    menus: [ ... ],                     // see 8
+    timers: [ ... ],                    // see 9.3
+    items: [ ... ],                     // drawing order, see 5
+)
+```
+
+### 4.1 Caching
+
+There are three kinds of screen:
+
+| `cache` | Meaning |
+|---|---|
+| `None` | Sent each time it is shown |
+| `Session` | Sent once per session, then reused |
+| `Persistent` | Kept on the caller's machine between sessions and reused until it changes |
+
+There is no screen ID or revision number to keep up: RetroBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the caller can be cached. Conditions are resolved per caller, so the server caches each distinct result, not the source.
+
+### 4.2 Transitions
+
+A transition plays when the screen replaces the previous one. The values are the 41 wipes:
+
+`None` (the default), `Random`, `SweepVertical`, `SweepHorizontal`, `BigBlock`, `SmallBlock`, `Venetian(Horizontal | Vertical)`, `Scroll(Up | Down | Left | Right)`, `Uncover(dir)`, `Cover(dir)` (dir is one of 8 compass directions), `Clockwise`, `CounterClockwise`, `Fade`, `ToBlack`, `ToWhite`, `ShutterOut(Horizontal | Vertical)`, `ShutterIn(Horizontal | Vertical)`, `RectangleOut`, `RectangleIn`, `QuartersOut`, `QuartersIn`.
+
+The optional `transition_ms` sets the duration. Without it the terminal uses its default.
+
+## 5. Items
+
+`items` is an ordered list. Each entry is one of the kinds below. The list is drawn top to bottom.
+
+| Item | What it is |
+|---|---|
+| `Line`, `Rect`, `RoundRect`, `Ellipse`, `Arc`, `Pie`, `Chord`, `Polygon`, `Bezier`, `Dots` | Shapes (6.2) |
+| `Text` | Text, plain or styled, with per-language variants (6.3) |
+| `Image` | A picture from the assets (6.4) |
+| `Card` | A playing card (6.6) |
+| `Button` | A clickable area with actions (7) |
+| `If` | Conditional group (9.1) |
+| `Include` | Another screen's items, inserted at load time (9.2) |
+| `Generated` | Items produced by a server plugin at send time (9.2) |
+| `Sound` | Plays a sound when the screen is shown (6.7) |
+| `Field` | An input field, for forms (7.3) |
+
+Any item may carry an `id: "name"` so actions can refer to it (`SetText`, `Select`), and a `note: "..."` for the designer that is never sent.
+
+## 6. Drawing
+
+### 6.1 Coordinates, colors, pens and fills
+
+- **Points** are `(x, y)` in canvas units, from the top left. **Rectangles** are `(x, y, w, h)`.
+- **Spelling**: the format uses American English (`color`, `Center`). Files written with the older British keywords (`colour`, `Centre`) still load the same.
+- **Colors** are `"#rrggbb"` or `"#rrggbbaa"`, `"transparent"`, or any of the 148 CSS (web) color names, case ignored: `"gold"`, `"skyblue"`, `"darkslategray"` and so on, with both spellings of gray (`"gray"` and `"grey"`), as in CSS. They include the 16 classic names: `black`, `maroon`, `green`, `olive`, `navy`, `purple`, `teal`, `silver`, `gray`, `red`, `lime`, `yellow`, `blue`, `fuchsia`, `aqua`, `white`.
+- **Pen**: `Pen(color: "...", width: 1, style: Solid)`. Styles: `Solid`, `Dash`, `Dot`, `DashDot`, `DashDotDot`. Width 0 draws nothing; width 1 always shows at least one pixel; wider lines scale with the window.
+- **Fill**: `None`, `Solid(color)`, `Hatch(kind, color, background)`, where `background` is a color or `None` (six kinds: `Horizontal`, `Vertical`, `ForwardDiagonal`, `BackwardDiagonal`, `Cross`, `DiagonalCross`; no background means transparent), `Pattern(name, fg, bg)` for the numbered two-color and 16-color patterns, named `classic2-01` and so on, and `Gradient(...)` (D-31): `Linear(from: (x, y), to: (x, y), stops: [(0.0, "navy"), (1.0, "black")])` or `Radial(center: (x, y), radius: r, stops: [...])`.
+
+### 6.2 Shapes
+
+```ron
+Rect(rect: (20, 20, 200, 80), pen: Some(Pen(color: "white", width: 2)), fill: Solid("navy")),
+RoundRect(rect: (...), radius: (12, 12), pen: ..., fill: ...),    // radius = corner radius (x, y); Windows gives the diameter
+Ellipse(rect: (...), pen: ..., fill: ...),
+Arc(rect: (...), start: (x, y), end: (x, y), pen: ...),          // also Pie and Chord, which take a fill
+Polygon(points: [(...), ...], winding: false, pen: ..., fill: ...),
+Bezier(points: [(...), ...], winding: false, pen: ..., fill: ...),
+Line(points: [(x1, y1), (x2, y2)], pen: ...),                   // more than two points draws a polyline
+Dots(points: [...], color: "..."),
+```
+
+Arcs use the Windows convention: start and end points on rays from the center. Polygons and curves have no 255-point limit.
+
+### 6.3 Text
+
+```ron
+Text(
+    rect: (240, 80, 1440, 120),
+    text: "Welcome to {bbs.name}, {user.handle}!",
+    font: Font(face: "sans", size: (0, 64), style: [Bold]),
+    color: "yellow",
+    align: Center,              // Left | Center | Right
+    wrap: true,                 // wrap inside rect
+    shadow: Some(Shadow(depth: 2, color: "black")),
+    relief: None,               // None | Raised | Lowered (a chiseled look)
+    angle: 0,                   // degrees, anticlockwise
+    lang: { "de": "Willkommen bei {bbs.name}, {user.handle}!" },
+),
+```
+
+- **Size** is `(width, height)` in canvas units; a width of 0 means "natural for this height".
+- **Style**: any of `Bold`, `Italic`, `Underline`, `Strike`.
+- **`&` hot keys**: in a button caption, `&` before a letter underlines it and makes it the key (`&&` is a literal `&`). In other text `&` is literal.
+- **Faces** are logical names that RetroBBS maps to bundled fonts, so every caller sees the same thing: `serif`, `sans`, `mono`, `symbol`, `dingbats`, `script`, `logotype`, plus any font the sysop installs in `assets/fonts/`. The bundled fonts (`assets/fonts/README.md`): Liberation Serif, Sans and Mono; Noto Sans Math for `symbol`; Noto Sans Symbols 2 for `dingbats`; Great Vibes for `script`; Cinzel for `logotype`.
+- **Placeholders** in `{...}` are filled in on the server before sending (section 10). `{{` and `}}` are literal braces.
+- **Languages**: `text` is the system default; `lang` gives translations by language tag. The caller sees their own language when there is one.
+- No length limit.
+
+### 6.4 Images
+
+```ron
+Image(rect: (0, 0, 1920, 1080), src: "img/main-bg.jpg", fit: Stretch),   // Stretch | Center | Tile | Contain | Cover
+```
+
+- Optional `radius: 16` (rounded corners) and `opacity: 0.8` (D-31).
+
+- Formats: PNG, JPEG, GIF (including animation), WebP, BMP, and SVG (drawn by `resvg`, which renders through tiny-skia like everything else).
+- Images are sent once and then cached by the client, keyed by content hash, so stale copies never need cleaning up by hand.
+
+### 6.5 Background
+
+`Solid(color)` or `Image(src: "...", fit: ..., opacity: ..., color: ...)`. A background image is not part of the item list and is always drawn first.
+
+- `fit`: `Stretch` (default), `Cover`, `Contain`, `Center` or `Tile`, as for images (6.4).
+- `opacity`: optional, 0 to 1 (default 1). Below 1, `color` shows through the image.
+- `color`: optional, default black. Drawn under the image: it shows through faded and transparent parts, and around a `Contain` or `Center` image.
+
+```ron
+background: Image(src: "img/castle.jpg", fit: Cover, opacity: Some(0.35), color: Some("navy")),
+```
+
+When the window's shape differs from the canvas, the canvas is scaled to fit and centered, and the background fills the margins: a solid color extends, and a background image is drawn with `Cover` over the whole window, with the same opacity and color. Items never draw into the margins. Optional `margin: Some(Solid("#101010"))` on the screen overrides what fills them.
+
+### 6.6 Cards
+
+`Card(rect: (...), card: "QH")`: the 52 cards as rank+suit (`A`,`2`–`10`,`J`,`Q`,`K` and `S`,`H`,`D`,`C`), `"JOKER1"`, `"JOKER2"`, and backs `"BACK1"` to `"BACKn"`. Card games are a natural RetroBBS plugin.
+
+### 6.7 Sound
+
+`Sound(src: "snd/welcome.ogg", repeat: false)`. Formats: Ogg Vorbis, WAV, MP3, FLAC. The file does not have to exist on the caller's machine already: it is sent and cached like an image.
+
+## 7. Buttons and forms
+
+### 7.1 Buttons
+
+```ron
+Button(
+    id: "files",
+    rect: (40, 960, 240, 80),
+    style: Raised(caption: "&Files"),     // see below
+    key: Some(Key("F")),                   // optional; AnyKey = any key
+    tip: "Browse the file libraries",      // shown on hover; none when left out
+    icon: Some(Icon(src: "img/icons/files.png", size: 32)),   // optional, see below
+    on_hover: Some(Glow),                  // optional effect while the mouse is over it
+    on_press: Some(Darken),                // optional effect while pressed; on_hover if not given
+    actions: [ OpenLibraries(conference: "main", title: "Main file libraries") ],
+),
+```
+
+- **Styles**: `Hotspot` (invisible: the drawing under it is the button), `Raised(caption)` (a 3-D button), `Flat(caption)`, `ImageButton(normal: src, hover: Option<src>, pressed: Option<src>)`.
+- **Key**: `None`, `AnyKey`, or `Key(name)`. Names: a letter or digit (`"F"`, `"7"`), `"F1"` to `"F24"`, `"Enter"`, `"Space"`, `"Backspace"`, `"Delete"`, `"Insert"`, `"PageUp"`, `"PageDown"`, `"Home"`, `"End"`. By default the `&` letter of the caption is the key. Esc and every Alt combination belong to the terminal's Go menu, and Tab and the arrow keys move between buttons (`docs/terminal.md` §1), so none of them can be a button key. Enter in a one-line field presses the screen's first button that sends the form.
+- **Pointer**: the mouse pointer always turns into a pointing hand over a button, a hotspot included, so clickable areas can be found even when nothing is drawn. Fields you type into show a text cursor; tick boxes and choices show the hand.
+- **Effects** (optional): `on_hover` and `on_press` draw over the button's rectangle, with softly rounded corners: `Glow` (a white wash), `Darken` (a dark wash), `Outline(color)` (a line round the edge) or `Tint(color)` (a wash of that color; give it an alpha, such as `"#ffd70060"`). Without `on_press`, a pressed button shows its `on_hover` effect. A selected button (`Select(id, on: true)`) counts as pressed. They work on every style but are meant for `Hotspot`, which shows nothing by default:
+
+```ron
+Image(rect: (100, 100, 800, 600), src: "img/map.jpg"),
+Button(rect: (150, 180, 160, 120), style: Hotspot, tip: "The tavern",
+       on_hover: Some(Outline("#ffd700")), on_press: Some(Tint("#ffd70060")), actions: [Goto("tavern")]),
+```
+- **Tip** (optional): shown when the mouse rests on the button. Left out or empty, nothing pops up.
+- **Icon** (optional): `Icon(src, size, place)`. `src` is a picture in the package's `img/` folder (or `shared:`): PNG, JPEG, GIF, WebP or BMP. Windows `.ico` files are not taken; save the icon as a PNG. `size` is its width and height in screen pixels (default 32; 8 to 512; 16, 24, 32, 48 and 64 are usual), so it grows and shrinks with the screen like everything else. A picture that isn't square keeps its shape inside that square. `place` is `Left` (the default), `Above` or `Right` of the caption; the caption is centered in the room left. With no caption (`Raised(caption: "")`, `Hotspot`) the icon sits in the middle. An icon too big for the button shrinks to fit, with a small margin. A pressed `Raised` button moves its icon with the caption. `ImageButton` is a picture already and draws no icon. If the picture is missing, the button shows without it.
+
+```ron
+Button(rect: (40, 960, 240, 80), style: Raised(caption: "&Files"),
+       icon: Some(Icon(src: "img/icons/files.png", size: 32)), actions: [OpenLibraries(conference: "main")]),
+Button(rect: (300, 940, 140, 120), style: Flat(caption: "Chat"),
+       icon: Some(Icon(src: "img/icons/chat.png", size: 48, place: Above)), actions: [Chat("lobby")]),
+Button(rect: (460, 960, 64, 64), style: Raised(caption: ""), tip: "Mail",
+       icon: Some(Icon(src: "img/icons/mail.png", size: 32)), actions: [Mail]),
+```
+- **Overlap**: where buttons overlap, the one **earlier** in the list wins.
+- **Actions** run in order when the button is pressed. They may contain `If` groups, which the server checks at the moment of the press.
+- A button may be inside an `If`. Then it exists only for callers for whom the condition holds.
+
+### 7.2 Button state
+
+`Select(id, on)`, `SetText(id, text)` and `Repaint` change a shown screen without reloading it.
+
+### 7.3 Forms
+
+Forms are built in:
+
+```ron
+Field(id: "realname", rect: (...), kind: Text(max: 60), label: "Real name", required: true),
+Field(id: "agree", rect: (...), kind: Check, label: "I agree to the rules"),
+Field(id: "color", rect: (...), kind: Choice(["Red", "Green", "Blue"])),
+```
+
+Kinds: `Text(max)`, `Password`, `Number(min, max)`, `Check`, `Choice([...])`, `MultiLine(max)`. A button submits the form with `Submit(to: "<handler>")`. The handler is a server add-on, or one of the built-in handlers `login`, `guest` (a guest call, if the board takes guests; the form may be empty), `newuser`, `totp`, `totp_setup`, `change_password` and `profile`. Field values are visible to conditions and placeholders of the next screen as `form.<id>` (section 10), **except `Password` fields**, which are passed only to the handler and are never shown, stored in `form.*` or logged.
+
+## 8. Menus
+
+Pull-down menus appear in the client's menu bar and replace earlier ones:
+
+```ron
+menus: [
+    Menu(title: "&Go", items: [
+        Item(text: "&Main menu", tip: "Back to the main menu", actions: [Goto("main")]),
+        Separator,
+        Submenu(title: "&Games", items: [ ... ]),
+    ]),
+],
+```
+
+Menu items take the same actions as buttons. A menu may be inside an `If` in the same way.
+
+## 9. Logic and composition
+
+### 9.1 Conditions
+
+```ron
+If(when: "session.newuser", then: [ ... ], else: [ ... ]),
+If(when: "flag.sysop and not session.local", then: [ ... ]),
+If(when: "user.calls > 50 or user.age >= 21", then: [ ... ]),
+```
+
+- `then` and `else` hold items (in an item list) or actions (in an action list). `If`s nest.
+- **Expressions** are text in a small language (full grammar in a separate document):
+  - names of **user flags**: `sysop`, `games`, or explicitly `flag.games`;
+  - **run-time facts**: `session.newuser`, `session.local`, `session.expired`, `session.adult`, `session.out_of_time`, `session.new_mail`, `client.current`, `client.version`, … (full list in `expressions.md` §3);
+  - **values** for comparison: `user.*` (every account field: calls, uploads, downloads, balance, allowances and what is left of them, dates, the name), `bbs.*`, and the **clock**: `time.hour`, `time.minute`, `date.weekday`, `date.month`, `date.day`;
+  - operators `and`, `or`, `not`, parentheses, `== != < <= > >=`, `in` for lists, string matching that ignores case, and `blank` for an empty value (which is not zero);
+  - date literals: `date("2027-01-31")`; durations `days(7)`.
+- Unknown flags are simply not set (false). Unknown `session.`, `user.` or `date.` names are an **error** when the screen loads, so typos show up at once.
+
+### 9.2 Include and Generated
+
+- `Include("parts/common-buttons")` inserts another screen's items when the screen is loaded. Shared parts can be changed in one place. The included items take their images and sounds from the **included** screen's package, so a shared part carries its own pictures. Includes may nest 16 deep; a cycle is reported by `check` and skipped when shown.
+- `Generated(plugin: "stats", args: "top10")` asks a server plugin for items at send time. The plugin returns items in this format, which the server validates before sending. Items from add-ons (here and in `AddOn` windows) may carry only the `Callback(name)` action, which hands the click back to the add-on, plus `Goto`, `Back` and `Home` if the add-on holds the `screens.navigate` capability. Any other action from an add-on is rejected, so an add-on cannot hand out flags, templates or credits through a button (`addons.md` §4).
+- One generator is built into the server: `Generated(plugin: "totp_qr", args: "x y width height")` on the `totp_setup` screen draws the caller's two-step QR code in that rectangle (`accounts.md` §2). It returns an `Image` whose `src` is `generated:totp_qr`: a `generated:` asset is made by the server for one caller, so a screen file may not name one itself.
+
+### 9.3 Timers
+
+```ron
+timers: [ Timer(after: 5, actions: [Goto("welcome")]) ],
+```
+
+A timer runs its actions after `after` seconds; 0 means at once. A screen may have several. Showing another screen cancels them.
+
+## 10. Placeholders
+
+`{name}` in text, tips, captions and messages is replaced on the server. Initial set:
+
+- `{user.handle}`, `{user.real_name}`, `{user.calls}`, `{user.last_call_at}`, `{user.left.minutes}`, `{user.left.download_bytes}`, `{user.balance}`, … (any value under `user.`);
+- `{bbs.name}`, `{bbs.sysop}`, `{bbs.users}`, `{bbs.calls_today}`, `{bbs.online}`, `{bbs.files}`, …;
+- `{time.now}`, `{date.today}`, `{date.weekday}` (formatted for the caller's language);
+- `{form.<id>}` (the previous form's values, never passwords) and `{<addon>.<name>}` (a value an add-on provides).
+
+The names are the value names of `expressions.md` §3. Formatting: `{user.balance:thousands}`, `{user.last_call_at:date}`, `{user.last_call_at:relative}`, `{bbs.users:thousands}`, `{bbs.files:count(file)}` (the full list is in `expressions.md` §4). An unknown placeholder shows as itself and is logged.
+
+**Text that keeps time.** A `Text` item using a placeholder that changes on its own, any `time.*` or `date.*` name, or `{session.minutes_on}`, is filled in again just after each whole minute while the screen is shown, and the board sends the new text (`Patch::SetText`). The rest of the screen stays as it was drawn: conditions (`If(when: "time.hour < 12", …)`), captions and tips are worked out once, when the screen is shown.
+
+## 11. Actions
+
+Actions appear in buttons, menu items, timers and `If` blocks inside them.
+
+| Action | Does |
+|---|---|
+| `Goto(screen)` | Show another screen; pushes history |
+| `Back`, `Forward`, `Home` | Move through the session's screen history |
+| `Bookmark`, `Bookmarks` | Save the current screen, open the list |
+| `Jump` | Ask for a keyword and go to its screen (keywords in the screen index) |
+| `Message(text)` | A message box with OK |
+| `Confirm(text: "Sure?", yes: [...], no: [...])` (`no` may be left out) | Yes/no question, then actions |
+| `Document(name, title)` | Open a bulletin/document in a viewer window |
+| `SetFlag(name)`, `ClearFlag(name)`, `ToggleFlag(name)` | Change one of the caller's own flags (takes effect at once). Only flags the sysop defined as screen-settable (**D-41**); a flag from the caller's template cannot be cleared this way |
+| `OpenLibraries(conference, title)` | Open a conference's file libraries |
+| `OpenForums(conference, title)` | Open a conference's message topics |
+| `Mail` | Open the mail window |
+| `WriteMail(to)` | Open the mail window with a new letter to `to` (handles separated by commas; placeholders such as `{bbs.sysop}` are filled in) |
+| `WhoIsOn` | Open the who-is-on list |
+| `Page` | Page the sysop |
+| `Download(file)`, `Preview(file)` | Queue a file, or preview it |
+| `Plugin(name, args)` | Start a server plugin in its own window or slot |
+| `Purchase(item, price, then: [...])` | Spend `price` credits (points) after a confirmation, then run the `then` actions (for example `ApplyTemplate`) |
+| `Chat(room)` | Open a chat room window |
+| `PageUser` | Ask for a handle and page that user |
+| `Search` | Open the search window |
+| `Transfers` | Open the transfer queue |
+| `Upload(library)` | Open the upload dialog for a library |
+| `Callback(name)` | Hand the click back to the add-on that drew the item (add-on items only) |
+| `ApplyTemplate(id, Absolute \| Minimum)` | Apply a membership template; only templates the sysop marked screen-applicable (**D-41**) |
+| `PlaySound(src)` | Play a sound |
+| `Submit(to)` | Send the form's fields to a handler |
+| `Select(id, on)`, `SetText(id, text)`, `Repaint` | Change the shown screen |
+| `Logoff` | Asks, then ends the session |
+
+## 12. Open questions
+
+- **Q1 File syntax.** Decided 2026-12-13: RON.
+- **Q2 Canvas.** Decided 2026-12-13: default 1920 × 1080; per-screen canvas allowed (for example 800 × 600); the background fills the margins. Reflowing layouts are left to a later modern project.
+- **Q3 Client.** Decided 2026-12-13: a dedicated native graphical terminal (desktop program), not a web browser, for the retro version.
+- **Q4 Modern extras.** Moved to `DECISIONS.md` as D-31.
+- **Q5 Forms.** Moved to `DECISIONS.md` as D-32.
+- **Q6 Text-only callers.** Decided 2026-12-13: no text view of screens. A plain telnet/SSH caller gets a short text greeting saying where to get the RetroBBS terminal (protocol document).
+- **Q7 Wire encoding.** Answered in `protocol.md` §4 and §7: resolved screens travel as CBOR (D-10).
+
+## Appendix A. Small complete example
+
+```ron
+// screens/welcome.screen/screen.ron  (the package also holds img/castle.jpg)
+Screen(
+    format: 1,
+    title: "Welcome",
+    background: Image(src: "img/castle.jpg", fit: Cover),
+    cache: Session,
+    transition: Fade,
+    timers: [ Timer(after: 20, actions: [Goto("main")]) ],
+    items: [
+        Text(
+            rect: (160, 90, 1600, 140),
+            text: "Welcome back, {user.handle}!",
+            font: Font(face: "script", size: (0, 96), style: []),
+            color: "yellow", align: Center, wrap: false,
+            shadow: Some(Shadow(depth: 3, color: "black")),
+        ),
+        If(when: "session.new_mail", then: [
+            Button(
+                rect: (760, 520, 400, 90),
+                style: Raised(caption: "You have &mail!"),
+                actions: [ Mail ],
+            ),
+        ]),
+        If(when: "session.newuser", then: [
+            Button(rect: (760, 640, 400, 90), style: Raised(caption: "&New here? Start"), actions: [ Goto("newuser") ]),
+        ], else: [
+            Button(rect: (760, 640, 400, 90), style: Raised(caption: "&Continue"), actions: [ Goto("main") ]),
+        ]),
+        If(when: "flag.sysop", then: [
+            Button(rect: (1720, 1010, 180, 50), style: Flat(caption: "Sysop"), actions: [ Goto("sysop/console") ]),
+        ]),
+    ],
+)
+```

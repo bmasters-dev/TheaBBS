@@ -1,0 +1,672 @@
+#![allow(clippy::unwrap_used)]
+//! Loading, checking, packing and resolving screens.
+
+use retrobbs_expr::{Env, Value};
+use retrobbs_screen::check::{Board, check, check_key};
+use retrobbs_screen::package::{LoadError, Package};
+use retrobbs_screen::placeholder::Values;
+use retrobbs_screen::resolve::{Control, Facts, Library, NoLibrary, RButtonLook, RItem, RKey, resolve};
+use retrobbs_screen::types::Screen;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+use std::path::Path;
+use std::sync::Arc;
+
+const SPEC: &str = include_str!("../../../docs/screen-format.md");
+
+/// Appendix A of the spec, as text.
+fn appendix_a() -> &'static str {
+    let start = SPEC.find("// screens/welcome.screen").unwrap();
+    let body = &SPEC[start..];
+    &body[..body.find("```").unwrap()]
+}
+
+/// A board with some screens and shared assets.
+#[derive(Default)]
+struct TestBoard {
+    screens: BTreeMap<String, Screen>,
+    shared: BTreeSet<String>,
+}
+
+impl TestBoard {
+    fn with(names: &[&str]) -> TestBoard {
+        let blank = Package::from_source(Path::new("blank"), BLANK).unwrap().screen;
+        TestBoard {
+            screens: names.iter().map(|n| (n.to_string(), blank.clone())).collect(),
+            shared: BTreeSet::new(),
+        }
+    }
+}
+
+impl Board for TestBoard {
+    fn screen_exists(&self, name: &str) -> bool {
+        self.screens.contains_key(name)
+    }
+    fn load_screen(&self, name: &str) -> Option<Screen> {
+        self.screens.get(name).cloned()
+    }
+    fn shared_asset_exists(&self, path: &str) -> bool {
+        self.shared.contains(path)
+    }
+}
+
+const BLANK: &str = r##"Screen(format: 1, background: Solid("black"))"##;
+
+fn pkg(source: &str, assets: &[&str]) -> Package {
+    let mut p = Package::from_source(Path::new("test.screen"), source).unwrap_or_else(|e| panic!("{e}"));
+    for a in assets {
+        p.assets.insert(a.to_string(), a.as_bytes().to_vec());
+    }
+    p
+}
+
+fn messages(source: &str, assets: &[&str], board: &TestBoard) -> Vec<String> {
+    check("test", &pkg(source, assets), board)
+        .into_iter()
+        .map(|p| p.to_string())
+        .collect()
+}
+
+#[test]
+fn appendix_a_loads_and_checks_clean() {
+    let board = TestBoard::with(&["main", "newuser", "sysop/console"]);
+    let problems = messages(appendix_a(), &["img/castle.jpg"], &board);
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn appendix_a_without_its_picture_is_reported() {
+    let board = TestBoard::with(&["main", "newuser", "sysop/console"]);
+    let problems = messages(appendix_a(), &[], &board);
+    assert_eq!(problems, ["background: \"img/castle.jpg\" is not in the package"]);
+}
+
+const KITCHEN_SINK: &str = r##"
+Screen(
+    format: 1,
+    title: "Kitchen sink",
+    canvas: (1920, 1080),
+    background: Image(src: "img/castle.jpg", fit: Cover),
+    margin: Some(Solid("#101010")),
+    cache: Persistent,
+    transition: Venetian(Horizontal),
+    transition_ms: Some(400),
+    menus: [
+        Menu(title: "&Go", items: [
+            Item(text: "&Main menu", tip: "Back to the main menu", actions: [Goto("main")]),
+            Separator,
+            Submenu(title: "&Games", items: [ Item(text: "Chess", actions: [Plugin(name: "chess")]) ]),
+            If(when: "sysop", then: [ Item(text: "Console", actions: [Goto("main")]) ]),
+        ]),
+        If(when: "sysop", then: [ Menu(title: "&Sysop", items: []) ]),
+    ],
+    timers: [ Timer(after: 5, actions: [Goto("main")]) ],
+    items: [
+        Rect(rect: (20, 20, 200, 80), pen: Some(Pen(color: "white", width: 2)), fill: Solid("navy"), note: "frame"),
+        RoundRect(rect: (0, 0, 10, 10), radius: (12, 12), fill: Hatch(Cross, "red", None)),
+        Ellipse(rect: (0, 0, 10, 10), fill: Pattern("classic2-01", "red", "black")),
+        Arc(rect: (0, 0, 100, 100), start: (100, 50), end: (50, 0), pen: Pen(color: "lime")),
+        Pie(rect: (0, 0, 100, 100), start: (100, 50), end: (50, 0), fill: Solid("olive")),
+        Chord(rect: (0, 0, 100, 100), start: (100, 50), end: (50, 0), fill: Solid("teal")),
+        Polygon(points: [(0,0),(10,0),(5,5)], winding: true,
+                fill: Gradient(Linear(from: (0, 0), to: (0, 100), stops: [(0.0, "navy"), (1.0, "#000000c0")]))),
+        Bezier(points: [(0,0),(10,0),(10,10),(20,10)], pen: Pen(color: "fuchsia")),
+        Dots(points: [(1,1),(2,2)], color: "aqua"),
+        Line(points: [(0,0),(10,10)], pen: Pen(color: "red", style: Dash)),
+        Text(id: "hello", rect: (240, 80, 1440, 120), text: "Welcome to {bbs.name}!",
+             font: Font(face: "sans", size: (0, 64), style: [Bold]),
+             color: "yellow", align: Center, wrap: true, shadow: Some(Shadow(depth: 2, color: "black")),
+             relief: Raised, angle: 0, lang: { "de": "Willkommen bei {bbs.name}!" }),
+        Image(rect: (0, 0, 1920, 1080), src: "img/castle.jpg", fit: Stretch, radius: 16, opacity: Some(0.8)),
+        Card(rect: (0,0,10,10), card: "QH"),
+        Card(rect: (0,0,10,10), card: "10S"),
+        Button(id: "files", rect: (40, 960, 240, 80), style: Raised(caption: "&Files"),
+               tip: "Browse the file libraries", actions: [ OpenLibraries(conference: "main", title: "Main") ]),
+        Button(rect: (0,0,1,1), style: ImageButton(normal: "img/castle.jpg", hover: "shared:img/glow.png"), key: AnyKey, actions: [
+            If(when: "vip", then: [ ApplyTemplate(id: "vip", mode: Minimum) ], else: [ Message("Sorry") ]),
+            Confirm(text: "Sure?", yes: [Logoff]),
+            Purchase(item: "VIP month", price: 50, then: [ApplyTemplate(id: "vip", mode: Absolute)]),
+            Chat("lobby"), Upload("uploads"), Callback("move"), SetText(id: "hello", text: "Bye"),
+            Select(id: "files", on: true), PlaySound("snd/ding.ogg"), Submit(to: "profile"),
+        ]),
+        Field(id: "realname", rect: (0,0,1,1), kind: Text(max: 60), label: "Real name", required: true,
+              pattern: "[A-Za-z ]+", hint: "Letters and spaces"),
+        Field(id: "color", rect: (0,0,1,1), kind: Choice(["Red", "Green"])),
+        If(when: "session.newuser", then: [ Include("parts/common"), Button(id: "x", rect: (0,0,1,1), style: Hotspot, actions: []) ],
+           else: [ Button(id: "x", rect: (0,0,1,1), style: Hotspot, actions: []) ]),
+        Generated(plugin: "stats", args: "top10"),
+        Sound(src: "snd/ding.ogg", repeat: false),
+    ],
+)
+"##;
+
+#[test]
+fn kitchen_sink_checks_clean() {
+    let mut board = TestBoard::with(&["main", "parts/common"]);
+    board.shared.insert("img/glow.png".into());
+    let problems = messages(KITCHEN_SINK, &["img/castle.jpg", "snd/ding.ogg"], &board);
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn syntax_errors_have_line_and_column() {
+    let src = "Screen(\n  format: 1,\n  background: Solid(\"black\"),\n  items: [ Rect(rect: (0, 0, 1, 1), color: \"red\") ],\n)";
+    let err = Package::from_source(Path::new("bad.screen"), src).unwrap_err();
+    match err {
+        LoadError::Syntax { line, message, .. } => {
+            assert_eq!(line, 4, "{message}");
+            assert!(message.contains("color"), "{message}");
+        }
+        other => panic!("expected a syntax error, got {other}"),
+    }
+}
+
+#[test]
+fn unknown_format_is_rejected() {
+    let err =
+        Package::from_source(Path::new("x"), r#"Screen(format: 2, background: Solid("black"))"#).unwrap_err();
+    assert!(err.to_string().contains("format 2 is not supported"), "{err}");
+}
+
+#[test]
+fn background_opacity_and_color_are_checked() {
+    let board = TestBoard::with(&[]);
+    let src = r##"Screen(format: 1, background: Image(src: "img/a.png", opacity: Some(1.5), color: Some("bluish")))"##;
+    assert_eq!(
+        messages(src, &["img/a.png"], &board),
+        [
+            "background: opacity must be between 0 and 1",
+            "background: \"bluish\" is not a color: use \"#rrggbb\", \"#rrggbbaa\" or a color name such as \"gold\""
+        ]
+    );
+    let ok = r##"Screen(format: 1, background: Image(src: "img/a.png", fit: Tile, opacity: Some(0.3), color: Some("navy")))"##;
+    assert!(messages(ok, &["img/a.png"], &board).is_empty());
+}
+
+#[test]
+fn hotspot_effect_colors_are_checked() {
+    let board = TestBoard::with(&[]);
+    let src = r##"Screen(format: 1, background: Solid("black"), items: [
+        Button(rect: (0,0,9,9), style: Hotspot, on_hover: Some(Glow), on_press: Some(Tint("pinkish")), actions: []),
+        Button(rect: (0,0,9,9), style: Hotspot, on_hover: Some(Outline("#ffd700")), actions: []),
+    ])"##;
+    let got = messages(src, &[], &board);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(
+        got[0].starts_with("items[0].on_press: \"pinkish\" is not a color"),
+        "{got:?}"
+    );
+}
+
+#[test]
+fn broken_screens_give_the_right_problems() {
+    let board = TestBoard::with(&["main"]);
+    let src = r##"Screen(format: 1, background: Solid("purpleish"), items: [
+        Button(rect: (0,0,1,1), style: Raised(caption: "&Go"), key: Some(Key("Esc")), actions: [Goto("nowhere"), Goto("Bad Name")]),
+        Button(id: "a", rect: (0,0,-5,1), style: Flat(caption: "x"), actions: [SetText(id: "ghost", text: "")]),
+        Text(id: "a", rect: (0,0,1,1), text: "dup", font: Font(face: "sans", size: (0, 0)), color: "white"),
+        Field(id: "pw", rect: (0,0,1,1), kind: Password, pattern: "("),
+        Image(rect: (0,0,1,1), src: "pictures/x.png"),
+        Card(rect: (0,0,1,1), card: "11H"),
+        If(when: " ", then: []),
+        Polygon(points: [(0,0),(1,1)]),
+        Button(rect: (0,0,1,1), style: Hotspot, actions: [Submit(to: "Not-An-Addon"), SetFlag("bad flag")]),
+        If(when: "user.handle > 5", then: []),
+        Text(rect: (0,0,1,1), text: "{bbs.users:count(membr} {bbs.users:thousnds} {bbs.users:count(member)}", font: Font(face: "sans", size: (0, 9)), color: "white"),
+        Image(rect: (0,0,1,1), src: "generated:totp_qr"),
+    ])"##;
+    let got = messages(src, &[], &board);
+    let expect = [
+        "background: \"purpleish\" is not a color",
+        "items[0].key: key \"Esc\" is reserved for the terminal",
+        "items[0].actions[0]: screen \"nowhere\" does not exist",
+        "items[0].actions[1]: \"Bad Name\" is not a valid screen name",
+        "items[1]: width and height cannot be negative",
+        "items[2]: id \"a\" is used twice",
+        "items[2].font: font height must be above 0",
+        "items[3]: a Password field cannot have a pattern",
+        "items[3].pattern: not a valid pattern",
+        "items[4]: \"pictures/x.png\" must be inside img/, snd/ or fonts/",
+        "items[4]: \"pictures/x.png\" is not in the package",
+        "items[5]: \"11H\" is not a card name",
+        "items[6].when: condition is empty",
+        "items[7]: a Polygon needs at least three points",
+        "items[8].actions[0]: \"Not-An-Addon\" is neither a built-in handler nor an add-on name",
+        "items[8].actions[1]: \"bad flag\" is not a flag name",
+        "items[9].when: at character 13: ",
+        "{bbs.users:count(membr}: unknown format",
+        "{bbs.users:thousnds}: unknown format",
+        "items[11]: \"generated:totp_qr\": generated: images come only from the server",
+        "items[1].actions[0]: no item has id \"ghost\"",
+    ];
+    for e in expect {
+        assert!(got.iter().any(|g| g.starts_with(e)), "missing {e:?} in {got:#?}");
+    }
+    assert_eq!(got.len(), expect.len(), "{got:#?}");
+}
+
+#[test]
+fn caption_hot_key_is_checked_too() {
+    let board = TestBoard::default();
+    let src = r##"Screen(format: 1, background: Solid("black"), items: [
+        Button(rect: (0,0,1,1), style: Raised(caption: "Price: &$5"), actions: []),
+    ])"##;
+    let got = messages(src, &[], &board);
+    assert_eq!(got.len(), 1, "{got:#?}");
+    assert!(got[0].contains("caption hot key"), "{got:#?}");
+}
+
+#[test]
+fn key_names() {
+    for ok in ["F", "7", "F1", "F24", "Enter", "Space", "PageDown"] {
+        assert!(check_key(ok).is_ok(), "{ok}");
+    }
+    for bad in ["Esc", "Tab", "Left", "Alt+Left", "F25", "Ctrl+C", "Shift", "é"] {
+        assert!(check_key(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn include_cycles_are_found() {
+    let mut board = TestBoard::default();
+    let inc = |n: &str| {
+        Package::from_source(
+            Path::new("x"),
+            &format!(r##"Screen(format: 1, background: Solid("black"), items: [Include("{n}")])"##),
+        )
+        .unwrap()
+        .screen
+    };
+    board.screens.insert("a".into(), inc("b"));
+    board.screens.insert("b".into(), inc("a"));
+    let got = messages(
+        r##"Screen(format: 1, background: Solid("black"), items: [Include("a")])"##,
+        &[],
+        &board,
+    );
+    assert_eq!(got, ["items: Include cycle: test -> a -> b -> a"]);
+}
+
+// ---------------------------------------------------------------- packages
+
+fn write_folder(dir: &Path, files: &[(&str, &[u8])]) {
+    for (name, data) in files {
+        let p = dir.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, data).unwrap();
+    }
+}
+
+#[test]
+fn pack_and_unpack_round_trip() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("welcome.screen");
+    write_folder(
+        &folder,
+        &[
+            ("screen.ron", appendix_a().as_bytes()),
+            ("img/castle.jpg", b"not really a jpeg"),
+            ("snd/x.ogg", b"ogg"),
+        ],
+    );
+    let unpacked = Package::load(&folder).unwrap();
+    assert_eq!(unpacked.assets.len(), 2);
+
+    let packed_path = tmp.path().join("packed.screen");
+    unpacked.write_packed(&packed_path).unwrap();
+    let packed = Package::load(&packed_path).unwrap();
+    assert_eq!(packed.screen, unpacked.screen);
+    assert_eq!(packed.assets, unpacked.assets);
+
+    let again = tmp.path().join("again.screen");
+    packed.write_unpacked(&again).unwrap();
+    assert_eq!(Package::load(&again).unwrap().assets, unpacked.assets);
+}
+
+#[test]
+fn folders_ignore_clutter_but_reject_strangers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("a.screen");
+    write_folder(
+        &folder,
+        &[
+            ("screen.ron", BLANK.as_bytes()),
+            (".DS_Store", b""),
+            ("screen.ron~", b""),
+        ],
+    );
+    assert!(Package::load(&folder).is_ok());
+    write_folder(&folder, &[("notes/todo.txt", b"")]);
+    let err = Package::load(&folder).unwrap_err().to_string();
+    assert!(err.contains("folder \"notes\" is not allowed"), "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("a.screen");
+    write_folder(&folder, &[("screen.ron", BLANK.as_bytes())]);
+    std::fs::create_dir(folder.join("img")).unwrap();
+    std::os::unix::fs::symlink("/etc/passwd", folder.join("img/p.png")).unwrap();
+    let err = Package::load(&folder).unwrap_err().to_string();
+    assert!(err.contains("is a link"), "{err}");
+}
+
+/// A zip entry: name and contents.
+type Entry<'a> = (&'a str, &'a [u8]);
+
+fn raw_zip(path: &Path, entries: &[Entry]) {
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (name, data) in entries {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(data).unwrap();
+    }
+    zip.finish().unwrap();
+}
+
+#[test]
+fn hostile_zips_are_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cases: [(&str, &[Entry], &str); 4] = [
+        (
+            "escape",
+            &[("screen.ron", BLANK.as_bytes()), ("../evil", b"x")],
+            "unsafe",
+        ),
+        (
+            "absolute",
+            &[("screen.ron", BLANK.as_bytes()), ("/etc/evil", b"x")],
+            "unsafe",
+        ),
+        (
+            "stranger",
+            &[("screen.ron", BLANK.as_bytes()), ("run.sh", b"x")],
+            "not allowed",
+        ),
+        ("empty", &[("img/a.png", b"x")], "no screen.ron"),
+    ];
+    for (name, entries, expect) in cases {
+        let p = tmp.path().join(format!("{name}.screen"));
+        raw_zip(&p, entries);
+        let err = Package::load(&p).unwrap_err().to_string();
+        assert!(err.contains(expect), "{name}: {err}");
+    }
+}
+
+// ---------------------------------------------------------------- resolving
+
+struct Caller {
+    flags: BTreeSet<&'static str>,
+    lang: Option<&'static str>,
+}
+
+impl Values for Caller {
+    fn value(&self, name: &str, _format: Option<&str>) -> Option<String> {
+        match name {
+            "user.handle" => Some("Ann & Co".into()),
+            "bbs.name" => Some("Castle BBS".into()),
+            _ => None,
+        }
+    }
+}
+
+impl Env for Caller {
+    /// Dotted names in `flags` (`session.newuser`) are true booleans.
+    fn value(&self, name: &str) -> Value {
+        if self.flags.contains(name) {
+            Value::Bool(true)
+        } else if name.starts_with("session.") {
+            Value::Bool(false)
+        } else {
+            Value::Blank
+        }
+    }
+    fn flag(&self, name: &str) -> bool {
+        self.flags.contains(name)
+    }
+}
+
+impl Facts for Caller {
+    fn language(&self) -> Option<&str> {
+        self.lang
+    }
+}
+
+#[test]
+fn appendix_a_resolves_per_caller() {
+    let mut p = pkg(appendix_a(), &[]);
+    p.assets.insert("img/castle.jpg".into(), b"castle".to_vec());
+    let p = Arc::new(p);
+
+    let newbie = Caller {
+        flags: ["session.newuser"].into(),
+        lang: None,
+    };
+    let r = resolve("welcome", &p, &newbie, &NoLibrary);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    // Text + one button (new user) = 2 items; no mail, not sysop.
+    assert_eq!(r.screen.items.len(), 2);
+    match &r.screen.items[0] {
+        RItem::Text { text, .. } => assert_eq!(text, "Welcome back, Ann & Co!"),
+        other => panic!("{other:?}"),
+    }
+    match &r.screen.items[1] {
+        RItem::Button {
+            control, look, key, ..
+        } => {
+            assert_eq!(*control, 0);
+            let RButtonLook::Raised(c) = look else { panic!() };
+            assert_eq!(c.text, "New here? Start");
+            assert_eq!(key, &Some(RKey::Key("N".into())));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(r.controls.len(), 1);
+    assert_eq!(r.assets.len(), 1, "the background image travels by hash");
+    assert_eq!(r.timers.len(), 1, "timers stay on the server");
+
+    let sysop = Caller {
+        flags: ["session.new_mail", "sysop"].into(),
+        lang: None,
+    };
+    let r = resolve("welcome", &p, &sysop, &NoLibrary);
+    // Text + mail + continue + sysop = 4, controls numbered in order.
+    assert_eq!(r.screen.items.len(), 4);
+    let controls: Vec<u32> = r
+        .screen
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            RItem::Button { control, .. } => Some(*control),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(controls, [0, 1, 2]);
+    assert!(matches!(&r.controls[0], Control::Button { actions } if actions.len() == 1));
+}
+
+struct Lib(BTreeMap<String, Arc<Package>>);
+
+impl Library for Lib {
+    fn screen(&self, name: &str) -> Option<Arc<Package>> {
+        self.0.get(name).cloned()
+    }
+    fn shared_asset(&self, _: &str) -> Option<Arc<Vec<u8>>> {
+        None
+    }
+}
+
+#[test]
+fn includes_use_their_own_package_and_stop_at_cycles() {
+    let mut part = pkg(
+        r##"Screen(format: 1, background: Solid("black"), items: [
+            Image(rect: (0,0,1,1), src: "img/logo.png"), Include("top")])"##,
+        &[],
+    );
+    part.assets
+        .insert("img/logo.png".into(), b"the part's logo".to_vec());
+    let lib = Lib([("part".to_string(), Arc::new(part))].into());
+    let top = Arc::new(pkg(
+        r##"Screen(format: 1, background: Solid("black"), items: [Include("part"),
+            Text(rect: (0,0,1,1), text: "Hi", lang: {"de": "Hallo"}, font: Font(face: "sans", size: (0, 10)), color: "white")])"##,
+        &[],
+    ));
+    let german = Caller {
+        flags: BTreeSet::new(),
+        lang: Some("de"),
+    };
+    let r = resolve("top", &top, &german, &lib);
+    assert_eq!(r.screen.items.len(), 2);
+    assert!(matches!(&r.screen.items[0], RItem::Image { .. }));
+    assert!(matches!(&r.screen.items[1], RItem::Text { text, .. } if text == "Hallo"));
+    assert_eq!(r.assets.values().next().unwrap().as_slice(), b"the part's logo");
+    assert_eq!(r.warnings, ["Include cycle: top -> part -> top"]);
+}
+
+#[test]
+fn passwords_are_marked_secret() {
+    let p = Arc::new(pkg(
+        r##"Screen(format: 1, background: Solid("black"), items: [
+            Field(id: "handle", rect: (0,0,1,1), kind: Text(max: 30)),
+            Field(id: "password", rect: (0,0,1,1), kind: Password)])"##,
+        &[],
+    ));
+    let r = resolve(
+        "login",
+        &p,
+        &Caller {
+            flags: BTreeSet::new(),
+            lang: None,
+        },
+        &NoLibrary,
+    );
+    assert_eq!(
+        r.controls,
+        [
+            Control::Field {
+                id: "handle".into(),
+                secret: false
+            },
+            Control::Field {
+                id: "password".into(),
+                secret: true
+            },
+        ]
+    );
+}
+
+#[test]
+fn british_keywords_from_older_files_still_load() {
+    let old = r#"(
+    format: 1, title: "Old", canvas: (640, 480),
+    background: Image(src: "bg.png", fit: Centre, colour: Some("navy")),
+    items: [
+        Text(rect: (0, 0, 640, 40), text: "Hi", font: Font(face: "sans", size: (0, 20)), colour: "white", align: Centre),
+        Rect(rect: (0, 50, 100, 100), pen: Some(Pen(colour: "black")), fill: Solid("grey")),
+    ],
+)"#;
+    let new = old.replace("colour", "color").replace("Centre", "Center");
+    let a = retrobbs_screen::package::parse(std::path::Path::new("old.ron"), old).expect("old spelling");
+    let b = retrobbs_screen::package::parse(std::path::Path::new("new.ron"), &new).expect("new spelling");
+    assert_eq!(a, b);
+}
+
+#[test]
+fn buttons_and_menu_items_that_log_off_are_marked() {
+    let source = r##"Screen(
+    format: 1,
+    background: Solid("black"),
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Home", actions: [Home]),
+            Item(text: "&Log off", actions: [Logoff]),
+        ]),
+    ],
+    items: [
+        Button(rect: (0, 0, 100, 40), style: Raised(caption: "Home"), actions: [Home]),
+        Button(rect: (0, 50, 100, 40), style: Raised(caption: "Bye"), actions: [Logoff]),
+        Button(rect: (0, 100, 100, 40), style: Raised(caption: "Maybe"),
+            actions: [If(when: "sysop", then: [Home], else: [Logoff])]),
+    ],
+)"##;
+    let p = Arc::new(pkg(source, &[]));
+    let caller = Caller {
+        flags: BTreeSet::new(),
+        lang: None,
+    };
+    let r = resolve("test", &p, &caller, &NoLibrary);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    let s = &r.screen;
+    // Menu items are numbered first: Home 0, Log off 1; then the buttons.
+    let leaves: Vec<bool> = (0..5).map(|c| s.leaves(c)).collect();
+    assert_eq!(leaves, [false, true, false, true, true]);
+}
+
+#[test]
+fn text_with_the_clock_or_minutes_on_is_kept_for_ticking() {
+    let source = r##"Screen(
+    format: 1,
+    background: Solid("black"),
+    items: [
+        Text(rect: (0, 0, 100, 40), text: "Hello {user.handle}", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
+        Text(rect: (0, 50, 100, 40), text: "{date.weekday} {time.now}", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
+        Button(rect: (0, 100, 100, 40), style: Raised(caption: "Go"), actions: [Home]),
+        Text(rect: (0, 150, 100, 40), text: "on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
+        Text(rect: (0, 200, 100, 40), text: "{{time.now}} is literal", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
+    ],
+)"##;
+    let p = Arc::new(pkg(source, &[]));
+    let caller = Caller {
+        flags: BTreeSet::new(),
+        lang: None,
+    };
+    let r = resolve("test", &p, &caller, &NoLibrary);
+    assert_eq!(
+        r.ticking,
+        [
+            (1, "{date.weekday} {time.now}".to_string()),
+            (3, "on for {session.minutes_on} min".to_string())
+        ]
+    );
+}
+
+#[test]
+fn button_icons_are_checked() {
+    let board = TestBoard::with(&["main"]);
+    let source = r##"
+Screen(format: 1, background: Solid("black"), items: [
+    Button(rect: (0, 0, 200, 60), style: Raised(caption: "Files"), icon: Some(Icon(src: "img/files.png", size: 32)), actions: []),
+    Button(rect: (0, 80, 200, 60), style: Flat(caption: "Mail"), icon: Some(Icon(src: "img/mail.ico")), actions: []),
+    Button(rect: (0, 160, 200, 60), style: Hotspot, icon: Some(Icon(src: "img/files.png", size: 4000, place: Above)), actions: []),
+    Button(rect: (0, 240, 200, 60), style: ImageButton(normal: "img/files.png"), icon: Some(Icon(src: "img/files.png")), actions: []),
+])"##;
+    let problems = messages(source, &["img/files.png", "img/mail.ico"], &board);
+    assert_eq!(
+        problems,
+        [
+            "items[1].icon: \"img/mail.ico\": icons are pictures (PNG, JPEG, GIF, WebP or BMP), not .ico files",
+            "items[2].icon.size: 4000 is not an icon size: use 8 to 512 (16, 32, 48 and 64 are usual)",
+            "items[3].icon: an ImageButton is a picture already: its icon is not drawn",
+        ],
+        "{problems:#?}"
+    );
+    // Resolved, an icon carries its picture; one too big is drawn at the most.
+    let p = Arc::new(pkg(source, &["img/files.png", "img/mail.ico"]));
+    let caller = Caller {
+        flags: BTreeSet::new(),
+        lang: None,
+    };
+    let r = resolve("test", &p, &caller, &NoLibrary);
+    let icons: Vec<Option<u32>> = r
+        .screen
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            RItem::Button { icon, .. } => Some(icon.as_ref().map(|i| i.size)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(icons, [Some(32), Some(32), Some(512), Some(32)]);
+}

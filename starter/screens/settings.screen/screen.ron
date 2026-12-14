@@ -1,0 +1,65 @@
+// Members' own settings: the games flag (the flag example of M3) and two-step login.
+Screen(
+    format: 1,
+    title: "Your settings",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Forums", actions: [Goto("forums")]),
+            Item(text: "F&iles", actions: [Goto("files")]),
+            Item(text: "Ma&il", actions: [Goto("mail")]),
+            Item(text: "&Chat", actions: [Goto("chat")]),
+            Item(text: "&Who is on", actions: [Goto("whoison")]),
+            Item(text: "&Settings", actions: [Goto("settings")]),
+            Separator,
+            Item(text: "&Log off", actions: [Goto("logoff")]),
+        ]),
+    ],
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Your settings", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+        Rect(rect: (168, 228, 760, 560), fill: Solid("#00000060")),
+        Rect(rect: (160, 220, 760, 560), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(161, 778), (161, 221), (918, 221)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(161, 778), (918, 778), (918, 221)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (166, 226, 748, 48), fill: Gradient(Linear(from: (160, 0), to: (920, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (180, 232, 720, 40), text: "Games", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (200, 300, 680, 120), text: "The games corner is for members who like a bit of play. Turn it on and the main menu says so; turn it off any time.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+        // The flag example (accounts.md §3): games is a screen-settable flag (retrobbs-admin flag list).
+        If(when: "flag.games",
+           then: [
+               Text(rect: (200, 460, 680, 60), text: "Games corner: on", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "darkgreen"),
+               Button(rect: (200, 620, 380, 70), style: Raised(caption: "Turn &games off"), actions: [ClearFlag("games")]),
+           ],
+           else: [
+               Text(rect: (200, 460, 680, 60), text: "Games corner: off", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "maroon"),
+               Button(rect: (200, 620, 380, 70), style: Raised(caption: "Turn &games on"), actions: [SetFlag("games")]),
+           ]),
+        Rect(rect: (1008, 228, 760, 560), fill: Solid("#00000060")),
+        Rect(rect: (1000, 220, 760, 560), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(1001, 778), (1001, 221), (1758, 221)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(1001, 778), (1758, 778), (1758, 221)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (1006, 226, 748, 48), fill: Gradient(Linear(from: (1000, 0), to: (1760, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (1020, 232, 720, 40), text: "Two-step login", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (1040, 300, 680, 150), text: "With two-step login, the board asks for a six-digit code from an app on your phone after your password, so a stolen password alone is not enough.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+        If(when: "user.two_step",
+           then: [
+               Text(rect: (1040, 460, 680, 60), text: "Two-step login is on", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "darkgreen"),
+               Text(rect: (1040, 540, 680, 80), text: "Lost your phone? Ask {bbs.sysop} to turn it off for you.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+           ],
+           else: [
+               Text(rect: (1040, 460, 680, 60), text: "Two-step login is off", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "maroon"),
+               Button(rect: (1040, 620, 380, 70), style: Raised(caption: "Turn &two-step on"), actions: [Goto("totp_setup")]),
+           ]),
+        Include("parts/footer"),
+    ],
+)

@@ -1,0 +1,185 @@
+# RetroBBS terminal protocol (draft)
+
+Status: draft, 2026-12-13, revised after review. Decisions marked **D-nn** are listed in `DECISIONS.md`.
+
+## 1. Goals
+
+- One connection per caller carries everything at once, in slots: the screen, open windows, chat, transfers in both directions.
+- A big download must never make the screen or chat feel slow.
+- Encrypted from the first byte.
+- Old terminals and new servers (and the reverse) keep working across minor version steps (section 4).
+- The server trusts nothing the terminal says. Every request is checked against the caller's permissions, as if it came from a hostile program.
+
+## 2. Transport
+
+- **TLS 1.3 over TCP** (rustls), one connection per session, default port 28800 (**D-06**, **D-09**).
+- **Server identity** (**D-08**):
+  - A board **without** a domain uses a self-signed certificate the server makes at first start. The terminal pins its public key the first time ("trust on first use", as SSH does) and warns loudly if it ever changes.
+  - A board **with** a domain can use a normal certificate (for example Let's Encrypt). The terminal checks it by name in the usual way and does **not** pin it, because such certificates are renewed every few months, often with a new key.
+  - The terminal decides by what it is shown: a certificate valid for the name it dialed is checked by name; anything else falls back to pinning.
+- **Plain-text callers**: after accepting a connection the server reads the first bytes. A TLS handshake begins with byte `0x16`. Anything else, or silence for 3 seconds, gets a short text greeting ("This board needs the RetroBBS terminal. Get it at …"), and the server closes the connection.
+
+## 3. Framing
+
+Inside TLS, the stream is a sequence of frames:
+
+```
+frame   = length:varint  body
+body    = channel:varint  flags:u8  payload        (length counts all of body)
+flags   bit 0 = the message is zstd-compressed (set on every frame of that message)
+        bit 1 = last frame of the message
+```
+
+- At most 64 KiB of payload per frame; a message longer than that is compressed first (if it is compressed at all) and then split across frames.
+- **Channels** are the slots. Channel 0 is session control. Each side keeps per-channel queues and interleaves them, interactive channels first, so a file transfer gets the leftover bandwidth.
+- **Compression**: messages over 512 bytes on channels other than 0 may be compressed with zstd. Channel 0 (logins, tokens, session control) and any message carrying a secret are never compressed, so compression cannot leak secrets through message lengths.
+- **Size caps**: a message may be at most 1 MiB after decompression (file chunks: 64 KiB). A peer that exceeds a cap is disconnected. That also stops "zip bombs".
+
+## 4. Encoding and versions
+
+- Messages are Rust enums serialized with **CBOR** (`ciborium`) (**D-10**). New optional fields are ignored by older peers.
+- `Hello` and `Welcome` carry the protocol version `(major, minor)`. A difference in **major** version ends the session with an explanation. Within a major version, each side sends only messages and variants that exist in the **lower** of the two minor versions. New message kinds are added only in a new minor version.
+- An unknown message on channel 0 ends the session (a broken or hostile peer). An unknown message on another channel is logged and ignored.
+- Checked with a prototype (`prototypes/protocol-messages/`): with CBOR, a newer peer's extra fields are ignored by an older one and missing fields take their defaults; an unknown message kind fails to decode with a clear error, which the receiver treats as "unknown".
+
+## 5. Session start and login
+
+```
+terminal → Hello     { protocol: (1, 0), terminal: "retroterm 0.3.1", os, languages, window: (w, h), scale,
+                       token: Option<token> }                 (the stored "remember me" token for this board)
+server   → Welcome   { protocol: (1, 0), board: "Castle BBS", min_terminal: "0.3.0", update_hint }
+```
+
+Then one of:
+
+1. **Token login.** If `token` is valid, the session is logged in. If the account has two-step login on and the token was not issued after a two-step login, the server shows the `totp` screen first.
+2. **Login screen.** Otherwise the server opens the main window (`OpenSlot { channel: 1, kind: Screen }`) and shows the `login` screen. Its form goes to the built-in `login` handler: handle and password, checked against an Argon2id hash. Then, as needed:
+   - the `totp` screen (a six-digit code, handler `totp`), if two-step login is on;
+   - the `change_password` screen (handler `change_password`), if the sysop set a temporary password.
+   - the `totp_setup` screen (handler `totp_setup`), if the board requires two-step login for this user (`require_two_step`) and it is not set up yet.
+3. **New user.** The login screen links to `newuser` (handler `newuser`, `accounts.md` §1).
+
+**When a handler says no** (wrong password, handle taken, wrong code), the server shows the same screen again with `form.error` set to a short message and the form's non-password fields filled in as they were sent (a `PatchScreen` with one `Value { control, value }` per field, right after the screen, so the screen's hash does not depend on what was typed). Screens show the message with `If(when: "form.error != blank", then: [ Text(text: "{form.error}", ...) ])`. The message never says which of handle or password was wrong.
+
+When login completes, the server sends on channel 0:
+
+```
+server → LoggedIn { user: handle, token: Option<new remember-me token>, resume: resume token }
+```
+
+- A new **remember-me token** is issued only if the caller ticked "remember me". A token issued after a full login including two-step counts as a trusted device for its lifetime (at most 90 days), so token logins from it skip the code.
+- The **resume token** (D-12) is single-use, bound to this session and user, replaced by a fresh one on every resume, and valid only while the session waits for a reconnect (60 seconds).
+- If the terminal is older than `min_terminal`, the session goes on and `client.current` is false, so the board can show an "update your terminal" screen. RetroBBS does not send programs to the terminal (**D-11**).
+
+**Keys for private messages** (`e2e.md` §3, types in `retrobbs-proto/src/keys.rs`), all on channel 0, members only:
+
+- Right after `LoggedIn` the terminal sends `GetMyKeys` and gets `MyKeys { allowed, keys, backup }`: whether the caller may have keys (guests may not), the public keys the board holds for them, and their locked backup. `PutKeys(PublicKeys { enc, sign })` and `PutKeyBackup(bytes)` are answered with a fresh `MyKeys`. New keys revoke the old ones; a backup is at most 64 KiB.
+- `GetKeys { handles }` (up to 50) → `Keys { keys: [(handle, Option<PublicKeys>)] }`, `None` for a handle with no member or no keys.
+- Anything refused (a guest, keys that don't parse, a backup too big) gets `KeysRefused(text)`.
+
+## 6. Slots
+
+A slot is one activity in the session. It has a channel number and a window on the terminal.
+
+| Kind | Window on the terminal | Content comes as |
+|---|---|---|
+| `Screen` | The main window (always channel 1) | Resolved screens (section 7) |
+| `Document` | Viewer window | Formatted text (`content.md`) |
+| `Forums` | Topic list and message reader | Structured data: topics, messages |
+| `Libraries` | Library list, file list, file details | Structured data |
+| `Mail` | Mailbox and composer | Structured data; private mail as end-to-end encrypted envelopes (`e2e.md` §7) |
+| `WhoIsOn` | List | Structured data, live updates |
+| `Chat` | Chat window (one per room) | Lines, joins and leaves, live |
+| `Private` | Private chat with one other caller | Sealed bytes, relayed (`e2e.md` §5) |
+| `Search` | Search window | Queries and results |
+| `Transfers` | The transfer queue (one per session) | Progress, chunks (section 8) |
+| `Upload` | Upload dialog for one library | File details, then a transfer |
+| `AddOn` | A window an add-on draws into | Resolved items, plus input events (`addons.md`) |
+| `Dialog` | A modal box (message, confirm, form, page request) | A small resolved screen |
+| `Sysop` | The sysop windows: monitor, activity log, approval queues, user editor, screen errors, preview-as-user, broadcast | Structured data per window; only for callers with the matching admin power |
+
+- At most **64 slots** per session by default, configurable.
+- Single-instance slots (`Transfers`, `Mail`, `WhoIsOn`, `Search`) are reused: a second "open" brings the existing window to the front (`FocusSlot { channel }`).
+- The server opens a slot with `OpenSlot { channel, kind, title }` on channel 0, then sends the slot's data on its own channel; either side closes it with `CloseSlot { channel }` on channel 0. Channels are never reused within a session. On resume the server sends `OpenSlot` again for every open slot, with its data.
+- `Document` gets `DocumentText { cbor }`: the rich-text document (`content.md` §1) in its CBOR form with placeholders already filled, sent once (and again on resume), with `pictures`: the name and asset hash of each board picture it shows (from the board's `documents/pictures/` folder). The terminal fetches those with `GetAsset` like screen assets. The terminal checks the document with the same rules as the server before showing it; one that fails shows the reason instead.
+- `Forums` windows talk on their channel with `Forum(ForumAsk)` (conferences, topics, a topic, next unread, mark all read, new topic, reply, edit, delete, moderate) and get `Forum(ForumNews)` back (the lists, a topic's messages with what the caller may do, or a plain-words refusal). A topic's board pictures come with it, fetched with `GetAsset`. A forum request on any other channel is ignored and counted against the caller.
+- The `Search` window (single) talks on its channel with `Search(SearchAsk)`: `Find { words }` → `Search(Results)`, with up to 50 each of files, forum messages, documents and members (`more` says a group had more), each only what the caller may see; guests get no members. Every word must be there, the last may be the start of one; only letters and digits count. `Open(Found::File | Message | Document)` opens the result in its own window: a Files window on the file's library with its details (one already open on that conference is reused), a Forums window on the message's topic with `at` set to the message, or the document. What cannot be opened gets `Search(Refused(text))`. Types in `retrobbs-proto/src/search.rs`.
+- Moderating uploads in a Files window (D-61): `Files(Waiting)` → `Files(Waiting(files))`, the pending uploads in libraries where the caller holds `admin.files`; `Details` of a pending file carries `looks_like` for them. `Approve { file, bonus_mib }` and `Reject { file, reason }` → `Files(Moderated { file, text })` or `Files(Refused(text))`. A pending file fetched, viewed or streamed by its uploader or a moderator is not charged. `LibraryInfo.straight_in` (D-62) says the caller's uploads there are approved at once (they moderate it, it is unmoderated, or they hold `trusted_uploader`).
+- `Mail` windows (members only; types in `retrobbs-proto/src/mail.rs`) talk on their channel with `Mail(MailAsk)` and get `Mail(MailNews)` back. `Folder(Inbox | Sent | Archive)` → `Folder { folder, items, more }`: each item is one copy with its sender, recipients, time, size, read mark and sealed `envelope`, newest first, at most 200. `Recipients { handles }` → `Recipients([(asked, board's spelling or None, Keys(k) | NoKeys | Unknown)])`, used both to seal a letter and to check a sender's signing key. `Send { to, envelope }` → `Sent`, or `Refused(text)` (no such member, someone without keys, too many people, too big, or the day's limit, all set in `[mail]`). `Read`, `Move` and `Delete` act on one copy. `Arrived` tells an open window a letter came. Attachments (M5 5.7): the board sends `Limits { files, bytes }` when the window opens; the terminal uploads each sealed file with `TransferAsk::Upload { attachment: true }` (answered `TransferNews::Attached { hash }` once done), then names them in `Send { attachments: [{ size, hash }] }`; folder items list `attachments: [{ id, size, hash }]`, and `TransferAsk::Download` of file `-id` fetches one, free of the download allowance. The unread count travels on channel 0 as `UnreadMail(n)`, at login, on resume and whenever it changes.
+- `Chat` windows send `Chat(ChatAsk::Say(line))` on their channel (`/me` makes an action) and get `Chat(ChatNews)` back: `Room` once on opening and on resuming (title, topic, who is in, the last lines when the room keeps a log), then each `Line` (said, action, came in, left, or a line from the board such as the flood warning) and `People` when someone comes or goes. Types in `retrobbs-proto/src/chat.rs`.
+- `Private` windows open on both sides when a page is accepted. The board sends `Private(Start { peer, pager, peer_keys })` (the other caller's public keys, if any), then relays: `Private(PrivateAsk::Relay(bytes))` from one side arrives as `Private(PrivateNews::Relay(bytes))` on the other, at most 16 KiB and under the chat flood limit. The bytes are `retrobbs-e2e::private::Wire` (an offer, an opening, or a sealed line); the board never reads them and keeps nothing. `Left` says the other side closed the window or hung up. Types in `retrobbs-proto/src/chat.rs`.
+- `ListPictures` (terminal to server, channel 0) asks for the board's pictures, for the editor's picture picker. The answer is `PictureList { pictures }` on channel 0: name and hash, fetched with `GetAsset`. Until uploads arrive (M5) these are the pictures the sysop put in `documents/pictures/`.
+- `WhoIsOn` gets `OnlineList { callers }` whole, on opening and on every change: each caller's node, handle, the kinds of window they have open (never what is in them) and minutes on. Node numbers are the lowest free, from 1. A caller whose line dropped stays in the list for the minute their session waits (D-12).
+- The terminal draws the structured windows itself from typed data.
+- Either side may close a slot. Closing channel 1 ends the session.
+
+## 7. Screens on the wire
+
+### 7.1 Resolving
+
+1. The server loads the `.screen` file, checks every `If` for this caller, fills in placeholders, picks the caller's language for each text, expands `Include` and `Generated`, and drops what the caller may not see.
+2. The result is a **resolved screen** (type `ResolvedScreen` in the `retrobbs-screen` crate):
+   - canvas, background, margin, transition and duration;
+   - drawing items with all text final and every `src` replaced by an asset **hash**;
+   - each `Button`, menu item and `Field` replaced by a **control number** (0, 1, 2… in screen order), its rectangle, look, caption and hot key;
+   - no conditions, actions, timers, screen names or add-on names.
+3. The server keeps, per session, the table that maps control numbers of the screen on display to their actions.
+
+### 7.2 Showing and caching
+
+```
+server → ShowScreen  { channel: 1, screen: ResolvedScreen, hash }                (first time)
+server → ShowCached  { channel: 1, hash }                                       (terminal has it)
+terminal → Pressed   { hash, control }   |  Key { hash, key }  |  Menu { hash, control }  |  Submit { hash, fields }
+```
+
+- Because a resolved screen contains control **numbers**, not secrets, it can be cached by the terminal (`Session` and `Persistent` screens) and shown again with `ShowCached`. The hash covers the whole resolved form, so a screen that resolves differently for a caller has a different hash.
+- On every input the server looks up `(hash, control)` in its table for the screen **currently on display** in that session. Input for any other screen is ignored. That is what stops a modified terminal from pressing buttons it was never shown.
+- Hot keys travel with each button. The terminal turns a key press into `Pressed` for the matching button, or sends `Key` if none matches and the screen has an `AnyKey` button.
+- Images, sounds and fonts are fetched by hash: `GetAsset { hash }` → `Asset { hash, data… }` in chunks. The terminal caches them.
+- Timers run on the **server**, so a caller cannot skip a timed screen.
+- `Select`, `SetText` and `Repaint` send a small `PatchScreen` message.
+
+### 7.3 Navigation and window size
+
+- The terminal's Go menu sends `Navigate { Back | Forward | Home | Bookmark | Bookmarks | Jump(keyword) }` on channel 1. History and bookmarks are kept on the server.
+- `Resize { width, height, scale }` tells the server the window size, which updates `client.window_width` and `client.window_height`. A screen whose conditions use those values is resolved again.
+
+## 8. File transfer
+
+- Downloads and uploads run in the `Transfers` slot. The caller can keep queuing files while one transfers, and both directions can run at once.
+- A file is sent in chunks of up to 60 KiB. Each chunk carries its offset. After the last chunk both sides compare a BLAKE3 hash of the whole file.
+- **Resume**: an interrupted transfer restarts from the last confirmed offset, in the same session or a later one, because the terminal keeps partial files with the file's ID and hash.
+- **Allowances** (`accounts.md` §5):
+  - Before a download starts, the server checks the remaining size against what the caller has left and refuses if it would not fit.
+  - Bytes are charged as they are confirmed, so an interrupted download costs only what arrived.
+  - Bytes of a resumed file are never charged twice: the server records the highest confirmed offset per user and file.
+  - A file counts as one download when its last byte is confirmed.
+- **Previews**: an image preview is a scaled-down picture the server makes on request, sent like an asset.
+
+## 9. Live events
+
+The server pushes changes to open windows: new chat lines, who-is-on changes, "you have new mail", pages from other users or the sysop, and sysop broadcasts. The terminal shows notifications without disturbing the current screen.
+
+All of these travel on channel 0 (types in `retrobbs-proto/src/live.rs`):
+
+- **`Notify(Notice { kind, text })`**: a toast, then a line in the status bar. `kind` is `Broadcast`, `Page`, `Forum` (a message addressed to the caller), `Mail` or `Board`.
+- **Paging another caller**: the terminal sends `Page { node, note }` (the node from the who-is-on list; a note of up to 200 characters). The paged caller's terminal gets `Paged { page, from, note, sysop: false }` and answers `PageAnswer { page, answer }` with `Accept`, `Refuse` or `DoNotDisturb`. The pager hears how it went as a `Page` notice. A page rings for a minute; `PageOver { page }` closes the question when the page ended some other way (answered by another sysop, the pager left, or the minute ran out).
+- **Page the sysop** (the screen action `Page`): inside paging hours, `Paged { sysop: true }` goes to every caller holding `admin.chat` who is not busy; the first to accept takes it, and the others get `PageOver`. When nobody can be paged, the board asks with the dialog `Ask { text, max }`; the terminal answers `Reply { dialog, text }`, or `Answer { yes: false }` to cancel.
+- **Do not disturb**: `DoNotDisturb(bool)` from the terminal turns it on or off for the call; the board confirms with `DoNotDisturb(bool)`, also when the caller picked "Do not disturb" in answer to a page. While it is on, pages are refused at once and who-is-on shows it (`OnlineCaller.busy`).
+- Accepting a page opens a `Private` slot on both sides (section 6); the pager also gets a `Page` notice ("Pat accepted your page.").
+
+## 10. Keepalive, disconnects, resume
+
+- Either side sends a ping after 30 seconds of silence. A session with no traffic for 2 minutes is dropped.
+- The inactivity timeout (a caller doing nothing) is a board setting, separate from the network one. A warning comes one minute before.
+- **Resume** (**D-12**): if the connection drops, the session stays alive for 60 seconds. A terminal that reconnects sends `Hello` with `resume: <resume token>` instead of `token`. If it is valid, the server answers `Resumed { resume: <new token> }` and re-sends the windows' state.
+
+## 11. Protection
+
+- Frame, message and decompressed sizes are capped (section 3).
+- Failed logins are rate-limited per address and per account (`accounts.md` §2).
+- A board can take calls from its local network only (**D-40**): other callers are dropped before TLS, without a greeting.
+- All file names from callers are checked and never used as paths directly.
+- Channel numbers, screen hashes and control numbers are checked on every message.
+- Passwords and tokens are never logged.

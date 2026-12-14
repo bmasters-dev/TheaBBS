@@ -1,0 +1,10 @@
+/target/
+**/target/
+*.swp
+.DS_Store
+/local/
+private/
+*.pem
+*.key
+.env
+*token*.txt
