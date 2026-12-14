@@ -330,6 +330,8 @@ impl Session {
 
     /// The log grew: open Activity log windows get the new rows that match.
     pub async fn activity_grew(&mut self) {
+        // What was changed may close a chat room to this caller.
+        self.recheck_rooms().await;
         let watching: Vec<(u32, LogWatch)> = self
             .slots
             .iter()

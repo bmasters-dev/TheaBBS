@@ -303,6 +303,12 @@ Fixed so far:
   under the mouse): the menu bar is now replaced whole.
 - **A3** fields on board screens dropped punctuation, on real keyboards
   too: every printable key now types its character.
+- **A4** a library in a staff-only conference was open to everyone:
+  unset `view` and `upload` now follow the conference's own `read`.
+- **A5** closing a chat room left those inside talking: after a change
+  to the board, each caller is put out of rooms no longer open to them.
+- **A6** the only sysop could lose `sysop`: the store refuses any change
+  that leaves a board with no working sysop.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

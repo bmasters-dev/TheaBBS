@@ -32,11 +32,13 @@ impl Store {
     /// Marks an account as waiting for (or no longer waiting for) approval.
     pub async fn set_awaiting_approval(&self, user_id: i64, waiting: bool) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
+        let before = crate::templates::sysops(&mut tx).await?;
         sqlx::query("UPDATE users SET awaiting_approval = ? WHERE id = ?")
             .bind(waiting)
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
+        crate::templates::keep_a_sysop(&mut tx, &before).await?;
         crate::templates::bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())

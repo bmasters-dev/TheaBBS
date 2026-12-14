@@ -312,7 +312,9 @@ async fn set(store: &Store, who: &Who<'_>, library: &Library, p: &str) -> Option
 /// What the caller may do in a library. A permission the sysop set gives
 /// the ones it implies (`download` gives `view`); an unset `download`
 /// follows `view`, so closing `view` closes the library (as D-44 does for
-/// forums). `view_new`, `download_new` and `replace` are closed until set
+/// forums). Unset `view` and `upload` follow a `read` that the library's
+/// conference sets, so a staff-only conference keeps its libraries to
+/// itself too (the guide test's A4). `view_new`, `download_new` and `replace` are closed until set
 /// (D-16, D-53). Downloads and uploads need an account (D-57); uploads
 /// also a writable library.
 pub async fn may(store: &Store, who: &Who<'_>, library: &Library) -> May {
@@ -329,11 +331,21 @@ pub async fn may(store: &Store, who: &Who<'_>, library: &Library) -> May {
             member: true,
         };
     }
-    let view = set(store, who, library, "view").await;
+    let conference = match store
+        .permission_here(Scope::Conference(library.conference_id), "read")
+        .await
+    {
+        Ok(e) => e.map(|e| condition(who.table, &e)),
+        Err(e) => {
+            warn!("permission read: {e}");
+            Some(false)
+        }
+    };
+    let view = set(store, who, library, "view").await.or(conference);
     let download = set(store, who, library, "download").await;
     let view_new = set(store, who, library, "view_new").await == Some(true);
     let download_new = set(store, who, library, "download_new").await == Some(true);
-    let upload = set(store, who, library, "upload").await;
+    let upload = set(store, who, library, "upload").await.or(conference);
     let replace = set(store, who, library, "replace").await == Some(true);
     let view_new = view_new || download_new;
     let view = view.unwrap_or(true) || download == Some(true) || view_new;

@@ -258,7 +258,10 @@ thea-admin user remove <handle> [--erase]
   thread, empty), uploads and files, chat lines, the messages they left
   you and their activity-log entries. Either way nobody may join with the
   handle for 90 days, so nobody can pass for them (`handles allow
-  <handle>` lets it go sooner). The board's only sysop can't be removed.
+  <handle>` lets it go sooner). The board's only sysop can't be removed,
+  and can't lose `sysop` either: taking the flag away, a template without
+  it, or sending them back to the waiting room is refused until someone
+  else is a sysop too.
   Backups made before still hold the member. Rooms, conferences,
   templates and flags can't be removed yet.
 
@@ -409,12 +412,13 @@ thea-admin conference order <name> <name> ...
   **Lock** (no more replies), **Rename**, **Move to** another
   conference, and **Change** and **Delete** on anyone's messages.
 - `permission list` also shows the file permissions (section 8). In the
-  list for one conference, `write` and `add_topic` without a value of
-  their own follow `read`.
+  list for one conference, a `write` or `add_topic` you haven't set shows
+  as `true`, but it follows `read` all the same.
 - For one conference: `read`, `write`, `add_topic`, `delete_own` and
   `delete_any`. A caller who may not `read` a conference never sees it.
   If `write` and `add_topic` aren't set, they follow `read`. So
-  `permission set read sysop --conference staff` makes a staff-only room.
+  `permission set read sysop --conference staff` makes a staff-only room,
+  and closes the conference's file libraries too (section 8).
 - A conference's **name** is what screens use
   (`OpenForums(conference: "main", …)`); its **title** is what callers
   see. The starter board's forums screen opens `main` (General). A new
@@ -501,7 +505,9 @@ thea-admin file remove <library> <name>
 - **Who may do what**, per library: `permission set <permission>
   <expression> --library <name>`, with `view`, `download`, `view_new`,
   `download_new`, `upload` and `replace`. Unset ones follow the
-  library's conference, then the whole board. A caller who may not
+  library's conference, then the whole board; an unset `view` or
+  `upload` also follows a `read` set for the library's conference, so a
+  library in a staff-only room is staff-only too. A caller who may not
   `view` a library never sees it, in the Files window or in Search.
   `view_new` and `download_new` let callers see and download uploads
   still waiting for approval (closed until you set them: only the

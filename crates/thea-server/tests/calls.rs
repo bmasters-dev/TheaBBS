@@ -302,6 +302,17 @@ fn text(s: &str) -> FieldValue {
 /// The activity log's entries of one kind, as "handle: text", waiting up
 /// to a second for `want` of them (logoffs and lost lines are written as
 /// the session ends).
+/// A second sysop, so a test may take Night Owl's away (the board always
+/// keeps one, the guide test's A6).
+async fn second_sysop(b: &TestBoard) {
+    b.running
+        .board
+        .store
+        .create_user("Keeper", "correct horse battery", true)
+        .await
+        .expect("second sysop");
+}
+
 async fn logged(b: &TestBoard, kind: &str, want: usize) -> Vec<String> {
     use thea_store::activity::{Filter, Kind};
     let kind = Kind::from_name(kind).expect("a kind");
@@ -623,6 +634,7 @@ async fn a_kind_switched_off_is_not_written() {
 #[tokio::test]
 async fn time_runs_out_with_two_warnings_then_logoff() {
     let b = board().await;
+    second_sysop(&b).await;
     // A fast clock: a board minute every 100 ms.
     b.running.board.set_minute(Duration::from_millis(100));
     let store = &b.running.board.store;
@@ -694,6 +706,7 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
 #[tokio::test]
 async fn an_expired_account_gets_the_boards_template_or_is_refused() {
     let b = board().await;
+    second_sysop(&b).await;
     let store = &b.running.board.store;
     let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
     store
@@ -788,6 +801,7 @@ fn shop_screen(b: &TestBoard) {
 async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() {
     use thea_proto::msg::DialogKind;
     let b = board().await;
+    second_sysop(&b).await;
     shop_screen(&b);
     let store = &b.running.board.store;
     for name in ["VIP", "Gold"] {
@@ -2948,6 +2962,42 @@ async fn two_callers_talk_and_a_closed_room_keeps_a_third_out() {
         matches!(m, ToTerminal::Chat(ChatNews::People(p)) if p == &["Night Owl", "Pat"]).then_some(())
     })
     .await;
+
+    // The sysop closes the Lobby to members from the configuration app
+    // (which logs the change): Pat is put out at once, Night Owl stays.
+    store
+        .set_room_access("lobby", Some("sysop"))
+        .await
+        .expect("access");
+    store
+        .log_activity(&thea_store::activity::Entry::new(
+            thea_store::activity::Kind::Setting,
+            None,
+            "room lobby open to members for whom sysop",
+        ))
+        .await
+        .expect("log");
+    pat.until(|m| matches!(m, ToTerminal::CloseSlot { channel } if *channel == pc).then_some(()))
+        .await;
+    let (_, kind) = pat.dialog().await;
+    assert!(
+        format!("{kind:?}").contains("Lobby is not open to you any more"),
+        "{kind:?}"
+    );
+    let left = owl
+        .chat_news(|n| match n {
+            ChatNews::Line(l) if l.kind == LineKind::Left => Some(l.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(left, "Ann left.");
+    let left = owl
+        .chat_news(|n| match n {
+            ChatNews::Line(l) if l.kind == LineKind::Left => Some(l.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(left, "Pat left.");
 }
 
 #[tokio::test]
@@ -4761,6 +4811,68 @@ impl Term {
             other => panic!("expected results, got {other:?}"),
         }
     }
+}
+
+#[tokio::test]
+async fn a_library_in_a_conference_closed_by_read_is_closed_too() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    let store = &b.running.board.store;
+    let games = store.create_conference("games", "Games").await.expect("conf");
+    store
+        .set_permission(
+            thea_store::permissions::Scope::Conference(games.id),
+            "read",
+            "sysop",
+        )
+        .await
+        .expect("perm");
+    let lib = store
+        .create_library(games.id, "gamefiles", "Game files", "files/gamefiles", true)
+        .await
+        .expect("library");
+    store
+        .add_file(&thea_store::files::NewFile {
+            library: lib.id,
+            name: "staffsecret.txt",
+            title: "",
+            description: b"",
+            description_text: "staffsecret",
+            size: 10,
+            hash: [7; 32],
+            file_date: 1_000,
+            uploaded_by: None,
+            status: thea_store::files::FileStatus::Approved,
+        })
+        .await
+        .expect("file");
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    let ch = pat.open_search().await;
+    assert!(
+        pat.find(ch, "staffsecret").await.files.is_empty(),
+        "Pat finds nothing"
+    );
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    let ch = owl.open_search().await;
+    assert_eq!(owl.find(ch, "staffsecret").await.files.len(), 1, "the sysop does");
+    // A library's own view still decides when it is set.
+    store
+        .set_permission(
+            thea_store::permissions::Scope::Library {
+                id: lib.id,
+                conference: games.id,
+            },
+            "view",
+            "true",
+        )
+        .await
+        .expect("perm");
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    let ch = pat.open_search().await;
+    assert_eq!(pat.find(ch, "staffsecret").await.files.len(), 1);
 }
 
 #[tokio::test]

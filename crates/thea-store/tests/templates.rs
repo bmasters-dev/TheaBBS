@@ -259,3 +259,44 @@ async fn screens_can_never_hand_out_the_sysop_flag() {
     );
     s.set_template_flags(vip.id, &["vip"]).await.expect("vip alone");
 }
+
+#[tokio::test]
+async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
+    let (_dir, s) = fresh().await;
+    let sam = s.create_user("Sam", "another good one", true).await.expect("sam");
+    let no_sysop = |r: Result<_, thea_store::StoreError>| {
+        assert!(r.is_err_and(|e| e.to_string().contains("no sysop")), "refused")
+    };
+    no_sysop(s.remove_flag(sam.id, "sysop").await.map(|_| ()));
+    let plain = s.create_template("plain", "").await.expect("template");
+    no_sysop(s.apply_template(sam.id, plain.id, Apply::Absolute).await);
+    no_sysop(s.set_awaiting_approval(sam.id, true).await);
+    let staff = s.create_template("staff", "").await.expect("template");
+    s.set_template_flags(staff.id, &["sysop"]).await.expect("flags");
+    s.apply_template(sam.id, staff.id, Apply::Absolute)
+        .await
+        .expect("sysop through the template now");
+    no_sysop(s.set_template_flags(staff.id, &["helper"]).await);
+    assert!(
+        s.flags_of(sam.id)
+            .await
+            .expect("flags")
+            .contains(&"sysop".to_string())
+    );
+
+    // With a second sysop, either may step down.
+    let ann = s.create_user("Ann", "another good one", true).await.expect("ann");
+    s.set_template_flags(staff.id, &["helper"])
+        .await
+        .expect("now it may");
+    assert!(
+        !s.flags_of(sam.id)
+            .await
+            .expect("flags")
+            .contains(&"sysop".to_string())
+    );
+    assert!(
+        s.remove_flag(ann.id, "sysop").await.is_err(),
+        "Ann is the last one now"
+    );
+}

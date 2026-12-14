@@ -99,6 +99,37 @@ impl Session {
         self.fill_chat(channel).await;
     }
 
+    /// Puts the caller out of each room they are in that is no longer open
+    /// to them, or is gone (the guide test's A5): after a change to the
+    /// board, which the activity log announces.
+    pub(super) async fn recheck_rooms(&mut self) {
+        let rooms: Vec<(u32, i64)> = self
+            .slots
+            .iter()
+            .filter(|(_, s)| s.kind == SlotKind::Chat)
+            .map(|(c, s)| (*c, s.room))
+            .collect();
+        if rooms.is_empty() {
+            return;
+        }
+        let table = self.table().await;
+        for (channel, id) in rooms {
+            let shut = match self.board.store.room(id).await {
+                Ok(Some(r)) => r
+                    .access
+                    .as_deref()
+                    .is_some_and(|e| !facts::condition(&table, e))
+                    .then(|| format!("{} is not open to you any more.", r.title)),
+                Ok(None) => Some("That chat room is gone.".to_string()),
+                Err(_) => None,
+            };
+            if let Some(why) = shut {
+                self.close_slot(channel);
+                self.message(&why);
+            }
+        }
+    }
+
     /// Sends a Chat window the room as it is now (on opening and resuming).
     pub(super) async fn fill_chat(&mut self, channel: u32) {
         let Some(id) = self.slots.get(&channel).map(|s| s.room) else {

@@ -127,6 +127,30 @@ pub(crate) async fn bump(tx: &mut Transaction<'_, Sqlite>) -> Result<(), StoreEr
     Ok(())
 }
 
+/// The board's working sysops: active accounts, not waiting for approval,
+/// holding `sysop` themselves or through their template.
+pub(crate) async fn sysops(tx: &mut Transaction<'_, Sqlite>) -> Result<Vec<i64>, StoreError> {
+    Ok(sqlx::query_scalar(
+        "SELECT u.id FROM users u WHERE u.status = 'active' AND u.awaiting_approval = 0 AND (
+             EXISTS (SELECT 1 FROM user_flags f WHERE f.user_id = u.id AND f.flag = 'sysop')
+             OR EXISTS (SELECT 1 FROM template_flags tf WHERE tf.template_id = u.template_id AND tf.flag = 'sysop'))
+         ORDER BY u.id",
+    )
+    .fetch_all(&mut **tx)
+    .await?)
+}
+
+/// Refuses a change that leaves a board that had a sysop with none (the
+/// guide test's A6): `before` is [`sysops`] at the start of the change.
+pub(crate) async fn keep_a_sysop(tx: &mut Transaction<'_, Sqlite>, before: &[i64]) -> Result<(), StoreError> {
+    if !before.is_empty() && sysops(tx).await?.is_empty() {
+        return Err(StoreError::Refused(
+            "that would leave the board with no sysop: make someone else a sysop first".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn check_allowance(resource: &str, period: &str) -> Result<(), StoreError> {
     if RATIOS.contains(&resource) {
         if period != "ever" {
@@ -204,6 +228,7 @@ impl Store {
     pub async fn remove_flag(&self, user_id: i64, flag: &str) -> Result<bool, StoreError> {
         let flag = check_flag(flag)?;
         let mut tx = self.pool.begin().await?;
+        let before = sysops(&mut tx).await?;
         let n = sqlx::query("DELETE FROM user_flags WHERE user_id = ? AND flag = ?")
             .bind(user_id)
             .bind(&flag)
@@ -211,6 +236,7 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
+            keep_a_sysop(&mut tx, &before).await?;
             bump(&mut tx).await?;
         }
         tx.commit().await?;
@@ -371,6 +397,7 @@ impl Store {
             return refuse_sysop_flag("a template screens may apply cannot give it");
         }
         let mut tx = self.pool.begin().await?;
+        let before = sysops(&mut tx).await?;
         sqlx::query("DELETE FROM template_flags WHERE template_id = ?")
             .bind(id)
             .execute(&mut *tx)
@@ -382,6 +409,7 @@ impl Store {
                 .execute(&mut *tx)
                 .await?;
         }
+        keep_a_sysop(&mut tx, &before).await?;
         bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())
@@ -476,6 +504,7 @@ impl Store {
             .ok_or_else(|| StoreError::Refused("no such template".into()))?;
         let before = self.allowances(user_id).await?;
         let mut tx = self.pool.begin().await?;
+        let sysops_before = sysops(&mut tx).await?;
         match how {
             Apply::Absolute => {
                 sqlx::query("UPDATE users SET template_id = ? WHERE id = ?")
@@ -522,6 +551,7 @@ impl Store {
                 }
             }
         }
+        keep_a_sysop(&mut tx, &sysops_before).await?;
         bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())

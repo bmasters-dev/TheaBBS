@@ -60,7 +60,7 @@ Eleven permissions, with "implies" rules:
 - A missing permission is **open**, except `replace` and `delete_any`, which are **closed** until set (**D-16**), so nobody can overwrite or delete other people's files by accident.
 - `view_new` and `download_new` are **closed** until set too (**D-53**): an upload nobody has looked at yet is seen only by its uploader and those holding `admin.files`.
 - An area the caller cannot see at all (no `view`, `upload`, `read`) does not appear in lists.
-- **Unset forum permissions follow the one below them (D-44)**: an unset `write` is as open as `read`, an unset `add_topic` and `delete_own` as open as `write`. Only a permission that is set gives the ones it implies. So `thea-admin permission set read sysop --conference staff` closes the staff conference to everyone else.
+- **Unset forum permissions follow the one below them (D-44)**: an unset `write` is as open as `read`, an unset `add_topic` and `delete_own` as open as `write`. Only a permission that is set gives the ones it implies. So `thea-admin permission set read sysop --conference staff` closes the staff conference to everyone else. A library's unset `view` and `upload` follow a `read` that its conference sets, so the conference's libraries close with it.
 - On screens, things a caller may not use yet (Files before approval, say) are grayed out by default, so members see what opens up later. `thea-admin locked hide` hides them instead (`board.hide_locked`, `bbs.hide_locked` in conditions); `locked gray` goes back.
 
 ### 4.2 Sysop powers

@@ -1805,6 +1805,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             };
             let store = open(config.as_deref()).await?;
             let r = store.set_room_access(name, access).await.map_err(words_of)?;
+            let who = access.map_or("every member".to_string(), |a| format!("members for whom {a}"));
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("room {} open to {who}", r.name),
+            )
+            .await;
             println!("{}", room_line(&r));
             Ok(())
         }

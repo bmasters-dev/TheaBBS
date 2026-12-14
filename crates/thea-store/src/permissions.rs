@@ -182,6 +182,20 @@ impl Store {
         Ok(None)
     }
 
+    /// The expression set for `p` in exactly `scope` (not a wider one), if
+    /// any.
+    pub async fn permission_here(&self, scope: Scope, p: &str) -> Result<Option<String>, StoreError> {
+        Ok(sqlx::query_scalar(
+            "SELECT expression FROM permissions
+             WHERE scope = ? AND ifnull(scope_id, 0) = ifnull(?, 0) AND permission = ?",
+        )
+        .bind(scope.word())
+        .bind(scope.id())
+        .bind(p)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     /// Every admin power with the expression that decides it.
     pub async fn admin_powers(&self) -> Result<Vec<(String, String)>, StoreError> {
         let mut out = Vec::new();

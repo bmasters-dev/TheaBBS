@@ -143,6 +143,14 @@ fn init_then_users() {
         ok && out.contains("flags:    chat, games, sysop, vip") && !out.contains("allowed"),
         "unlimited beats 120 minutes: {out}"
     );
+    // Ann is the only sysop: she can't be put on a template without it.
+    let (ok, out) = admin(&["--config", b, "user", "template", "ann", "restricted"], "");
+    assert!(!ok && out.contains("no sysop"), "{out}");
+    let (ok, out) = admin(
+        &["--config", b, "user", "create", "Sam", "--sysop"],
+        "long enough pw\nlong enough pw\n",
+    );
+    assert!(ok, "{out}");
     let (ok, out) = admin(&["--config", b, "user", "template", "ann", "restricted"], "");
     assert!(
         ok && out.contains("now on restricted") && out.contains("removed: chat, games, sysop, vip"),
