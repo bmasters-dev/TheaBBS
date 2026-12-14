@@ -7,7 +7,7 @@ The files in the repository are the master copy. The wiki is published from them
 | File | What it covers |
 |---|---|
 | `DECISIONS.md` | Every decision, with the options, the recommendation and the answer |
-| `ISSUES.md` | Bugs, spec gaps and loose ends, until they move to GitHub's issue tracker |
+| `ISSUES.md` | Where the issues went: GitHub's issue tracker, with the same numbers |
 | `FOR-YOU.md` | What the sysop needs to do at the machine, and choices made on their behalf |
 | `architecture.md` | The parts (server, terminal, admin tool), deployment on Debian 13, the Cargo workspace |
 | `screen-format.md` | The `.screen` file format: items, buttons, conditions, actions, transitions |

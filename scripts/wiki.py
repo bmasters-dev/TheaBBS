@@ -72,7 +72,6 @@ PAGES = {
     "docs/plan-m6.md": "Plan-M6",
     "docs/tests/m4-guide-test.md": "Guide-Test-M4",
     "docs/tests/m5-guide-test.md": "Guide-Test-M5",
-    "docs/ISSUES.md": "Issues-List",
     "docs/FOR-YOU.md": "For-You",
 }
 
@@ -108,7 +107,6 @@ SIDEBAR = [
             "Plan-M6",
             "Guide-Test-M4",
             "Guide-Test-M5",
-            "Issues-List",
             "For-You",
         ],
     ),
@@ -206,7 +204,7 @@ def build(into: Path) -> None:
             f"here is copied back before the next publish.*\n\n"
         )
         (into / f"{page}.md").write_text(note + body.rstrip("\n") + "\n")
-    lines = ["**[Home](Home)**", ""]
+    lines = ["**[Home](Home)**", "", f"**[Issues](https://github.com/{REPO}/issues)**", ""]
     for heading, pages in SIDEBAR:
         lines.append(f"**{heading}**")
         lines.append("")

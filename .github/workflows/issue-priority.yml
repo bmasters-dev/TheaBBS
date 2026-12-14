@@ -1,0 +1,40 @@
+# Every issue gets a priority label (as in Leah): the moment an issue is opened or reopened without
+# one of `priority: high`, `priority: medium`, `priority: low` (looked at again half a minute later,
+# when a transferred issue's own labels have arrived), it gets `priority: medium` (change it on
+# GitHub as needed). A daily sweep, which can also be run by hand (Actions → "Issue priority" → Run
+# workflow), labels any issue that is still without one.
+name: Issue priority
+
+on:
+  issues:
+    types: [opened, reopened]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b  # v7
+        with:
+          script: |
+            const PRIORITIES = ["priority: high", "priority: medium", "priority: low"];
+            const DEFAULT = "priority: medium";
+            const missing = (issue) => !issue.labels.some((l) => PRIORITIES.includes(typeof l === "string" ? l : l.name));
+            let issues;
+            if (context.eventName === "issues") {
+              // (An issue transferred from another repository arrives as "opened" before its labels
+              // do: look at it again a little later, so its own priority is kept.)
+              await new Promise((done) => setTimeout(done, 30000));
+              issues = [(await github.rest.issues.get({ ...context.repo, issue_number: context.payload.issue.number })).data];
+            } else {
+              issues = (await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: "all", per_page: 100 })).filter((i) => !i.pull_request);
+            }
+            for (const issue of issues.filter(missing)) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: [DEFAULT] });
+              core.info(`#${issue.number}: ${DEFAULT}`);
+            }
