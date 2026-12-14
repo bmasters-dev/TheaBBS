@@ -464,6 +464,18 @@ fn unpack(
     if !new_db.exists() {
         return Err("the backup has no database".into());
     }
+    // Damage on disk fails the zip's own checks while unpacking; this
+    // catches a database that was no database when the backup was made
+    // (the guide test's A8), before anything of the board is touched.
+    let mut head = [0u8; 16];
+    let readable = File::open(new_db)
+        .and_then(|mut f| io::Read::read_exact(&mut f, &mut head))
+        .is_ok();
+    if !readable || &head != b"SQLite format 3\0" {
+        return Err("the backup's database is damaged: it is not a database at all. \
+            Nothing was changed; try another backup"
+            .into());
+    }
     Ok(())
 }
 

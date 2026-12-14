@@ -22,6 +22,9 @@ pub(super) fn credits(n: i64) -> String {
 impl Session {
     /// Asks the caller to confirm a purchase they can afford.
     pub(super) async fn purchase(&mut self, item: String, price: i64, then: Vec<Action>) {
+        if !self.sellable(&then).await {
+            return self.message(&not_ready(&item));
+        }
         let Some(user) = self.user() else { return };
         let balance = self.board.store.balance(user.id).await.unwrap_or(0);
         if balance < price {
@@ -43,6 +46,11 @@ impl Session {
 
     /// The caller said yes: spend, then run what the purchase gives.
     pub(super) async fn buy(&mut self, item: &str, price: i64, then: Vec<Action>) {
+        // Checked again: the sysop may have changed it while the caller
+        // was deciding.
+        if !self.sellable(&then).await {
+            return self.message(&not_ready(item));
+        }
         let Some(user) = self.user().cloned() else { return };
         let reason = format!("bought {item}");
         match self
@@ -75,6 +83,34 @@ impl Session {
                 self.message("The purchase did not go through. Nothing was spent.");
             }
         }
+    }
+
+    /// Whether what a purchase gives can be given: every template it
+    /// applies may be applied by screens, and every flag it changes may be
+    /// changed by screens. Otherwise nothing is spent (the guide test's
+    /// A10), and the sysop's log says why.
+    async fn sellable(&self, then: &[Action]) -> bool {
+        let store = &self.board.store;
+        for a in then {
+            let problem = match a {
+                Action::ApplyTemplate { id, .. } => (!matches!(
+                    store.template(id).await,
+                    Ok(Some(t)) if t.screen_applicable
+                ))
+                .then(|| format!("thea-admin template screens {id:?} on")),
+                Action::SetFlag(f) | Action::ClearFlag(f) | Action::ToggleFlag(f) => (!matches!(
+                    store.flag_definition(f).await,
+                    Ok(Some(d)) if d.screen_settable
+                ))
+                .then(|| format!("thea-admin flag define {f} --screens")),
+                _ => None,
+            };
+            if let Some(fix) = problem {
+                warn!("a Purchase gives what screens may not give: {fix}");
+                return false;
+            }
+        }
+        true
     }
 
     /// Asks before a download with a price not yet paid; true when it
@@ -167,4 +203,9 @@ impl Session {
             _ => 0,
         }
     }
+}
+
+/// What a caller is told when a purchase can't be given.
+fn not_ready(item: &str) -> String {
+    format!("{item} can't be bought just now: the sysop hasn't finished setting it up. Nothing was spent.")
 }

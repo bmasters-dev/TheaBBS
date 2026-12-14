@@ -163,9 +163,15 @@ mod tests {
             .expect("bob");
         let dir = b.dir.clone();
         b.close();
+        // Another window on the board, as thea-conf is during a restore
+        // made with thea-admin.
+        let other = Board::open(&dir).expect("other");
+        assert!(!other.replaced());
         let said = restore(&file, &dir).expect("restore");
         assert!(said.contains("before-restore-"), "{said}");
+        assert!(other.replaced(), "it sees the database was replaced");
         let b = Board::open(&dir).expect("reopen");
+        assert!(!b.replaced());
         assert!(b.run(b.store.user_by_handle("Bob")).expect("bob").is_none());
         assert!(b.run(b.store.user_by_handle("Ann")).expect("ann").is_some());
     }

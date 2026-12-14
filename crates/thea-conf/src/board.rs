@@ -19,6 +19,24 @@ pub struct Board {
     pub settings: Settings,
     pub store: Store,
     rt: tokio::runtime::Runtime,
+    /// The database file this opened, to notice a restore made elsewhere.
+    database: PathBuf,
+    identity: Option<(u64, u64)>,
+}
+
+/// A file's device and inode: a restore puts a new file in the old one's
+/// place.
+fn identity(path: &Path) -> Option<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(path).ok().map(|m| (m.dev(), m.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        None
+    }
 }
 
 impl Board {
@@ -50,7 +68,16 @@ impl Board {
             settings,
             store,
             rt,
+            identity: identity(&db),
+            database: db,
         })
+    }
+
+    /// Whether the database was replaced since this opened it, by a
+    /// restore made elsewhere (`thea-admin restore`, the guide test's A9):
+    /// what this has open is then the copy set aside.
+    pub fn replaced(&self) -> bool {
+        self.identity.is_some() && identity(&self.database) != self.identity
     }
 
     /// Runs a database call to its end. The database is on this computer,

@@ -163,3 +163,52 @@ fn refuses_what_is_not_a_backup() {
     assert!(backup::restore(&file, &board).is_err());
     assert!(!dir.path().join("evil.txt").exists());
 }
+
+#[tokio::test]
+async fn a_backup_with_a_damaged_database_is_refused_and_nothing_changes() {
+    let dir = tempfile::tempdir().expect("dir");
+    let d = dir.path();
+    write(&d.join("thea-server.toml"), "[board]\nname = \"Test Board\"\n");
+    let config = Config::load(&d.join("thea-server.toml")).expect("config");
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .expect("open");
+    store
+        .create_user("Ann", "a good password", true)
+        .await
+        .expect("ann");
+    let made = backup::back_up(&store, &config, None, false)
+        .await
+        .expect("backup");
+    store.close().await;
+
+    // The same backup, with garbage for its database.
+    let bad = d.join("bad.zip");
+    {
+        let mut from = zip::ZipArchive::new(fs::File::open(&made.file).expect("open")).expect("zip");
+        let mut to = zip::ZipWriter::new(fs::File::create(&bad).expect("create"));
+        for i in 0..from.len() {
+            let entry = from.by_index_raw(i).expect("entry");
+            if entry.name().expect("name") != "database.db" {
+                to.raw_copy_file(entry).expect("copy");
+            }
+        }
+        to.start_file("database.db", zip::write::SimpleFileOptions::default())
+            .expect("start");
+        std::io::Write::write_all(&mut to, &[0x5a; 2200]).expect("garbage");
+        to.finish().expect("finish");
+    }
+    let e = backup::restore(&bad, d).expect_err("refused");
+    assert!(e.contains("damaged"), "{e}");
+    assert!(!fs::read_dir(d).expect("dir").any(|e| {
+        e.expect("entry")
+            .file_name()
+            .to_string_lossy()
+            .starts_with("before-restore-")
+    }));
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .expect("the board's own database is untouched");
+    assert!(store.user_by_handle("Ann").await.expect("ann").is_some());
+    store.close().await;
+}

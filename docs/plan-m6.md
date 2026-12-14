@@ -309,6 +309,15 @@ Fixed so far:
   to the board, each caller is put out of rooms no longer open to them.
 - **A6** the only sysop could lose `sysop`: the store refuses any change
   that leaves a board with no working sysop.
+- **A8** restore put an unreadable database in place: a backup whose
+  database is not one is refused before anything is touched.
+- **A9** thea-conf went on changing the replaced database after a
+  restore made with thea-admin: it notices and opens the board again.
+- **A10** a purchase took the credits when what it gave could not be
+  given: such a purchase is refused before anything is spent.
+- **A17** a message after a flag or template change could vanish: it
+  now comes after the screen is drawn again.
+- **B10** the guide's month of VIP: a purchase has no end of its own.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

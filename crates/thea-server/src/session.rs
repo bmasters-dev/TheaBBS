@@ -706,6 +706,7 @@ impl Session {
 
     /// Runs actions in order until one moves to another screen or waits.
     async fn run(&mut self, actions: Vec<Action>) {
+        let start = self.out.len();
         let mut table = self.table().await;
         let mut changed = false;
         let mut queue: VecDeque<Action> = actions.into();
@@ -818,6 +819,15 @@ impl Session {
         }
         if changed {
             self.refresh().await;
+            // A screen shown again closes the dialog on display, so the
+            // messages these actions gave go after it (the guide test's A17).
+            let (dialogs, rest): (Vec<_>, Vec<_>) = self
+                .out
+                .split_off(start)
+                .into_iter()
+                .partition(|(_, m)| matches!(m, ToTerminal::Dialog { .. }));
+            self.out.extend(rest);
+            self.out.extend(dialogs);
         }
     }
 

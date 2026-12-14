@@ -788,7 +788,7 @@ fn shop_screen(b: &TestBoard) {
     let screen = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
         Text(rect: (0, 0, 900, 40), text: "balance={user.balance}", font: Font(face: "sans", size: (0, 20)), color: "white"),
         Button(rect: (0, 100, 300, 60), style: Raised(caption: "&VIP"), actions: [
-            Purchase(item: "VIP for a month", price: 50, then: [ApplyTemplate(id: "VIP", mode: Absolute)]),
+            Purchase(item: "VIP for a month", price: 50, then: [ApplyTemplate(id: "VIP", mode: Absolute), Message("You are VIP now.")]),
         ]),
         Button(rect: (0, 200, 300, 60), style: Raised(caption: "&Gold"), actions: [
             Purchase(item: "Gold", price: 500, then: [ApplyTemplate(id: "Gold", mode: Absolute)]),
@@ -840,13 +840,25 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
     t.answer(id, false).await;
     let (id, _) = t.press_for_dialog("V").await;
     t.answer(id, true).await;
-    t.until(|m| match m {
-        ToTerminal::PatchScreen { .. } | ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. } => {
-            Some(())
-        }
-        _ => None,
-    })
-    .await;
+    // The screen is drawn again first, then the purchase's message, which
+    // a later screen would close (the guide test's A17).
+    let mut drawn = false;
+    let after = t
+        .until(|m| match m {
+            ToTerminal::PatchScreen { .. }
+            | ToTerminal::ShowScreen { .. }
+            | ToTerminal::ShowCached { .. } => {
+                drawn = true;
+                None
+            }
+            ToTerminal::Dialog {
+                kind: DialogKind::Message(text),
+                ..
+            } => Some((drawn, text.clone())),
+            _ => None,
+        })
+        .await;
+    assert_eq!(after, (true, "You are VIP now.".to_string()));
     assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
     let owl = store.user(owl.id).await.expect("db").expect("owl");
     assert_eq!(owl.template.as_deref(), Some("VIP"));
@@ -854,6 +866,23 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
         logged(&b, "credit", 1).await,
         ["Night Owl: bought VIP for a month for 50 credits"]
     );
+
+    // What can't be given is not sold (the guide test's A10).
+    let vip = store.template("VIP").await.expect("db").expect("vip");
+    store
+        .set_template_screen_applicable(vip.id, false)
+        .await
+        .expect("screens");
+    let (_, kind) = t.press_for_dialog("V").await;
+    assert_eq!(
+        kind,
+        DialogKind::Message(
+            "VIP for a month can't be bought just now: the sysop hasn't finished setting it up. \
+             Nothing was spent."
+                .into()
+        )
+    );
+    assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
 }
 
 #[tokio::test]

@@ -153,6 +153,24 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
         Some(dir) => open_board(&state, dir),
         None => fill_pages(&state),
     }
+    {
+        // A restore made elsewhere replaces the database under this window:
+        // open the board again, so changes go to the board as it is now.
+        let state = state.clone();
+        glib::timeout_add_seconds_local(2, move || {
+            let dir = state
+                .try_borrow()
+                .ok()
+                .and_then(|s| s.board.as_ref().filter(|b| b.replaced()).map(|b| b.dir.clone()));
+            if let Some(dir) = dir {
+                open_board(&state, &dir);
+                state.borrow().say(Ok(
+                    "The board was restored from a backup elsewhere: this shows it as restored.".into(),
+                ));
+            }
+            glib::ControlFlow::Continue
+        });
+    }
     window.present();
 }
 
