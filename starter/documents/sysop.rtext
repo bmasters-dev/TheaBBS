@@ -4,7 +4,7 @@
   version: 1,
   blocks: [
     Heading(level: 1, runs: [(text: "Sysop notes")]),
-    Para(runs: [(text: "The board's settings are changed with "), (text: "thea-admin", style: (font: "mono")), (text: " on the server, for now. Some useful ones:")]),
+    Para(runs: [(text: "The board's settings are changed with "), (text: "thea-admin", style: (font: "mono")), (text: " on the server, or in the terminal's Sysop menu, which shows who is on, the activity log, members and uploads waiting for approval, and a broadcast box. Some useful thea-admin commands:")]),
     Table(header: true, rows: [
       [[(text: "Command", style: (bold: true))], [(text: "What it does", style: (bold: true))]],
       [[(text: "user approve <handle>", style: (font: "mono"))], [(text: "Opens files, mail and chat to a new member")]],

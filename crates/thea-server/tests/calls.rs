@@ -310,6 +310,8 @@ async fn logged(b: &TestBoard, kind: &str, want: usize) -> Vec<String> {
         user: None,
         kind: Some(kind),
         limit: 0,
+
+        ..Filter::default()
     };
     let mut rows = Vec::new();
     for _ in 0..20 {
@@ -5516,4 +5518,217 @@ async fn a_removed_member_is_logged_off_and_their_handle_held() {
         .await
         .expect_err("refused");
     assert!(e.contains("only sysop"), "{e}");
+}
+
+impl Term {
+    async fn send_on(&mut self, channel: u32, m: ToServer) {
+        self.conn.send(channel, &m, true).await.expect("send");
+    }
+
+    /// Opens a Sysop window; its channel.
+    async fn open_sysop(&mut self, page: thea_proto::sysop::SysopPage) -> u32 {
+        use thea_proto::msg::SlotKind;
+        self.send(ToServer::OpenSysop(page)).await;
+        self.until(|m| match m {
+            ToTerminal::OpenSlot {
+                channel,
+                kind: SlotKind::Sysop,
+                ..
+            } => Some(*channel),
+            _ => None,
+        })
+        .await
+    }
+
+    async fn sysop_news(&mut self) -> thea_proto::sysop::SysopNews {
+        self.until(|m| match m {
+            ToTerminal::Sysop(n) => Some(n.clone()),
+            _ => None,
+        })
+        .await
+    }
+}
+
+#[tokio::test]
+async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
+    use thea_proto::sysop::{SysopAsk, SysopNews, SysopPage};
+    let b = board().await;
+    let (mut bob, m) = try_join(&b, "Bob", None).await;
+    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    bob.screen().await;
+    let (mut pat, _) = try_join(&b, "Pat", None).await;
+    pat.screen().await;
+
+    // A member without powers gets no Sysop menu, and no window.
+    bob.send(ToServer::OpenSysop(SysopPage::Who)).await;
+    bob.sync().await;
+    assert!(
+        bob.dialogs.iter().any(|d| d.contains("for the sysop")),
+        "{:?}",
+        bob.dialogs
+    );
+
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.login("Night Owl", "correct horse battery", false).await;
+    let powers = owl
+        .until(|m| match m {
+            ToTerminal::Powers(p) => Some(p.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(powers, SysopPage::ALL);
+    owl.screen().await;
+
+    // Who is on: Bob, with where he called from and his screen.
+    let who = owl.open_sysop(SysopPage::Who).await;
+    assert_eq!(owl.sysop_news().await, SysopNews::Opened(SysopPage::Who));
+    let SysopNews::Who(list) = owl.sysop_news().await else {
+        panic!("no list")
+    };
+    let line = list.iter().find(|l| l.handle == "Bob").expect("Bob is on");
+    assert_eq!(line.screen, "welcome");
+    assert!(line.address.contains("127.0.0.1"), "{}", line.address);
+    let pat_node = list.iter().find(|l| l.handle == "Pat").expect("Pat is on").node;
+    assert!(list.iter().any(|l| l.handle == "Night Owl" && l.you));
+
+    // The log: Bob's arrival.
+    owl.open_sysop(SysopPage::Log).await;
+    assert_eq!(owl.sysop_news().await, SysopNews::Opened(SysopPage::Log));
+    let SysopNews::Log {
+        rows, fresh: true, ..
+    } = owl.sysop_news().await
+    else {
+        panic!("no log")
+    };
+    assert!(
+        rows.iter()
+            .any(|r| r.kind == "new_user" && r.who.starts_with("Bob")),
+        "{rows:?}"
+    );
+
+    // Pat is disconnected and sees why; the log follows.
+    owl.send_on(
+        who,
+        ToServer::Sysop(SysopAsk::Disconnect {
+            node: pat_node,
+            reason: "testing the sysop menu".into(),
+        }),
+    )
+    .await;
+    let reason = loop {
+        if let ToTerminal::Bye { reason } = pat.next().await {
+            break reason;
+        }
+    };
+    assert_eq!(reason, "The sysop disconnected you: testing the sysop menu");
+    let mut said = None;
+    let mut followed = false;
+    while said.is_none() || !followed {
+        match owl.sysop_news().await {
+            SysopNews::Done(t) => said = Some(t),
+            SysopNews::Log {
+                rows, fresh: false, ..
+            } => {
+                followed |= rows.iter().any(|r| r.kind == "kicked");
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(
+        said.as_deref(),
+        Some(format!("Pat on node {pat_node} is disconnected.").as_str())
+    );
+
+    // Not your own call.
+    owl.send_on(
+        who,
+        ToServer::Sysop(SysopAsk::Disconnect {
+            node: list.iter().find(|l| l.you).expect("me").node,
+            reason: String::new(),
+        }),
+    )
+    .await;
+    loop {
+        if let SysopNews::Refused(why) = owl.sysop_news().await {
+            assert!(why.contains("your own call"), "{why}");
+            break;
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_sysop_approves_turns_away_and_broadcasts() {
+    use thea_proto::sysop::{SysopAsk, SysopNews, SysopPage};
+    let b = board().await;
+    let store = &b.running.board.store;
+    let (mut bob, _) = try_join(&b, "Bob", None).await;
+    bob.screen().await;
+    let (mut pat, _) = try_join(&b, "Pat", None).await;
+    pat.screen().await;
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.login("Night Owl", "correct horse battery", false).await;
+    owl.screen().await;
+
+    let waiting = owl.open_sysop(SysopPage::Waiting).await;
+    let members = loop {
+        if let SysopNews::Waiting { members, may, .. } = owl.sysop_news().await {
+            assert_eq!(may, [true, true]);
+            break members;
+        }
+    };
+    let names: Vec<&str> = members.iter().map(|m| m.handle.as_str()).collect();
+    assert_eq!(names, ["Bob", "Pat"], "approval mode by default");
+    owl.send_on(
+        waiting,
+        ToServer::Sysop(SysopAsk::Approve { handle: "Bob".into() }),
+    )
+    .await;
+    let SysopNews::Done(said) = owl.sysop_news().await else {
+        panic!("not approved")
+    };
+    assert!(said.starts_with("Approved Bob"), "{said}");
+    let SysopNews::Waiting { members, .. } = owl.sysop_news().await else {
+        panic!("no list")
+    };
+    assert_eq!(members.len(), 1, "Pat still waits");
+    owl.send_on(
+        waiting,
+        ToServer::Sysop(SysopAsk::TurnAway { handle: "Pat".into() }),
+    )
+    .await;
+    let SysopNews::Done(said) = owl.sysop_news().await else {
+        panic!("not turned away")
+    };
+    assert!(said.starts_with("Turned Pat away"), "{said}");
+    assert!(store.user_by_handle("Pat").await.expect("db").is_none());
+    let reason = loop {
+        if let ToTerminal::Bye { reason } = pat.next().await {
+            break reason;
+        }
+    };
+    assert!(reason.contains("closed your account"), "{reason}");
+
+    let cast = owl.open_sysop(SysopPage::Broadcast).await;
+    owl.send_on(
+        cast,
+        ToServer::Sysop(SysopAsk::Broadcast {
+            text: "Back in ten minutes".into(),
+        }),
+    )
+    .await;
+    loop {
+        if let SysopNews::Done(said) = owl.sysop_news().await {
+            assert!(said.starts_with("Sent to everyone on"), "{said}");
+            break;
+        }
+    }
+    let heard = bob
+        .until(|m| match m {
+            ToTerminal::Notify(n) if n.text.contains("ten minutes") => Some(n.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(heard, "Back in ten minutes");
 }

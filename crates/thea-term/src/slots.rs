@@ -44,6 +44,8 @@ pub struct SlotWin {
     pub private: Option<PrivateWin>,
     /// For `Search`.
     pub search: Option<crate::search::SearchWin>,
+    /// For `Sysop`.
+    pub sysop: Option<crate::sysop::SysopWin>,
     /// For `WhoIsOn`: the node to page, once a Page button is pressed,
     /// and the note to send with it.
     pub page: Option<u32>,
@@ -63,6 +65,7 @@ struct Frame {
 enum Body {
     Who(WhoView),
     Search(crate::search::View),
+    Sysop(crate::sysop::View),
     Document(crate::reader::ReaderView),
     Transfers(crate::transfers::View),
     Chat(crate::chat::View),
@@ -98,6 +101,7 @@ impl SlotWin {
             mail: None,
             private: None,
             search: None,
+            sysop: None,
             page: None,
             note: String::new(),
             frame: None,
@@ -251,6 +255,20 @@ impl SlotWin {
                 }
                 (None, Some(why)) => frame.words(&format!("This document cannot be shown: {why}")),
                 (None, None) => frame.words("Opening…"),
+            },
+            SlotKind::Sysop => match self.sysop.as_mut().and_then(|s| s.page().map(|p| (s, p))) {
+                Some((s, page)) => {
+                    if !matches!(frame.body, Body::Sysop(_)) {
+                        let here = crate::App::slot_part(channel, |w| w.sysop.as_mut());
+                        let (view, root) = crate::sysop::View::new(here, page);
+                        frame.window.set_child(Some(&root));
+                        frame.body = Body::Sysop(view);
+                    }
+                    if let Body::Sysop(v) = &mut frame.body {
+                        v.refresh(s);
+                    }
+                }
+                None => frame.words("Opening\u{2026}"),
             },
             _ => frame.words("This window is not in this terminal yet."),
         }
@@ -446,6 +464,7 @@ pub fn default_size(kind: SlotKind) -> [f32; 2] {
         SlotKind::WhoIsOn => [520.0, 360.0],
         SlotKind::Chat => [640.0, 480.0],
         SlotKind::Forums => [1100.0, 760.0],
+        SlotKind::Sysop => [900.0, 560.0],
         SlotKind::Libraries => [1000.0, 720.0],
         SlotKind::Mail => [1000.0, 720.0],
         SlotKind::Transfers => [620.0, 420.0],

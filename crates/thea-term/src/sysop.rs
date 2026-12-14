@@ -1,0 +1,496 @@
+//! The Sysop menu's windows (plan-m6.md 6.4, D-64): who is on (send a
+//! message, disconnect), the activity log as it grows, what waits for
+//! approval, and broadcasts. One window each; the board says which this
+//! caller may open, and checks again for everything asked.
+
+use crate::files::{day, size_words};
+use crate::gtk_ui::{Here, button, column, empty, label, line, pad, row, set_text};
+use gtk::prelude::*;
+use gtk4 as gtk;
+use thea_proto::sysop::{
+    LOG_KINDS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, NodeLine, SysopAsk, SysopNews, SysopPage, WaitingFile,
+    WaitingMember,
+};
+
+/// Rows kept in an Activity log window.
+const KEEP_ROWS: usize = 2000;
+/// The log's day choices.
+const SPANS: [u32; 5] = [1, 7, 30, 90, 365];
+
+#[derive(Debug, Default)]
+pub struct SysopWin {
+    page: Option<SysopPage>,
+    who: Vec<NodeLine>,
+    /// Newest first.
+    log: Vec<LogRow>,
+    log_more: bool,
+    members: Vec<WaitingMember>,
+    files: Vec<WaitingFile>,
+    may: [bool; 2],
+    /// What the board said last: (done, words).
+    said: Option<(bool, String)>,
+    /// Who is on: the message or reason typed.
+    words: String,
+    /// The log's filter: kind (0: every kind), member, days index.
+    kind: u32,
+    member: String,
+    span: u32,
+    /// The broadcast typed.
+    broadcast: String,
+    pub outbox: Vec<SysopAsk>,
+    /// Goes up whenever the lists change, for the window to redraw them.
+    shown: u64,
+}
+
+impl SysopWin {
+    pub fn news(&mut self, n: SysopNews) {
+        match n {
+            SysopNews::Opened(p) => self.page = Some(p),
+            SysopNews::Who(list) => self.who = list,
+            SysopNews::Log { rows, fresh, more } => {
+                if fresh {
+                    self.log.clear();
+                    self.log_more = more;
+                }
+                for r in rows {
+                    self.log.insert(0, r);
+                }
+                self.log.truncate(KEEP_ROWS);
+            }
+            SysopNews::Waiting { members, files, may } => {
+                self.members = members;
+                self.files = files;
+                self.may = may;
+            }
+            SysopNews::Done(t) => {
+                self.said = Some((true, t));
+                if self.page == Some(SysopPage::Broadcast) {
+                    self.broadcast.clear();
+                }
+            }
+            SysopNews::Refused(t) => self.said = Some((false, t)),
+        }
+        self.shown += 1;
+    }
+
+    fn ask(&mut self, a: SysopAsk) {
+        self.said = None;
+        self.outbox.push(a);
+    }
+
+    fn message(&mut self, node: u32) {
+        let text = self.words.trim().to_string();
+        if text.is_empty() {
+            self.said = Some((false, "Type the message in the box first.".into()));
+            self.shown += 1;
+            return;
+        }
+        self.ask(SysopAsk::Message { node, text });
+    }
+
+    fn disconnect(&mut self, node: u32) {
+        let reason = self.words.trim().to_string();
+        self.ask(SysopAsk::Disconnect { node, reason });
+    }
+
+    fn show_log(&mut self) {
+        let kind = (self.kind as usize)
+            .checked_sub(1)
+            .and_then(|i| LOG_KINDS.get(i))
+            .map(|k| (*k).to_string());
+        let days = SPANS.get(self.span as usize).copied().unwrap_or(1).min(MAX_DAYS);
+        self.ask(SysopAsk::Log {
+            kind,
+            handle: self.member.trim().to_string(),
+            days,
+        });
+    }
+
+    fn send_broadcast(&mut self) {
+        let text = self.broadcast.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.ask(SysopAsk::Broadcast { text });
+    }
+}
+
+/// "12-14 15:02" in the caller's own time.
+fn when(t: i64) -> String {
+    jiff::Timestamp::from_second(t)
+        .map(|t| {
+            t.to_zoned_datetime(jiff::tz::TimeZone::system())
+                .strftime("%m-%d %H:%M")
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
+fn minutes(m: u32) -> String {
+    match m {
+        0 => "just came".into(),
+        1 => "1 min".into(),
+        m if m < 60 => format!("{m} min"),
+        m => format!("{}:{:02} h", m / 60, m % 60),
+    }
+}
+
+// ----- the window (GTK4) -------------------------------------------------------
+
+#[derive(Debug)]
+pub struct View {
+    here: Here<SysopWin>,
+    said: gtk::Label,
+    /// Who is on's box, the broadcast's box: the text typed.
+    words: Option<gtk::Entry>,
+    text: Option<gtk::TextView>,
+    list: gtk::Box,
+    page: SysopPage,
+    drawn: Option<u64>,
+}
+
+impl View {
+    pub fn new(here: Here<SysopWin>, page: SysopPage) -> (View, gtk::Widget) {
+        let root = column(8);
+        pad(&root, 12);
+        let said = label("", &[]);
+        said.set_visible(false);
+        let list = column(2);
+        let mut words = None;
+        let mut text = None;
+        match page {
+            SysopPage::Who => {
+                let e = gtk::Entry::builder()
+                    .placeholder_text("a message, or the reason for a disconnect (they see it)")
+                    .max_length(MAX_TEXT as i32)
+                    .hexpand(true)
+                    .build();
+                let h = here.clone();
+                e.connect_changed(move |e| {
+                    let t = e.text().to_string();
+                    h.run(|s| s.words = t);
+                });
+                root.append(&e);
+                words = Some(e);
+            }
+            SysopPage::Log => root.append(&log_controls(&here)),
+            SysopPage::Waiting => {
+                let e = gtk::Entry::builder()
+                    .placeholder_text("why, when turning an upload down (the uploader is told)")
+                    .max_length(MAX_REASON as i32)
+                    .hexpand(true)
+                    .build();
+                let h = here.clone();
+                e.connect_changed(move |e| {
+                    let t = e.text().to_string();
+                    h.run(|s| s.words = t);
+                });
+                root.append(&e);
+                words = Some(e);
+            }
+            SysopPage::Broadcast => {
+                root.append(&label(
+                    "To everyone on now. It shows as a notice from the sysop; callers who come later do not see it.",
+                    &["dim-label"],
+                ));
+                let t = gtk::TextView::builder()
+                    .wrap_mode(gtk::WrapMode::WordChar)
+                    .height_request(120)
+                    .build();
+                t.add_css_class("card");
+                {
+                    let h = here.clone();
+                    t.buffer().connect_changed(move |b| {
+                        let s = b.text(&b.start_iter(), &b.end_iter(), false).to_string();
+                        h.run(|w| w.broadcast = s);
+                    });
+                }
+                root.append(&t);
+                let h = here.clone();
+                let send = button("Send to everyone", "", move || h.run(SysopWin::send_broadcast));
+                send.add_css_class("suggested-action");
+                send.set_halign(gtk::Align::Start);
+                root.append(&send);
+                text = Some(t);
+            }
+        }
+        root.append(&said);
+        root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        root.append(
+            &gtk::ScrolledWindow::builder()
+                .child(&list)
+                .vexpand(true)
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .build(),
+        );
+        let v = View {
+            here,
+            said,
+            words,
+            text,
+            list,
+            page,
+            drawn: None,
+        };
+        (v, root.upcast())
+    }
+
+    pub fn refresh(&mut self, s: &mut SysopWin) {
+        if let Some(e) = &self.words {
+            set_text(e, &s.words);
+        }
+        if let Some(t) = &self.text {
+            let b = t.buffer();
+            if b.text(&b.start_iter(), &b.end_iter(), false) != s.broadcast {
+                b.set_text(&s.broadcast);
+            }
+        }
+        match &s.said {
+            Some((ok, t)) => {
+                self.said.set_text(t);
+                if *ok {
+                    self.said.remove_css_class("error");
+                } else {
+                    self.said.add_css_class("error");
+                }
+                self.said.set_visible(true);
+            }
+            None => self.said.set_visible(false),
+        }
+        if self.drawn == Some(s.shown) {
+            return;
+        }
+        self.drawn = Some(s.shown);
+        empty(&self.list);
+        match self.page {
+            SysopPage::Who => self.draw_who(s),
+            SysopPage::Log => self.draw_log(s),
+            SysopPage::Waiting => self.draw_waiting(s),
+            SysopPage::Broadcast => {}
+        }
+    }
+
+    fn draw_who(&self, s: &SysopWin) {
+        if s.who.is_empty() {
+            self.list.append(&label("Nobody is on.", &["dim-label"]));
+        }
+        for c in &s.who {
+            let r = row(8);
+            r.set_margin_top(4);
+            r.set_margin_bottom(4);
+            let words = column(2);
+            words.set_hexpand(true);
+            let mut top = format!("{}  {}", c.node, c.handle);
+            if c.guest {
+                top.push_str(" (a guest)");
+            }
+            if c.you {
+                top.push_str(" (you)");
+            }
+            words.append(&line(&top, &["heading"]));
+            let doing: Vec<&str> = c.doing.iter().map(|k| k.doing()).collect();
+            let left = c
+                .minutes_left
+                .map_or("no limit".to_string(), |m| format!("{} left", minutes(m)));
+            let mut about = format!(
+                "on {} · {left} · at {} · {} · from {}",
+                minutes(c.minutes_on),
+                if c.screen.is_empty() { "?" } else { &c.screen },
+                doing.join(", "),
+                c.address
+            );
+            if c.busy {
+                about.push_str(" · do not disturb");
+            }
+            words.append(&label(&about, &["dim-label"]));
+            r.append(&words);
+            if !c.you {
+                let node = c.node;
+                let h = self.here.clone();
+                r.append(&button("Message", "Sends what is typed above", move || {
+                    h.run(|s| s.message(node))
+                }));
+                let h = self.here.clone();
+                let d = button(
+                    "Disconnect",
+                    "Ends their call; the reason typed above is shown to them",
+                    move || h.run(|s| s.disconnect(node)),
+                );
+                d.add_css_class("destructive-action");
+                r.append(&d);
+            }
+            self.list.append(&r);
+        }
+    }
+
+    fn draw_log(&self, s: &SysopWin) {
+        if s.log.is_empty() {
+            self.list
+                .append(&label("Nothing in the log for that.", &["dim-label"]));
+            return;
+        }
+        let grid = gtk::Grid::builder().column_spacing(12).row_spacing(2).build();
+        for (i, r) in s.log.iter().enumerate() {
+            let i = i32::try_from(i).unwrap_or(i32::MAX);
+            let cells = [
+                line(&when(r.at), &["monospace", "dim-label"]),
+                line(&r.kind.replace('_', " "), &[]),
+                line(&r.who, &[]),
+                label(&r.text, &[]),
+            ];
+            for (c, l) in cells.into_iter().enumerate() {
+                l.set_valign(gtk::Align::Start);
+                grid.attach(&l, c as i32, i, 1, 1);
+            }
+        }
+        self.list.append(&grid);
+        if s.log_more {
+            self.list.append(&label(
+                "Older entries are not shown: choose fewer days, a kind or a member.",
+                &["dim-label"],
+            ));
+        }
+    }
+
+    fn draw_waiting(&self, s: &SysopWin) {
+        if s.may[0] {
+            self.list.append(&label("New members", &["title-4"]));
+            if s.members.is_empty() {
+                self.list.append(&label("Nobody is waiting.", &["dim-label"]));
+            }
+            for m in &s.members {
+                let r = row(8);
+                let name = line(&m.handle, &["heading"]);
+                name.set_hexpand(true);
+                r.append(&name);
+                let (h, who) = (self.here.clone(), m.handle.clone());
+                let ok = button("Approve", "", move || {
+                    let handle = who.clone();
+                    h.run(|s| s.ask(SysopAsk::Approve { handle }))
+                });
+                ok.add_css_class("suggested-action");
+                r.append(&ok);
+                let (h, who) = (self.here.clone(), m.handle.clone());
+                let away = button("Turn away", "Removes the account", move || {
+                    let handle = who.clone();
+                    h.run(|s| s.ask(SysopAsk::TurnAway { handle }))
+                });
+                away.add_css_class("destructive-action");
+                r.append(&away);
+                self.list.append(&r);
+            }
+        }
+        if s.may[1] {
+            let h = label("Uploads", &["title-4"]);
+            h.set_margin_top(10);
+            self.list.append(&h);
+            if s.files.is_empty() {
+                self.list
+                    .append(&label("No uploads are waiting.", &["dim-label"]));
+            }
+            for f in &s.files {
+                let r = row(8);
+                let words = column(2);
+                words.set_hexpand(true);
+                words.append(&line(&f.name, &["heading"]));
+                words.append(&label(
+                    &format!(
+                        "{} · by {} · {} · {}",
+                        f.library,
+                        f.uploader.as_deref().unwrap_or("a former member"),
+                        size_words(f.size),
+                        day(f.uploaded)
+                    ),
+                    &["dim-label"],
+                ));
+                r.append(&words);
+                let (h, file) = (self.here.clone(), f.id);
+                let ok = button("Approve", "", move || {
+                    h.run(|s| {
+                        s.ask(SysopAsk::File {
+                            file,
+                            approve: true,
+                            reason: String::new(),
+                        })
+                    })
+                });
+                ok.add_css_class("suggested-action");
+                r.append(&ok);
+                let h = self.here.clone();
+                r.append(&button("Turn down", "With the reason typed above", move || {
+                    h.run(|s| {
+                        let reason = s.words.trim().to_string();
+                        s.ask(SysopAsk::File {
+                            file,
+                            approve: false,
+                            reason,
+                        })
+                    })
+                }));
+                self.list.append(&r);
+            }
+        }
+    }
+}
+
+/// The Activity log's filter: kind, member, days, and Show.
+fn log_controls(here: &Here<SysopWin>) -> gtk::Box {
+    let r = row(8);
+    let mut kinds = vec!["every kind".to_string()];
+    kinds.extend(LOG_KINDS.iter().map(|k| k.replace('_', " ")));
+    let refs: Vec<&str> = kinds.iter().map(String::as_str).collect();
+    let kind = gtk::DropDown::from_strings(&refs);
+    {
+        let h = here.clone();
+        kind.connect_selected_notify(move |d| {
+            let i = d.selected();
+            h.run(|s| s.kind = i);
+        });
+    }
+    let member = gtk::Entry::builder()
+        .placeholder_text("every member")
+        .width_chars(14)
+        .build();
+    {
+        let h = here.clone();
+        member.connect_changed(move |e| {
+            let t = e.text().to_string();
+            h.run(|s| s.member = t);
+        });
+        let h = here.clone();
+        member.connect_activate(move |_| h.run(SysopWin::show_log));
+    }
+    let days = gtk::DropDown::from_strings(&[
+        "the last day",
+        "the last 7 days",
+        "the last 30 days",
+        "the last 90 days",
+        "the last year",
+    ]);
+    {
+        let h = here.clone();
+        days.connect_selected_notify(move |d| {
+            let i = d.selected();
+            h.run(|s| s.span = i);
+        });
+    }
+    let h = here.clone();
+    let show = button("Show", "", move || h.run(SysopWin::show_log));
+    show.add_css_class("suggested-action");
+    r.append(&kind);
+    r.append(&member);
+    r.append(&days);
+    r.append(&show);
+    r.append(&label(
+        "New entries appear at the top as they happen.",
+        &["dim-label"],
+    ));
+    r
+}
+
+impl SysopWin {
+    /// Which window this is, once the board said.
+    pub fn page(&self) -> Option<SysopPage> {
+        self.page
+    }
+}

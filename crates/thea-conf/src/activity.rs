@@ -52,6 +52,8 @@ pub fn entries(
         user,
         kind,
         limit,
+
+        ..Filter::default()
     };
     let board_tz = facts::json_string(
         board

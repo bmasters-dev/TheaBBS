@@ -64,6 +64,7 @@ mod moderate;
 mod private;
 mod search;
 mod stream;
+mod sysop;
 mod transfer;
 mod upload;
 mod view;
@@ -171,6 +172,10 @@ struct Slot {
     private: Option<private::PrivateLink>,
     /// A document's name, so pressing its button again finds the window.
     document: Option<String>,
+    /// Which Sysop window this is (plan-m6.md 6.4).
+    sysop: Option<thea_proto::sysop::SysopPage>,
+    /// An Activity log window's filter, to follow new rows.
+    log: Option<sysop::LogWatch>,
 }
 
 #[derive(Debug)]
@@ -236,6 +241,10 @@ pub struct Session {
     /// Open slots other than the main window, by channel.
     slots: BTreeMap<u32, Slot>,
     next_channel: u32,
+    /// The Sysop windows the terminal was last told it may open.
+    powers_sent: Option<Vec<thea_proto::sysop::SysopPage>>,
+    /// A sysop disconnected this call (from the mailbox): by whom, and why.
+    kicked: Option<(String, String)>,
     /// Messages to send, by channel, oldest first.
     pub out: Vec<(u32, ToTerminal)>,
     /// Set once the session is over; `out` then ends with `Bye`.
@@ -284,6 +293,8 @@ impl Session {
             starts: Vec::new(),
             slots: BTreeMap::new(),
             next_channel: SCREEN + 1,
+            powers_sent: None,
+            kicked: None,
             out: Vec::new(),
             ended: false,
         }
@@ -345,6 +356,8 @@ impl Session {
             return false;
         };
         self.out.push((CONTROL, ToTerminal::Resumed { resume }));
+        self.powers_sent = None;
+        self.send_powers().await;
         self.out.push((
             CONTROL,
             ToTerminal::OpenSlot {
@@ -501,6 +514,18 @@ impl Session {
                     return self.hostile("a search before logging in");
                 }
                 self.search_ask(channel, ask).await;
+            }
+            ToServer::OpenSysop(page) => {
+                if self.user().is_none() {
+                    return self.hostile("a Sysop window before logging in");
+                }
+                self.open_sysop(page).await;
+            }
+            ToServer::Sysop(ask) => {
+                if self.user().is_none() {
+                    return self.hostile("a sysop request before logging in");
+                }
+                self.sysop_ask(channel, ask).await;
             }
             ToServer::OpenTransfers => self.open_transfers(),
             ToServer::Transfer(ask) => {
@@ -862,6 +887,7 @@ impl Session {
             self.stage = Stage::Login;
             return self.end("The sysop has closed your account. Goodbye.");
         }
+        self.send_powers().await;
         self.notice_approval().await;
         self.notice_uploads().await;
         self.deliver_mail().await;
@@ -984,6 +1010,8 @@ impl Session {
                 room: 0,
                 private: None,
                 document: None,
+                sysop: None,
+                log: None,
             },
         );
         self.out.push((
@@ -1102,6 +1130,7 @@ impl Session {
         for channel in open {
             self.fill_slot(channel);
         }
+        self.sysop_who_changed();
     }
 
     /// Tells the who-is-on list what kinds of window this caller has open.
@@ -1757,8 +1786,12 @@ impl Session {
                 resume,
             },
         ));
-        self.online = Some(self.board.online(&user.handle, user.id, self.guest));
+        self.online = Some(
+            self.board
+                .online(&user.handle, user.id, self.guest, &self.caller.address),
+        );
         self.stage = Stage::In(user);
+        self.send_powers().await;
         let from = format!("from {}", self.caller.address);
         self.log(activity::Kind::Login, from, None).await;
         self.deliver_mail().await;
@@ -2339,6 +2372,9 @@ impl Session {
             .collect();
         self.tick = (!res.ticking.is_empty()).then(next_minute);
         debug!(screen = %name, "shown");
+        if let Some(o) = &self.online {
+            o.at(&name);
+        }
         self.shown = Some(Shown { name, res, hash });
     }
 

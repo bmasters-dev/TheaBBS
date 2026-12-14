@@ -6,6 +6,13 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Try the Sysop menu in the terminal (M6 step 6.4).** Call your
+  board as yourself (a sysop): the menu bar has a **Sysop** menu with
+  **Who is on (sysop)**, **Activity log**, **Waiting for approval** and
+  **Broadcast**. Call a second time as an ordinary member from another
+  terminal window to have someone to look at: send them a message,
+  then disconnect them with a reason, and watch the log follow along.
+  An ordinary member sees no Sysop menu at all.
 - [ ] **Try the configuration app (M6 step 6.5, first part).** Quit the
   launcher with 6 and start it again, then choose **7) Configuration**.
   `thea-conf` opens your board in a window. Two pages are built so far:

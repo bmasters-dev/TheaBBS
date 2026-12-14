@@ -40,6 +40,7 @@ struct MenuFacts {
     screen: Vec<RMenu>,
     windows: Vec<(u32, String)>,
     keys: bool,
+    sysop: Vec<thea_proto::sysop::SysopPage>,
 }
 
 impl MainUi {
@@ -145,12 +146,14 @@ impl MainUi {
                 screen: app.view.borrow().menus().to_vec(),
                 windows: o.slots.iter().map(|(c, w)| (*c, w.title.clone())).collect(),
                 keys: o.keys.is_some(),
+                sysop: app.sysop_pages(),
             },
             None => MenuFacts {
                 online: false,
                 screen: Vec::new(),
                 windows: Vec::new(),
                 keys: false,
+                sysop: Vec::new(),
             },
         };
         if self.drawn_menus.as_ref() == Some(&facts) {
@@ -166,6 +169,17 @@ impl MainUi {
             go.append(Some("_Forward"), Some("win.forward"));
             go.append(Some("_Home"), Some("win.home"));
             bar.append_submenu(Some("_Go"), &go);
+        }
+        if !facts.sysop.is_empty() {
+            let sysop = gio::Menu::new();
+            for (i, p) in thea_proto::sysop::SysopPage::ALL.iter().enumerate() {
+                if facts.sysop.contains(p) {
+                    let item = gio::MenuItem::new(Some(p.title()), None);
+                    item.set_action_and_target_value(Some("win.sysop"), Some(&(i as u32).to_variant()));
+                    sysop.append_item(&item);
+                }
+            }
+            bar.append_submenu(Some("_Sysop"), &sysop);
         }
         let windows = gio::Menu::new();
         let tools = gio::Menu::new();
@@ -315,6 +329,7 @@ fn actions(window: &gtk::ApplicationWindow) {
     };
     with_number("screen-menu", App::menu_chosen);
     with_number("raise", |a, c| a.raise(Some(c)));
+    with_number("sysop", App::open_sysop);
 }
 
 // ----- the board list --------------------------------------------------------

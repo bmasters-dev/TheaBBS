@@ -1,0 +1,497 @@
+//! The Sysop menu's windows on the board (plan-m6.md 6.4, D-64): who is
+//! on (disconnect, send a message), the activity log following new rows,
+//! what waits for approval, and broadcasts. Each window needs its power
+//! (accounts.md §4.2), checked again for every request.
+
+use super::Session;
+use super::moderate::Verdict;
+use crate::activity::{self, Entry, Kind};
+use crate::board::Live;
+use crate::facts;
+use thea_proto::live::{Notice, NoticeKind};
+use thea_proto::msg::{CONTROL, SlotKind, ToTerminal};
+use thea_proto::sysop::{
+    LOG_ROWS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, SysopAsk, SysopNews, SysopPage, WaitingFile,
+    WaitingMember,
+};
+use thea_store::activity::Filter;
+use tracing::info;
+
+/// What an Activity log window shows, to follow new rows that match.
+#[derive(Debug, Clone)]
+pub(super) struct LogWatch {
+    kind: Option<Kind>,
+    user: Option<i64>,
+    since: i64,
+    /// The newest row sent.
+    last: i64,
+}
+
+/// The powers behind each window, as fact names.
+const MONITOR: &str = "user.may.admin.monitor";
+const USERS: &str = "user.may.admin.users";
+const FILES: &str = "user.may.admin.files";
+const CHAT: &str = "user.may.admin.chat";
+
+impl Session {
+    /// The Sysop windows this caller may open now.
+    pub(super) async fn sysop_pages(&self) -> Vec<SysopPage> {
+        if self.guest || self.user().is_none() {
+            return Vec::new();
+        }
+        let t = self.table().await;
+        let may = |p: &str| facts::condition(&t, p);
+        let mut pages = Vec::new();
+        if may(MONITOR) {
+            pages.extend([SysopPage::Who, SysopPage::Log]);
+        }
+        if may(USERS) || may(FILES) {
+            pages.push(SysopPage::Waiting);
+        }
+        if may(CHAT) {
+            pages.push(SysopPage::Broadcast);
+        }
+        pages
+    }
+
+    /// Tells the terminal which Sysop windows it may offer, when that
+    /// changed; closes those the caller may no longer use.
+    pub(super) async fn send_powers(&mut self) {
+        let pages = self.sysop_pages().await;
+        if self.powers_sent.as_ref() == Some(&pages) {
+            return;
+        }
+        let gone: Vec<u32> = self
+            .slots
+            .iter()
+            .filter(|(_, s)| s.sysop.is_some_and(|p| !pages.contains(&p)))
+            .map(|(c, _)| *c)
+            .collect();
+        for c in gone {
+            self.close_slot(c);
+        }
+        self.out.push((CONTROL, ToTerminal::Powers(pages.clone())));
+        self.powers_sent = Some(pages);
+    }
+
+    fn sysop_channels(&self, page: SysopPage) -> Vec<u32> {
+        self.slots
+            .iter()
+            .filter(|(_, s)| s.sysop == Some(page))
+            .map(|(c, _)| *c)
+            .collect()
+    }
+
+    fn tell(&mut self, channel: u32, news: SysopNews) {
+        self.out.push((channel, ToTerminal::Sysop(news)));
+    }
+
+    pub(super) async fn open_sysop(&mut self, page: SysopPage) {
+        if !self.sysop_pages().await.contains(&page) {
+            return self.message("That window is for the sysop.");
+        }
+        if let Some(&channel) = self.sysop_channels(page).first() {
+            self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
+            return;
+        }
+        let Some(channel) = self.open_slot(SlotKind::Sysop, page.title()) else {
+            return;
+        };
+        if let Some(s) = self.slots.get_mut(&channel) {
+            s.sysop = Some(page);
+        }
+        self.tell(channel, SysopNews::Opened(page));
+        match page {
+            SysopPage::Who => self.send_sysop_who(channel),
+            SysopPage::Log => self.sysop_log(channel, None, "", 1).await,
+            SysopPage::Waiting => self.send_waiting(channel).await,
+            SysopPage::Broadcast => {}
+        }
+    }
+
+    fn send_sysop_who(&mut self, channel: u32) {
+        let list = self.board.sysop_who(self.node());
+        self.tell(channel, SysopNews::Who(list));
+    }
+
+    /// Someone came, went or moved: open Who windows follow.
+    pub(super) fn sysop_who_changed(&mut self) {
+        for c in self.sysop_channels(SysopPage::Who) {
+            self.send_sysop_who(c);
+        }
+    }
+
+    pub(super) async fn sysop_ask(&mut self, channel: u32, ask: SysopAsk) {
+        let Some(page) = self.slots.get(&channel).and_then(|s| s.sysop) else {
+            return self.hostile(&format!(
+                "a sysop request on channel {channel}, not a Sysop window"
+            ));
+        };
+        if !self.sysop_pages().await.contains(&page) {
+            return self.tell(
+                channel,
+                SysopNews::Refused("You no longer hold that power.".into()),
+            );
+        }
+        let t = self.table().await;
+        let may = |p: &str| facts::condition(&t, p);
+        let (users, files) = (may(USERS), may(FILES));
+        let done = match (page, ask) {
+            (SysopPage::Who, SysopAsk::Disconnect { node, reason }) => self.disconnect(node, &reason).await,
+            (SysopPage::Who, SysopAsk::Message { node, text }) => self.sysop_message(node, &text),
+            (SysopPage::Log, SysopAsk::Log { kind, handle, days }) => {
+                let kind = match kind {
+                    None => None,
+                    Some(k) => match Kind::from_name(&k) {
+                        Some(k) => Some(k),
+                        None => {
+                            return self.tell(
+                                channel,
+                                SysopNews::Refused(format!("{k} is not a kind of entry.")),
+                            );
+                        }
+                    },
+                };
+                return self.sysop_log(channel, kind, &handle, days).await;
+            }
+            (SysopPage::Waiting, SysopAsk::Approve { handle }) if users => self.approve_member(&handle).await,
+            (SysopPage::Waiting, SysopAsk::TurnAway { handle }) if users => self.turn_away(&handle).await,
+            (
+                SysopPage::Waiting,
+                SysopAsk::File {
+                    file,
+                    approve,
+                    reason,
+                },
+            ) if files => {
+                if reason.chars().count() > MAX_REASON {
+                    return self.hostile("a reason past the limit");
+                }
+                let verdict = if approve {
+                    Verdict::Approve { bonus_mib: 0 }
+                } else {
+                    Verdict::Reject { reason }
+                };
+                self.judge(file, verdict).await
+            }
+            (SysopPage::Waiting, _) => Err("You do not hold the power for that.".into()),
+            (SysopPage::Broadcast, SysopAsk::Broadcast { text }) => self.sysop_broadcast(&text).await,
+            _ => return self.hostile("a sysop request for another window"),
+        };
+        let news = match done {
+            Ok(text) => SysopNews::Done(text),
+            Err(why) => SysopNews::Refused(why),
+        };
+        self.tell(channel, news);
+        if page == SysopPage::Waiting {
+            for c in self.sysop_channels(SysopPage::Waiting) {
+                self.send_waiting(c).await;
+            }
+        }
+    }
+
+    // ----- Who is on -------------------------------------------------------
+
+    async fn disconnect(&mut self, node: u32, reason: &str) -> Result<String, String> {
+        let reason = reason.trim();
+        if reason.chars().count() > MAX_REASON {
+            return Err(format!("A reason is at most {MAX_REASON} characters."));
+        }
+        if Some(node) == self.node() {
+            return Err("That is your own call: use Disconnect in the Terminal menu.".into());
+        }
+        let Some(callee) = self.board.callee(node) else {
+            return Err(format!("Nobody is on node {node} now."));
+        };
+        let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
+        let reason = if reason.is_empty() {
+            "no reason given".to_string()
+        } else {
+            reason.to_string()
+        };
+        if !self.board.post(
+            node,
+            Live::Kicked {
+                by: by.clone(),
+                reason: reason.clone(),
+            },
+        ) {
+            return Err(format!("Nobody is on node {node} now."));
+        }
+        info!(%by, node, handle = %callee.handle, %reason, "disconnected a caller");
+        self.log(
+            Kind::Kicked,
+            format!("disconnected {} on node {node}: {reason}", callee.handle),
+            None,
+        )
+        .await;
+        Ok(format!("{} on node {node} is disconnected.", callee.handle))
+    }
+
+    fn sysop_message(&mut self, node: u32, text: &str) -> Result<String, String> {
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > MAX_TEXT {
+            return Err(format!("A message is 1 to {MAX_TEXT} characters."));
+        }
+        let Some(callee) = self.board.callee(node) else {
+            return Err(format!("Nobody is on node {node} now."));
+        };
+        // Shown as "From the sysop: …", as a broadcast is.
+        let notice = Notice::new(NoticeKind::Broadcast, text);
+        if !self.board.post(node, Live::Notice(notice)) {
+            return Err(format!("Nobody is on node {node} now."));
+        }
+        Ok(format!("Sent to {}.", callee.handle))
+    }
+
+    /// Another session's sysop ended this call (from `deliver`).
+    pub(super) async fn kicked(&mut self) {
+        let Some((by, reason)) = self.kicked.take() else {
+            return;
+        };
+        info!(address = %self.caller.address, %by, "disconnected by a sysop");
+        self.log(Kind::Kicked, format!("disconnected by {by}: {reason}"), None)
+            .await;
+        self.end(&format!("The sysop disconnected you: {reason}"));
+    }
+
+    // ----- the activity log ------------------------------------------------
+
+    async fn sysop_log(&mut self, channel: u32, kind: Option<Kind>, handle: &str, days: u32) {
+        let store = self.board.store.clone();
+        let handle = handle.trim();
+        let user = if handle.is_empty() {
+            None
+        } else {
+            match store.user_by_handle(handle).await {
+                Ok(Some(u)) => Some(u.id),
+                _ => {
+                    return self.tell(
+                        channel,
+                        SysopNews::Refused(format!("No member is called {handle}.")),
+                    );
+                }
+            }
+        };
+        let days = i64::from(days.clamp(1, MAX_DAYS));
+        let since = thea_store::now() - days * 86_400;
+        let filter = Filter {
+            since,
+            user,
+            kind,
+            limit: LOG_ROWS as i64 + 1,
+            ..Filter::default()
+        };
+        let mut rows = match store.activity(&filter).await {
+            Ok(r) => r,
+            Err(e) => {
+                return self.tell(
+                    channel,
+                    SysopNews::Refused(format!("The log could not be read: {e}")),
+                );
+            }
+        };
+        let more = rows.len() > LOG_ROWS;
+        if more {
+            rows.remove(0);
+        }
+        let last = rows
+            .last()
+            .map(|r| r.id)
+            .unwrap_or(store.last_activity_id().await.unwrap_or(0));
+        if let Some(s) = self.slots.get_mut(&channel) {
+            s.log = Some(LogWatch {
+                kind,
+                user,
+                since,
+                last,
+            });
+        }
+        let rows = rows.into_iter().map(log_row).collect();
+        self.tell(
+            channel,
+            SysopNews::Log {
+                rows,
+                fresh: true,
+                more,
+            },
+        );
+    }
+
+    /// The log grew: open Activity log windows get the new rows that match.
+    pub async fn activity_grew(&mut self) {
+        let watching: Vec<(u32, LogWatch)> = self
+            .slots
+            .iter()
+            .filter_map(|(c, s)| s.log.clone().map(|w| (*c, w)))
+            .collect();
+        for (channel, w) in watching {
+            let filter = Filter {
+                since: w.since,
+                user: w.user,
+                kind: w.kind,
+                limit: LOG_ROWS as i64,
+                after: w.last,
+            };
+            let Ok(rows) = self.board.store.activity(&filter).await else {
+                continue;
+            };
+            let Some(newest) = rows.last().map(|r| r.id) else {
+                continue;
+            };
+            if let Some(l) = self.slots.get_mut(&channel).and_then(|s| s.log.as_mut()) {
+                l.last = newest;
+            }
+            let rows = rows.into_iter().map(log_row).collect();
+            self.tell(
+                channel,
+                SysopNews::Log {
+                    rows,
+                    fresh: false,
+                    more: false,
+                },
+            );
+        }
+    }
+
+    // ----- waiting ---------------------------------------------------------
+
+    async fn send_waiting(&mut self, channel: u32) {
+        let store = self.board.store.clone();
+        let t = self.table().await;
+        let may = [facts::condition(&t, USERS), facts::condition(&t, FILES)];
+        let members = if may[0] {
+            store
+                .awaiting_approval()
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|handle| WaitingMember { handle })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut files = Vec::new();
+        if may[1]
+            && let Some(id) = self.user().map(|u| u.id)
+        {
+            let who = crate::files::Who {
+                user: id,
+                guest: false,
+                table: &t,
+            };
+            for f in store.pending_files().await.unwrap_or_default() {
+                let Ok(Some(lib)) = store.library(f.library_id).await else {
+                    continue;
+                };
+                if !crate::files::may(&store, &who, &lib).await.manage {
+                    continue;
+                }
+                files.push(WaitingFile {
+                    id: f.id,
+                    name: f.name.clone(),
+                    library: lib.name.clone(),
+                    uploader: f.uploader.clone(),
+                    size: u64::try_from(f.size).unwrap_or(0),
+                    uploaded: f.uploaded_at,
+                });
+            }
+        }
+        self.tell(channel, SysopNews::Waiting { members, files, may });
+    }
+
+    async fn approve_member(&mut self, handle: &str) -> Result<String, String> {
+        let store = self.board.store.clone();
+        let u = store
+            .user_by_handle(handle)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("No member is called {handle}."))?;
+        let Some(a) = crate::join::approve(&store, &u).await? else {
+            return Ok(format!("{} was already approved.", u.handle));
+        };
+        let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
+        activity::log(
+            &store,
+            Entry::new(
+                Kind::Approved,
+                Some(u.id),
+                format!("{} approved by {by}, now on {}", u.handle, a.template),
+            )
+            .node(self.node()),
+        )
+        .await;
+        Ok(format!("Approved {}: they are now on {}.", u.handle, a.template))
+    }
+
+    async fn turn_away(&mut self, handle: &str) -> Result<String, String> {
+        let store = self.board.store.clone();
+        let u = store
+            .user_by_handle(handle)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("No member is called {handle}."))?;
+        if u.approved {
+            return Err(format!(
+                "{} is approved already: removing a member is done in thea-conf.",
+                u.handle
+            ));
+        }
+        let r = crate::removal::remove(&store, &self.board.config, u.id, crate::removal::How::Remove).await?;
+        let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
+        self.log(
+            Kind::Setting,
+            format!("turned away {}, who was waiting ({by})", r.handle),
+            None,
+        )
+        .await;
+        Ok(format!(
+            "Turned {} away: the account is gone, and the handle held for a while.",
+            r.handle
+        ))
+    }
+
+    // ----- broadcasts ------------------------------------------------------
+
+    async fn sysop_broadcast(&mut self, text: &str) -> Result<String, String> {
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > MAX_TEXT {
+            return Err(format!("A broadcast is 1 to {MAX_TEXT} characters."));
+        }
+        self.board
+            .store
+            .broadcast(text, None)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.log(Kind::Setting, format!("broadcast: {text}"), None).await;
+        Ok(format!(
+            "Sent to everyone on ({} now); it shows within a second.",
+            self.board.online_count()
+        ))
+    }
+}
+
+fn log_row(r: thea_store::activity::Row) -> LogRow {
+    let who = match (&r.handle, r.node) {
+        (Some(h), Some(n)) => format!("{h} (node {n})"),
+        (Some(h), None) => h.clone(),
+        (None, Some(n)) => format!("node {n}"),
+        (None, None) => String::new(),
+    };
+    LogRow {
+        id: r.id,
+        at: r.at,
+        kind: r.kind,
+        who,
+        text: r.text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_terminal_knows_every_kind() {
+        let board: Vec<&str> = crate::activity::Kind::ALL.iter().map(|k| k.name()).collect();
+        assert_eq!(board, thea_proto::sysop::LOG_KINDS);
+    }
+}

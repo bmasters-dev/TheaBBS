@@ -108,6 +108,7 @@ impl Session {
                         self.out.push((CONTROL, ToTerminal::PageOver { page }));
                     }
                 }
+                Live::Kicked { by, reason } => self.kicked = Some((by, reason)),
                 Live::Chat { room, news } => {
                     let channels: Vec<u32> = self
                         .slots

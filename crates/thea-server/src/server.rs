@@ -153,6 +153,7 @@ where
     let mut reload = board.reload.subscribe();
     let mut accounts = board.accounts.subscribe();
     let mut who = board.who_changed();
+    let mut activity = board.activity.subscribe();
     let mut heard = Instant::now();
     let mut said = Instant::now();
     loop {
@@ -207,6 +208,7 @@ where
             Ok(()) = reload.changed() => session.reshow().await,
             Ok(()) = accounts.changed() => session.refresh().await,
             Ok(()) = who.changed() => session.who_changed(),
+            Ok(()) = activity.changed() => session.activity_grew().await,
             () = bell => {
                 session.deliver();
                 session.after_deliver().await;

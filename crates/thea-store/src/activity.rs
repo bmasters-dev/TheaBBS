@@ -146,6 +146,8 @@ pub struct Filter {
     pub kind: Option<Kind>,
     /// The newest this many; 0 means all.
     pub limit: i64,
+    /// Only entries written after the one with this id (0: all).
+    pub after: i64,
 }
 
 /// The names in a JSON list of short lowercase names, such as the kinds
@@ -212,6 +214,7 @@ impl Store {
                  SELECT a.id, a.at, a.user_id, u.handle, a.node, a.kind, a.related_id, a.text
                  FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
                  WHERE a.at >= ?1 AND (?2 IS NULL OR a.user_id = ?2) AND (?3 IS NULL OR a.kind = ?3)
+                   AND a.id > ?5
                  ORDER BY a.id DESC LIMIT ?4
              ) ORDER BY id",
         )
@@ -219,6 +222,7 @@ impl Store {
         .bind(filter.user)
         .bind(filter.kind.map(Kind::name))
         .bind(limit)
+        .bind(filter.after)
         .fetch_all(&self.pool)
         .await?;
         Ok(rows
@@ -234,6 +238,16 @@ impl Store {
                 text,
             })
             .collect())
+    }
+
+    /// The newest entry's id (0: none yet), so a watcher can tell when
+    /// the log grows, whoever wrote to it.
+    pub async fn last_activity_id(&self) -> Result<i64, StoreError> {
+        Ok(
+            sqlx::query_scalar("SELECT COALESCE(MAX(id), 0) FROM activity_log")
+                .fetch_one(&self.pool)
+                .await?,
+        )
     }
 
     /// Deletes entries older than `before`; says how many went.

@@ -44,6 +44,7 @@ impl Session {
     /// straight to the `out_of_time` screen.
     pub(super) async fn start_clock(&mut self) {
         self.clock.next = Some(Instant::now() + self.board.minute());
+        self.report_left().await;
         if self.minutes_left().await == Some(0) {
             self.run_out().await;
         }
@@ -78,6 +79,7 @@ impl Session {
                 warn!("counting time: {e}");
             }
         }
+        self.report_left().await;
         if self.clock.out || self.clock.finish.is_some() {
             return;
         }
@@ -118,6 +120,14 @@ impl Session {
         }
         self.log(Kind::OutOfTime, "ran out of time", None).await;
         self.goto(OUT_OF_TIME).await;
+    }
+
+    /// Tells the sysop's who-is-on list the minutes left.
+    async fn report_left(&self) {
+        let left = self.minutes_left().await;
+        if let Some(o) = &self.online {
+            o.left(left.map(|n| u32::try_from(n.max(0)).unwrap_or(u32::MAX)));
+        }
     }
 
     /// Whole minutes left in the tightest period; `None` is unlimited.

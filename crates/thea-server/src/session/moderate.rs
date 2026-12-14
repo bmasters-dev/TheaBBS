@@ -36,7 +36,7 @@ impl Session {
         self.out.push((channel, ToTerminal::Files(news)));
     }
 
-    async fn judge(&mut self, file: i64, verdict: Verdict) -> Result<String, String> {
+    pub(super) async fn judge(&mut self, file: i64, verdict: Verdict) -> Result<String, String> {
         if self.guest {
             return Err(GONE.into());
         }

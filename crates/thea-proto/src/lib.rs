@@ -13,6 +13,7 @@ pub mod live;
 pub mod mail;
 pub mod msg;
 pub mod search;
+pub mod sysop;
 pub mod transfer;
 
 pub use frame::{FrameError, Inbox, Outbox};

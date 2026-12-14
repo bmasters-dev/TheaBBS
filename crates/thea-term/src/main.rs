@@ -23,6 +23,7 @@ mod reader;
 mod search;
 mod slots;
 mod spell;
+mod sysop;
 mod transfers;
 mod window;
 
@@ -238,6 +239,8 @@ struct Online {
     sent_secrets: Vec<(u32, FieldValue)>,
     /// The board's key, as this call found it.
     board_key: Option<String>,
+    /// The Sysop windows the board lets this caller open (plan-m6.md 6.4).
+    powers: Vec<thea_proto::sysop::SysopPage>,
 }
 
 /// A way of leaving that would throw away a letter or message.
@@ -384,6 +387,7 @@ impl App {
             leaving: None,
             sent_secrets: Vec::new(),
             board_key: None,
+            powers: Vec::new(),
         });
     }
 
@@ -630,6 +634,9 @@ impl App {
                 if kind == SlotKind::Search && w.search.is_none() {
                     w.search = Some(search::SearchWin::default());
                 }
+                if kind == SlotKind::Sysop && w.sysop.is_none() {
+                    w.sysop = Some(sysop::SysopWin::default());
+                }
                 if kind == SlotKind::Forums && w.forum.is_none() {
                     w.forum = Some(forums::ForumWin::new());
                 }
@@ -688,6 +695,12 @@ impl App {
                     for h in f.news(n) {
                         o.want(&self.cache, h);
                     }
+                }
+            }
+            ToTerminal::Powers(p) => o.powers = p,
+            ToTerminal::Sysop(n) => {
+                if let Some(s) = o.slots.get_mut(&channel).and_then(|w| w.sysop.as_mut()) {
+                    s.news(n);
                 }
             }
             ToTerminal::Search(n) => {
@@ -1128,6 +1141,24 @@ impl App {
         }
     }
 
+    /// Sysop → one of its windows, by its place in `SysopPage::ALL`.
+    fn open_sysop(&mut self, n: u32) {
+        let Some(page) = thea_proto::sysop::SysopPage::ALL.get(n as usize).copied() else {
+            return;
+        };
+        if let Some(o) = &self.online
+            && o.lost.is_none()
+            && o.powers.contains(&page)
+        {
+            o.link.send(CONTROL, ToServer::OpenSysop(page));
+        }
+    }
+
+    /// The Sysop windows on offer, for the menu.
+    fn sysop_pages(&self) -> Vec<thea_proto::sysop::SysopPage> {
+        self.online.as_ref().map(|o| o.powers.clone()).unwrap_or_default()
+    }
+
     /// Window → Try the editor.
     fn open_try_editor(&mut self) {
         match &self.try_editor {
@@ -1307,6 +1338,11 @@ impl App {
             if let Some(s) = &mut w.search {
                 for ask in s.outbox.drain(..) {
                     o.link.send(*channel, ToServer::Search(ask));
+                }
+            }
+            if let Some(s) = &mut w.sysop {
+                for ask in s.outbox.drain(..) {
+                    o.link.send(*channel, ToServer::Sysop(ask));
                 }
             }
             if let Some(p) = &mut w.private {

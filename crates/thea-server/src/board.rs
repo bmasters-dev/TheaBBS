@@ -40,6 +40,9 @@ pub struct Board {
     /// Goes up when flags, templates or allowances change, here or from
     /// `thea-admin`; sessions resolve their screen again.
     pub accounts: watch::Sender<i64>,
+    /// The newest activity-log entry's id, here or from the admin tools:
+    /// open Activity log windows follow it.
+    pub activity: watch::Sender<i64>,
     /// The last page's number; each page gets the next.
     pages: AtomicU64,
     /// The newest broadcast delivered (`None` until the first look).
@@ -80,6 +83,12 @@ struct WhoEntry {
     /// "Do not disturb": pages are refused.
     busy: bool,
     mailbox: Arc<Mailbox>,
+    /// Where they called from, for the sysop.
+    address: String,
+    /// The screen in their main window, for the sysop.
+    screen: String,
+    /// Minutes left on the board; `None`: unlimited.
+    left: Option<u32>,
 }
 
 /// Something one session tells another (protocol.md §9).
@@ -125,6 +134,11 @@ pub enum Live {
     Chat {
         room: i64,
         news: thea_proto::chat::ChatNews,
+    },
+    /// A sysop ends this call (plan-m6.md 6.4); the caller sees why.
+    Kicked {
+        by: String,
+        reason: String,
     },
 }
 
@@ -208,6 +222,30 @@ impl Online {
         self.who.nodes().get(&self.node).is_some_and(|e| e.busy)
     }
 
+    /// The screen in the caller's main window, for the sysop's list.
+    pub fn at(&self, screen: &str) {
+        let mut nodes = self.who.nodes();
+        if let Some(e) = nodes.get_mut(&self.node)
+            && e.screen != screen
+        {
+            e.screen = screen.to_string();
+            drop(nodes);
+            self.who.bump();
+        }
+    }
+
+    /// The caller's minutes left, for the sysop's list.
+    pub fn left(&self, minutes: Option<u32>) {
+        let mut nodes = self.who.nodes();
+        if let Some(e) = nodes.get_mut(&self.node)
+            && e.left != minutes
+        {
+            e.left = minutes;
+            drop(nodes);
+            self.who.bump();
+        }
+    }
+
     /// The kinds of window the caller has open (never what is in them).
     pub fn doing(&self, kinds: Vec<SlotKind>) {
         let mut nodes = self.who.nodes();
@@ -248,6 +286,7 @@ impl Board {
             parked: Mutex::new(HashMap::new()),
             reload: watch::Sender::new(0),
             accounts: watch::Sender::new(0),
+            activity: watch::Sender::new(0),
             pages: AtomicU64::new(0),
             broadcasts: Mutex::new(None),
             rooms: Mutex::new(BTreeMap::new()),
@@ -300,7 +339,7 @@ impl Board {
     }
 
     /// Puts a logged-in caller on the lowest free node.
-    pub fn online(&self, handle: &str, user: i64, guest: bool) -> Online {
+    pub fn online(&self, handle: &str, user: i64, guest: bool, address: &str) -> Online {
         let mailbox = Arc::new(Mailbox::default());
         let mut nodes = self.online.nodes();
         let node = (1..).find(|n| !nodes.contains_key(n)).unwrap_or(u32::MAX);
@@ -315,6 +354,9 @@ impl Board {
                 chat_admin: false,
                 busy: false,
                 mailbox: mailbox.clone(),
+                address: address.to_string(),
+                screen: String::new(),
+                left: None,
             },
         );
         drop(nodes);
@@ -484,6 +526,26 @@ impl Board {
             .collect()
     }
 
+    /// The who-is-on list as a sysop sees it (plan-m6.md 6.4).
+    pub fn sysop_who(&self, you: Option<u32>) -> Vec<thea_proto::sysop::NodeLine> {
+        self.online
+            .nodes()
+            .iter()
+            .map(|(node, e)| thea_proto::sysop::NodeLine {
+                node: *node,
+                handle: e.handle.clone(),
+                guest: e.guest,
+                address: e.address.clone(),
+                screen: e.screen.clone(),
+                doing: e.doing.clone(),
+                minutes_on: (e.since.elapsed().as_secs() / 60).min(u64::from(u32::MAX)) as u32,
+                minutes_left: e.left,
+                busy: e.busy,
+                you: Some(*node) == you,
+            })
+            .collect()
+    }
+
     /// Fires whenever someone comes, goes, or opens or closes a window.
     pub fn who_changed(&self) -> watch::Receiver<u64> {
         self.online.changed.subscribe()
@@ -558,6 +620,16 @@ impl Board {
                     });
                 }
                 Err(e) => warn!("reading the accounts version: {e}"),
+            }
+            match self.store.last_activity_id().await {
+                Ok(id) => {
+                    self.activity.send_if_modified(|old| {
+                        let changed = *old != id;
+                        *old = id;
+                        changed
+                    });
+                }
+                Err(e) => warn!("reading the activity log: {e}"),
             }
             let now = fingerprint(&self).await.ok();
             if now != last {

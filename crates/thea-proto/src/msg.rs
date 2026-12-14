@@ -251,6 +251,10 @@ pub enum ToServer {
     OpenTransfers,
     /// A transfer's request, on the Transfers window's channel.
     Transfer(crate::transfer::TransferAsk),
+    /// Opens one of the Sysop menu's windows (single each).
+    OpenSysop(crate::sysop::SysopPage),
+    /// A Sysop window's request, on its channel.
+    Sysop(crate::sysop::SysopAsk),
 }
 
 fn one() -> f32 {
@@ -385,6 +389,11 @@ pub enum ToTerminal {
     Search(crate::search::SearchNews),
     /// A transfer's news, on the Transfers window's channel.
     Transfer(crate::transfer::TransferNews),
+    /// The Sysop windows this caller may open (empty: no Sysop menu); sent
+    /// after login and whenever it changes.
+    Powers(Vec<crate::sysop::SysopPage>),
+    /// A Sysop window's news, on its channel.
+    Sysop(crate::sysop::SysopNews),
 }
 
 #[derive(Debug, Error)]

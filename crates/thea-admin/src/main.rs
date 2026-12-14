@@ -1948,6 +1948,8 @@ async fn activity(
         user,
         kind,
         limit: top,
+
+        ..Filter::default()
     };
     let rows = store.activity(&filter).await.map_err(words_of)?;
     if rows.is_empty() {

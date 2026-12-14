@@ -161,6 +161,7 @@ impl Session {
             self.send_unread().await;
         }
         self.send_starts().await;
+        self.kicked().await;
     }
 
     /// A letter arrived (from `deliver`).
