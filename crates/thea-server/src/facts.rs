@@ -476,7 +476,7 @@ impl Table {
                 .find(|w| w.0 == t)
                 .map_or(t.clone(), |w| w.1.to_string()),
             Value::Text(t) => t.clone(),
-            Value::Duration(s) => format!("{} minutes", s / 60),
+            Value::Duration(s) => crate::words::count(s / 60, "minute", "minutes"),
             Value::List(items) => items
                 .iter()
                 .map(|i| self.show("", i, None).unwrap_or_default())

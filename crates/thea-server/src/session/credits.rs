@@ -12,11 +12,7 @@ use tracing::{info, warn};
 
 /// "1 credit", "5 credits".
 pub(super) fn credits(n: i64) -> String {
-    if n == 1 {
-        "1 credit".into()
-    } else {
-        format!("{n} credits")
-    }
+    crate::words::count(n, "credit", "credits")
 }
 
 impl Session {

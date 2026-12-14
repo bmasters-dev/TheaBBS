@@ -117,7 +117,10 @@ pub fn approve(board: &Board, id: i64) -> Result<String, String> {
     );
     let mut said = format!("Approved {}: they are now on {}.", u.handle, a.template);
     if a.credits > 0 {
-        said += &format!(" They start with {} credits.", a.credits);
+        said += &format!(
+            " They start with {}.",
+            thea_server::words::count(a.credits, "credit", "credits")
+        );
     }
     Ok(said)
 }
@@ -210,12 +213,24 @@ pub fn credits(board: &Board, id: i64, amount: i64, reason: &str) -> Result<Stri
         .run(board.store.add_credits(id, amount, Source::Grant, reason))
         .map_err(words)?;
     let text = if amount >= 0 {
-        format!("gave {amount} credits to {} ({reason})", u.handle)
+        format!(
+            "gave {} to {} ({reason})",
+            thea_server::words::count(amount, "credit", "credits"),
+            u.handle
+        )
     } else {
-        format!("took {} credits from {} ({reason})", -amount, u.handle)
+        format!(
+            "took {} from {} ({reason})",
+            thea_server::words::count(-amount, "credit", "credits"),
+            u.handle
+        )
     };
     note(board, Kind::Credit, Some(id), text);
-    Ok(format!("{} now has {now} credits.", u.handle))
+    Ok(format!(
+        "{} now has {}.",
+        u.handle,
+        thea_server::words::count(now, "credit", "credits")
+    ))
 }
 
 /// Sets the account's last day (`2027-06-30`, or `never`).

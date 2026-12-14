@@ -30,6 +30,7 @@ pub mod session;
 pub mod starter;
 pub mod stats;
 pub mod twostep;
+pub mod words;
 
 use board::Board;
 use config::Config;

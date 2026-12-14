@@ -165,7 +165,8 @@ impl Session {
             && left(&table, "user.left.ratio_files").is_some_and(|l| l < 1)
         {
             let why = format!(
-                "Upload something to download more: this board's ratio is {n} files to 1, and your free start is used up."
+                "Upload something to download more: this board's ratio is {} to 1, and your free start is used up.",
+                crate::words::count(n, "file", "files")
             );
             return self.refuse_download(channel, file, why);
         }

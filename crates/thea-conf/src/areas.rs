@@ -54,7 +54,16 @@ pub fn set_conference(board: &Board, id: i64, title: &str, description: &str) ->
     board
         .run(board.store.rename_conference(&c.name, title, Some(description)))
         .map_err(words)?;
-    board.note(Kind::Setting, None, format!("conference {} retitled", c.name));
+    let mut did = Vec::new();
+    if title.trim() != c.title {
+        did.push(format!("retitled the conference {} \"{}\"", c.name, title.trim()));
+    }
+    if description.trim() != c.description.trim() {
+        did.push(format!("changed the conference {}'s description", c.name));
+    }
+    if !did.is_empty() {
+        board.note(Kind::Setting, None, did.join("; "));
+    }
     Ok(format!("Saved the conference {}.", c.name))
 }
 
@@ -204,7 +213,7 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
             board
                 .run(s.set_library(id, None, None, Some(f.trim()), None))
                 .map_err(words)?;
-            format!("{}'s folder is {}. Press Scan to read it.", l.name, dir.display())
+            format!("{}'s folder is {}.", l.name, dir.display())
         }
         LibraryChange::Uploads(on) => {
             board
@@ -230,7 +239,11 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
         }
         LibraryChange::Price(p) => {
             board.run(s.set_library_price(id, *p)).map_err(words)?;
-            format!("A download from {} costs {p} credits.", l.name)
+            format!(
+                "A download from {} costs {}.",
+                l.name,
+                thea_server::words::count(*p, "credit", "credits")
+            )
         }
     };
     board.note(
@@ -238,7 +251,10 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
         None,
         format!("library {}: {}", l.name, said.trim_end_matches('.')),
     );
-    Ok(said)
+    Ok(match change {
+        LibraryChange::Folder(_) => format!("{said} Press Scan to read it."),
+        _ => said,
+    })
 }
 
 /// Forgets a library and its file records; the folder stays.
@@ -305,7 +321,7 @@ pub fn file_line(f: &FileRow) -> String {
         s += " · missing from the folder";
     }
     if f.price > 0 {
-        s += &format!(" · {} credits", f.price);
+        s += &format!(" · {}", thea_server::words::count(f.price, "credit", "credits"));
     }
     s
 }
@@ -333,7 +349,16 @@ pub fn set_file_text(board: &Board, id: i64, title: &str, markdown: &str) -> Res
     board
         .run(board.store.set_file_text(id, title.trim(), &body, &text))
         .map_err(words)?;
-    board.note_about(Kind::Setting, None, Some(id), format!("{} retitled", f.name));
+    let mut did = Vec::new();
+    if title.trim() != f.title {
+        did.push(format!("retitled {} \"{}\"", f.name, title.trim()));
+    }
+    if body != f.description {
+        did.push(format!("changed {}'s description", f.name));
+    }
+    if !did.is_empty() {
+        board.note_about(Kind::Setting, None, Some(id), did.join("; "));
+    }
     Ok(format!("Saved {}.", f.name))
 }
 
@@ -344,7 +369,10 @@ pub fn set_file_title(board: &Board, id: i64, title: &str) -> Result<String, Str
     board
         .run(board.store.set_file_text(id, title.trim(), &f.description, &text))
         .map_err(words)?;
-    board.note_about(Kind::Setting, None, Some(id), format!("{} retitled", f.name));
+    if title.trim() != f.title {
+        let did = format!("retitled {} \"{}\"", f.name, title.trim());
+        board.note_about(Kind::Setting, None, Some(id), did);
+    }
     Ok(format!("Saved {}'s title.", f.name))
 }
 
@@ -364,7 +392,11 @@ pub fn set_file_price(board: &Board, id: i64, price: i64) -> Result<String, Stri
     Ok(if price == 0 {
         format!("{} costs what its library does.", f.name)
     } else {
-        format!("{} costs {price} credits.", f.name)
+        format!(
+            "{} costs {}.",
+            f.name,
+            thea_server::words::count(price, "credit", "credits")
+        )
     })
 }
 
@@ -598,7 +630,11 @@ pub fn set_room_topic(board: &Board, id: i64, topic: &str) -> Result<String, Str
     board
         .run(board.store.set_room_topic(&r.name, topic.trim()))
         .map_err(words)?;
-    board.note(Kind::Setting, None, format!("room {} topic", r.name));
+    let did = match topic.trim() {
+        "" => format!("cleared the room {}'s topic", r.name),
+        t => format!("set the room {}'s topic: {t}", r.name),
+    };
+    board.note(Kind::Setting, None, did);
     Ok(format!(
         "{}'s topic is set: callers who come in from now on see it.",
         r.title
@@ -682,6 +718,20 @@ mod tests {
         );
     }
 
+    /// The activity log's texts that mention `what`, oldest first.
+    fn notes(b: &Board, what: &str) -> Vec<String> {
+        b.run(b.store.activity(&thea_store::activity::Filter::default()))
+            .expect("log")
+            .into_iter()
+            .filter(|r| r.text.contains(what))
+            .map(|r| {
+                r.text
+                    .trim_end_matches(" (by the sysop, with thea-conf)")
+                    .to_string()
+            })
+            .collect()
+    }
+
     #[test]
     fn a_library_from_folder_to_approval() {
         let (_d, b) = fresh();
@@ -707,6 +757,19 @@ mod tests {
             (g.title.as_str(), &g.description),
             ("Hi there", &rich),
             "formatting kept"
+        );
+        // Saving the description unchanged writes nothing; each note says
+        // what changed.
+        set_file_text(&b, f.id, "Hi there", "A **friendly** file.").expect("same");
+        set_file_text(&b, f.id, "Hi there", "Plain now.").expect("text");
+        let notes = notes(&b, "hello.txt");
+        assert_eq!(
+            notes,
+            [
+                "retitled hello.txt \"Hello\"; changed hello.txt's description",
+                "retitled hello.txt \"Hi there\"",
+                "changed hello.txt's description",
+            ],
         );
         set_file_price(&b, f.id, 3).expect("price");
         assert!(file_line(&file(&b, f.id).expect("f")).contains("3 credits"));
@@ -866,6 +929,15 @@ mod tests {
         set_room_log(&b, id, true).expect("log");
         let r = room(&b, id).expect("room");
         assert_eq!(r.topic, "Welcome!");
+        assert_eq!(
+            notes(&b, "lounge"),
+            [
+                "made the chat room lounge",
+                "set the room lounge's topic: Welcome!",
+                "room lounge open to members for whom \"vip\" in user.flags",
+                "room lounge log on",
+            ]
+        );
         assert_eq!(r.access.as_deref(), Some("\"vip\" in user.flags"));
         assert!(r.keep_log);
         set_room_access(&b, id, "").expect("everyone");

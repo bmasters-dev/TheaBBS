@@ -43,13 +43,26 @@ pub struct SysopWin {
     pub outbox: Vec<SysopAsk>,
     /// Goes up whenever the lists change, for the window to redraw them.
     shown: u64,
+    /// When Who is on last came, for its minutes to go on counting.
+    who_at: Option<std::time::Instant>,
 }
 
 impl SysopWin {
+    /// Whole minutes since Who is on came (0 on the other pages).
+    fn who_since(&self) -> u32 {
+        match (self.page, self.who_at) {
+            (Some(SysopPage::Who), Some(at)) => (at.elapsed().as_secs() / 60) as u32,
+            _ => 0,
+        }
+    }
+
     pub fn news(&mut self, n: SysopNews) {
         match n {
             SysopNews::Opened(p) => self.page = Some(p),
-            SysopNews::Who(list) => self.who = list,
+            SysopNews::Who(list) => {
+                self.who = list;
+                self.who_at = Some(std::time::Instant::now());
+            }
             SysopNews::Log { rows, fresh, more } => {
                 if fresh {
                     self.log.clear();
@@ -137,8 +150,7 @@ fn when(t: i64) -> String {
 
 fn minutes(m: u32) -> String {
     match m {
-        0 => "just came".into(),
-        1 => "1 min".into(),
+        0 | 1 => "1 min".into(),
         m if m < 60 => format!("{m} min"),
         m => format!("{}:{:02} h", m / 60, m % 60),
     }
@@ -155,7 +167,8 @@ pub struct View {
     text: Option<gtk::TextView>,
     list: gtk::Box,
     page: SysopPage,
-    drawn: Option<u64>,
+    /// The lists' turn and the minutes since Who is on came, as drawn.
+    drawn: Option<(u64, u32)>,
 }
 
 impl View {
@@ -266,10 +279,11 @@ impl View {
             }
             None => self.said.set_visible(false),
         }
-        if self.drawn == Some(s.shown) {
+        let since = s.who_since();
+        if self.drawn == Some((s.shown, since)) {
             return;
         }
-        self.drawn = Some(s.shown);
+        self.drawn = Some((s.shown, since));
         empty(&self.list);
         match self.page {
             SysopPage::Who => self.draw_who(s),
@@ -280,6 +294,7 @@ impl View {
     }
 
     fn draw_who(&self, s: &SysopWin) {
+        let since = s.who_since();
         if s.who.is_empty() {
             self.list.append(&label("Nobody is on.", &["dim-label"]));
         }
@@ -300,10 +315,16 @@ impl View {
             let doing: Vec<&str> = c.doing.iter().map(|k| k.doing()).collect();
             let left = c
                 .minutes_left
-                .map_or("no limit".to_string(), |m| format!("{} left", minutes(m)));
+                .map_or("no limit".to_string(), |m| match m.saturating_sub(since) {
+                    0 => "no time left".to_string(),
+                    m => format!("{} left", minutes(m)),
+                });
+            let on = match c.minutes_on.saturating_add(since) {
+                0 => "just came".to_string(),
+                m => format!("on {}", minutes(m)),
+            };
             let mut about = format!(
-                "on {} · {left} · at {} · {} · from {}",
-                minutes(c.minutes_on),
+                "{on} · {left} · at {} · {} · from {}",
                 if c.screen.is_empty() { "?" } else { &c.screen },
                 doing.join(", "),
                 c.address

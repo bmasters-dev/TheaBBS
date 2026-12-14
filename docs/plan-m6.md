@@ -391,6 +391,16 @@ Fixed so far:
   is deleted and its number given to the next upload, so a session
   still waiting on the old number heard of someone else's file. Only
   the member's own upload is announced now (reproduced in a test).
+- **A28** small display errors: the sysop's Who is on said "just came
+  left" and "on just came" and never ticked (now "no time left", "just
+  came", and the minutes count on); Statistics counted fewer members
+  than "most active" listed (removed accounts and unfinished downloads
+  now count); a file's "Uploaded by" follows a change at once; the log
+  says what changed ("retitled X \"T\"", a room's new topic), writes
+  nothing for an unchanged description, and keeps "Press Scan" advice
+  out; thea-admin's conference, library, file and room changes are
+  logged too; "1 credit", "1 file", "1 post", "No one can join as Cat
+  for 90 days".
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

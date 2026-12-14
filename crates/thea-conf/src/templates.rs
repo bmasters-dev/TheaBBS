@@ -105,11 +105,16 @@ pub fn set_balance(board: &Board, id: i64, credits: i64) -> Result<String, Strin
     board.note(
         Kind::Setting,
         None,
-        format!("new accounts on {} start with {credits} credits", t.name),
+        format!(
+            "new accounts on {} start with {}",
+            t.name,
+            thea_server::words::count(credits, "credit", "credits")
+        ),
     );
     Ok(format!(
-        "New accounts on {} start with {credits} credits.",
-        t.name
+        "New accounts on {} start with {}.",
+        t.name,
+        thea_server::words::count(credits, "credit", "credits")
     ))
 }
 

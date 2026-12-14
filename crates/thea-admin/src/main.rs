@@ -1098,6 +1098,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 "Made the conference {} ({}). Screens open it with OpenForums(conference: {:?}, title: ...).",
                 c.name, c.title, c.name
             );
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("made the conference {}", c.name),
+            )
+            .await;
             Ok(())
         }
         ["conference", "rename", name, title] => {
@@ -1107,6 +1114,11 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("{name} is now called {}.", title.trim());
+            let mut did = format!("retitled the conference {name} \"{}\"", title.trim());
+            if description.is_some() {
+                did.push_str(" and changed its description");
+            }
+            note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
         ["conference", "order", names @ ..] if !names.is_empty() => {
@@ -1120,6 +1132,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map(|c| c.name)
                 .collect();
             println!("In order: {}.", list.join(", "));
+            let did = format!("put the conferences in order: {}", list.join(", "));
+            note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
         ["library"] | ["library", "list"] => {
@@ -1186,6 +1200,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 dir.display(),
                 l.name
             );
+            let did = format!("made the library {} in {}", l.name, c.name);
+            note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
         ["library", "show", name] => {
@@ -1279,6 +1295,35 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             if folder.is_some() {
                 println!("Run `library scan {}` to read the new folder.", l.name);
             }
+            let mut did = Vec::new();
+            if let Some(t) = &title {
+                did.push(format!("title \"{}\"", t.trim()));
+            }
+            if description.is_some() {
+                did.push("description".to_string());
+            }
+            if folder.is_some() {
+                let f = thea_server::files::folder(&cfg, &l);
+                did.push(format!("folder {}", f.display()));
+            }
+            if let Some(w) = writable {
+                did.push(format!("uploads {}", if w { "allowed" } else { "not allowed" }));
+            }
+            if let Some(m) = moderated {
+                did.push(format!(
+                    "uploads {}",
+                    if m {
+                        "wait for approval"
+                    } else {
+                        "approved at once"
+                    }
+                ));
+            }
+            if let Some(v) = view {
+                did.push(format!("shown as {}", v.word()));
+            }
+            let did = format!("library {}: changed {}", l.name, did.join(", "));
+            note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
         ["library", "remove", name] => {
@@ -1290,6 +1335,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 l.name,
                 thea_server::files::folder(&cfg, &l).display()
             );
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("removed the library {}", l.name),
+            )
+            .await;
             Ok(())
         }
         ["library", "scan", names @ ..] => {
@@ -1434,6 +1486,16 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("Changed {}.", f.name);
+            let mut did = Vec::new();
+            if title != f.title {
+                did.push(format!("retitled {} \"{title}\"", f.name));
+            }
+            if body != f.description {
+                did.push(format!("changed {}'s description", f.name));
+            }
+            if !did.is_empty() {
+                note_about(&store, Kind::Setting, None, Some(f.id), did.join("; ")).await;
+            }
             Ok(())
         }
         ["library", "price", name, price] => {
@@ -1874,12 +1936,24 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 room_line(&r),
                 r.name
             );
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("made the chat room {}", r.name),
+            )
+            .await;
             Ok(())
         }
         ["room", "topic", name, text] => {
             let store = open(config.as_deref()).await?;
             let r = store.set_room_topic(name, text).await.map_err(words_of)?;
             println!("{}  (callers who come in from now on see it)", room_line(&r));
+            let did = match text.trim() {
+                "" => format!("cleared the room {}'s topic", r.name),
+                t => format!("set the room {}'s topic: {t}", r.name),
+            };
+            note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
         ["room", "access", name, expression] => {
@@ -2055,11 +2129,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
 
 /// "1 credit", "5 credits".
 fn credits_words(n: i64) -> String {
-    if n == 1 {
-        "1 credit".into()
-    } else {
-        format!("{n} credits")
-    }
+    thea_server::words::count(n, "credit", "credits")
 }
 
 /// A whole number of credits, 0 or more.

@@ -239,7 +239,11 @@ fn show_conference(state: &Shared, split: &Split, id: i64) {
         );
     }
     for i in libs {
-        let what = format!("{} files, {}", i.files, i.bytes);
+        let what = format!(
+            "{}, {}",
+            thea_server::words::count(i.files, "file", "files"),
+            i.bytes
+        );
         ui::row(&rows, &i.library.title, &i.library.name, &dim_label(&what));
     }
     split.detail.set_child(Some(&content));
@@ -252,7 +256,8 @@ fn library_items(state: &Shared) -> Vec<Item> {
         .unwrap_or_default()
         .into_iter()
         .map(|i| {
-            let mut about = format!("{} · {} · {} files", i.library.name, i.conference, i.files);
+            let files = thea_server::words::count(i.files, "file", "files");
+            let mut about = format!("{} · {} · {files}", i.library.name, i.conference);
             if i.waiting > 0 {
                 about += &format!(" · {} waiting", i.waiting);
             }
@@ -336,8 +341,11 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
     };
     let l = &i.library;
     let mut intro = format!(
-        "Short name {}, in {}. {} files, {}",
-        l.name, i.conference, i.files, i.bytes
+        "Short name {}, in {}. {}, {}",
+        l.name,
+        i.conference,
+        thea_server::words::count(i.files, "file", "files"),
+        i.bytes
     );
     if i.waiting > 0 {
         intro += &format!(", {} waiting for approval", i.waiting);
@@ -604,14 +612,8 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
     };
 
     let facts = ui::section(&content, "File");
-    let uploaded = f.uploader.clone().unwrap_or_else(|| {
-        if f.uploaded_by.is_some() {
-            "a closed account".into()
-        } else {
-            "the sysop (found in the folder)".into()
-        }
-    });
-    ui::row(&facts, "Uploaded by", "", &dim_label(&uploaded));
+    let uploaded = dim_label(&uploaded_words(&f));
+    ui::row(&facts, "Uploaded by", "", &uploaded);
     ui::row(&facts, "Downloads", "", &dim_label(&f.download_count.to_string()));
     let status = match (f.status, f.missing) {
         (FileStatus::Pending, _) => "waiting for approval",
@@ -682,14 +684,22 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
         "Credits per download; 0 takes the library's price.",
         &price,
     );
-    let uploader = ui::saving_entry(
-        state,
-        f.uploader.as_deref().unwrap_or(""),
-        "nobody",
-        16,
-        move |b, h| areas::set_uploader(b, id, h),
-        move |b| areas::file(b, id).ok().map(|f| f.uploader.unwrap_or_default()),
-    );
+    let uploader = {
+        let state2 = state.clone();
+        ui::saving_entry_then(
+            state,
+            f.uploader.as_deref().unwrap_or(""),
+            "nobody",
+            16,
+            move |b, h| areas::set_uploader(b, id, h),
+            move |b| areas::file(b, id).ok().map(|f| f.uploader.unwrap_or_default()),
+            move || {
+                if let Some(f) = ui::read(&state2, |b| areas::file(b, id)) {
+                    uploaded.set_text(&uploaded_words(&f));
+                }
+            },
+        )
+    };
     ui::row(
         &money,
         "Counts as uploaded by",
@@ -931,4 +941,15 @@ fn show_room(state: &Shared, split: &Split, id: i64) {
         &log,
     );
     split.detail.set_child(Some(&content));
+}
+
+/// Who a file counts as uploaded by, for its page.
+fn uploaded_words(f: &thea_store::files::FileRow) -> String {
+    f.uploader.clone().unwrap_or_else(|| {
+        if f.uploaded_by.is_some() {
+            "a closed account".into()
+        } else {
+            "the sysop (found in the folder)".into()
+        }
+    })
 }

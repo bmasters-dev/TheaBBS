@@ -60,11 +60,14 @@ pub fn tally<'a>(rows: impl IntoIterator<Item = &'a UseRow>, tz: &TimeZone) -> T
             Use::Download => t.downloaded_bytes += bytes,
             Use::View => {}
         }
+        // Members as "most active" lists them: removed accounts are
+        // one "(removed account)", and an unfinished download counts.
         if r.kind == Use::Download {
             if r.whole {
                 finished.insert((r.user, r.file));
             } else if bytes > 0 {
                 begun.insert((r.user, r.file));
+                members.insert(r.user);
             }
             if !r.whole {
                 continue;
@@ -72,9 +75,7 @@ pub fn tally<'a>(rows: impl IntoIterator<Item = &'a UseRow>, tz: &TimeZone) -> T
         } else if r.kind == Use::Stream && bytes == 0 {
             continue;
         }
-        if r.user.is_some() {
-            members.insert(r.user);
-        }
+        members.insert(r.user);
         if once.insert((r.kind, r.user, r.file, day(r.at, tz))) {
             match r.kind {
                 Use::View => t.views += 1,
@@ -249,6 +250,18 @@ mod tests {
         assert_eq!(members[0].key.handle, "u1");
         assert_eq!(members[0].tally.streams, 2);
         assert_eq!(members[1].tally.downloads, 1);
+
+        // A removed account and a member with only an unfinished
+        // download count, as "most active" lists them.
+        let mut more = rows.clone();
+        more.push(UseRow {
+            user: None,
+            handle: None,
+            ..row(9, 1, TUE, Use::View, 0, false)
+        });
+        more.push(row(3, 3, TUE, Use::Download, 10, false));
+        assert_eq!(tally(&more, &tz).members, 4);
+        assert_eq!(by_member(&more, &tz).len(), 4);
 
         let [today, week, _, ever] = periods(&rows, &tz, TUE + DAY + 60);
         assert_eq!(today.1.streams, 1);

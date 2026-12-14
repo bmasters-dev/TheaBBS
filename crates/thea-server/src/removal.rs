@@ -3,6 +3,7 @@
 //! when erasing; sealed mail attachments no letter needs any more).
 
 use crate::config::Config;
+use crate::words::count;
 use std::path::PathBuf;
 use thea_store::Store;
 pub use thea_store::removal::{FORMER_MEMBER, HOLD_DAYS, How};
@@ -84,7 +85,7 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         // the scheduler's clean-up (6.6) takes any that stay.
         let _ = delete(&attachment_path(config, h));
     }
-    let held = format!("{} can't be joined with for {HOLD_DAYS} days", r.handle);
+    let held = format!("No one can join as {} for {HOLD_DAYS} days", r.handle);
     let (text, log) = match how {
         How::Remove => (
             format!(
@@ -100,12 +101,16 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         ),
         How::Erase => (
             format!(
-                "Removed {} and erased what they wrote: {} posts, {} uploads, {} chat lines, their mail and their activity-log entries. {held}.",
-                r.handle, r.posts, files, r.chat_lines
+                "Removed {} and erased what they wrote: {}, {}, {}, their mail and their activity-log entries. {held}.",
+                r.handle,
+                count(r.posts, "post", "posts"),
+                count(files, "upload", "uploads"),
+                count(r.chat_lines, "chat line", "chat lines"),
             ),
             format!(
-                "removed a member and erased their data at their request ({} posts, {files} uploads)",
-                r.posts
+                "removed a member and erased their data at their request ({}, {})",
+                count(r.posts, "post", "posts"),
+                count(files, "upload", "uploads"),
             ),
         ),
     };
