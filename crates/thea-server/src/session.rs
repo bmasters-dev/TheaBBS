@@ -464,6 +464,9 @@ impl Session {
         if channel != CONTROL && channel != SCREEN && !self.slots.contains_key(&channel) {
             return self.hostile(&format!("message on channel {channel}, which is not open"));
         }
+        if self.clock.out && !clock::open_when_out(&m) {
+            return self.message(clock::ONLY_WHEN_OUT);
+        }
         match m {
             ToServer::Ping => self.out.push((CONTROL, ToTerminal::Pong)),
             ToServer::Pong => {}

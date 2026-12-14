@@ -17,6 +17,13 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   alerts** and **Dependabot security updates**. All three are off (I
   checked). The `main` branch is already protected from force pushes and
   deletion by your "Protect main" ruleset.
+- [ ] **Your board's Out of time screen (guide test A22).** Its copy of
+  `out_of_time.screen` still logs callers off after one minute by
+  itself, which also cuts off a chat with you when you take their page.
+  The starter copy no longer does: the board hangs up two minutes
+  later, or a minute after your chat with them ends. To have that, copy
+  `starter/screens/out_of_time.screen` over `~/myboard/screens/`
+  (or just delete its `timers: [...]` lines).
 - [ ] **Try pictures and reports (D-75).** In **Settings → More about
   you…**, **Choose a picture…** and pick any photo: it shows at once,
   and beside you in Search. From a second terminal, as another member,

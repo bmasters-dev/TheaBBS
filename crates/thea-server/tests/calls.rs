@@ -704,6 +704,91 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
 }
 
 #[tokio::test]
+async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    // A fast clock: a board minute every 100 ms.
+    b.running.board.set_minute(Duration::from_millis(100));
+    let store = &b.running.board.store;
+    let t = store
+        .create_template("Short", "short calls")
+        .await
+        .expect("template");
+    store
+        .set_template_allowance(t.id, "minutes", "call", Some(10_000))
+        .await
+        .expect("allowance");
+    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    store
+        .apply_template(pat_id, t.id, thea_store::Apply::Absolute)
+        .await
+        .expect("apply");
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.make_keys().await;
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.make_keys().await;
+    let search = pat.open_search().await;
+    // Now the time is up.
+    store
+        .set_template_allowance(t.id, "minutes", "call", Some(0))
+        .await
+        .expect("allowance");
+
+    // Time runs out: the Search window closes, and nothing else opens.
+    let mut closed = false;
+    loop {
+        match pat.next().await {
+            ToTerminal::CloseSlot { channel } if channel == search => closed = true,
+            ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. }
+                if pat.shown().title == "Out of time" =>
+            {
+                break;
+            }
+            ToTerminal::Bye { reason } => panic!("bye too soon: {reason}"),
+            _ => {}
+        }
+    }
+    assert!(closed, "the Search window closed");
+    pat.control(ToServer::OpenTransfers).await;
+    let said = match pat.dialog().await.1 {
+        thea_proto::msg::DialogKind::Message(text) => text,
+        other => panic!("{other:?}"),
+    };
+    assert!(said.starts_with("Your time is up"), "{said}");
+
+    // Pat pages the sysop from the screen; the sysop takes it.
+    let (hash, control) = (pat.hash.expect("screen"), pat.button("P"));
+    pat.send(ToServer::Pressed { hash, control }).await;
+    let (page, ..) = owl.paged().await;
+    owl.answer_page(page, PageAnswer::Accept).await;
+    let (_, peer, ..) = pat.private_window().await;
+    assert_eq!(peer, "Night Owl");
+    let (oc, ..) = owl.private_window().await;
+
+    // Well past the two minutes on the screen, the chat goes on.
+    let early = tokio::time::timeout(Duration::from_millis(800), async {
+        loop {
+            if let ToTerminal::Bye { reason } = pat.next().await {
+                break reason;
+            }
+        }
+    })
+    .await;
+    assert!(early.is_err(), "hung up during the chat: {early:?}");
+
+    // The sysop closes the chat: the call ends a minute later.
+    owl.control(ToServer::CloseSlot { channel: oc }).await;
+    let bye = loop {
+        if let ToTerminal::Bye { reason } = pat.next().await {
+            break reason;
+        }
+    };
+    assert_eq!(bye, "Your time is up. Thanks for calling.");
+}
+
+#[tokio::test]
 async fn an_expired_account_gets_the_boards_template_or_is_refused() {
     let b = board().await;
     second_sysop(&b).await;

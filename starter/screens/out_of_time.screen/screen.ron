@@ -1,13 +1,11 @@
-// Shown when session.out_of_time becomes true. Logs off by itself after a minute.
+// Shown when session.out_of_time becomes true. The board logs the caller
+// off two minutes later, or a minute after a chat with the sysop ends.
 Screen(
     format: 1,
     title: "Out of time",
     background: Solid("#000820"),
     margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
     transition: Fade,
-    timers: [
-        Timer(after: 60, actions: [Logoff]),
-    ],
     items: [
         Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
         Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),

@@ -71,6 +71,7 @@ impl Session {
                         peer_node: from_node,
                         peer: from,
                         pager: false,
+                        left: false,
                     });
                 }
                 Live::Private { chat, news } => self.private_news(chat, news),

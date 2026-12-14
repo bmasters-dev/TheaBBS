@@ -134,7 +134,9 @@ day, week, month or ever. Notices tell you when **5 minutes** and **1
 minute** are left. When the time is up, you get a few minutes to finish
 (two on the starter board: "Your time is up. You have 2 minutes to
 finish."), then the **Out of time** screen, with **Log off** and **Page
-the sysop**; two minutes later the board hangs up. Your time comes back
+the sysop**. Your other windows close, and nothing else opens. Two
+minutes later the board hangs up, unless the sysop took your page: a
+chat with them goes on, and the call ends a minute after it. Your time comes back
 at the start of the next day, week or month, whichever ran out. On the
 starter board the clock stops while you upload.
 

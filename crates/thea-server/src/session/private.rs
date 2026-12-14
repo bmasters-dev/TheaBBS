@@ -19,6 +19,8 @@ pub(super) struct PrivateLink {
     pub peer: String,
     /// This caller paged (and waits for the offer).
     pub pager: bool,
+    /// The other side left; the window stays until this caller closes it.
+    pub left: bool,
 }
 
 impl Session {
@@ -53,6 +55,7 @@ impl Session {
             peer_node: node,
             peer: by.to_string(),
             pager: true,
+            left: false,
         });
         self.board.post(
             node,
@@ -101,6 +104,11 @@ impl Session {
             .map(|(c, _)| *c);
         // A window already closed has told the other side itself.
         if let Some(c) = channel {
+            if news == PrivateNews::Left
+                && let Some(link) = self.slots.get_mut(&c).and_then(|s| s.private.as_mut())
+            {
+                link.left = true;
+            }
             self.out.push((c, ToTerminal::Private(news)));
         }
     }

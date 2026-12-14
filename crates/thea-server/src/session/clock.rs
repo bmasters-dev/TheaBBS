@@ -8,6 +8,7 @@ use super::Session;
 use crate::activity::Kind;
 use thea_expr::Value;
 use thea_proto::live::NoticeKind;
+use thea_proto::msg::ToServer;
 use tokio::time::Instant;
 use tracing::{info, warn};
 
@@ -16,6 +17,39 @@ pub const OUT_OF_TIME: &str = "out_of_time";
 
 /// Board minutes a caller may stay on the `out_of_time` screen.
 const OUT_MINUTES: u32 = 2;
+
+/// What a caller whose time ran out is told when they try anything else.
+pub const ONLY_WHEN_OUT: &str = "Your time is up: you can log off, or page the sysop.";
+
+/// What a caller whose time ran out may still send (the guide test's
+/// A22): the screen (which is the out_of_time one), logging off, and
+/// what paging the sysop and a private chat with them need.
+pub fn open_when_out(m: &ToServer) -> bool {
+    matches!(
+        m,
+        ToServer::Ping
+            | ToServer::Pong
+            | ToServer::Bye { .. }
+            | ToServer::Hello { .. }
+            | ToServer::Pressed { .. }
+            | ToServer::Menu { .. }
+            | ToServer::Key { .. }
+            | ToServer::Submit { .. }
+            | ToServer::Navigate(_)
+            | ToServer::Resize { .. }
+            | ToServer::GetAsset { .. }
+            | ToServer::Answer { .. }
+            | ToServer::Reply { .. }
+            | ToServer::PageAnswer { .. }
+            | ToServer::Private(_)
+            | ToServer::GetMyKeys
+            | ToServer::PutKeys(_)
+            | ToServer::PutKeyBackup(_)
+            | ToServer::GetKeys { .. }
+            | ToServer::DoNotDisturb(_)
+            | ToServer::CloseSlot { .. }
+    )
+}
 
 #[derive(Debug, Default)]
 pub(super) struct Clock {
@@ -53,6 +87,17 @@ impl Session {
     /// Whatever of the clock is due at `now`.
     pub(super) async fn clock_due(&mut self, now: Instant) {
         if self.clock.end.is_some_and(|t| t <= now) {
+            // A private chat with the sysop (who took their page) goes
+            // on; the call ends a minute after it does.
+            let with_sysop = self.slots.values().any(|s| {
+                s.private
+                    .as_ref()
+                    .is_some_and(|p| !p.left && self.board.is_chat_admin(p.peer_node))
+            });
+            if with_sysop {
+                self.clock.end = Some(now + self.board.minute());
+                return;
+            }
             self.clock.end = None;
             return self.end("Your time is up. Thanks for calling.");
         }
@@ -119,6 +164,11 @@ impl Session {
             info!(user = %u.handle, "out of time");
         }
         self.log(Kind::OutOfTime, "ran out of time", None).await;
+        // Nothing else stays open: forums, files, mail and the rest.
+        let open: Vec<u32> = self.slots.keys().copied().collect();
+        for channel in open {
+            self.close_slot(channel);
+        }
         self.goto(OUT_OF_TIME).await;
     }
 

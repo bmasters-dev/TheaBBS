@@ -379,8 +379,9 @@ thea-admin flag define <name> [--description <text>] [--screen-settable] [--ever
   unless `[time] stop_for_uploads` is false). They are told at 5 minutes
   and at 1 minute left. At zero they get `[time] finish_minutes` (2) to
   finish, then the **out_of_time** screen (with Log off and Page the
-  sysop) that they can't leave, and two minutes later they are logged
-  off. Each is an `out_of_time` entry in the activity log. **Who is on
+  sysop) that they can't leave; their other windows close. Two minutes
+  later they are logged off, or a minute after a private chat with you
+  ends, if you took their page. Each is an `out_of_time` entry in the activity log. **Who is on
   (sysop)** shows each caller's minutes left.
 - **Ratios** ask for uploads in return, for the period `ever` only:
   `template allow <name> ratio_bytes ever 3:1` lets a member download 3

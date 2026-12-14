@@ -378,6 +378,11 @@ impl Board {
     }
 
     /// Callers holding `admin.chat` who are not busy, other than `except`.
+    /// Whether the caller on `node` holds `admin.chat` (busy or not).
+    pub fn is_chat_admin(&self, node: u32) -> bool {
+        self.online.nodes().get(&node).is_some_and(|e| e.chat_admin)
+    }
+
     pub fn chat_admins(&self, except: Option<u32>) -> Vec<u32> {
         self.online
             .nodes()

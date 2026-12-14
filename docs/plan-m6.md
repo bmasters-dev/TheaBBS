@@ -368,6 +368,12 @@ Fixed so far:
 - **A21** the Waiting for approval window never refreshed: it follows
   joins, uploads, decisions and reports as they happen (from other
   windows and tools too), and choosing it again brings it up to date.
+- **A22** out of time, other windows kept working and an accepted page
+  was cut off: running out closes every other window and refuses all
+  but logging off and reaching the sysop; a private chat with the sysop
+  keeps the call on, which ends a minute after the chat does.
+- **B1** "two minutes later": the starter Out of time screen no longer
+  logs off after one minute itself, so the guides are right.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).
