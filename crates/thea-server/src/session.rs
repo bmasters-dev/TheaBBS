@@ -56,6 +56,7 @@ const WRONG: &str = "Wrong handle or password.";
 
 mod chat;
 mod clock;
+mod credits;
 mod keys;
 mod live;
 mod mail;
@@ -130,6 +131,14 @@ enum Pending {
     Actions { yes: Vec<Action>, no: Vec<Action> },
     /// The `Ask` after "Page the sysop" found nobody.
     SysopMessage,
+    /// A `Purchase` to confirm (M6 step 6.3).
+    Purchase {
+        item: String,
+        price: i64,
+        then: Vec<Action>,
+    },
+    /// A download with a price to confirm (Q7).
+    PayFile { channel: u32, file: i64, from: u64 },
 }
 
 /// What the caller's terminal told us in `Hello`.
@@ -501,7 +510,11 @@ impl Session {
             }
             ToServer::Answer { dialog, yes } => match self.dialogs.remove(&dialog) {
                 Some(Pending::Actions { yes: y, no }) => self.run(if yes { y } else { no }).await,
-                Some(Pending::SysopMessage) | None => {}
+                Some(Pending::Purchase { item, price, then }) if yes => self.buy(&item, price, then).await,
+                Some(Pending::PayFile { channel, file, from }) => {
+                    self.pay_file(channel, file, from, yes).await
+                }
+                Some(Pending::Purchase { .. } | Pending::SysopMessage) | None => {}
             },
             ToServer::Chat(ask) => self.chat_ask(channel, ask).await,
             ToServer::Mail(ask) => self.mail_ask(channel, ask).await,
@@ -712,6 +725,14 @@ impl Session {
                 Action::ClearFlag(f) => changed |= self.flag_action(Some(false), &f, &table).await,
                 Action::ToggleFlag(f) => changed |= self.flag_action(None, &f, &table).await,
                 Action::ApplyTemplate { id, mode } => changed |= self.apply_template(&id, mode).await,
+                Action::Purchase { .. } if self.user().is_none() || self.guest => {
+                    self.message("Purchases are for members.");
+                    return;
+                }
+                Action::Purchase { item, price, then } => {
+                    let item = fill(&item, &table, &mut Vec::new());
+                    return self.purchase(item, price, then).await;
+                }
                 Action::WhoIsOn | Action::PageUser if self.user().is_some() => self.open_who(),
                 Action::Page if self.user().is_some() => return self.page_sysop().await,
                 Action::Chat(room) if self.user().is_some() => self.open_chat(&room).await,
@@ -1341,6 +1362,9 @@ impl Session {
                 if let Err(e) = store.apply_template(user.id, t.id, Apply::Absolute).await {
                     warn!("new user template: {e}");
                 }
+                if let Err(e) = store.give_start_balance(user.id).await {
+                    warn!("starting balance: {e}");
+                }
             }
             Ok(None) => warn!(template = %name, "a new user's template does not exist on this board"),
             Err(e) => warn!("new user template: {e}"),
@@ -1872,6 +1896,10 @@ impl Session {
             newuser: self.newuser,
             minutes_on: self.started.elapsed().as_secs() / 60,
             out_of_time: self.clock.out,
+            balance: match &user {
+                Some(u) if !self.guest => store.balance(u.id).await.unwrap_or(0),
+                _ => 0,
+            },
             node: self.node(),
             user: user.as_ref(),
             previous_call: self.previous_call,

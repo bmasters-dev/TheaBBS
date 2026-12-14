@@ -131,6 +131,19 @@ usage:
       approved, changed ones are rehashed, gone ones are marked missing.
       `remove` forgets the records and keeps the folder. Who may view,
       download and upload: permission ... --library <name>.
+  thea-admin [--config <file or board folder>] library price <name> <credits>
+  thea-admin [--config <file or board folder>] file price <library> <name> <credits>
+      What a download costs in credits, once per member (0: free; a file
+      at 0 takes its library's price). Members are asked first, and the
+      uploader never pays. [files] credit_share_percent in the settings
+      file gives uploaders a share of what others pay.
+  thea-admin [--config <file or board folder>] file uploader <library> <name> <handle | nobody>
+      Who a file counts as uploaded by (files found on disk have nobody).
+  thea-admin [--config <file or board folder>] credits <handle>
+      A member's credits and their latest ledger entries.
+  thea-admin [--config <file or board folder>] credits give|take <handle> <credits> [--reason <text>]
+  thea-admin [--config <file or board folder>] template balance <name> <credits>
+      The credits a new account on the template starts with.
   thea-admin [--config <file or board folder>] file list <library>
   thea-admin [--config <file or board folder>] file show <library> <name>
   thea-admin [--config <file or board folder>] file set <library> <name> [--title <text>]
@@ -385,6 +398,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  own:      {}", list(&own));
             println!("  calls:    {}", u.calls);
             println!("  two-step: {}", if u.two_step { "on" } else { "off" });
+            println!("  credits:  {}", store.balance(u.id).await.map_err(words_of)?);
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
             let tz = thea_server::facts::time_zone(u.time_zone.as_deref(), board_tz.as_deref());
             let now = thea_store::now();
@@ -484,6 +498,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let t = find_template(&store, name).await?;
             println!("{}: {}", t.name, t.description);
             println!("  flags:   {}", list(&t.flags));
+            if t.start_balance > 0 {
+                println!("  starting balance: {}", credits_words(t.start_balance));
+            }
             println!(
                 "  screens may apply it: {}",
                 if t.screen_applicable { "yes" } else { "no" }
@@ -734,6 +751,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map_err(words_of)?;
             store.set_awaiting_approval(u.id, false).await.map_err(words_of)?;
             println!("Approved {}: they are now on {}.", u.handle, t.name);
+            let start = store.give_start_balance(u.id).await.map_err(words_of)?;
+            if start > 0 {
+                println!("They start with {}.", credits_words(start));
+            }
             note(
                 &store,
                 Kind::Approved,
@@ -1252,6 +1273,111 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("Changed {}.", f.name);
             Ok(())
         }
+        ["library", "price", name, price] => {
+            let store = open(config.as_deref()).await?;
+            let l = find_library(&store, name).await?;
+            let price = whole(price)?;
+            store.set_library_price(l.id, price).await.map_err(words_of)?;
+            println!("A download from {} costs {}.", l.name, credits_words(price));
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("library {} price {price}", l.name),
+            )
+            .await;
+            Ok(())
+        }
+        ["file", "price", lib, name, price] => {
+            let store = open(config.as_deref()).await?;
+            let (l, f) = find_file(&store, lib, name).await?;
+            let price = whole(price)?;
+            store.set_file_price(f.id, price).await.map_err(words_of)?;
+            if price == 0 {
+                println!(
+                    "{} costs what its library does: {}.",
+                    f.name,
+                    credits_words(l.price)
+                );
+            } else {
+                println!("{} costs {}.", f.name, credits_words(price));
+            }
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("file {} price {price}", f.name),
+            )
+            .await;
+            Ok(())
+        }
+        ["file", "uploader", lib, name, handle] => {
+            let store = open(config.as_deref()).await?;
+            let (_, f) = find_file(&store, lib, name).await?;
+            let user = if *handle == "nobody" {
+                None
+            } else {
+                Some(find_user(&store, handle).await?)
+            };
+            store
+                .set_uploader(f.id, user.as_ref().map(|u| u.id))
+                .await
+                .map_err(words_of)?;
+            let who = user.map_or("nobody".to_string(), |u| u.handle);
+            println!("{} counts as uploaded by {who}.", f.name);
+            Ok(())
+        }
+        ["credits", handle] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            println!(
+                "{} has {}.",
+                u.handle,
+                credits_words(store.balance(u.id).await.map_err(words_of)?)
+            );
+            let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+            let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
+            for r in store.ledger(u.id, 20).await.map_err(words_of)? {
+                println!(
+                    "  {}  {:>+6}  {:<8} {}",
+                    thea_server::live::when(r.at, &tz),
+                    r.amount,
+                    r.kind,
+                    r.reason
+                );
+            }
+            Ok(())
+        }
+        ["credits", verb @ ("give" | "take"), handle, n] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let n = whole(n)?;
+            let amount = if *verb == "give" { n } else { -n };
+            let why = reason.as_deref().unwrap_or("from the sysop");
+            let now = store
+                .add_credits(u.id, amount, thea_store::credits::Source::Grant, why)
+                .await
+                .map_err(words_of)?;
+            println!("{} now has {}.", u.handle, credits_words(now));
+            let text = if *verb == "give" {
+                format!("gave {} to {} ({why})", credits_words(n), u.handle)
+            } else {
+                format!("took {} from {} ({why})", credits_words(n), u.handle)
+            };
+            note(&store, Kind::Credit, Some(u.id), text).await;
+            Ok(())
+        }
+        ["template", "balance", name, n] => {
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            let n = whole(n)?;
+            store
+                .set_template_start_balance(t.id, n)
+                .await
+                .map_err(words_of)?;
+            println!("New accounts on {} start with {}.", t.name, credits_words(n));
+            Ok(())
+        }
         ["file", "approve", lib, name] => {
             let (cfg, store) = open_board(config.as_deref()).await?;
             let (_, f) = find_file(&store, lib, name).await?;
@@ -1574,6 +1700,23 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         [] => Err(USAGE.into()),
         [first, ..] => Err(not_understood(&words, first)),
     }
+}
+
+/// "1 credit", "5 credits".
+fn credits_words(n: i64) -> String {
+    if n == 1 {
+        "1 credit".into()
+    } else {
+        format!("{n} credits")
+    }
+}
+
+/// A whole number of credits, 0 or more.
+fn whole(text: &str) -> Result<i64, String> {
+    text.parse::<i64>()
+        .ok()
+        .filter(|n| *n >= 0)
+        .ok_or_else(|| format!("{text:?} is not a whole number of credits"))
 }
 
 /// What `expired` is set to, in words.

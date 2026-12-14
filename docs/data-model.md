@@ -88,7 +88,7 @@ Templates are used for new users (per listener or board setting), for guests, an
 
 ### 3.5 Credits
 
-`credit_ledger(id, user_id, at, amount, reason, related)`: every change to a user's balance is a row, in whole points; the balance is the sum. Files may have a price in credits. Credits are a **points system with no real money** (**D-14**).
+`credit_ledger(id, user_id, at, amount, kind, reason, related)` (0022): every change to a user's balance is a row, in whole points; the balance is the sum, and no spend takes it below 0. `kind` is `start` (a template's `start_balance`, given once when a new account gets its real template), `grant` (the sysop), `purchase` (`Purchase` on a screen), `file` (a file's price, `related` = the file; paid once per member and file), `share` (the uploader's share of it, D-73) or `addon`. Prices: `files.price`, else `libraries.price` (0022). Credits are a **points system with no real money** (**D-14**).
 
 ### 3.6 Permissions
 

@@ -74,6 +74,8 @@ pub struct Inputs<'a> {
     pub minutes_on: u64,
     /// Time ran out (M6 step 6.2).
     pub out_of_time: bool,
+    /// Credits (M6 step 6.3).
+    pub balance: i64,
     /// The node number, once logged in.
     pub node: Option<u32>,
     pub user: Option<&'a User>,
@@ -176,7 +178,7 @@ pub fn build(i: &Inputs) -> Table {
     );
     let age = u.birth_date.as_deref().and_then(|b| age(b, i.now, &i.tz));
     t.set("user.age", age);
-    t.set("user.balance", 0i64);
+    t.set("user.balance", i.balance);
     // Allowances (blank is unlimited), less what was used in each period.
     for r in thea_store::templates::RESOURCES {
         let mut least: Option<i64> = None;
@@ -706,6 +708,7 @@ mod tests {
             newuser: false,
             minutes_on: 4,
             out_of_time: false,
+            balance: 0,
             node: Some(2),
             user: Some(&user),
             previous_call: Some(SAT - 86_400),
@@ -791,6 +794,7 @@ mod tests {
             newuser: false,
             minutes_on: 0,
             out_of_time: false,
+            balance: 0,
             node: Some(1),
             user: Some(&user),
             previous_call: None,

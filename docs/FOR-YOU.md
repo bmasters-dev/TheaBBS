@@ -336,3 +336,13 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `1.5 GB` or `3:1`. `user show Pat` lists each allowance with what is
   used and left. `user wait Pat` puts someone back in the waiting room.
 
+- **Credits (M6 6.3, D-73):** points, no money. `thea-admin credits give
+  Pat 50 --reason "contest prize"`, `credits take`, and `credits Pat` for
+  the balance and history. `template balance Member 100` gives new
+  members a starting balance. Prices: `library price main 5` or `file
+  price main big.zip 20` (members are asked before paying, and pay once
+  per file). `[files] credit_share_percent = 50` gives uploaders half of
+  what others pay (off until you set it). Screens can sell things with
+  a `Purchase` button, e.g. VIP for a month that applies a template, and
+  show `{user.balance}`. Credit history is in the activity log too.
+

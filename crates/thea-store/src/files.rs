@@ -40,6 +40,8 @@ pub struct Library {
     pub sort_order: i64,
     /// How it shows at first: a list, or a gallery (D-54).
     pub view: View,
+    /// Credits per download for files without their own price (Q7).
+    pub price: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +129,8 @@ pub struct FileRow {
     pub duration: Option<f64>,
     /// The thumbnail's "looks like" fingerprint, once worked out (D-61).
     pub look: Option<i64>,
+    /// Credits per download; 0 takes the library's price (Q7).
+    pub price: i64,
 }
 
 /// A file to record.
@@ -288,6 +292,52 @@ impl Store {
             .await?;
         if done.rows_affected() == 0 {
             return Err(refused("there is no such library"));
+        }
+        Ok(())
+    }
+
+    /// A library's price per download in credits (Q7).
+    pub async fn set_library_price(&self, id: i64, price: i64) -> Result<(), StoreError> {
+        if price < 0 {
+            return Err(refused("a price cannot be below 0"));
+        }
+        let done = sqlx::query("UPDATE libraries SET price = ? WHERE id = ?")
+            .bind(price)
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(refused("there is no such library"));
+        }
+        Ok(())
+    }
+
+    /// Who a file counts as uploaded by (a file found on disk has nobody):
+    /// they earn its upload credit and credit shares, and never pay for it.
+    pub async fn set_uploader(&self, id: i64, user: Option<i64>) -> Result<(), StoreError> {
+        let done = sqlx::query("UPDATE files SET uploaded_by = ? WHERE id = ?")
+            .bind(user)
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(refused("there is no such file"));
+        }
+        Ok(())
+    }
+
+    /// A file's own price in credits; 0 takes its library's (Q7).
+    pub async fn set_file_price(&self, id: i64, price: i64) -> Result<(), StoreError> {
+        if price < 0 {
+            return Err(refused("a price cannot be below 0"));
+        }
+        let done = sqlx::query("UPDATE files SET price = ? WHERE id = ?")
+            .bind(price)
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(refused("there is no such file"));
         }
         Ok(())
     }
@@ -950,6 +1000,7 @@ fn library_row(r: &SqliteRow) -> Library {
         moderated: r.get("moderated"),
         sort_order: r.get("sort_order"),
         view: View::from_word(r.get::<&str, _>("view")).unwrap_or(View::Details),
+        price: r.try_get("price").unwrap_or(0),
     }
 }
 
@@ -1005,5 +1056,6 @@ pub(crate) fn file_row(r: &SqliteRow) -> FileRow {
         preview: r.get("preview"),
         duration: r.get("duration"),
         look: r.get("look"),
+        price: r.try_get("price").unwrap_or(0),
     }
 }

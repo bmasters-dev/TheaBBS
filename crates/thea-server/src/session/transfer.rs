@@ -35,7 +35,7 @@ pub(super) struct Outgoing {
     free: bool,
 }
 
-const GONE: &str = "That file is not on this board, or not open to you.";
+pub(super) const GONE: &str = "That file is not on this board, or not open to you.";
 
 /// A number from the caller's facts; `None` when blank (unlimited).
 fn left(t: &crate::facts::Table, name: &str) -> Option<i64> {
@@ -98,7 +98,7 @@ impl Session {
         }
     }
 
-    fn refuse_download(&mut self, channel: u32, file: i64, why: impl Into<String>) {
+    pub(super) fn refuse_download(&mut self, channel: u32, file: i64, why: impl Into<String>) {
         self.out.push((
             channel,
             ToTerminal::Transfer(TransferNews::Refused {
@@ -109,6 +109,16 @@ impl Session {
     }
 
     async fn start_download(&mut self, channel: u32, file: i64, from: u64) {
+        self.download_checked(channel, file, from, false).await;
+    }
+
+    /// After the caller agreed to a file's price and paid it.
+    pub(super) async fn start_download_paid(&mut self, channel: u32, file: i64, from: u64) {
+        self.download_checked(channel, file, from, true).await;
+    }
+
+    /// Every check, then the download: `paid` once its price is settled.
+    async fn download_checked(&mut self, channel: u32, file: i64, from: u64, paid: bool) {
         let Some(user) = self.user().cloned() else { return };
         // One at a time: a new request replaces the one under way.
         self.download = None;
@@ -191,6 +201,14 @@ impl Session {
                     files::size_words(u64::try_from(n).unwrap_or(0))
                 ),
             );
+        }
+        // A price (Q7): asked once, after the allowances say yes. Never
+        // for the uploader's own file.
+        if !free && !own && !paid {
+            let price = self.price_of(&f).await;
+            if self.price_first(channel, file, from, &f.name, price).await {
+                return;
+            }
         }
         let path = files::folder(&self.board.config, &library).join(&f.name);
         info!(file = %f.name, from, size, "download");

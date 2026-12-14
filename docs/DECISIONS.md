@@ -59,6 +59,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-70 | The project is renamed **TheaBBS**; programs **thea-server, thea-term, thea-view, thea-admin, thea-conf** | 2026-12-14 |
 | D-71 | The logo and mascot: **Thea, a pixel-art goddess** with a crown of rays | 2026-12-14 |
 | D-72 | Download ratios with a **free start**; carry-over of unused download bytes | 2026-12-14 |
+| D-73 | Uploaders earn a **share** of what members pay for their files, off at first | 2026-12-14 |
 
 ## Decide first (they shape M0 to M2)
 
@@ -572,4 +573,10 @@ These affect the first code. The rest can wait until their milestone.
 - **Where**: four allowances for the period `ever` only, so templates, members' own overrides and `ApplyTemplate` Minimum handle them like the rest: `ratio_bytes`, `ratio_files`, `ratio_free_bytes`, `ratio_free_files`. Unset is no ratio. For example: `thea-admin template allow Member ratio_bytes ever 3`.
 - **What it bounds**: everything downloaded ever (upload credit, D-61, counts in the member's favor) against the free start plus N × approved uploads. What is left is `user.left.ratio_bytes` and `_files`, and it also bounds `user.left.download_bytes` and `_files`. A download refused by the ratio says so and says that uploading helps. Guests have no ratio.
 - **Carry-over**: `[files] carry_over_percent` of what a member left unused of their day's, week's or month's download bytes is added to the next one, at most `carry_over_cap_mib` (0: no cap). Off (0) at first. Only the period just before carries, measured against today's allowance.
+
+### D-73 Uploaders' share of file prices (decided 2026-12-14)
+
+- **Asked** (step 6.3): when a member pays credits for a file another member uploaded, does the uploader earn some? Options: a share set by the board, off at first; no, prices only take credits out; or always the full price.
+- **Decision**: **a share, off at first**. `[files] credit_share_percent` (0 by default) of each price paid goes to the file's uploader, as a `share` row in the ledger. A member pays for a file once ever, so an uploader earns once per member, as with upload credit for bytes (D-61).
+- **With it**: prices are per library (`thea-admin library price`) or per file (`file price`, 0 takes the library's). The member is asked before paying; a resumed or repeated download is never charged again; the uploader and moderators checking pending uploads never pay. A balance that does not cover a price or a `Purchase` is refused before anything is written, and a spend never takes a balance below 0, even from two calls at once.
 

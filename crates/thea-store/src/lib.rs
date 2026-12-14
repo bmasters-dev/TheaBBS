@@ -6,6 +6,7 @@
 
 pub mod activity;
 pub mod chat;
+pub mod credits;
 pub mod files;
 pub mod forums;
 pub mod handle;

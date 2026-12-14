@@ -720,3 +720,72 @@ fn amounts_with_units_end_dates_and_the_waiting_room() {
     let (_, out) = admin(&["--config", b, "user", "pending"], "");
     assert!(out.contains("Ann"), "{out}");
 }
+
+#[test]
+fn credits_prices_and_starting_balances() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    assert!(admin(&["init", b], "").0);
+    let pw = "long enough pw\nlong enough pw\n";
+    assert!(admin(&["--config", b, "user", "create", "Ann"], pw).0);
+
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "credits",
+            "give",
+            "ann",
+            "30",
+            "--reason",
+            "contest prize",
+        ],
+        "",
+    );
+    assert!(ok && out.contains("Ann now has 30 credits"), "{out}");
+    let (ok, out) = admin(&["--config", b, "credits", "take", "ann", "50"], "");
+    assert!(
+        ok && out.contains("Ann now has 0 credits"),
+        "never below 0: {out}"
+    );
+    let (_, out) = admin(&["--config", b, "credits", "ann"], "");
+    assert!(
+        out.contains("Ann has 0 credits") && out.contains("+30  grant    contest prize"),
+        "{out}"
+    );
+    let (_, out) = admin(&["--config", b, "user", "show", "ann"], "");
+    assert!(out.contains("credits:  0"), "{out}");
+    let (ok, out) = admin(&["--config", b, "credits", "give", "ann", "-5"], "");
+    assert!(!ok && out.contains("whole number"), "{out}");
+
+    assert!(admin(&["--config", b, "template", "create", "Rich"], "").0);
+    let (ok, out) = admin(&["--config", b, "template", "balance", "rich", "100"], "");
+    assert!(ok && out.contains("start with 100 credits"), "{out}");
+    let (_, out) = admin(&["--config", b, "template", "show", "rich"], "");
+    assert!(out.contains("starting balance: 100 credits"), "{out}");
+
+    // A waiting member approved onto a template with a starting balance.
+    assert!(admin(&["--config", b, "join", "approval"], "").0);
+    assert!(admin(&["--config", b, "user", "create", "Cal"], pw).0);
+    assert!(admin(&["--config", b, "user", "wait", "cal"], "").0);
+    let new_user = "\"Rich\"";
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(async {
+            let store = thea_store::Store::open(&board.join("board.db"))
+                .await
+                .expect("open");
+            store
+                .set_setting(thea_server::session::NEW_USER_TEMPLATE, new_user)
+                .await
+                .expect("setting");
+        });
+    let (ok, out) = admin(&["--config", b, "user", "approve", "cal"], "");
+    assert!(ok && out.contains("They start with 100 credits"), "{out}");
+
+    let (ok, out) = admin(&["--config", b, "library", "price", "main", "5"], "");
+    assert!(ok && out.contains("costs 5 credits"), "{out}");
+}

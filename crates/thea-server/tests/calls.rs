@@ -36,6 +36,11 @@ fn copy_dir(from: &Path, to: &Path) {
 }
 
 async fn board() -> TestBoard {
+    board_with(|_| {}).await
+}
+
+/// A board whose settings `change` adjusts first.
+async fn board_with(change: impl FnOnce(&mut Config)) -> TestBoard {
     let dir = tempfile::tempdir().expect("dir");
     let starter = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../starter/screens");
     copy_dir(&starter, &dir.path().join("screens"));
@@ -45,7 +50,8 @@ async fn board() -> TestBoard {
     );
     let path = dir.path().join("thea-server.toml");
     std::fs::write(&path, thea_server::config::template("Test Board")).expect("write");
-    let config = Config::load(&path).expect("config");
+    let mut config = Config::load(&path).expect("config");
+    change(&mut config);
     let running = thea_server::start(config, Some(vec!["127.0.0.1:0".parse().expect("addr")]))
         .await
         .expect("start");
@@ -746,6 +752,92 @@ async fn an_expired_account_gets_the_boards_template_or_is_refused() {
         }
     };
     assert_eq!(bye, "Your account has expired. Please contact the sysop.");
+}
+
+impl Term {
+    /// Presses a button that answers with a dialog; the dialog.
+    async fn press_for_dialog(&mut self, key: &str) -> (u32, thea_proto::msg::DialogKind) {
+        let control = self.button(key);
+        let hash = self.hash.expect("screen");
+        self.send(ToServer::Pressed { hash, control }).await;
+        self.dialog().await
+    }
+
+    async fn answer(&mut self, dialog: u32, yes: bool) {
+        self.send(ToServer::Answer { dialog, yes }).await;
+    }
+}
+
+/// A shop in place of the welcome screen: the balance, and two things to buy.
+fn shop_screen(b: &TestBoard) {
+    let screen = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Text(rect: (0, 0, 900, 40), text: "balance={user.balance}", font: Font(face: "sans", size: (0, 20)), color: "white"),
+        Button(rect: (0, 100, 300, 60), style: Raised(caption: "&VIP"), actions: [
+            Purchase(item: "VIP for a month", price: 50, then: [ApplyTemplate(id: "VIP", mode: Absolute)]),
+        ]),
+        Button(rect: (0, 200, 300, 60), style: Raised(caption: "&Gold"), actions: [
+            Purchase(item: "Gold", price: 500, then: [ApplyTemplate(id: "Gold", mode: Absolute)]),
+        ]),
+    ])"#;
+    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), screen).expect("write");
+}
+
+#[tokio::test]
+async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() {
+    use thea_proto::msg::DialogKind;
+    let b = board().await;
+    shop_screen(&b);
+    let store = &b.running.board.store;
+    for name in ["VIP", "Gold"] {
+        let t = store.create_template(name, "").await.expect("template");
+        store
+            .set_template_screen_applicable(t.id, true)
+            .await
+            .expect("screens");
+    }
+    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    store
+        .add_credits(owl.id, 120, thea_store::credits::Source::Grant, "test")
+        .await
+        .expect("credits");
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    assert_eq!(t.screen().await, "Welcome");
+    assert!(t.texts().contains(&"balance=120".to_string()), "{:?}", t.texts());
+
+    // Too dear: refused before anything changes, without a question.
+    let (_, kind) = t.press_for_dialog("G").await;
+    assert_eq!(
+        kind,
+        DialogKind::Message("Gold costs 500 credits, and you have 120 credits.".into())
+    );
+    assert_eq!(store.balance(owl.id).await.expect("balance"), 120);
+
+    // Asked first; no keeps the credits.
+    let (id, kind) = t.press_for_dialog("V").await;
+    assert_eq!(
+        kind,
+        DialogKind::Confirm("Buy VIP for a month for 50 credits? You have 120 credits.".into())
+    );
+    t.answer(id, false).await;
+    let (id, _) = t.press_for_dialog("V").await;
+    t.answer(id, true).await;
+    t.until(|m| match m {
+        ToTerminal::PatchScreen { .. } | ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. } => {
+            Some(())
+        }
+        _ => None,
+    })
+    .await;
+    assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
+    let owl = store.user(owl.id).await.expect("db").expect("owl");
+    assert_eq!(owl.template.as_deref(), Some("VIP"));
+    assert_eq!(
+        logged(&b, "credit", 1).await,
+        ["Night Owl: bought VIP for a month for 50 credits"]
+    );
 }
 
 #[tokio::test]
@@ -4129,13 +4221,7 @@ impl Term {
     /// Downloads `file` from `have` (its bytes so far), confirming as it
     /// goes, until `stop_at` bytes are in hand; the bytes and whether the
     /// board said Done.
-    async fn download(
-        &mut self,
-        ch: u32,
-        file: i64,
-        mut have: Vec<u8>,
-        stop_at: Option<u64>,
-    ) -> (Vec<u8>, bool) {
+    async fn download(&mut self, ch: u32, file: i64, have: Vec<u8>, stop_at: Option<u64>) -> (Vec<u8>, bool) {
         self.transfer(
             ch,
             TransferAsk::Download {
@@ -4144,6 +4230,17 @@ impl Term {
             },
         )
         .await;
+        self.receive(ch, file, have, stop_at).await
+    }
+
+    /// A download already asked for, from its `Start`.
+    async fn receive(
+        &mut self,
+        ch: u32,
+        file: i64,
+        mut have: Vec<u8>,
+        stop_at: Option<u64>,
+    ) -> (Vec<u8>, bool) {
         let TransferNews::Start { size, hash, from, .. } = self.transfer_news().await else {
             panic!("expected start")
         };
@@ -4383,6 +4480,104 @@ async fn a_ratio_allows_a_free_start_then_asks_for_approved_uploads() {
     store.approve_file(up.id, 0, None).await.expect("approve");
     let (got, done) = term.download(ch, next, Vec::new(), None).await;
     assert!(done && got == next_bytes);
+}
+
+#[tokio::test]
+async fn a_priced_file_is_paid_for_once_with_a_share_for_its_uploader() {
+    use thea_proto::msg::DialogKind;
+    let b = board().await;
+    member(&b, "Pat").await;
+    member(&b, "Ann").await;
+    let store = &b.running.board.store;
+    let (file, bytes) = big_file(&b, "song.mp3", 50_000).await;
+    let pat = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let ann = store.user_by_handle("Ann").await.expect("db").expect("ann");
+    // Ann uploaded it; the library charges 10 credits a file.
+    let f = store.file(file).await.expect("db").expect("file");
+    store.set_library_price(f.library_id, 10).await.expect("price");
+    store.set_uploader(file, Some(ann.id)).await.expect("uploader");
+    store
+        .add_credits(pat.id, 15, thea_store::credits::Source::Grant, "test")
+        .await
+        .expect("credits");
+
+    let (mut term, _) = Term::dial(b.port, None, None).await;
+    term.log_in_to_main("Pat", "correct horse battery").await;
+    let ch = term.open_transfers().await;
+    let ask = TransferAsk::Download { file, from: 0 };
+
+    // Asked first; no spends nothing.
+    term.transfer(ch, ask.clone()).await;
+    let (id, kind) = term.dialog().await;
+    assert_eq!(
+        kind,
+        DialogKind::Confirm(
+            "song.mp3 costs 10 credits to download (once: later downloads of it are free). You have 15 credits. Download it?"
+                .into()
+        )
+    );
+    term.answer(id, false).await;
+    let TransferNews::Refused { why, .. } = term.transfer_news().await else {
+        panic!("expected a refusal")
+    };
+    assert_eq!(why, "Not downloaded: nothing was spent.");
+    assert_eq!(store.balance(pat.id).await.expect("balance"), 15);
+
+    // Yes: paid, the uploader's share (D-73) is off by default, and it comes.
+    term.transfer(ch, ask.clone()).await;
+    let (id, _) = term.dialog().await;
+    term.answer(id, true).await;
+    let (got, done) = term.receive(ch, file, Vec::new(), None).await;
+    assert!(done && got == bytes);
+    assert_eq!(store.balance(pat.id).await.expect("balance"), 5);
+    assert_eq!(store.balance(ann.id).await.expect("balance"), 0);
+
+    // Again: no question, no charge.
+    let (got, done) = term.download(ch, file, Vec::new(), None).await;
+    assert!(done && got == bytes);
+    assert_eq!(store.balance(pat.id).await.expect("balance"), 5);
+    assert_eq!(
+        logged(&b, "credit", 1).await,
+        ["Pat: paid 10 credits for song.mp3"]
+    );
+}
+
+#[tokio::test]
+async fn too_few_credits_refuse_a_priced_file_and_uploaders_earn_their_share() {
+    let b = board_with(|c| c.files.credit_share_percent = 50).await;
+    member(&b, "Pat").await;
+    member(&b, "Ann").await;
+    let store = &b.running.board.store;
+    let (file, _) = big_file(&b, "song.mp3", 1_000).await;
+    let pat = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let ann = store.user_by_handle("Ann").await.expect("db").expect("ann");
+    store.set_file_price(file, 8).await.expect("price");
+    store.set_uploader(file, Some(ann.id)).await.expect("uploader");
+
+    let (mut term, _) = Term::dial(b.port, None, None).await;
+    term.log_in_to_main("Pat", "correct horse battery").await;
+    let ch = term.open_transfers().await;
+    let why = refused(&mut term, ch, file).await.expect("refused");
+    assert_eq!(why, "song.mp3 costs 8 credits, and you have 0 credits.");
+
+    store
+        .add_credits(pat.id, 8, thea_store::credits::Source::Grant, "test")
+        .await
+        .expect("credits");
+    term.transfer(ch, TransferAsk::Download { file, from: 0 }).await;
+    let (id, _) = term.dialog().await;
+    term.answer(id, true).await;
+    let (_, done) = term.receive(ch, file, Vec::new(), None).await;
+    assert!(done);
+    assert_eq!(store.balance(pat.id).await.expect("balance"), 0);
+    assert_eq!(store.balance(ann.id).await.expect("balance"), 4, "half of 8");
+    assert_eq!(
+        logged(&b, "credit", 2).await,
+        [
+            "Pat: paid 8 credits for song.mp3",
+            "Pat: Ann earned 4 credits for song.mp3"
+        ]
+    );
 }
 
 #[tokio::test]

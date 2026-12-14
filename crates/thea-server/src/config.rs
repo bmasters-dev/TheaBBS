@@ -119,6 +119,9 @@ pub struct FilesSection {
     pub carry_over_percent: u32,
     /// The most that carries over, in MiB; 0 for no cap.
     pub carry_over_cap_mib: u64,
+    /// Percent of what members pay in credits for a file that goes to its
+    /// uploader (D-73); 0 for none.
+    pub credit_share_percent: u32,
 }
 
 impl Default for FilesSection {
@@ -130,6 +133,7 @@ impl Default for FilesSection {
             video_frames: true,
             carry_over_percent: 0,
             carry_over_cap_mib: 0,
+            credit_share_percent: 0,
         }
     }
 }
@@ -324,6 +328,9 @@ video_frames = true
 # carry_over_cap_mib carries over (0: no cap).
 carry_over_percent = 0
 carry_over_cap_mib = 0
+# Prices in credits are set per library or per file with thea-admin. This
+# percent of what members pay for a file goes to its uploader; 0 for none.
+credit_share_percent = 0
 
 [search]
 # Documents Search never shows, though screens may still open them: names
