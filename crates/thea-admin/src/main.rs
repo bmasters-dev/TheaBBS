@@ -80,6 +80,14 @@ usage:
       log in with the password alone, and set it up again if they like
       (at once, if the board requires it). Their trusted devices are
       no longer trusted.
+  thea-admin [--config <file or board folder>] user remove <handle> [--erase]
+      Removes a member (accounts.md section 8). They can no longer log on
+      (if they are on, they are logged off). Their posts, uploads and chat
+      lines stay, shown as by a former member; their mail, keys, flags,
+      allowances and credits are deleted. --erase, for a member who asks
+      you to erase their data, deletes their posts, uploads (files too),
+      chat lines and activity-log entries as well. Either way nobody may
+      join with the handle for 90 days (`handles allow` lets it go sooner).
   thea-admin [--config <file or board folder>] two-step [none | sysops | everyone]
       Shows or sets who must use two-step login: nobody (each member
       chooses; the default), sysops, or everyone. Those who must are
@@ -196,6 +204,7 @@ usage:
       Shows or sets whether callers may visit as a guest.
   thea-admin [--config <file or board folder>] handles [reserve <handle> | allow <handle>]
       Shows the handles nobody may join with, or adds or removes one.
+      `allow` also lets go of a removed member's handle before its 90 days.
   thea-admin [--config <file or board folder>] access [local | internet]
       Shows or sets who may call: only the local network (this machine and
       private addresses such as 192.168.x.x), or the internet too. A
@@ -305,6 +314,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
     let uses = option(&mut args, "--uses")?;
     let days = option(&mut args, "--days")?;
     let library_files = switch(&mut args, "--library-files");
+    let erase = switch(&mut args, "--erase");
     let bonus = option(&mut args, "--bonus")?
         .map(|n| {
             n.parse::<u32>()
@@ -834,6 +844,21 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             } else {
                 Err(format!("there is no invitation #{id}"))
             }
+        }
+        ["user", "remove", handle] => {
+            use thea_server::removal::{self, How};
+            let store = open(config.as_deref()).await?;
+            let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
+            let u = store
+                .user_by_handle(handle)
+                .await
+                .map_err(words_of)?
+                .ok_or_else(|| format!("no user called {handle:?}"))?;
+            let how = if erase { How::Erase } else { How::Remove };
+            let r = removal::remove(&store, &board, u.id, how).await?;
+            println!("{}", r.text);
+            note(&store, Kind::Setting, None, r.log).await;
+            Ok(())
         }
         ["user", "two-step", handle, "off"] => {
             let store = open(config.as_deref()).await?;
@@ -1610,6 +1635,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 }
                 list.push(handle.to_string());
             } else if list.len() == had {
+                if store.release_handle(handle).await.map_err(words_of)? {
+                    println!("{handle} was a removed member's handle: anyone may join with it now.");
+                    return Ok(());
+                }
                 return Err(format!("{handle} was not reserved."));
             }
             join::set_reserved(&store, &list).await.map_err(words_of)?;

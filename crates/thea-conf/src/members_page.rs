@@ -385,6 +385,54 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         "Type a date and press Enter. What happens after it is on the Board page.",
         &last,
     );
+    let gone = ui::section(&content, "Remove");
+    let remove = gtk::Button::with_label("Remove…");
+    remove.add_css_class("destructive-action");
+    {
+        let (state, pane, refill, handle) = (state.clone(), pane.clone(), refill.clone(), u.handle.clone());
+        remove.connect_clicked(move |_| ask_remove(&state, &pane, &refill, id, &handle));
+    }
+    ui::row(
+        &gone,
+        "Remove the member",
+        "Closes the account. You choose whether what they wrote stays or is erased too; their handle is held for 90 days either way.",
+        &remove,
+    );
     drop(s);
     pane.set_child(Some(&content));
+}
+
+fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i64, handle: &str) {
+    let detail = format!(
+        "Remove: {handle} can no longer log on. Their posts, uploads and chat lines stay, shown as by a former member; their mail, keys, flags, allowances and credits are deleted.\n\n\
+         Remove and erase: for when {handle} asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and letters others hold no longer show their name.\n\n\
+         Either can be undone only by restoring a backup. If they are on now, they are logged off."
+    );
+    let (state2, pane, refill) = (state.clone(), pane.clone(), refill.clone());
+    ui::choose(
+        state,
+        &format!("Remove {handle}?"),
+        &detail,
+        &["Cancel", "Remove", "Remove and erase"],
+        move |picked| {
+            if picked == 0 {
+                return;
+            }
+            let erase = picked == 2;
+            let r = state2
+                .borrow()
+                .board
+                .as_ref()
+                .map(|b| members::remove(b, id, erase));
+            let Some(r) = r else { return };
+            let ok = r.is_ok();
+            state2.borrow().say(r);
+            if ok {
+                gtk::glib::idle_add_local_once(move || {
+                    refill(None);
+                    pane.set_child(Some(&ui::placeholder("Members", "Choose a member on the left.")));
+                });
+            }
+        },
+    );
 }

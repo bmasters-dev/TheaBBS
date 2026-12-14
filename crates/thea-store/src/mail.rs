@@ -410,7 +410,7 @@ impl Store {
 }
 
 /// Of `hashes`, those no letter brings and no upload holds.
-async fn unused_hashes(
+pub(crate) async fn unused_hashes(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     hashes: Vec<Vec<u8>>,
 ) -> Result<Vec<Vec<u8>>, StoreError> {

@@ -90,9 +90,7 @@ impl Session {
 
     /// Where the board keeps a sealed attachment.
     pub(super) fn attachment_path(&self, hash: &[u8]) -> std::path::PathBuf {
-        let cfg = &self.board.config;
-        let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
-        cfg.path(&cfg.paths.attachments).join(hex)
+        crate::removal::attachment_path(&self.board.config, hash)
     }
 
     /// Removes the files of attachments nothing needs any more.

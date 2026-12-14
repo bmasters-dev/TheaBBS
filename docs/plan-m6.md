@@ -183,7 +183,13 @@ with the board stopped, setting aside what it replaces; the same as
 `thea-admin backup`, `backup list` and `restore`; `thea-server` now holds
 a lock on its board folder, so a second server or a restore is refused;
 the two-step key stays out of backups, sysop.md §2a). Every page is
-built. Still to come: removing a member (#62).
+built. Part 9 is done: **removing a member** (#62, D-74, accounts.md
+§8): Remove keeps what they wrote for others, shown as by a former
+member; Remove and erase, for a data-protection request, deletes that
+too. The handle is held for 90 days, the only sysop stays, and a member
+who is on is logged off. Also `thea-admin user remove <handle>
+[--erase]`. Still open from #62: removing conferences, templates and
+flags.
 
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board
 folder (the last one used, or one chosen), reads and writes the board's

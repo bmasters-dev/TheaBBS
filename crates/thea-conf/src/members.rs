@@ -280,6 +280,17 @@ pub fn templates(board: &Board) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Removes a member (#62, accounts.md §8): `erase` also deletes what they
+/// wrote, for a request to erase their data. What it did, in words.
+pub fn remove(board: &Board, id: i64, erase: bool) -> Result<String, String> {
+    use thea_server::removal::{self, How};
+    let config = board.config()?;
+    let how = if erase { How::Erase } else { How::Remove };
+    let r = board.run(removal::remove(&board.store, &config, id, how))?;
+    note(board, Kind::Setting, None, r.log);
+    Ok(r.text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,5 +374,35 @@ mod tests {
                 .all(|r| r.text.ends_with("(by the sysop, with thea-conf)"))
         );
         assert!(log.len() >= 6, "{log:?}");
+    }
+
+    #[test]
+    fn removing_a_member() {
+        let (_d, b) = fresh();
+        let sam = b
+            .run(b.store.create_user("Sam", "a good password", true))
+            .expect("sam");
+        let ann = b
+            .run(b.store.create_user("Ann", "a good password", false))
+            .expect("ann");
+        let e = remove(&b, sam.id, false).expect_err("only sysop");
+        assert!(e.contains("only sysop"), "{e}");
+        let said = remove(&b, ann.id, false).expect("remove");
+        assert!(said.starts_with("Removed Ann."), "{said}");
+        assert!(b.run(b.store.handle_held("Ann")).expect("held"));
+        let log = crate::activity::entries(&b, None, "", 1, 0).expect("log");
+        assert!(log[0].text.starts_with("removed the member Ann"), "{:?}", log[0]);
+
+        let bob = b
+            .run(b.store.create_user("Bob", "a good password", false))
+            .expect("bob");
+        let said = remove(&b, bob.id, true).expect("erase");
+        assert!(said.contains("erased what they wrote"), "{said}");
+        let log = crate::activity::entries(&b, None, "", 1, 0).expect("log");
+        assert!(
+            !log[0].text.contains("Bob"),
+            "no name for an erasure: {:?}",
+            log[0]
+        );
     }
 }

@@ -16,6 +16,7 @@ pub mod limiter;
 pub mod live;
 pub mod mail;
 pub mod permissions;
+pub mod removal;
 pub mod search;
 pub mod stats;
 pub mod templates;

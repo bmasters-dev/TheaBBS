@@ -825,3 +825,33 @@ fn backup_list_and_restore() {
     let (ok, out) = admin(&["--config", b, "restore", "/nonexistent.zip"], "");
     assert!(!ok, "{out}");
 }
+
+#[test]
+fn removing_a_member() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    let (ok, out) = admin(&["init", b], "");
+    assert!(ok, "{out}");
+    let pw = "a good password\na good password\n";
+    for (who, sysop) in [("Sam", true), ("Ann", false)] {
+        let mut args = vec!["--config", b, "user", "create", who];
+        if sysop {
+            args.push("--sysop");
+        }
+        let (ok, out) = admin(&args, pw);
+        assert!(ok, "{out}");
+    }
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Sam"], "");
+    assert!(!ok && out.contains("only sysop"), "{out}");
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");
+    assert!(ok && out.starts_with("Removed Ann."), "{out}");
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");
+    assert!(!ok && out.contains("no user called"), "{out}");
+    let (ok, out) = admin(&["--config", b, "handles", "allow", "Ann"], "");
+    assert!(ok && out.contains("anyone may join with it now"), "{out}");
+    let (ok, out) = admin(&["--config", b, "user", "create", "Ann"], pw);
+    assert!(ok, "{out}");
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase"], "");
+    assert!(ok && out.contains("erased what they wrote"), "{out}");
+}

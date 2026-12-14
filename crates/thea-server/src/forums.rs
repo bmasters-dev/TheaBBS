@@ -119,7 +119,10 @@ fn topic_info(t: &TopicRow) -> TopicInfo {
         id: t.id,
         conference: t.conference_id,
         title: t.title.clone(),
-        started_by: t.created_by.clone().unwrap_or_else(|| "(gone)".into()),
+        started_by: t
+            .created_by
+            .clone()
+            .unwrap_or_else(|| crate::removal::FORMER_MEMBER.into()),
         started_at: t.created_at,
         last_post_at: t.last_post_at,
         last_by: t.last_by.clone().unwrap_or_default(),
@@ -231,7 +234,10 @@ fn message_info(
     MessageInfo {
         id: m.id,
         parent: m.parent_id,
-        author: m.author.clone().unwrap_or_else(|| "(gone)".into()),
+        author: m
+            .author
+            .clone()
+            .unwrap_or_else(|| crate::removal::FORMER_MEMBER.into()),
         to: m.to.clone(),
         body: m.body.clone(),
         created_at: m.created_at,

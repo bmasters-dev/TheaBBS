@@ -5477,3 +5477,43 @@ async fn duplicates_and_counts_give_away_nothing_hidden() {
     };
     assert_eq!(why, "The board has that file already.");
 }
+
+#[tokio::test]
+async fn a_removed_member_is_logged_off_and_their_handle_held() {
+    use thea_server::removal::{self, How};
+    let b = board().await;
+    let store = &b.running.board.store;
+    let (mut t, m) = try_join(&b, "Pat", None).await;
+    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert_eq!(t.screen().await, "Welcome");
+    let pat = store.user_by_handle("Pat").await.expect("db").expect("Pat");
+
+    let r = removal::remove(store, &b.running.board.config, pat.id, How::Remove)
+        .await
+        .expect("remove");
+    assert!(r.text.starts_with("Removed Pat."), "{}", r.text);
+    let reason = loop {
+        match tokio::time::timeout(std::time::Duration::from_secs(5), t.next()).await {
+            Ok(ToTerminal::Bye { reason }) => break reason,
+            Ok(_) => continue,
+            Err(_) => panic!("not logged off"),
+        }
+    };
+    assert!(reason.contains("closed your account"), "{reason}");
+
+    // Nobody can join as Pat for a while, and is not told why.
+    let (t, m) = try_join(&b, "pat", None).await;
+    assert!(!matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert!(
+        t.texts().iter().any(|s| s.starts_with("That handle is taken")),
+        "{:?}",
+        t.texts()
+    );
+
+    // The only sysop stays.
+    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    let e = removal::remove(store, &b.running.board.config, owl.id, How::Remove)
+        .await
+        .expect_err("refused");
+    assert!(e.contains("only sysop"), "{e}");
+}

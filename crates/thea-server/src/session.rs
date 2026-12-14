@@ -80,6 +80,9 @@ const MEDIA_LIMIT: usize = 100_000;
 
 /// Where a caller is in logging in (protocol.md §5): password, then the
 /// two-step code, a new password, and two-step set-up, as each applies.
+/// What a join is told when its handle cannot be had.
+const TAKEN: &str = "That handle is taken. Please choose another.";
+
 #[derive(Debug)]
 enum Stage {
     Login,
@@ -851,6 +854,14 @@ impl Session {
     /// different (an account change, here or by the sysop), so typing and
     /// timers survive changes that do not show.
     pub async fn refresh(&mut self) {
+        // The sysop removed this member while they were on (#62).
+        if let Some(id) = self.user().filter(|_| !self.guest).map(|u| u.id)
+            && matches!(self.board.store.user(id).await, Ok(None))
+        {
+            info!(address = %self.caller.address, "account removed while on: logged off");
+            self.stage = Stage::Login;
+            return self.end("The sysop has closed your account. Goodbye.");
+        }
         self.notice_approval().await;
         self.notice_uploads().await;
         self.deliver_mail().await;
@@ -1277,6 +1288,10 @@ impl Session {
             Some(format!("{}{}.", why[..1].to_uppercase(), &why[1..]))
         } else if handle::is_reserved_in(&handle, &reserved) {
             Some("That handle is kept for the board. Please choose another.".into())
+        } else if store.handle_held(&handle).await.unwrap_or(true) {
+            // A removed member's, for a while (#62): said as taken, which
+            // tells a stranger nothing about them.
+            Some(TAKEN.into())
         } else if form.get("password") != form.get("password2") {
             Some("The two passwords are not the same.".into())
         } else if let Err(e) = thea_store::check_password(form.get("password")) {
@@ -1330,7 +1345,7 @@ impl Session {
             }
             Err(thea_store::StoreError::Refused(why)) => {
                 let why = if why.contains("taken") {
-                    "That handle is taken. Please choose another.".to_string()
+                    TAKEN.to_string()
                 } else {
                     sentence(&why)
                 };

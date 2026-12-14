@@ -95,4 +95,16 @@ A balance of whole points per user (`user.balance` on screens), changed only by 
 - **Collect the minimum** (**D-13**): a handle, and optionally a real name. Boards may add fields, but each extra field is optional for the caller unless the sysop marks it required and explains why on the join screen. This follows data-protection laws such as the GDPR.
 - The sysop sees handles, profile fields, the activity log and IP addresses. Callers see only what each user chose to show.
 - No machine fingerprinting to stop second accounts; TheaBBS relies on the `approval` or `invite` join modes instead.
-- A user can download their own data and ask for their account to be deleted (the deletion rules are in `data-model.md` §3.2).
+- A user can ask for their account to be deleted, and for their data to be erased (§8). Downloading their own data comes later.
+
+## 8. Removing a member
+
+The sysop removes a member on `thea-conf`'s Members page (**Remove…**) or with `thea-admin user remove <handle> [--erase]` (**D-74**).
+
+- **Remove** closes the account. They can no longer log on, and if they are on they are logged off within a second. What they wrote for others stays, shown as by "a former member": posts, uploads, chat lines. What was theirs alone goes: their copies of mail, keys, flags, allowances, credits and remembered logins. Letters they sent stay with the people who received them.
+- **Remove and erase** is for a member who asks the board to erase their data. Data-protection laws such as the GDPR give people that right, with some exceptions. It also deletes their posts (each keeps its place in the thread, empty, so replies still make sense), their uploads and the files, their chat lines, what they left for the sysop, their activity-log entries and login records. Letters others hold show "a former member" instead of their handle. The activity log records that an erasure was done, without the name.
+- Either way **the handle is held for 90 days**, so nobody can join as them straight away and pass for them. Someone trying is told only that the handle is taken. `thea-admin handles allow <handle>` lets go of it sooner.
+- The board's only sysop cannot be removed: make another sysop first.
+- **Backups** made before a removal still hold the member. Old backups age out as new ones replace them. A board restored from an older backup should repeat the removal.
+- Not legal advice: what a board must do depends on where it and its callers are. A sysop who runs a board for others should say in the house rules how to ask for removal and erasure, and answer such requests without undue delay (the GDPR says within a month).
+

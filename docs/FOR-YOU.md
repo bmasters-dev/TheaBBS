@@ -183,6 +183,19 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## Choices made for you (check when convenient)
 
+- **Removing a member (#62, D-74), as you said: my recommendation, with
+  the law in mind.** **Members → Remove…** asks: **Remove** (posts and
+  uploads stay, shown as by "a former member"; their mail, keys and the
+  rest go) or **Remove and erase** (for someone who asks you to erase
+  their data, as the GDPR and similar laws allow: their posts, uploads,
+  chat lines and log entries go too, and an erasure is logged without
+  their name). Their handle is held for 90 days; `thea-admin handles
+  allow <handle>` lets it go sooner. The starter house rules for new
+  boards now say how to leave; your board's own `rules.rtext` is yours
+  to change. Not legal advice: if you run the board for the public, say
+  in your rules how to ask, and answer within a month. Backups made
+  before a removal still hold the member (accounts.md §8).
+
 - **Backups leave the two-step key out (M6 step 6.5, part 8):** your own
   advice above says `keys/secret.key` must not travel with `board.db`, so
   backups never hold it, and a restore leaves the board's current key in

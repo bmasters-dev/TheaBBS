@@ -14,6 +14,7 @@
     Item(list: Number, runs: [(text: "Keep private things private. ", style: (bold: true)), (text: "Private mail and private chat are locked so only the people in them can read them; please do not copy them anywhere public.")]),
     Item(list: Number, runs: [(text: "The sysop's word is final.", style: (bold: true))]),
     Para(runs: [(text: "What the sysop can see: ", style: (bold: true)), (text: "which files you download, which pictures you view and which videos you watch, and when. Not what is in your private mail or private chats: those stay locked.")]),
+    Para(runs: [(text: "Leaving: ", style: (bold: true)), (text: "ask the sysop to close your account (page them, or send mail). Your posts and uploads stay, shown as by a former member, unless you ask for your data to be erased too: then they go as well.")]),
     Rule,
     Quote([
       Para(runs: [(text: "A board is only as friendly as the people who call it.")]),

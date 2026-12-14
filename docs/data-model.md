@@ -63,7 +63,7 @@ activity_log                     addon_data, addon_settings, scheduled_jobs
 | `uploads`, `upload_bytes`, `downloads`, `download_bytes` | lifetime counters |
 
 - There are no fixed extra profile fields (no title, company, address or phone numbers). A board that wants more profile fields defines them in settings, and they are stored in `user_fields(user_id, key, value)`.
-- **Deleting a user** keeps their posts and uploads: the row stays with status `deleted`, the handle is replaced by "Former member #id", and personal fields are cleared. Mail *to* them is deleted.
+- **Removing a user** (**D-74**, accounts.md §8) deletes the row; the foreign keys do the rest: what is theirs alone (flags, allowances, usage, mail copies, keys, credits, sessions) goes with it (`ON DELETE CASCADE`), and what others read (posts, uploads, chat lines, download and view records) stays with its link set to NULL, shown as by "a former member". Erasing also deletes their posts' words, uploads, chat lines, sysop messages, activity-log entries and login records, and puts "a former member" in place of the handle on letters others hold. `retired_handles(handle_key, until)` holds the handle for 90 days.
 
 `user_flags(user_id, flag)`: one row per flag held. `flag_definitions(name, description, granted_to_all, screen_settable)`: the sysop's list, used for pick lists and descriptions. A flag does not have to be defined to be held, but screens can change only flags defined as `screen_settable` (**D-41**). Flag names are stored in lower case.
 

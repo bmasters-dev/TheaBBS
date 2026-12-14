@@ -21,6 +21,7 @@ pub mod live;
 pub mod lock;
 pub mod mail;
 pub mod media;
+pub mod removal;
 pub mod server;
 pub mod session;
 pub mod starter;

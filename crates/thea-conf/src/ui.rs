@@ -208,6 +208,29 @@ pub fn check_as_typed(e: &gtk::Entry) {
     });
 }
 
+/// Asks which of `buttons` (the first is Cancel); `then` hears the index
+/// picked, 0 for Cancel or a closed dialog.
+pub fn choose(
+    state: &Shared,
+    message: &str,
+    detail: &str,
+    buttons: &[&str],
+    then: impl FnOnce(usize) + 'static,
+) {
+    let window = state.borrow().window.clone();
+    let dialog = gtk::AlertDialog::builder()
+        .message(message)
+        .detail(detail)
+        .buttons(buttons)
+        .cancel_button(0)
+        .default_button(0)
+        .modal(true)
+        .build();
+    dialog.choose(Some(&window), None::<&gtk::gio::Cancellable>, move |r| {
+        then(r.ok().and_then(|i| usize::try_from(i).ok()).unwrap_or(0));
+    });
+}
+
 /// Asks before something hard to undo; `then` hears whether to go ahead.
 pub fn confirm(state: &Shared, message: &str, detail: &str, yes: &str, then: impl FnOnce(bool) + 'static) {
     let window = state.borrow().window.clone();
