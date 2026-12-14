@@ -387,6 +387,10 @@ Fixed so far:
 - **A26** joining again with a handle whose old key file was on the
   computer reused it silently: the terminal asks, "Keys from before on
   this computer", and making new keys puts the old file aside.
+- **A27** an upload notice reached the wrong member: a file turned down
+  is deleted and its number given to the next upload, so a session
+  still waiting on the old number heard of someone else's file. Only
+  the member's own upload is announced now (reproduced in a test).
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

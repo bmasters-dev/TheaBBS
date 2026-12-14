@@ -4749,6 +4749,67 @@ async fn too_few_credits_refuse_a_priced_file_and_uploaders_earn_their_share() {
 }
 
 #[tokio::test]
+async fn an_upload_notice_goes_only_to_its_uploader() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    member(&b, "Sam").await;
+    let store = &b.running.board.store;
+    let uploads = store
+        .library_by_name("uploads")
+        .await
+        .expect("db")
+        .expect("uploads");
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    let ch = pat.open_transfers().await;
+    let bytes = b"Pat's first try".to_vec();
+    let TransferNews::UploadFrom { from } = pat.offer(ch, uploads.id, "first.txt", &bytes, None).await else {
+        panic!("go ahead")
+    };
+    let TransferNews::Uploaded { pending, .. } = pat.send_upload(ch, &bytes, from).await else {
+        panic!("uploaded")
+    };
+    assert!(pending);
+    let first = store
+        .file_by_name(uploads.id, "first.txt")
+        .await
+        .expect("db")
+        .expect("file");
+    // Turned down: its number is free again, and Sam's upload gets it.
+    assert!(store.reject_file(first.id, None).await.expect("reject"));
+    let sam = store.user_by_handle("Sam").await.expect("db").expect("sam");
+    let theirs = store
+        .add_file(&thea_store::files::NewFile {
+            library: uploads.id,
+            name: "samfile.txt",
+            title: "",
+            description: &[],
+            description_text: "",
+            size: 3,
+            hash: [7; 32],
+            file_date: 0,
+            uploaded_by: Some(sam.id),
+            status: thea_store::files::FileStatus::Pending,
+        })
+        .await
+        .expect("add");
+    assert_eq!(theirs.id, first.id, "the number is used again");
+    assert!(store.approve_file(theirs.id, 0, None).await.expect("approve"));
+    // Pat's screen is drawn again for the change, and hears nothing of it.
+    let heard = tokio::time::timeout(Duration::from_millis(2500), async {
+        loop {
+            if let ToTerminal::Notify(n) = pat.next().await
+                && n.text.contains("samfile")
+            {
+                break n.text.clone();
+            }
+        }
+    })
+    .await;
+    assert!(heard.is_err(), "Pat was told of Sam's file: {heard:?}");
+}
+
+#[tokio::test]
 async fn uploads_wait_for_approval_then_others_download_them() {
     let b = board().await;
     member(&b, "Pat").await;

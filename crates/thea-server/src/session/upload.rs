@@ -461,15 +461,26 @@ impl Session {
         if self.waiting_uploads.is_empty() {
             return;
         }
-        let Ok(approved) = self.board.store.approved_among(&self.waiting_uploads).await else {
+        let Some(me) = self.user().map(|u| u.id) else {
             return;
         };
-        for f in approved {
-            self.waiting_uploads.retain(|id| *id != f.id);
-            self.notify(
-                NoticeKind::Board,
-                format!("Your upload {} was approved: others can see it now.", f.name),
-            );
+        let mut still = Vec::new();
+        for id in std::mem::take(&mut self.waiting_uploads) {
+            match self.board.store.file(id).await {
+                // A file turned down is deleted, and its number can be
+                // given to someone else's next upload: only this member's
+                // own file is theirs to hear about (the guide test's A27).
+                Ok(Some(f)) if f.uploaded_by == Some(me) => match f.status {
+                    FileStatus::Approved => self.notify(
+                        NoticeKind::Board,
+                        format!("Your upload {} was approved: others can see it now.", f.name),
+                    ),
+                    FileStatus::Pending => still.push(id),
+                },
+                Ok(_) => {}
+                Err(_) => still.push(id),
+            }
         }
+        self.waiting_uploads = still;
     }
 }
