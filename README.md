@@ -1,4 +1,4 @@
-# RetroBBS
+# TheaBBS
 
 A graphical bulletin board system for Linux, written in Rust, in the spirit of
 the graphical BBSes of the mid-1990s. The sysop designs the board as a world of
@@ -14,20 +14,20 @@ meant to go public later.
 
 | Path | What |
 |---|---|
-| `crates/retrobbsd` | The server |
-| `crates/retroterm` | The terminal callers use (GTK4) |
-| `crates/retrobbs-admin` | Admin tool for the host |
-| `crates/retroview` | Screen viewer for screen authors (GTK4) |
-| `crates/retrobbs-screen` | Screen packages: types, loading, checking, resolving |
-| `crates/retrobbs-render` | Screen renderer (tiny-skia + cosmic-text) |
-| `crates/retrobbs-canvas` | A screen on a canvas: drawing, wipes, the mouse, hot keys, fields |
-| `crates/retrobbs-expr` | Condition and placeholder language |
-| `crates/retrobbs-proto` | Wire protocol |
-| `crates/retrobbs-net` | The protocol over TLS, for the server and the terminal |
-| `crates/retrobbs-store` | The board's database (SQLite) |
-| `crates/retrobbs-rtext` | RetroBBS rich text |
-| `crates/retrobbs-spell` | Spell checker with bundled English word lists |
-| `crates/retrobbs-e2e` | Keys for end-to-end encrypted private mail and chat |
+| `crates/thea-server` | The server |
+| `crates/thea-term` | The terminal callers use (GTK4) |
+| `crates/thea-admin` | Admin tool for the host |
+| `crates/thea-view` | Screen viewer for screen authors (GTK4) |
+| `crates/thea-screen` | Screen packages: types, loading, checking, resolving |
+| `crates/thea-render` | Screen renderer (tiny-skia + cosmic-text) |
+| `crates/thea-canvas` | A screen on a canvas: drawing, wipes, the mouse, hot keys, fields |
+| `crates/thea-expr` | Condition and placeholder language |
+| `crates/thea-proto` | Wire protocol |
+| `crates/thea-net` | The protocol over TLS, for the server and the terminal |
+| `crates/thea-store` | The board's database (SQLite) |
+| `crates/thea-rtext` | TheaBBS rich text |
+| `crates/thea-spell` | Spell checker with bundled English word lists |
+| `crates/thea-e2e` | Keys for end-to-end encrypted private mail and chat |
 | `starter/` | The starter board a new board begins with |
 | `guides/` | The callers' and the sysop's guides |
 | `docs/` | Specifications. Start with `docs/README.md`; every decision is in `docs/DECISIONS.md` |
@@ -44,7 +44,7 @@ libgstreamer-plugins-base1.0-dev`), and playing needs the plugins (`gstreamer1.0
     cargo build --workspace
     ./scripts/check.sh
 
-`RetroBBS.sh` builds everything, sets up a board in `~/myboard` and calls it: the quickest way
+`TheaBBS.sh` builds everything, sets up a board in `~/myboard` and calls it: the quickest way
 to try it.
 
 ## Commits
@@ -54,6 +54,6 @@ that refuse names which must stay out of the project (decision D-66).
 
 ## License
 
-RetroBBS is licensed under the Apache License, Version 2.0 (`LICENSE`). The bundled fonts in
-`assets/fonts/` and the word lists in `crates/retrobbs-spell/data/` keep their own free licenses,
+TheaBBS is licensed under the Apache License, Version 2.0 (`LICENSE`). The bundled fonts in
+`assets/fonts/` and the word lists in `crates/thea-spell/data/` keep their own free licenses,
 which sit beside them.

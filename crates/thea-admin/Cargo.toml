@@ -1,0 +1,25 @@
+[package]
+name = "thea-admin"
+description = "Admin tool for the host: init, backup, check, users, add-ons (docs/sysop.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff = "1.1.1"
+thea-expr = { version = "0.1.0", path = "../thea-expr" }
+thea-net = { version = "0.1.0", path = "../thea-net" }
+thea-proto = { version = "0.1.0", path = "../thea-proto" }
+thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
+thea-store = { version = "0.1.0", path = "../thea-store" }
+thea-server = { version = "0.1.0", path = "../thea-server" }
+rpassword = "7.5.5"
+tokio = { version = "1.54.2", features = ["macros", "rt"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,10 +1,10 @@
-# Running a RetroBBS board: the sysop guide
+# Running a TheaBBS board: the sysop guide
 
 This guide is for the **sysop**, the person who runs a board. It covers
-RetroBBS 0.1 as of milestone M5: forums, file libraries, search, mail
+TheaBBS 0.1 as of milestone M5: forums, file libraries, search, mail
 with attachments, chat rooms, private chat, paging and documents. The
 sysop windows in the terminal come in M6. Until then, you run the board from the command
-line with `retrobbs-admin`.
+line with `thea-admin`.
 
 Callers use the terminal described in `terminal.md`. Read that guide
 too: a sysop is also a caller.
@@ -13,17 +13,17 @@ too: a sysop is also a caller.
 
 | Program | What it is |
 |---|---|
-| `retrobbsd` | The board itself: the server callers connect to |
-| `retrobbs-admin` | Your tool on the board's machine: accounts, settings, rooms, documents |
-| `retroterm` | The terminal callers (and you) call the board with |
-| `retroview` | A viewer for screens, so you can check them before callers see them |
+| `thea-server` | The board itself: the server callers connect to |
+| `thea-admin` | Your tool on the board's machine: accounts, settings, rooms, documents |
+| `thea-term` | The terminal callers (and you) call the board with |
+| `thea-view` | A viewer for screens, so you can check them before callers see them |
 
 There are no packages or system service yet (they come in M8). Build
 everything from the source: you need Rust (1.99 or newer, from
 [rustup.rs](https://rustup.rs)), and on Debian the GStreamer development
 packages the terminal's video player builds with
 (`libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev`; see the
-terminal guide, section 1). In the `RetroBBS` folder:
+terminal guide, section 1). In the `TheaBBS` folder:
 
 ```
 cargo build --release
@@ -32,17 +32,17 @@ cargo build --release
 The four programs end up in `target/release/`. The examples in this guide
 call them by name alone: either copy them to a folder on your `PATH`
 (such as `~/.local/bin`), or type the whole path
-(`~/RetroBBS/target/release/retrobbs-admin`).
+(`~/TheaBBS/target/release/thea-admin`).
 
 ## 2. Setting up a board
 
 ```
-retrobbs-admin init ~/myboard --name "Harbor Light BBS"
-retrobbs-admin --config ~/myboard user create Sam --sysop
-retrobbsd ~/myboard/retrobbsd.toml
+thea-admin init ~/myboard --name "Harbor Light BBS"
+thea-admin --config ~/myboard user create Sam --sysop
+thea-server ~/myboard/thea-server.toml
 ```
 
-- `init` makes the board folder: the settings file `retrobbsd.toml`, the
+- `init` makes the board folder: the settings file `thea-server.toml`, the
   database, a certificate, and the **starter board**: its screens,
   documents, templates, flags, the **General** forum conference, and the
   **Lobby** and **Games room** chat rooms. It prints the board's **key**:
@@ -51,24 +51,24 @@ retrobbsd ~/myboard/retrobbsd.toml
 - `user create … --sysop` asks for the password twice and makes your
   account. The board's first sysop account also posts a **welcome topic**
   in General, signed by you, for the first callers to answer.
-- `retrobbsd` runs the board in the foreground and logs to the window it
+- `thea-server` runs the board in the foreground and logs to the window it
   runs in (in color there; plain when you send it to a file). The log
   names every login, call ending, page, letter sent and screen problem,
-  but never what anyone wrote. `RETROBBS_LOG=debug` shows more of the
-  board's own steps. `RETROBBS_LOG=warn` shows only trouble, which is
+  but never what anyone wrote. `THEABBS_LOG=debug` shows more of the
+  board's own steps. `THEABBS_LOG=warn` shows only trouble, which is
   quiet indeed: not even the board key. Stop it with Ctrl+C.
-- Call it with `retroterm localhost:28800`.
+- Call it with `thea-term localhost:28800`.
 
-Every `retrobbs-admin` command finds the board with
+Every `thea-admin` command finds the board with
 `--config <file or board folder>`. Without it, the command looks for
-`./retrobbsd.toml`, then `/etc/retrobbs/retrobbsd.toml`. The examples below
-leave `--config` out. `retrobbs-admin --help` lists every command; a
+`./thea-server.toml`, then `/etc/theabbs/thea-server.toml`. The examples below
+leave `--config` out. `thea-admin --help` lists every command; a
 command it doesn't understand shows the usage of that command only.
 
-Most settings changed with `retrobbs-admin` reach a running board within
-a second. Changes to `retrobbsd.toml` itself need `retrobbsd` restarted.
+Most settings changed with `thea-admin` reach a running board within
+a second. Changes to `thea-server.toml` itself need `thea-server` restarted.
 
-## 3. The settings file, `retrobbsd.toml`
+## 3. The settings file, `thea-server.toml`
 
 ```
 [board]
@@ -78,7 +78,7 @@ sysop = "Sysop"             # {bbs.sysop}: the name callers know you by
 [server]
 listen = ["0.0.0.0:28800"]  # addresses and ports to listen on
 names = ["localhost"]       # host names the certificate is made for
-greeting = "This board needs the RetroBBS terminal."
+greeting = "This board needs the TheaBBS terminal."
 home = "main"               # where the welcome screen leads, and where Home goes
 min_terminal = "0.1.0"      # optional: older terminals are told to update
 
@@ -117,7 +117,7 @@ hide_documents = []         # documents (or folders, "staff/") Search never show
 
 - A misspelled setting is refused with its name, so the board doesn't
   start with a setting quietly ignored.
-- `greeting` is what a program that isn't the RetroBBS terminal sees
+- `greeting` is what a program that isn't the TheaBBS terminal sees
   before the line drops.
 - `home`: callers always see the **welcome** screen first; its Continue
   button and its 20-second timer lead to `home`, as does Go → Home.
@@ -131,12 +131,12 @@ hide_documents = []         # documents (or folders, "staff/") Search never show
 ## 4. Who may call and join
 
 ```
-retrobbs-admin access [local | internet]
-retrobbs-admin join [open | approval | invite | closed]
-retrobbs-admin guests [on | off]
-retrobbs-admin two-step [none | sysops | everyone]
-retrobbs-admin locked [gray | hide]
-retrobbs-admin handles [reserve | allow <handle>]
+thea-admin access [local | internet]
+thea-admin join [open | approval | invite | closed]
+thea-admin guests [on | off]
+thea-admin two-step [none | sysops | everyone]
+thea-admin locked [gray | hide]
+thea-admin handles [reserve | allow <handle>]
 ```
 
 Each command with no value after it shows the current setting.
@@ -152,8 +152,8 @@ Each command with no value after it shows the current setting.
 - **Approving**: `user pending` lists the accounts waiting.
   `user approve <handle>` puts one on the `new user` template, at once,
   even if they are online: they get a notice saying so, and the board's
-  log notes "approved while on". (The launcher, `RetroBBS.sh` in the
-  RetroBBS folder, has this in its menu as **Approve a new member**.)
+  log notes "approved while on". (The launcher, `TheaBBS.sh` in the
+  TheaBBS folder, has this in its menu as **Approve a new member**.)
 - **Invitations**: `invite create [--uses <n>] [--days <n>]` (one use and
   14 days unless you say otherwise; the code is shown once),
   `invite list`, `invite revoke <number>`. In `invite` mode,
@@ -174,12 +174,12 @@ Each command with no value after it shows the current setting.
 ## 5. Members
 
 ```
-retrobbs-admin user create <handle> [--sysop]
-retrobbs-admin user password <handle>
-retrobbs-admin user show <handle>
-retrobbs-admin user flag <handle> +<flag> -<flag> ...
-retrobbs-admin user template <handle> <template> [--minimum]
-retrobbs-admin user two-step <handle> off
+thea-admin user create <handle> [--sysop]
+thea-admin user password <handle>
+thea-admin user show <handle>
+thea-admin user flag <handle> +<flag> -<flag> ...
+thea-admin user template <handle> <template> [--minimum]
+thea-admin user two-step <handle> off
 ```
 
 - **password** sets a temporary password. The member picks a new one at
@@ -227,13 +227,13 @@ It also has these flags: `sysop` (every admin power) and `games` (an
 example that members turn on and off themselves in Settings).
 
 ```
-retrobbs-admin template list | show <name>
-retrobbs-admin template create <name> [--description <text>]
-retrobbs-admin template flags <name> [<flag> ...]
-retrobbs-admin template allow <name> <resource> <period> <amount | unlimited>
-retrobbs-admin template screens <name> on|off
-retrobbs-admin flag list
-retrobbs-admin flag define <name> [--description <text>] [--screen-settable] [--everyone]
+thea-admin template list | show <name>
+thea-admin template create <name> [--description <text>]
+thea-admin template flags <name> [<flag> ...]
+thea-admin template allow <name> <resource> <period> <amount | unlimited>
+thea-admin template screens <name> on|off
+thea-admin flag list
+thea-admin flag define <name> [--description <text>] [--screen-settable] [--everyone]
 ```
 
 - Allowances are `minutes`, `download_bytes`, `download_files`,
@@ -259,13 +259,13 @@ retrobbs-admin flag define <name> [--description <text>] [--screen-settable] [--
 ## 7. Permissions and forum conferences
 
 ```
-retrobbs-admin permission [list]
-retrobbs-admin permission set <permission> <expression> [--conference <name>]
-retrobbs-admin permission clear <permission> [--conference <name>]
-retrobbs-admin conference [list]
-retrobbs-admin conference create <name> <title> [--description <text>]
-retrobbs-admin conference rename <name> <title> [--description <text>]
-retrobbs-admin conference order <name> <name> ...
+thea-admin permission [list]
+thea-admin permission set <permission> <expression> [--conference <name>]
+thea-admin permission clear <permission> [--conference <name>]
+thea-admin conference [list]
+thea-admin conference create <name> <title> [--description <text>]
+thea-admin conference rename <name> <title> [--description <text>]
+thea-admin conference order <name> <name> ...
 ```
 
 - A permission is a **condition**: `sysop`, `sysop or cosysop`,
@@ -294,20 +294,20 @@ retrobbs-admin conference order <name> <name> ...
 ## 8. File libraries and uploads
 
 ```
-retrobbs-admin library [list]
-retrobbs-admin library create <name> <title> [--conference <name>] [--folder <path>]
+thea-admin library [list]
+thea-admin library create <name> <title> [--conference <name>] [--folder <path>]
     [--description <text>] [--writable yes|no] [--view details|thumbnails]
-retrobbs-admin library set <name> [--title <text>] [--description <text>] [--folder <path>]
+thea-admin library set <name> [--title <text>] [--description <text>] [--folder <path>]
     [--writable yes|no] [--view details|thumbnails]
-retrobbs-admin library show | remove <name>
-retrobbs-admin library scan [<name> ...]
-retrobbs-admin file list <library>
-retrobbs-admin file show <library> <name>
-retrobbs-admin file set <library> <name> [--title <text>] [--description <Markdown text>]
-retrobbs-admin file pending
-retrobbs-admin file approve <library> <name> [--bonus <MiB>]
-retrobbs-admin file reject <library> <name> [--reason <text>]
-retrobbs-admin file remove <library> <name>
+thea-admin library show | remove <name>
+thea-admin library scan [<name> ...]
+thea-admin file list <library>
+thea-admin file show <library> <name>
+thea-admin file set <library> <name> [--title <text>] [--description <Markdown text>]
+thea-admin file pending
+thea-admin file approve <library> <name> [--bonus <MiB>]
+thea-admin file reject <library> <name> [--reason <text>]
+thea-admin file remove <library> <name>
 ```
 
 - A **library** is a folder: `files/<name>` in the board folder unless
@@ -355,10 +355,10 @@ retrobbs-admin file remove <library> <name>
     `file approve --bonus 50`, `file reject --reason "…"`.
 - **Switching moderation off.** Every library starts moderated. To let
   uploads in at once, with nobody checking:
-  `retrobbs-admin library set uploads --moderated no` (`--moderated yes`
+  `thea-admin library set uploads --moderated no` (`--moderated yes`
   puts it back; `library show` tells you which). To trust a member
   everywhere instead, give them the flag `trusted_uploader`:
-  `retrobbs-admin user flag Pat +trusted_uploader` (`-trusted_uploader`
+  `thea-admin user flag Pat +trusted_uploader` (`-trusted_uploader`
   takes it away). Either way, upload credit is still earned only when
   other members download the file.
 - **Upload credit** is earned, not given: with `upload_credit` above 0,
@@ -397,9 +397,9 @@ retrobbs-admin file remove <library> <name>
 **Statistics.**
 
 ```
-retrobbs-admin stats [--days <n>] [--top <n>]
-retrobbs-admin stats user <handle> [--days <n>] [--top <n>]
-retrobbs-admin stats file <library> <name> [--days <n>] [--top <n>]
+thea-admin stats [--days <n>] [--top <n>]
+thea-admin stats user <handle> [--days <n>] [--top <n>]
+thea-admin stats file <library> <name> [--days <n>] [--top <n>]
 ```
 
 - `stats` shows pictures viewed, videos streamed and files downloaded
@@ -419,14 +419,14 @@ retrobbs-admin stats file <library> <name> [--days <n>] [--top <n>]
 ## 9. Chat rooms, paging and broadcasts
 
 ```
-retrobbs-admin room [list]
-retrobbs-admin room create <name> <title> [--topic <text>]
-retrobbs-admin room topic <name> <text>
-retrobbs-admin room access <name> <expression | everyone>
-retrobbs-admin room log <name> on|off
-retrobbs-admin paging-hours [always | never | <from>-<to>]
-retrobbs-admin sysop-messages [delete <number>]
-retrobbs-admin broadcast "<text>" [--to <handle>]
+thea-admin room [list]
+thea-admin room create <name> <title> [--topic <text>]
+thea-admin room topic <name> <text>
+thea-admin room access <name> <expression | everyone>
+thea-admin room log <name> on|off
+thea-admin paging-hours [always | never | <from>-<to>]
+thea-admin sysop-messages [delete <number>]
+thea-admin broadcast "<text>" [--to <handle>]
 ```
 
 - Rooms open from screens with `Chat("lobby")`. Unlike a conference, a
@@ -478,8 +478,8 @@ documents folder as `.rtext` files: `rules`, `bulletins` and `sysop` on the
 starter board.
 
 ```
-retrobbs-admin doc import <file.md> <name> [--replace]
-retrobbs-admin doc check
+thea-admin doc import <file.md> <name> [--replace]
+thea-admin doc check
 ```
 
 - Write a document in Markdown and `doc import` it. Headings, bold,
@@ -506,15 +506,15 @@ from (`starter/README.md` lists them).
 
 - **Edit them while the board runs.** The board notices a change within
   a second, and callers see the new version at once.
-- **Check them first** with `retroview ~/myboard/screens` (or
-  `retroview ~/myboard/screens welcome` to start on one screen). It draws
+- **Check them first** with `thea-view ~/myboard/screens` (or
+  `thea-view ~/myboard/screens welcome` to start on one screen). It draws
   screens as callers see them, lists each screen's problems, and lets you
   tick conditions on and off to see every version.
 - A screen that can't be read (a typing mistake in `screen.ron`, a wrong
   kind of value) is never shown. The board finds that out when a caller
   opens it: they get the `error` screen, and the log names the file, line
   and column. A screen that doesn't exist gives the `missing` screen.
-- Smaller problems that `retroview` lists, such as a `Goto` to a screen
+- Smaller problems that `thea-view` lists, such as a `Goto` to a screen
   that isn't there, don't stop the screen: only that button fails.
 - Screen actions open the windows: `OpenForums`, `Chat("lobby")`,
   `Mail`, `WriteMail("{bbs.sysop}")`, `WhoIsOn`, `PageUser`, `Page`,
@@ -533,24 +533,24 @@ from (`starter/README.md` lists them).
   and BMP work, Windows `.ico` files don't (save them as PNG). The size
   is in screen pixels (16, 32, 48, 64…) and scales with the screen. A
   button with an empty caption shows just the icon; give it a `tip` so
-  callers know what it does. `retroview` reports an `.ico` or an odd
+  callers know what it does. `thea-view` reports an `.ico` or an odd
   size.
 
 ## 13. Time zone
 
 ```
-retrobbs-admin time-zone [<zone> | server]
+thea-admin time-zone [<zone> | server]
 ```
 
 Screens show times in the board's time zone, which is the server's own
 until you set it (an IANA name such as `America/Chicago`). The board's
-log (what `retrobbsd` prints) always uses UTC, ending in `Z`.
+log (what `thea-server` prints) always uses UTC, ending in `Z`.
 
 ## 14. Backups
 
 There is no backup command yet (it comes in M8). Until then:
 
-1. Stop `retrobbsd` (Ctrl+C).
+1. Stop `thea-server` (Ctrl+C).
 2. Copy the **whole board folder**. That includes `board.db` (and
    `board.db-wal` and `board.db-shm`, if they are there; a clean stop
    folds them in), the `tls/` and `keys/` folders (`keys/` once members

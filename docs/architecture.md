@@ -1,8 +1,8 @@
-# RetroBBS architecture (draft)
+# TheaBBS architecture (draft)
 
 Status: draft, 2026-12-13. Decisions waiting for the owner are marked **D-nn** and collected in `DECISIONS.md`. Each one shows the recommendation the draft assumes.
 
-## 1. What RetroBBS is
+## 1. What TheaBBS is
 
 A graphical bulletin board system in the spirit of the graphical BBSes of the mid-1990s: a sysop-designed world of screens, buttons, forums, file libraries, mail, chat and add-ons, reached with a dedicated graphical terminal. Private, personal project. The server runs on Debian 13; everything is written in Rust.
 
@@ -19,7 +19,7 @@ The core ideas:
 ```
                  Internet (TLS)                          Debian 13 host
  ┌────────────────────────┐   1 connection    ┌─────────────────────────────────────────┐
- │ retroterm               │◄────────────────►│ retrobbsd (one process, async)           │
+ │ thea-term               │◄────────────────►│ thea-server (one process, async)           │
  │  graphical terminal     │  multiplexed     │  ├─ listener (TLS; plain-text greeter)   │
  │  ├─ screen renderer     │  channels =      │  ├─ session per caller                   │
  │  ├─ windows: mail,      │  "slots"         │  │    └─ slots: screen, forum, files,   │
@@ -29,16 +29,16 @@ The core ideas:
  └────────────────────────┘                  │  ├─ accounts, flags, limits, templates   │
                                               │  ├─ add-on host (sandboxed)              │
  ┌────────────────────────┐   local socket    │  ├─ event bus / scheduler               │
- │ retrobbs-admin (CLI)    │◄────────────────►│  └─ storage (SQLite + file libraries)    │
+ │ thea-admin (CLI)    │◄────────────────►│  └─ storage (SQLite + file libraries)    │
  └────────────────────────┘                  └─────────────────────────────────────────┘
 ```
 
 | Part | Role |
 |---|---|
-| `retrobbsd` | The server: one long-running process with one async task per caller |
-| `retroterm` | The caller's graphical terminal |
-| `retrobbs-admin` | Command-line administration on the host: users, areas, backups, diagnostics |
-| Sysop screens in `retroterm` | Day-to-day sysop work from any terminal, shown only to callers with the right permission |
+| `thea-server` | The server: one long-running process with one async task per caller |
+| `thea-term` | The caller's graphical terminal |
+| `thea-admin` | Command-line administration on the host: users, areas, backups, diagnostics |
+| Sysop screens in `thea-term` | Day-to-day sysop work from any terminal, shown only to callers with the right permission |
 | Screen editor | Later. Until then: write `.screen` files by hand, with live reload in the terminal |
 
 Names are placeholders (**D-01**).
@@ -57,7 +57,7 @@ A single async Rust process runs the whole board, with no separate database serv
 - **Scheduler**: built-in jobs (daily counter resets, expiry checks, log pruning, backups) and add-on jobs on a cron-like timetable.
 - **Storage**: SQLite in WAL mode for all records, with plain directories for file libraries, assets and screens (`data-model.md`, **D-03**).
 - **Logging**: `tracing` to the systemd journal, plus the activity log table that the sysop sees.
-- **Configuration**: one TOML file `/etc/retrobbs/retrobbsd.toml` for host-level settings (ports, paths, TLS). Board settings (name, policies) live in the database and are edited from sysop screens.
+- **Configuration**: one TOML file `/etc/theabbs/thea-server.toml` for host-level settings (ports, paths, TLS). Board settings (name, policies) live in the database and are edited from sysop screens.
 
 ## 4. Terminal internals
 
@@ -65,28 +65,28 @@ See `terminal.md`. In short: a desktop program with a main window for screens an
 
 ## 5. Deployment on Debian 13
 
-- `retrobbsd` runs as a systemd service under its own user `retrobbs`, with the hardening options systemd offers (private /tmp, read-only system, no new privileges).
-- Paths: `/etc/retrobbs/` (configuration, TLS keys), `/var/lib/retrobbs/` (database, screens, assets, file libraries, add-ons), `/var/log` through the journal.
+- `thea-server` runs as a systemd service under its own user `theabbs`, with the hardening options systemd offers (private /tmp, read-only system, no new privileges).
+- Paths: `/etc/theabbs/` (configuration, TLS keys), `/var/lib/theabbs/` (database, screens, assets, file libraries, add-ons), `/var/log` through the journal.
 - Packaging: `.deb` files built with `cargo-deb` (**D-05**).
 - Port: one TCP port for terminals, default **28800**, as in a 28.8k modem; unassigned at IANA and below Linux's temporary port range (**D-06**).
-- Backups: `retrobbs-admin backup` makes a consistent snapshot (SQLite online backup plus the directories) into a tarball. A scheduled job can run it nightly.
+- Backups: `thea-admin backup` makes a consistent snapshot (SQLite online backup plus the directories) into a tarball. A scheduled job can run it nightly.
 
 ## 6. Development
 
-- One Cargo **workspace** in `RetroBBS/`:
-  - `crates/retrobbs-screen`: the screen format types, loader, validator. Shared by server and terminal.
-  - `crates/retrobbs-expr`: the expression language (`expressions.md`).
-  - `crates/retrobbs-proto`: protocol messages and framing.
-  - `crates/retrobbs-render`: the screen renderer (used by the terminal, and by tools that make preview images).
-  - `crates/retrobbsd`, `crates/retroterm`, `crates/retrobbs-admin`: the programs.
-  - `crates/retrobbs-addon-api`: the add-on interface (`addons.md`).
+- One Cargo **workspace** in `TheaBBS/`:
+  - `crates/thea-screen`: the screen format types, loader, validator. Shared by server and terminal.
+  - `crates/thea-expr`: the expression language (`expressions.md`).
+  - `crates/thea-proto`: protocol messages and framing.
+  - `crates/thea-render`: the screen renderer (used by the terminal, and by tools that make preview images).
+  - `crates/thea-server`, `crates/thea-term`, `crates/thea-admin`: the programs.
+  - `crates/theabbs-addon-api`: the add-on interface (`addons.md`).
 - **Toolchain**: stable Rust through rustup, pinned in `rust-toolchain.toml` (**D-04**). Debian 13's packaged compiler (1.85) is older than the one installed here (1.99).
 - **Quality**: `cargo fmt`, `clippy` with warnings as errors, unit tests per crate, integration tests that start a server and drive it with a headless terminal client, `cargo audit` (already installed).
-- **Version control**: git in `RetroBBS/`, private (**D-07**).
+- **Version control**: git in `TheaBBS/`, private (**D-07**).
 
 ## 7. Out of scope for the first version
 
 - Message networks (FidoNet, QWK, NNTP) and Internet e-mail (**D-20**).
 - Door games (**D-21**).
 - A graphical screen editor (**D-22**).
-- The "ultra-modern" project, which would start from RetroBBS later.
+- The "ultra-modern" project, which would start from TheaBBS later.

@@ -1,4 +1,4 @@
-# RetroBBS add-ons (draft)
+# TheaBBS add-ons (draft)
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`.
 
@@ -8,7 +8,7 @@ Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md
 - An add-on must never run code on the caller's PC, and must not be able to run any program the board sends.
 - Add-ons need storage, settings and events of their own, and an interface that does not break when the server changes.
 
-RetroBBS builds the most-wanted features in (forms, placeholders, clock, history, scheduler, search) and gives add-ons a safe, stable way to do the rest.
+TheaBBS builds the most-wanted features in (forms, placeholders, clock, history, scheduler, search) and gives add-ons a safe, stable way to do the rest.
 
 ## 2. The model
 
@@ -17,7 +17,7 @@ RetroBBS builds the most-wanted features in (forms, placeholders, clock, history
 **Format: WebAssembly components** (**D-23**), run by Wasmtime:
 
 - **Sandboxed**: an add-on can do only what the host functions allow, and only what the sysop granted it. A buggy add-on cannot crash the server or read the disk.
-- **Stable interface**: defined once in a WIT file (`retrobbs:addon@1.0.0`) and versioned. Old add-ons keep working when the server changes.
+- **Stable interface**: defined once in a WIT file (`theabbs:addon@1.0.0`) and versioned. Old add-ons keep working when the server changes.
 - **Any language** that compiles to WebAssembly components: Rust first (with an SDK crate), others possible.
 - **Hot reload**: drop in a new version and the server loads it after the current users of the old one finish. If the new manifest asks for **any capability the old one did not have**, it is not loaded until the sysop grants the new list.
 - **Limits**: memory and CPU per call (fuel), so a runaway loop stops instead of stalling every caller.
@@ -96,7 +96,7 @@ An add-on's name is lower-case ASCII (`[a-z][a-z0-9_]*`) and may not be one of t
 
 ## 6. Built in, not add-ons
 
-Chat, who-is-on, paging, mail, forums, file libraries, the transfer manager, bulletins/documents, bookmarks and history, the scheduler, forms and search are part of RetroBBS.
+Chat, who-is-on, paging, mail, forums, file libraries, the transfer manager, bulletins/documents, bookmarks and history, the scheduler, forms and search are part of TheaBBS.
 
 ## 7. Later
 

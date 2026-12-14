@@ -1,10 +1,10 @@
-# RetroBBS data model (draft)
+# TheaBBS data model (draft)
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`.
 
 ## 1. Storage
 
-- **SQLite**, one database file `/var/lib/retrobbs/retrobbs.db`, WAL mode, foreign keys on (**D-03**).
+- **SQLite**, one database file `/var/lib/theabbs/theabbs.db`, WAL mode, foreign keys on (**D-03**).
 - Access through `sqlx` (async, migrations kept in the repository, queries checked at build time).
 - **Files** (library files, mail attachments, assets, screens, add-ons) live in directories; the database holds their metadata and a BLAKE3 hash.
 - All times are UTC (`INTEGER` Unix seconds). Each user has a time zone for display. Day, week and month boundaries for allowances follow the **board's** time zone, so they are the same for everyone (`accounts.md`).
@@ -51,7 +51,7 @@ activity_log                     addon_data, addon_settings, scheduled_jobs
 | `email` | optional, for password reset only if the sysop turns that on |
 | `password_hash` | Argon2id, never the password |
 | `must_change_password` | set when a sysop gives a temporary password |
-| `totp_secret` | for two-step login; sealed (XChaCha20-Poly1305, bound to the account's id) with the key in the file `paths.secret_key` (`keys/secret.key` beside the settings, owner-only, made on the first start; `/etc/retrobbs/` for the system board), so a stolen database alone does not reveal it |
+| `totp_secret` | for two-step login; sealed (XChaCha20-Poly1305, bound to the account's id) with the key in the file `paths.secret_key` (`keys/secret.key` beside the settings, owner-only, made on the first start; `/etc/theabbs/` for the system board), so a stolen database alone does not reveal it |
 | `totp_last_step` | the 30-second step of the last code used, so each code works once |
 | `status` | `active`, `locked`, `deleted` |
 | `created_at`, `first_call_at`, `last_call_at`, `calls` | history |
@@ -69,7 +69,7 @@ activity_log                     addon_data, addon_settings, scheduled_jobs
 
 ### 3.3 Allowances and usage
 
-RetroBBS stores allowance rules and usage separately, not as a "bytes left today" counter on the user, which makes carry-over and resets simple.
+TheaBBS stores allowance rules and usage separately, not as a "bytes left today" counter on the user, which makes carry-over and resets simple.
 
 - `template_allowances(template_id, resource, period, amount)` and `user_allowances(user_id, resource, period, amount)`, two tables so both can have real foreign keys. `resource` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` or `view_files` (the last two from migration 0013, D-57); `period` is `call`, `day`, `week`, `month` or `ever`. A NULL `amount` means unlimited. The effective allowance is the user's row if there is one, else the template's, else unlimited.
 - `usage(user_id, resource, period, period_start, used)`: one row per period actually used. "Left" = allowance + carried over − used. Old rows are pruned.
@@ -157,11 +157,11 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 
 ### 3.11 Live events
 
-- `broadcasts(id, text, to_user_id, created_at)`: written by `retrobbs-admin broadcast`; the running server reads new rows every second and shows them to the callers who are on (`to_user_id` NULL: everyone). Rows from before the server started are not shown.
-- `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `retrobbs-admin sysop-messages` lists them.
+- `broadcasts(id, text, to_user_id, created_at)`: written by `thea-admin broadcast`; the running server reads new rows every second and shows them to the callers who are on (`to_user_id` NULL: everyone). Rows from before the server started are not shown.
+- `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `thea-admin sysop-messages` lists them.
 - Paging hours are the setting `paging.hours` (`"always"`, `"never"`, or `"18:00-23:00"` in the board's time zone; unset means always). Pages themselves and "do not disturb" live only in the server's memory, for the call.
 
 ## 4. Migrations and backup
 
 - Schema changes are numbered migrations applied at server start; the server refuses to start on a database newer than itself.
-- `retrobbs-admin backup` asks the running server for a snapshot made with SQLite's `VACUUM INTO`, which is safe while callers are online, then archives the directories. (sqlx has no binding for SQLite's backup API; `VACUUM INTO` needs none.)
+- `thea-admin backup` asks the running server for a snapshot made with SQLite's `VACUUM INTO`, which is safe while callers are online, then archives the directories. (sqlx has no binding for SQLite's backup API; `VACUUM INTO` needs none.)

@@ -1,11 +1,11 @@
-# RetroBBS terminal, `retroterm` (draft)
+# TheaBBS terminal, `thea-term` (draft)
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`. Decided already: a dedicated graphical desktop program, not a browser.
 
 ## 1. What the caller sees
 
 ```
-┌─ Castle BBS ─ retroterm ───────────────────────────┐   ┌─ Forums: General ── Castle BBS ─┐
+┌─ Castle BBS ─ thea-term ───────────────────────────┐   ┌─ Forums: General ── Castle BBS ─┐
 │ Terminal  Go  [board menus from the screen…]  Help │   │ topics      │ messages          │
 ├────────────────────────────────────────────────────┤   │             │                   │
 │                                                    │   └─────────────────────────────────┘
@@ -30,7 +30,7 @@ The program opens on a **board list**, like a dialing directory: name, address (
 
 ## 3. Rendering screens
 
-- Screens are drawn by the `retrobbs-render` crate: a CPU vector renderer (**tiny-skia**) for shapes, fills and patterns, **cosmic-text** for text layout (shaping, wrapping, many scripts). Glyphs are drawn as outlines through tiny-skia, which also handles rotated text, since cosmic-text's own glyph images are axis-aligned. cosmic-text is set up to use **only** the bundled fonts and board fonts, never the fonts installed on the caller's machine, so every caller sees the same picture, and the `image` crate for pictures (**D-25**). The outline path is proven by `prototypes/render/`: cosmic-text's `SwashCache::get_outline_commands` gives y-up outlines in pixels, which are flipped and moved into one tiny-skia `Path` per text item, so rotation, gradients, shadows and clipping treat text like any other shape.
+- Screens are drawn by the `thea-render` crate: a CPU vector renderer (**tiny-skia**) for shapes, fills and patterns, **cosmic-text** for text layout (shaping, wrapping, many scripts). Glyphs are drawn as outlines through tiny-skia, which also handles rotated text, since cosmic-text's own glyph images are axis-aligned. cosmic-text is set up to use **only** the bundled fonts and board fonts, never the fonts installed on the caller's machine, so every caller sees the same picture, and the `image` crate for pictures (**D-25**). The outline path is proven by `prototypes/render/`: cosmic-text's `SwashCache::get_outline_commands` gives y-up outlines in pixels, which are flipped and moved into one tiny-skia `Path` per text item, so rotation, gradients, shadows and clipping treat text like any other shape.
 - The screen is rendered to an image at the window's real pixel size, so it is sharp on any display, and re-rendered on resize. Screens are static between changes, so a CPU renderer is fast enough, and it gives the same picture on every machine.
 - **Transitions** (the wipes) blend the old and new images on the GPU.
 - **Buttons**: hover and pressed looks are drawn locally, with no round trip. Raised buttons have a 3-D look.
@@ -38,7 +38,7 @@ The program opens on a **board list**, like a dialing directory: name, address (
 
 ## 4. Program stack
 
-- **GTK4** (the `gtk4` crate) for the program's own interface: board list, menus, slot windows, forms, the status bar (**D-65**, replacing egui from **D-24**), like the sysop's other programs. The screen itself is still drawn by `retrobbs-render` into a GTK drawing area (`retrobbs-canvas`).
+- **GTK4** (the `gtk4` crate) for the program's own interface: board list, menus, slot windows, forms, the status bar (**D-65**, replacing egui from **D-24**), like the sysop's other programs. The screen itself is still drawn by `thea-render` into a GTK drawing area (`thea-canvas`).
 - **GStreamer** plays videos in the Files viewer (an app sink hands RGBA frames to the window).
 - **Tokio** with `tokio-rustls` for the connection, on a background thread.
 - **rodio** for sounds (Ogg Vorbis, WAV, MP3, FLAC).
@@ -67,7 +67,7 @@ Because the Liberation fonts have the same metrics as the common Windows fonts, 
 ## 6. Local data
 
 - Per board: cached assets and persistent screens (by content hash, size-capped, least-recently-used eviction), partial downloads for resume, the login token. Bookmarks live on the server.
-- Downloads go to a folder the caller chooses, by default `~/Downloads/RetroBBS/<board>/`.
+- Downloads go to a folder the caller chooses, by default `~/Downloads/TheaBBS/<board>/`.
 - Nothing the board sends is ever run. Downloaded files are just files.
 
 ## 7. Platforms and distribution

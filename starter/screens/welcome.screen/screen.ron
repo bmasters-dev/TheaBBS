@@ -1,4 +1,4 @@
-// The first screen after login. Goes on by itself to the board's home screen (`home` in retrobbsd.toml).
+// The first screen after login. Goes on by itself to the board's home screen (`home` in thea-server.toml).
 Screen(
     format: 1,
     title: "Welcome",

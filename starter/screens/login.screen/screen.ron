@@ -8,7 +8,7 @@ Screen(
     items: [
         Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
         Text(rect: (0, 120, 1920, 180), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 150), style: [Bold]), color: "gold", align: Center, shadow: Some(Shadow(depth: 6, color: "black"))),
-        Text(rect: (0, 300, 1920, 90), text: "a RetroBBS board", font: Font(face: "script", size: (0, 72), style: []), color: "#ffe0a0", align: Center),
+        Text(rect: (0, 300, 1920, 90), text: "a TheaBBS board", font: Font(face: "script", size: (0, 72), style: []), color: "#ffe0a0", align: Center),
         Rect(rect: (618, 438, 700, 460), fill: Solid("#00000060")),
         Rect(rect: (610, 430, 700, 460), pen: Some(Pen(color: "black")), fill: Solid("silver")),
         Line(points: [(611, 888), (611, 431), (1308, 431)], pen: Pen(color: "white", width: 2)),

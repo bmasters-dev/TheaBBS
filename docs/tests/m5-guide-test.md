@@ -10,7 +10,7 @@ not kept.
 
 ## Summary
 
-I worked through both guides on a throwaway board (Harbor Light BBS, 127.0.0.1:28820) as sysop Sam and as callers Ann, Bob, Pat, Dee, Eve and a guest, with up to three terminals at once, a second "computer" (fresh RETROTERM_HOME) and a small TCP forwarder of my own on 28822 to cut the line mid-transfer. The M5 parts hold up well: libraries, scan, galleries, viewer, video, the queue, resume (after a dropped line, an expired session, a killed terminal and a restarted board), approval of uploads, allowances (exact to the byte), Search and mail attachments did what the guides say, and every file I moved compared identical. The serious finding is a privacy leak: the refusal of a duplicate upload names files the caller may not see (a hidden library; another member's upload still waiting). After that: refused transfers retry by themselves at the next login and spend allowance; the key passphrase ends up different on two computers after a recovery-code restore; "New files (N)" disagrees with its own list once a second conference has a library; a guest can fill in the whole upload form before being refused. The guides are right in most places; disagreements are small (Cancel/Retry, which columns sort, what Search shows for members, one contradictory sentence about approval).
+I worked through both guides on a throwaway board (Harbor Light BBS, 127.0.0.1:28820) as sysop Sam and as callers Ann, Bob, Pat, Dee, Eve and a guest, with up to three terminals at once, a second "computer" (fresh THEA_TERM_HOME) and a small TCP forwarder of my own on 28822 to cut the line mid-transfer. The M5 parts hold up well: libraries, scan, galleries, viewer, video, the queue, resume (after a dropped line, an expired session, a killed terminal and a restarted board), approval of uploads, allowances (exact to the byte), Search and mail attachments did what the guides say, and every file I moved compared identical. The serious finding is a privacy leak: the refusal of a duplicate upload names files the caller may not see (a hidden library; another member's upload still waiting). After that: refused transfers retry by themselves at the next login and spend allowance; the key passphrase ends up different on two computers after a recovery-code restore; "New files (N)" disagrees with its own list once a second conference has a library; a guest can fill in the whole upload form before being refused. The guides are right in most places; disagreements are small (Cancel/Retry, which columns sort, what Search shows for members, one contradictory sentence about approval).
 
 ## A. Program bugs (most serious first)
 
@@ -46,7 +46,7 @@ I worked through both guides on a throwaway board (Harbor Light BBS, 127.0.0.1:2
 **A7. Questions appear in the main window, not the window you are in.**
 - The "Not sent yet" question when closing the Mail window with an unsent letter, and the "line dropped" dialog, are drawn in the main window. Transfers showed only a stalled bar. (No window manager: whether a desktop raises the main window is untested.)
 
-**A8. `retrobbs-admin library show <name> | head` panics** ("failed printing to stdout: Broken pipe", exit 101).
+**A8. `thea-admin library show <name> | head` panics** ("failed printing to stdout: Broken pipe", exit 101).
 
 **A9. Stopping the board during a download logs three warnings**: "charging a download: database: attempted to acquire a connection on a closed pool". The resume after restart worked; the last bytes before the stop were likely not charged.
 
@@ -78,7 +78,7 @@ I worked through both guides on a throwaway board (Harbor Light BBS, 127.0.0.1:2
 - **B3.** terminal §7: "Click a column heading to sort by it": By, About and Library don't sort.
 - **B4.** terminal §8: members are said to be found by where they are and an "about" line; the terminal has nowhere to set them, the result shows only dates and calls, and clicking it does nothing.
 - **B5.** terminal §7 says to give a title; the dialog says it is optional, and it is.
-- **B6.** `retrobbs-admin --help` lists three allowance resources under `template allow`; there are five.
+- **B6.** `thea-admin --help` lists three allowance resources under `template allow`; there are five.
 - **B7.** `user two-step <h> off` says "no device of theirs is trusted" but remembered computers still log in (as the guide says); `user password` says "signed out everywhere" while the current call carries on.
 - **B8.** sysop §3 shows `min_terminal`, which `init` doesn't write: say it is optional.
 - **B9.** sysop §1 says Rust and nothing else; terminal §1 needs the GStreamer dev packages, and `cargo build --release` builds both.
@@ -93,21 +93,21 @@ I worked through both guides on a throwaway board (Harbor Light BBS, 127.0.0.1:2
 - **C6.** A member put on `restricted` by hand keeps Mail and Chat on the starter board; there is no documented way back to the waiting room.
 - **C7.** Not said that invited members are approved at once; codes work in lower case.
 - **C8.** No way to undo "Remember this computer", log in under another handle from a remembered computer, or change one's own password.
-- **C9.** `RETROTERM_DOWNLOADS` and the hidden `.part` files are not mentioned.
+- **C9.** `THEA_TERM_DOWNLOADS` and the hidden `.part` files are not mentioned.
 - **C10.** terminal §11 doesn't say a recovery-code restore asks for a new passphrase and code, nor what happens on the other computer.
 - **C11.** Forward leaves attachments behind unsaid; folder search ignores attachment names; "opened on arrival" means unsealed.
 - **C12.** Downloads keep the original's EXIF, GPS included; uploaders aren't warned.
 - **C13.** Double quotes in a downloaded name become underscores, unsaid.
 - **C14.** The terminal's MB/GB are binary while settings say MiB.
 - **C15.** The board's log times are UTC, unsaid.
-- **C16.** `retroterm host:port` adds a board-list entry named after the address; one member may be on two terminals at once.
+- **C16.** `thea-term host:port` adds a board-list entry named after the address; one member may be on two terminals at once.
 - **C17.** Backups: `board.db-wal`/`-shm`, `keys/` and `attachments/` exist only sometimes.
 - **C18.** `{bbs.files:count(file)}` is not in screen-format.md or expressions.md; what a relative `--folder` is relative to is only in `--help`.
 - **C19.** Transfers has no "waiting for the line" state and reopens at each login while old entries remain.
 
 ## What worked as described
 
-Setting up; libraries (create with every option, scan, file set, approval with a notice, remove, per-library permissions, hidden libraries); settings (`max_upload_mib`, `video_frames`, attachment limits, `hide_documents`); allowances exact to the byte across two dropped lines, streaming and viewing limits apart, template changes reaching a member who is on; transfers (queue order, both ways at once, resume after a dropped line, an expired session, a killed terminal and a restarted board, a 1.9 GB duplicate refused before a byte, "name (2)"); gallery, viewer and video, with a clear message when GStreamer plugins are missing; Search; mail attachments saved identical on two computers, keys restored by passphrase and by recovery code; backup and restore on another port; and the older parts (joining, guests, two-step, temporary passwords, forums, chat, who is on, paging, private chat, safety numbers, broadcast, F10, retroview).
+Setting up; libraries (create with every option, scan, file set, approval with a notice, remove, per-library permissions, hidden libraries); settings (`max_upload_mib`, `video_frames`, attachment limits, `hide_documents`); allowances exact to the byte across two dropped lines, streaming and viewing limits apart, template changes reaching a member who is on; transfers (queue order, both ways at once, resume after a dropped line, an expired session, a killed terminal and a restarted board, a 1.9 GB duplicate refused before a byte, "name (2)"); gallery, viewer and video, with a clear message when GStreamer plugins are missing; Search; mail attachments saved identical on two computers, keys restored by passphrase and by recovery code; backup and restore on another port; and the older parts (joining, guests, two-step, temporary passwords, forums, chat, who is on, paging, private chat, safety numbers, broadcast, F10, thea-view).
 
 ## Not tested, and why
 
@@ -115,7 +115,7 @@ Setting up; libraries (create with every option, scan, file set, approval with a
 - `cargo build --release` and the package lists (told not to build).
 - Full screen and window raising: no window manager.
 - File pickers and drag and drop: paths were typed.
-- Sound and the system keyring (`RETROTERM_NO_AUDIO=1`, `RETROTERM_NO_KEYRING=1`), so A3 is confirmed only without a keyring.
+- Sound and the system keyring (`THEA_TERM_NO_AUDIO=1`, `THEA_TERM_NO_KEYRING=1`), so A3 is confirmed only without a keyring.
 - The one-day cleanup of unsent attachments, `access local`, `handles reserve`, forum moderator tools.
 
 ## Cleanup

@@ -8,28 +8,28 @@ Status: draft, 2026-12-13. Built on the decisions in `DECISIONS.md` (D-04 rustup
 
 | Step | Work | Done when |
 |---|---|---|
-| 0.1 | `git init` in `RetroBBS/`; `.gitignore` (target/, local test data) | first commit contains `docs/` and `prototypes/` |
-| 0.2 | Cargo workspace with empty crates: `retrobbs-screen`, `retrobbs-render`, `retrobbs-expr`, `retrobbs-proto`, `retroview`, `retrobbsd`, `retroterm`, `retrobbs-admin` | `cargo build` succeeds |
+| 0.1 | `git init` in `TheaBBS/`; `.gitignore` (target/, local test data) | first commit contains `docs/` and `prototypes/` |
+| 0.2 | Cargo workspace with empty crates: `thea-screen`, `thea-render`, `thea-expr`, `thea-proto`, `thea-view`, `thea-server`, `thea-term`, `thea-admin` | `cargo build` succeeds |
 | 0.3 | `rust-toolchain.toml` pinning the stable channel; `rustfmt.toml`; workspace lints (clippy warnings fail the build, `unsafe_code = "forbid"` except where documented) | `cargo clippy --workspace` is clean |
 | 0.4 | `scripts/check.sh`: fmt check, clippy, tests, `cargo audit` | the script passes |
 | 0.5 | License headers and `README.md` for the repository | |
 
 ## M1 Screens on screen
 
-### 1.1 `retrobbs-screen`: the format
+### 1.1 `thea-screen`: the format
 
-**Status: done 2026-12-13.** Types for the whole format (including Arc, Pie, Chord, Bezier, Dots, `note`, menu `If`s and field patterns), packed and unpacked packages with size caps and path checks, `pack`/`unpack`, the checker (problems reported as `items[3].actions[1]: …`), placeholders and `&` hot keys parsed before values are filled in, and the resolver with control numbers, asset hashes and per-package includes. 20 tests. Condition checking is a non-empty test until `retrobbs-expr` (M3).
+**Status: done 2026-12-13.** Types for the whole format (including Arc, Pie, Chord, Bezier, Dots, `note`, menu `If`s and field patterns), packed and unpacked packages with size caps and path checks, `pack`/`unpack`, the checker (problems reported as `items[3].actions[1]: …`), placeholders and `&` hot keys parsed before values are filled in, and the resolver with control numbers, asset hashes and per-package includes. 20 tests. Condition checking is a non-empty test until `thea-expr` (M3).
 
 - Types for everything in `screen-format.md`, starting from `prototypes/screen-types/`.
-- Loader: packed (zip) and unpacked (folder) screen packages (**D-39**), RON with implicit `Some`; error messages with file, line and column. `pack` and `unpack` functions for `retrobbs-admin` later.
-- Checks after loading: every `Goto` target exists (given a screen directory), every asset exists inside the package (or resolves, for `shared:`), the package is within its size caps and has no unsafe paths, hot keys are not reserved keys, `If` expressions are at least non-empty (full checking waits for `retrobbs-expr` in M3), item `id`s are unique, form `Field` ids are unique.
+- Loader: packed (zip) and unpacked (folder) screen packages (**D-39**), RON with implicit `Some`; error messages with file, line and column. `pack` and `unpack` functions for `thea-admin` later.
+- Checks after loading: every `Goto` target exists (given a screen directory), every asset exists inside the package (or resolves, for `shared:`), the package is within its size caps and has no unsafe paths, hot keys are not reserved keys, `If` expressions are at least non-empty (full checking waits for `thea-expr` in M3), item `id`s are unique, form `Field` ids are unique.
 - `Include` expansion with cycle detection.
-- `ResolvedScreen` types (`protocol.md` §7.1), and a resolver that takes a "facts" callback for conditions and a "values" callback for placeholders. M1 uses simple stand-ins; M3 plugs in `retrobbs-expr`.
+- `ResolvedScreen` types (`protocol.md` §7.1), and a resolver that takes a "facts" callback for conditions and a "values" callback for placeholders. M1 uses simple stand-ins; M3 plugs in `thea-expr`.
 - **Done when**: every example in `screen-format.md` loads (test reads the spec file), and a set of deliberately broken screens gives the right error at the right line.
 
-### 1.2 `retrobbs-render`: drawing
+### 1.2 `thea-render`: drawing
 
-**Status: done 2026-12-13.** `Renderer::render` draws every item kind and fill kind (the named pattern bitmaps are placeholders, `ISSUES.md` #2), Raised/Flat/Hotspot/image buttons with hover, pressed and focus, fields (text, password, choice, check, multi-line) and cards. Returns the picture, control rectangles and warnings. Golden tests in `crates/retrobbs-render/tests/golden/`; accept new pictures with `RETROBBS_ACCEPT_GOLDEN=1 cargo test -p retrobbs-render`. `ttf-parser` (via cosmic-text) is flagged unmaintained; ignored in `.cargo/audit.toml` with a review note.
+**Status: done 2026-12-13.** `Renderer::render` draws every item kind and fill kind (the named pattern bitmaps are placeholders, `ISSUES.md` #2), Raised/Flat/Hotspot/image buttons with hover, pressed and focus, fields (text, password, choice, check, multi-line) and cards. Returns the picture, control rectangles and warnings. Golden tests in `crates/thea-render/tests/golden/`; accept new pictures with `THEABBS_ACCEPT_GOLDEN=1 cargo test -p thea-render`. `ttf-parser` (via cosmic-text) is flagged unmaintained; ignored in `.cargo/audit.toml` with a review note.
 
 - Input: a `ResolvedScreen`, an asset source, a target size in pixels. Output: an RGBA image, plus the pixel rectangles of each control for hit testing.
 - Scale and center the canvas, fill the margins with the background (`screen-format.md` §6.5).
@@ -39,16 +39,16 @@ Status: draft, 2026-12-13. Built on the decisions in `DECISIONS.md` (D-04 rustup
 - Buttons: Raised, Flat, Hotspot and image buttons, each in normal, hover and pressed states.
 - **Done when**: golden-image tests pass. Each test screen is rendered and compared with a stored PNG within a small tolerance. The test screens cover every item kind and fill kind. A changed picture needs an explicit "accept new golden" step.
 
-### 1.3 `retroview`: the viewer
+### 1.3 `thea-view`: the viewer
 
-**Status: done 2026-12-13.** The starter board clicks through end to end (tested by `the_starter_board_clicks_through_from_login_to_logoff` and by hand); the viewer stands in for the built-in login handlers. `retroview <folder> [start]` or `retroview path/to/x.screen`. Draws the screen at any window size; hover, press, hand and text pointers, tooltips; buttons and the screen's menus run `Goto`, `Back`, `Forward`, `Home`, `If`, `Message`, `Confirm`, flags, `Select` and `SetText` locally, and list everything else as notes. Fields take typing (Tab moves on); tick boxes and choices work. Side panel: checker problems, placeholders, mouse position in canvas units, condition ticks, links (missing ones in red), timers with "Run now", a transition preview. Polls the folder every 0.5 s and reloads on save. All 41 transitions (`crates/retroview/src/transition.rs`). Keys: the screen's hot keys, Alt+Left/Right/Home, Ctrl+R, Esc leaves a field. Dependencies are built with `opt-level = 2` in debug builds, or drawing is too slow to use.
+**Status: done 2026-12-13.** The starter board clicks through end to end (tested by `the_starter_board_clicks_through_from_login_to_logoff` and by hand); the viewer stands in for the built-in login handlers. `thea-view <folder> [start]` or `thea-view path/to/x.screen`. Draws the screen at any window size; hover, press, hand and text pointers, tooltips; buttons and the screen's menus run `Goto`, `Back`, `Forward`, `Home`, `If`, `Message`, `Confirm`, flags, `Select` and `SetText` locally, and list everything else as notes. Fields take typing (Tab moves on); tick boxes and choices work. Side panel: checker problems, placeholders, mouse position in canvas units, condition ticks, links (missing ones in red), timers with "Run now", a transition preview. Polls the folder every 0.5 s and reloads on save. All 41 transitions (`crates/thea-view/src/transition.rs`). Keys: the screen's hot keys, Alt+Left/Right/Home, Ctrl+R, Esc leaves a field. Dependencies are built with `opt-level = 2` in debug builds, or drawing is too slow to use.
 
-- `retroview <screen dir> [start screen]`: an eframe window that shows the rendered screen and re-renders on resize.
+- `thea-view <screen dir> [start screen]`: an eframe window that shows the rendered screen and re-renders on resize.
 - Hover and press looks; clicking a button runs `Goto`, `Back`, `Home` locally and shows other actions as a note in a side panel ("would open forums: General").
 - Side panel: the screen's conditions with a true/false tick box each (re-renders on change), placeholders shown as their names, the mouse position in canvas units, and the list of screens linked from this one.
 - Watches the screen directory and reloads on save; shows load errors in the window.
 - Plays transitions between screens (the 41 wipes can come one by one; Fade and None first).
-- **Done when**: the starter-board drafts can be clicked through end to end in `retroview`.
+- **Done when**: the starter-board drafts can be clicked through end to end in `thea-view`.
 
 ### 1.4 Fonts and the starter screens
 

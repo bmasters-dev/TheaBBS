@@ -1,13 +1,13 @@
-# RetroBBS screen format, version 1 (draft)
+# TheaBBS screen format, version 1 (draft)
 
-Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** the `retrobbs-admin screen pack`, `screen unpack` and `check` commands named below (to check a screen, open it in `retroview`, which lists its problems). For running a board, read `guides/sysop.md` first; this is the reference behind it.
+Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** the `thea-admin screen pack`, `screen unpack` and `check` commands named below (to check a screen, open it in `thea-view`, which lists its problems). For running a board, read `guides/sysop.md` first; this is the reference behind it.
 
 ## 1. Purpose and scope
 
-A RetroBBS screen is what a caller sees and clicks: a drawing, buttons, menus and the rules that decide what appears for whom. This document defines how a screen is written down. It is the contract between:
+A TheaBBS screen is what a caller sees and clicks: a drawing, buttons, menus and the rules that decide what appears for whom. This document defines how a screen is written down. It is the contract between:
 
-- the **RetroBBS server**, which loads screens, works out the conditions for each caller and sends the result;
-- the **RetroBBS client**, which draws what it receives and reports clicks and keys;
+- the **TheaBBS server**, which loads screens, works out the conditions for each caller and sends the result;
+- the **TheaBBS client**, which draws what it receives and reports clicks and keys;
 - **tools** that write screens, such as a future screen editor.
 
 Not covered here: the wire protocol, the client's look, and the plugin interface. Each will get its own document; this one names the hooks they use.
@@ -25,8 +25,8 @@ Not covered here: the wire protocol, the client's look, and the plugin interface
 - One screen per file, extension `.screen`, written in **RON** (Rusty Object Notation, UTF-8), read with `serde`. RON keeps order, has comments, and maps one-to-one onto Rust types. (Decided 2026-12-13.)
 - **A screen carries its own images, sounds and special fonts** (**D-39**), so copying, moving or sharing one file can never break it. A `.screen` is a **package** in one of two forms, which the loader treats the same:
   - **Packed**: a single zip file. At its root, `screen.ron` (the screen) and the folders `img/`, `snd/` and `fonts/`. Images and sounds are stored without recompression, since they are already compressed.
-  - **Unpacked**: a folder named `main.screen/` with the same contents, for hand-editing and live reload. `retrobbs-admin screen pack` and `screen unpack` switch between the two; the future editor saves packed files.
-- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the sysop chooses to keep in one place. `retrobbs-admin check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
+  - **Unpacked**: a folder named `main.screen/` with the same contents, for hand-editing and live reload. `thea-admin screen pack` and `screen unpack` switch between the two; the future editor saves packed files.
+- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the sysop chooses to keep in one place. `thea-admin check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
 - Duplicates cost nothing on the wire: assets travel by content hash (`protocol.md` §7), so a logo carried by fifty screens is sent to a terminal, and cached there, once.
 - Package safety: no paths with `..`, no links, size caps for the whole package (64 MiB) and each entry, and the zip is read with the `zip` crate (9.9.0).
 - A screen is referred to by its **name**: the file name without extension, relative to the screen directory. `main` means `screens/main.screen`; `games/chess` means `screens/games/chess.screen`. Names are lower case: letters, digits, `-`, `_` and `/`.
@@ -61,7 +61,7 @@ There are three kinds of screen:
 | `Session` | Sent once per session, then reused |
 | `Persistent` | Kept on the caller's machine between sessions and reused until it changes |
 
-There is no screen ID or revision number to keep up: RetroBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the caller can be cached. Conditions are resolved per caller, so the server caches each distinct result, not the source.
+There is no screen ID or revision number to keep up: TheaBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the caller can be cached. Conditions are resolved per caller, so the server caches each distinct result, not the source.
 
 ### 4.2 Transitions
 
@@ -135,7 +135,7 @@ Text(
 - **Size** is `(width, height)` in canvas units; a width of 0 means "natural for this height".
 - **Style**: any of `Bold`, `Italic`, `Underline`, `Strike`.
 - **`&` hot keys**: in a button caption, `&` before a letter underlines it and makes it the key (`&&` is a literal `&`). In other text `&` is literal.
-- **Faces** are logical names that RetroBBS maps to bundled fonts, so every caller sees the same thing: `serif`, `sans`, `mono`, `symbol`, `dingbats`, `script`, `logotype`, plus any font the sysop installs in `assets/fonts/`. The bundled fonts (`assets/fonts/README.md`): Liberation Serif, Sans and Mono; Noto Sans Math for `symbol`; Noto Sans Symbols 2 for `dingbats`; Great Vibes for `script`; Cinzel for `logotype`.
+- **Faces** are logical names that TheaBBS maps to bundled fonts, so every caller sees the same thing: `serif`, `sans`, `mono`, `symbol`, `dingbats`, `script`, `logotype`, plus any font the sysop installs in `assets/fonts/`. The bundled fonts (`assets/fonts/README.md`): Liberation Serif, Sans and Mono; Noto Sans Math for `symbol`; Noto Sans Symbols 2 for `dingbats`; Great Vibes for `script`; Cinzel for `logotype`.
 - **Placeholders** in `{...}` are filled in on the server before sending (section 10). `{{` and `}}` are literal braces.
 - **Languages**: `text` is the system default; `lang` gives translations by language tag. The caller sees their own language when there is one.
 - No length limit.
@@ -167,7 +167,7 @@ When the window's shape differs from the canvas, the canvas is scaled to fit and
 
 ### 6.6 Cards
 
-`Card(rect: (...), card: "QH")`: the 52 cards as rank+suit (`A`,`2`–`10`,`J`,`Q`,`K` and `S`,`H`,`D`,`C`), `"JOKER1"`, `"JOKER2"`, and backs `"BACK1"` to `"BACKn"`. Card games are a natural RetroBBS plugin.
+`Card(rect: (...), card: "QH")`: the 52 cards as rank+suit (`A`,`2`–`10`,`J`,`Q`,`K` and `S`,`H`,`D`,`C`), `"JOKER1"`, `"JOKER2"`, and backs `"BACK1"` to `"BACKn"`. Card games are a natural TheaBBS plugin.
 
 ### 6.7 Sound
 
@@ -336,7 +336,7 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 - **Q3 Client.** Decided 2026-12-13: a dedicated native graphical terminal (desktop program), not a web browser, for the retro version.
 - **Q4 Modern extras.** Moved to `DECISIONS.md` as D-31.
 - **Q5 Forms.** Moved to `DECISIONS.md` as D-32.
-- **Q6 Text-only callers.** Decided 2026-12-13: no text view of screens. A plain telnet/SSH caller gets a short text greeting saying where to get the RetroBBS terminal (protocol document).
+- **Q6 Text-only callers.** Decided 2026-12-13: no text view of screens. A plain telnet/SSH caller gets a short text greeting saying where to get the TheaBBS terminal (protocol document).
 - **Q7 Wire encoding.** Answered in `protocol.md` §4 and §7: resolved screens travel as CBOR (D-10).
 
 ## Appendix A. Small complete example

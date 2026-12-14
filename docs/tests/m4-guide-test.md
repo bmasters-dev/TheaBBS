@@ -96,9 +96,9 @@ I ran a board ("Harbor Light BBS", 127.0.0.1:28820) for about two and a half hou
 **A17. Raw technical error texts.**
 - The line-dropped dialog and the board list show "connection: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof".
 - `localhost:28821` with nothing listening gives "Cannot assign requested address (os error 99)". With `127.0.0.1` the message is a proper "refused".
-- `retroview` with no display prints `Error: WinitEventLoop(Os(OsError {…`.
-- Small mistakes in `retrobbs-admin` (`access bogus`, `handles reserve` alone, broadcast text without quotes) print the whole 100-line usage with no line saying what was wrong. `--help` and `--version` are "unknown option".
-- Outside the board folder with no `--config`, the only message is "/etc/retrobbs/retrobbsd.toml: No such file or directory (os error 2)".
+- `thea-view` with no display prints `Error: WinitEventLoop(Os(OsError {…`.
+- Small mistakes in `thea-admin` (`access bogus`, `handles reserve` alone, broadcast text without quotes) print the whole 100-line usage with no line saying what was wrong. `--help` and `--version` are "unknown option".
+- Outside the board folder with no `--config`, the only message is "/etc/theabbs/thea-server.toml: No such file or directory (os error 2)".
 
 **A18. No warning before an unsent letter is lost.** Terminal → Disconnect with a half-written letter open asks nothing, and the letter is gone.
 
@@ -144,15 +144,15 @@ I ran a board ("Harbor Light BBS", 127.0.0.1:28820) for about two and a half hou
 
 **B12. Mail to a member without keys (sysop §9).** Guide: "Mail to a member who has no keys yet waits, and is sealed when they get keys at their next call". That holds only for system mail. A member's letter is refused ("Sam has not set up private mail yet. They will at their next call."), as terminal §10 says. The sysop guide's wording is wrong.
 
-**B13. Screen checks (sysop §11).** Guide: "A screen that fails its check is never shown". `retroview` lists a `Goto` to a missing screen as a problem, yet the board serves that screen. A syntax error does give the `error` screen, but it is only found when a caller opens the screen. The guide should say which problems block a screen.
+**B13. Screen checks (sysop §11).** Guide: "A screen that fails its check is never shown". `thea-view` lists a `Goto` to a missing screen as a problem, yet the board serves that screen. A syntax error does give the `error` screen, but it is only found when a caller opens the screen. The guide should say which problems block a screen.
 
-**B14. `docs/screen-format.md` (sysop §11 points to it).** Its header says "Nothing is implemented yet". It names `screen pack`, `screen unpack` and `check` commands that `retrobbs-admin` doesn't have, and cites "terminal.md §1" for Tab, which is "Getting the terminal". The document is stale.
+**B14. `docs/screen-format.md` (sysop §11 points to it).** Its header says "Nothing is implemented yet". It names `screen pack`, `screen unpack` and `check` commands that `thea-admin` doesn't have, and cites "terminal.md §1" for Tab, which is "Getting the terminal". The document is stale.
 
 **B15. The board's own "Sysop notes" document.** It says `join open|approve|invite|closed`; the tool answers '"approve" is not a join mode: open, approval, invite or closed'. The Sysop button's tooltip says "the sysop windows are in the terminal's Sysop menu", and there is no such menu. The document and tooltip are wrong. Shot: `shots/455-sam-sysop-notes.png`
 
-**B16. Usage text of `retrobbs-admin`.** `init`: "Makes a development board". `time-zone`: "Callers who chose their own zone see theirs", though callers have no such choice. `flag list` cites "accounts.md §4.2". The usage text is stale.
+**B16. Usage text of `thea-admin`.** `init`: "Makes a development board". `time-zone`: "Callers who chose their own zone see theirs", though callers have no such choice. `flag list` cites "accounts.md §4.2". The usage text is stale.
 
-**B17. Cache location (terminal §15).** With `RETROTERM_HOME` set, the cache is `cache/assets` inside that folder, not `~/.cache/retrobbs`. The guide is incomplete.
+**B17. Cache location (terminal §15).** With `THEA_TERM_HOME` set, the cache is `cache/assets` inside that folder, not `~/.cache/theabbs`. The guide is incomplete.
 
 **B18. Spelling (terminal §12).** Guide: "**both**"; the menu item is "Either". The guide is wrong.
 
@@ -175,7 +175,7 @@ I ran a board ("Harbor Light BBS", 127.0.0.1:28820) for about two and a half hou
 8. **Account details.** `user show` omits the real name typed at joining. A member gets no notice on approval, the log has no line for it, and "session ended" lines carry no handle.
 9. **`min_terminal`** is a `[server]` setting (named in the misspelling error) that isn't in sysop §3.
 10. **Silent replacement.** A missing `tls/` or `keys/secret.key` is replaced at start with no warning line. A member's valid code then gets "The board could not check that just now. Please try again."
-11. **Building and installing.** Both guides show bare commands (`retroterm`, `retrobbs-admin`), but `cargo build --release` leaves them in `target/release/`. There is no word on PATH, prerequisites or where the source is. I did not run cargo. The existing `target/release` (built 00:15) has no `retroview`, while the debug build has all four; check that a release build makes it.
+11. **Building and installing.** Both guides show bare commands (`thea-term`, `thea-admin`), but `cargo build --release` leaves them in `target/release/`. There is no word on PATH, prerequisites or where the source is. I did not run cargo. The existing `target/release` (built 00:15) has no `thea-view`, while the debug build has all four; check that a release build makes it.
 12. **Picture button.** It lists only pictures present when the call began; until the next login it says "This board has no pictures to choose from yet."
 13. **Two-step details.**
     - A member can't turn it off themselves (Settings: "Ask Sysop to turn it off for you").
@@ -183,7 +183,7 @@ I ran a board ("Harbor Light BBS", 127.0.0.1:28820) for about two and a half hou
     - Log out at the forced set-up screen forgets the remembered login.
 14. **Log levels** (sysop §2). `debug` prints about four SQL lines a second for ever. `warn` printed nothing in a whole run, not even the board key. A log written to a file contains color codes.
 15. **`permission list`** shows file permissions that §7 doesn't explain. The per-conference list shows `write` and `add_topic` with no mark that they follow `read`.
-16. **Smaller things.** Replying in a forum hides the topic you're answering. Notes typed in "Add a board" show only in Edit. `retroterm <address>` adds a list entry named by the address.
+16. **Smaller things.** Replying in a forum hides the topic you're answering. Notes typed in "Add a board" show only in Edit. `thea-term <address>` adds a list entry named by the address.
 
 ## What worked as described
 
@@ -196,7 +196,7 @@ I ran a board ("Harbor Light BBS", 127.0.0.1:28820) for about two and a half hou
 - **Keys:** first-time passphrase and recovery code, Unlock, Later, "I forgot it" with the recovery code, restore on a fresh home, equal safety numbers on both sides, the changed-keys warning and Accept, Make new keys.
 - **Mail and private chat:** reply, reply to all, forward, archive, delete, search, system mail, the three `[mail]` limits; private chat with history.
 - **Editor and documents:** every editor feature in §12; `doc import` of my Markdown file (headings, list, link, table, picture, placeholders); the bulletins folder.
-- **Screens:** live edits, the `error` and `missing` screens with log lines, `retroview`.
+- **Screens:** live edits, the `error` and `missing` screens with log lines, `thea-view`.
 - **Sysop extras:** broadcast, time zone, a misspelled setting refused by name, `greeting`.
 - **Line and backup:** Call again within a minute resumes without a password; the backup steps and running the copy; lost `tls/` and lost `secret.key` behave as §13 says.
 - **Leaving:** log off, Disconnect, closing the window (server logs "session ended" at once); window sizes remembered; files where §15 says.
@@ -204,12 +204,12 @@ I ran a board ("Harbor Light BBS", 127.0.0.1:28820) for about two and a half hou
 ## Not tested, and why
 
 - `cargo build --release`: told not to run it.
-- The system keyring, and the default `~/.config/retrobbs` and `~/.cache/retrobbs`: the rules required `RETROTERM_NO_KEYRING=1` and `RETROTERM_HOME`.
+- The system keyring, and the default `~/.config/theabbs` and `~/.cache/theabbs`: the rules required `THEA_TERM_NO_KEYRING=1` and `THEA_TERM_HOME`.
 - `access local` turning away outside callers, a misspelled host name, and opening a web link: all would leave this machine.
-- Port 28800 and `retroterm host` without a port: outside my port range.
+- Port 28800 and `thea-term host` without a port: outside my port range.
 - "Keep this computer's keys", `two-step sysops`, `template screens on`, and scanning the QR code with a phone: not reached. I used the text key for two-step.
 - Resizing by mouse: no window manager, so I resized through X.
 
 ## Cleanup
 
-All 18 process ids recorded in `pids` are stopped, and I stopped only those. Nothing listens on 28820 to 28829 and the Xvfb :92 server is gone. `~/.config/retrobbs` and `~/.cache/retrobbs` were never created. No file in the RetroBBS folder changed, and `git status` is clean.
+All 18 process ids recorded in `pids` are stopped, and I stopped only those. Nothing listens on 28820 to 28829 and the Xvfb :92 server is gone. `~/.config/theabbs` and `~/.cache/theabbs` were never created. No file in the TheaBBS folder changed, and `git status` is clean.

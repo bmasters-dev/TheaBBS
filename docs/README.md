@@ -1,6 +1,6 @@
-# RetroBBS specifications
+# TheaBBS specifications
 
-These are the specifications, for building RetroBBS. The guides for the people who use it are `guides/terminal.md` for callers and `guides/sysop.md` for sysops (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
+These are the specifications, for building TheaBBS. The guides for the people who use it are `guides/terminal.md` for callers and `guides/sysop.md` for sysops (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
 
 The files in the repository are the master copy. The wiki is published from them (`scripts/wiki.py`, D-69): change a file, commit, then publish.
 
@@ -18,7 +18,7 @@ The files in the repository are the master copy. The wiki is published from them
 | `content.md` | Documents, forums, mail, file libraries, chat, search |
 | `e2e.md` | End-to-end encryption of private mail and private chat |
 | `addons.md` | Server-side add-ons in WebAssembly |
-| `terminal.md` | The design of the graphical terminal, `retroterm` |
+| `terminal.md` | The design of the graphical terminal, `thea-term` |
 | `sysop.md` | The design of installing and running a board and building screens |
 | `roadmap.md` | Milestones M0 to M8 |
 | `plan-m0-m1.md` | Work plan for M0 and M1: foundations, screens on screen (done) |

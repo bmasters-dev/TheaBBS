@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Refuses names that must stay out of RetroBBS (decision D-66).
+# Refuses names that must stay out of TheaBBS (decision D-66).
 #
 # The names are kept outside the repository, one extended regular expression
 # per line (case is ignored, lines starting with # are comments), in
-#   ${RETROBBS_FORBIDDEN:-$HOME/RetroBBS_Secrets/forbidden_names.txt}
+#   ${THEABBS_FORBIDDEN:-$HOME/TheaBBS_Secrets/forbidden_names.txt}
 # The check reports only where a name was found, never the name.
 #
 #   scripts/check-names.sh            every file git would keep, and their paths
@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-LIST="${RETROBBS_FORBIDDEN:-$HOME/RetroBBS_Secrets/forbidden_names.txt}"
+LIST="${THEABBS_FORBIDDEN:-$HOME/TheaBBS_Secrets/forbidden_names.txt}"
 if [ ! -r "$LIST" ]; then
     echo "check-names: the list of forbidden names is missing: $LIST" >&2
     echo "check-names: refusing until it is there (see docs/DECISIONS.md D-66)." >&2

@@ -9,12 +9,12 @@ fonts, so the screens carry no image files.
 - `screens/`: one package per screen (`login.screen/screen.ron` and so on).
   `screens/parts/footer.screen` is the shared bottom bar, included by every
   logged-in screen.
-- Look at them with `cargo run -p retroview -- starter/screens`. The viewer
+- Look at them with `cargo run -p thea-view -- starter/screens`. The viewer
   stands in for the login handlers, so you can click from `login` all the
   way to `logoff`.
 - `documents/`: the rules, bulletins and sysop documents the screens open.
 - `files/main/`: the two files the starter **Main** library begins with,
-  a welcome note and a small picture drawn for RetroBBS. `init` copies
+  a welcome note and a small picture drawn for TheaBBS. `init` copies
   them to the board's `files/main` and records them; **Uploads** starts
   empty.
 - `gen_starter.py` wrote the first drafts. From here on, edit the `.ron`
@@ -37,8 +37,8 @@ fonts, so the screens carry no image files.
   `Document(name: ...)` (`docs/content.md` §1 and §2): `rules` (the House
   rules tile and the join screen's button), `bulletins` and `sysop`. They
   are RON like the screens, with placeholders such as `{bbs.name}` filled
-  in for each caller. `retrobbs-admin doc import file.md <name>` writes one
-  from Markdown; `retrobbs-admin doc check` checks them.
+  in for each caller. `thea-admin doc import file.md <name>` writes one
+  from Markdown; `thea-admin doc check` checks them.
 
 The screens' own menu is called "Board", beside the terminal's Go menu
 (`ISSUES.md` #24). Open questions about these screens are in

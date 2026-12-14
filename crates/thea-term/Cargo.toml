@@ -1,0 +1,45 @@
+[package]
+name = "thea-term"
+description = "The TheaBBS terminal (docs/terminal.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+blake3 = "1.8"
+ciborium = "0.2.2"
+thea-e2e = { version = "0.1.0", path = "../thea-e2e" }
+jiff = "1.1.1"
+thea-canvas = { version = "0.1.0", path = "../thea-canvas", features = ["gtk"] }
+gtk4 = { version = "0.11.5", features = ["v4_14"] }
+thea-net = { version = "0.1.0", path = "../thea-net" }
+thea-proto = { version = "0.1.0", path = "../thea-proto" }
+thea-render = { version = "0.1.0", path = "../thea-render" }
+thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
+thea-spell = { version = "0.1.0", path = "../thea-spell" }
+thea-screen = { version = "0.1.0", path = "../thea-screen" }
+ron = "0.12.3"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1.54.2", features = ["macros", "rt", "sync", "time"] }
+gstreamer = "0.25.4"
+gstreamer-app = "0.25.2"
+gstreamer-video = "0.25.4"
+zeroize = "1.9.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+# The system keyring holds the terminal's master key (D-48).
+# Linux and BSD: the Secret Service (GNOME Keyring, KWallet), directly.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+secret-service = { version = "6.0.0", features = ["crypto-rust"] }
+
+# Windows: the Credential Manager.
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring-core = "1.1.0"
+windows-native-keyring-store = "1"

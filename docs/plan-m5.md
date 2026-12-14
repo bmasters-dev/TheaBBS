@@ -1,4 +1,4 @@
-# RetroBBS M5 work plan: files
+# TheaBBS M5 work plan: files
 
 Status: **draft** 2026-12-13, written while the sysop was away; the
 recommended answers to its questions are taken for now (standing
@@ -7,9 +7,9 @@ and builds on M4 (`plan-m4.md`). Specs: `content.md` §5 and §7,
 `protocol.md` §8, `accounts.md` §5, `data-model.md` §3.7 and §3.9,
 `e2e.md` §4, D-15 and D-50.
 
-**M5 is done when**, on this machine with two `retroterm`s against
-`retrobbsd`: the sysop puts a folder of files into a library with
-`retrobbs-admin`; Ann browses the library, reads a file's description,
+**M5 is done when**, on this machine with two `thea-term`s against
+`thea-server`: the sysop puts a folder of files into a library with
+`thea-admin`; Ann browses the library, reads a file's description,
 sees a picture's thumbnail and a zip's listing, queues three files and
 downloads them, and one download, cut off half way by stopping the
 board, resumes from where it stopped after she calls again; Bob uploads
@@ -35,7 +35,7 @@ place for it), credits and file prices (M6).
 - Each library is a folder; by default under the board folder's
   `files/<name>` (Q1). Read-only libraries (a mounted archive) are
   allowed.
-- `retrobbs-admin library create|list|show|set|remove` (conference,
+- `thea-admin library create|list|show|set|remove` (conference,
   title, description, folder, writable, who may see, download and
   upload: access expressions as for conferences) and `library scan
   <name>`, which adds the folder's new files as approved with their size,
@@ -108,7 +108,7 @@ place for it), credits and file prices (M6).
   end, then moved into the library as `pending` (unless the uploader may
   skip approval: a permission, `files.upload.approved`). The place for a
   virus scan hook is between the hash check and the move (M7).
-- `retrobbs-admin file pending` and `file approve <id>`; the uploader
+- `thea-admin file pending` and `file approve <id>`; the uploader
   gets a notice when theirs is approved, as with #61.
 - Upload credit (a share of the size added to the download allowance)
   works from the template's percentage.
@@ -200,14 +200,14 @@ place for it), credits and file prices (M6).
 - **Done when**: a call test streams ranges of a file and seeks; under
   Xvfb a short video we make ourselves with `ffmpeg` plays, pauses and
   seeks in the viewer.
-- **As built**: `retroterm/src/player.rs`. `playbin` reads from an
+- **As built**: `thea-term/src/player.rs`. `playbin` reads from an
   `appsrc` in random-access mode; what arrives goes into a sparse cache
   file (unlinked at once on Unix, so a crash leaves nothing), and seeking
   back over it asks nothing of the board. The board's stream follows the
   first gap at or after where the player reads; the terminal confirms
   only up to 8 MiB past that, so a caller who stops early is charged for
   what was near, not the whole file. Pictures come out of an `appsink`
-  as RGBA; `RETROTERM_NO_AUDIO=1` sends sound to a `fakesink` (tests).
+  as RGBA; `THEA_TERM_NO_AUDIO=1` sends sound to a `fakesink` (tests).
   Space plays and pauses; going to another file or back to the gallery
   stops the stream. Checked under Xvfb with two ffmpeg clips (1.4 MB and
   12.4 MB, VP8 + Vorbis): plays, pauses, seeks, ends; a 2.5 s look at the
@@ -225,10 +225,10 @@ place for it), credits and file prices (M6).
 - **Done when**: a call test finds a file by a word of its description,
   a forum message by a word of its body, and not a file in a library
   the caller can't see.
-- **As built** (D-58): `retrobbs-store/src/search.rs` (migration 0014
+- **As built** (D-58): `thea-store/src/search.rs` (migration 0014
   adds `messages_fts`; the store indexes forum messages itself, through
-  `retrobbs-rtext`'s plain text), `retrobbsd/src/session/search.rs`,
-  `retroterm/src/search.rs`. Members are searched by handle, location and
+  `thea-rtext`'s plain text), `thea-server/src/session/search.rs`,
+  `thea-term/src/search.rs`. Members are searched by handle, location and
   the first line of "about"; never for guests. Documents are read afresh
   for each search, placeholders filled, except those in `[search]
   hide_documents`. Members show their profile line in the results; the
@@ -255,7 +255,7 @@ place for it), credits and file prices (M6).
 - **Done when**: a call test sends a letter with two attachments and the
   attachment folder holds nothing but ciphertext; under Xvfb Bob saves
   them on a fresh terminal home and they match.
-- **As built** (D-59): `retrobbs-e2e/src/attachment.rs` seals each file
+- **As built** (D-59): `thea-e2e/src/attachment.rs` seals each file
   with its own age hybrid identity (the identity string is the key) and
   hashes the sealed bytes with BLAKE3; `Letter.attachments` carries name,
   size, hash and key. Migration 0015 adds `mail_attachments(id, mail_id,
@@ -310,15 +310,15 @@ the transfer code they stand on, and before the end of M5 (D-50).
 
 ## Added: statistics for the sysop (D-60, asked 2026-12-13)
 
-- `retrobbs-admin stats`, `stats user <handle>`, `stats file <library>
+- `thea-admin stats`, `stats user <handle>`, `stats file <library>
   <name>`: views, streams and downloads, counted once per member, file
   and day, from the charges the allowances already record. The counting is
-  `retrobbsd::stats`, ready for the M6 Statistics window.
+  `thea_server::stats`, ready for the M6 Statistics window.
 - The starter house rules tell members the sysop can see what they
   download and watch.
-- **As built**: `retrobbs-store/src/stats.rs` (`file_use`), migration 0016
-  (indexes), `retrobbsd/src/stats.rs` (with unit tests for the counting
-  and the board's days), `retrobbs-admin/src/stats.rs`; store test
+- **As built**: `thea-store/src/stats.rs` (`file_use`), migration 0016
+  (indexes), `thea-server/src/stats.rs` (with unit tests for the counting
+  and the board's days), `thea-admin/src/stats.rs`; store test
   `tests/stats.rs`.
 
 ## 5.9 Upload moderation and earned credit (D-61, asked 2026-12-13)
@@ -335,7 +335,7 @@ the transfer code they stand on, and before the end of M5 (D-50).
   the uploader's own downloads.
 - **As built**: migration 0017 (`files.look`, `upload_credits`);
   `Store::{approve_file, reject_file, earn_credit, credits_earned}`;
-  `retrobbsd::files::{approve, reject, looks_like, waiting}` shared by
+  `thea_server::files::{approve, reject, looks_like, waiting}` shared by
   the board and the admin tool; `media::look_of` (a 64-bit difference
   hash, alike within 10 bits); `session/moderate.rs`; board-written mail
   now also goes out at login and when accounts change, to members with

@@ -1,16 +1,16 @@
-# Calling a RetroBBS board: the terminal guide
+# Calling a TheaBBS board: the terminal guide
 
 This guide is for callers: the people who use a board. It covers
-`retroterm`, the program you call with, as of version 0.1 (milestone M5).
+`thea-term`, the program you call with, as of version 0.1 (milestone M5).
 Board screens differ from board to board. This guide describes the
 **starter board** every new board begins with, so your board's menus may
 look different.
 
 ## 1. Getting the terminal
 
-There are no ready-made packages yet. Ask your sysop for the `retroterm`
-program, or build it from the RetroBBS source with
-`cargo build --release` (it ends up in `target/release/retroterm`).
+There are no ready-made packages yet. Ask your sysop for the `thea-term`
+program, or build it from the TheaBBS source with
+`cargo build --release` (it ends up in `target/release/thea-term`).
 Videos play through GStreamer: on Debian, install `gstreamer1.0-plugins-base`,
 `gstreamer1.0-plugins-good` and `gstreamer1.0-libav` (building also needs
 `libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev`). Without the plugins
@@ -19,9 +19,9 @@ everything else works, and a video offers Download instead.
 Start it with:
 
 ```
-retroterm                  # opens your list of boards
-retroterm board.example    # calls a board at once (port 28800)
-retroterm board.example:4000
+thea-term                  # opens your list of boards
+thea-term board.example    # calls a board at once (port 28800)
+thea-term board.example:4000
 ```
 
 Calling an address this way also adds it to your board list, named after
@@ -437,8 +437,8 @@ away** goes on. A half-typed line in Chat is not asked about.
 
 ## 17. What the terminal keeps on your computer
 
-In `~/.config/retrobbs` (or the folder named by `RETROTERM_HOME`;
-downloads go to your Downloads folder, or the one `RETROTERM_DOWNLOADS`
+In `~/.config/theabbs` (or the folder named by `THEA_TERM_HOME`;
+downloads go to your Downloads folder, or the one `THEA_TERM_DOWNLOADS`
 names):
 
 - your board list (`boards.ron`) and window sizes;
@@ -456,6 +456,6 @@ and as `127.0.0.1`, or after it moves to a new host name, finds the same
 keys. A new entry or a changed address learns the board key again on its
 first call (section 2), so check it then as for any new board.
 
-Pictures and screens the boards send are cached in `~/.cache/retrobbs`
-(or `cache/` inside the `RETROTERM_HOME` folder). That cache can be
+Pictures and screens the boards send are cached in `~/.cache/theabbs`
+(or `cache/` inside the `THEA_TERM_HOME` folder). That cache can be
 deleted at any time.

@@ -1,0 +1,158 @@
+//! A folder of screen packages: a board's screens, or a designer's work.
+//!
+//! Shared by `thea-view` and `thea-server`; safe to use from many threads.
+//!
+//! `<dir>/welcome.screen` (a folder or a zip) is the screen `welcome`;
+//! `<dir>/sysop/console.screen` is `sysop/console`. Board-wide assets for
+//! `shared:` links live in `<dir>/shared/`.
+
+use crate::check::Board;
+use crate::package::{LoadError, Package};
+use crate::resolve::Library;
+use crate::types::Screen;
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::SystemTime;
+
+/// Folders deeper than this are not searched for screens.
+const MAX_DEPTH: usize = 8;
+
+#[derive(Debug)]
+pub struct Folder {
+    root: PathBuf,
+    /// Loaded packages, so includes and checks don't reload them. Cleared on reload.
+    cache: Mutex<BTreeMap<String, Result<Arc<Package>, String>>>,
+}
+
+impl Folder {
+    pub fn new(root: &Path) -> Folder {
+        Folder {
+            root: root.to_path_buf(),
+            cache: Mutex::new(BTreeMap::new()),
+        }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The package path for a screen name, if the name is a safe relative path.
+    fn path(&self, name: &str) -> Option<PathBuf> {
+        let rel = Path::new(name);
+        let safe = !name.is_empty()
+            && !name.contains('\\')
+            && rel.components().all(|c| matches!(c, Component::Normal(_)));
+        safe.then(|| self.root.join(format!("{name}.screen")))
+    }
+
+    /// Every screen in the folder, sorted by name.
+    pub fn screens(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        walk(&self.root, "", 0, &mut out);
+        out.sort();
+        out
+    }
+
+    /// Loads a screen, from the cache if it was loaded since the last [`Folder::forget`].
+    pub fn load(&self, name: &str) -> Result<Arc<Package>, String> {
+        if let Some(hit) = self.cache().get(name) {
+            return hit.clone();
+        }
+        let got = match self.path(name) {
+            None => Err(format!("{name:?} is not a valid screen name")),
+            Some(p) if !p.exists() => Err(format!("screen {name:?} not found ({})", p.display())),
+            Some(p) => Package::load(&p)
+                .map(Arc::new)
+                .map_err(|e: LoadError| e.to_string()),
+        };
+        self.cache().insert(name.to_string(), got.clone());
+        got
+    }
+
+    /// Drops every loaded package, so the next load reads the files again.
+    pub fn forget(&self) {
+        self.cache().clear();
+    }
+
+    /// The cache, even if another thread panicked while holding it (the
+    /// map is never left half-changed).
+    fn cache(&self) -> MutexGuard<'_, BTreeMap<String, Result<Arc<Package>, String>>> {
+        self.cache.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Changes whenever a file under the folder is added, removed or saved.
+    pub fn fingerprint(&self) -> (usize, Option<SystemTime>) {
+        let mut count = 0;
+        let mut newest = None;
+        stamp(&self.root, 0, &mut count, &mut newest);
+        (count, newest)
+    }
+}
+
+fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || (prefix.is_empty() && name == "shared") {
+            continue;
+        }
+        let Ok(kind) = e.file_type() else { continue };
+        if kind.is_symlink() {
+            continue;
+        }
+        if let Some(screen) = name.strip_suffix(".screen") {
+            out.push(format!("{prefix}{screen}"));
+        } else if kind.is_dir() && depth < MAX_DEPTH {
+            walk(&e.path(), &format!("{prefix}{name}/"), depth + 1, out);
+        }
+    }
+}
+
+fn stamp(dir: &Path, depth: usize, count: &mut usize, newest: &mut Option<SystemTime>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let Ok(meta) = e.metadata() else { continue };
+        *count += 1;
+        if let Ok(m) = meta.modified() {
+            *newest = (*newest).max(Some(m));
+        }
+        if meta.is_dir() && depth < MAX_DEPTH + 2 {
+            stamp(&e.path(), depth + 1, count, newest);
+        }
+    }
+}
+
+impl Library for Folder {
+    fn screen(&self, name: &str) -> Option<Arc<Package>> {
+        self.load(name).ok()
+    }
+
+    fn shared_asset(&self, path: &str) -> Option<Arc<Vec<u8>>> {
+        let rel = Path::new(path);
+        if path.contains('\\') || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+            return None;
+        }
+        std::fs::read(self.root.join("shared").join(rel))
+            .ok()
+            .map(Arc::new)
+    }
+}
+
+impl Board for Folder {
+    fn screen_exists(&self, name: &str) -> bool {
+        self.path(name).is_some_and(|p| p.exists())
+    }
+
+    fn load_screen(&self, name: &str) -> Option<Screen> {
+        self.load(name).ok().map(|p| p.screen.clone())
+    }
+
+    fn shared_asset_exists(&self, path: &str) -> bool {
+        self.shared_asset(path).is_some()
+    }
+}

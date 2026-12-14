@@ -13,8 +13,8 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   **Keep my email addresses private** and **Block command line pushes that
   expose my email**. Commits made here already use GitHub's no-reply
   address.
-- [ ] **Try the terminal on GTK4 (M6 step 6.0).** `retroterm` and
-  `retroview` are GTK4 programs now, like Leah; egui is gone. Everything
+- [ ] **Try the terminal on GTK4 (M6 step 6.0).** `thea-term` and
+  `thea-view` are GTK4 programs now, like Leah; egui is gone. Everything
   should work as before and only look different. Worth a look on KDE,
   which my test screen can't show: window placement, the KDE file dialog
   (Upload…, Attach…), full screen in the picture viewer (F11), sound in
@@ -38,8 +38,8 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   desktop behind it. Dragging a file from Dolphin onto the form should
   fill it in too.
 - [ ] **Try a picture gallery (M5 step 5.5).** Put some photos in a
-  library's folder, run `retrobbs-admin library scan <name>`, and
-  `retrobbs-admin library set <name> --view thumbnails`. In Files, the
+  library's folder, run `thea-admin library scan <name>`, and
+  `thea-admin library set <name> --view thumbnails`. In Files, the
   library opens as a gallery: try the size slider, scroll far down,
   click a picture, step with the left and right arrows, then **F11**.
   On my test screen F11 hid the viewer's bars but could not make the
@@ -53,28 +53,28 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `guests on` change who may join; ask Claude for menu entries.)
 - [ ] **Your board's time zone (M3).** Screens show times in the board's
   zone, which is the server's own until you set it:
-  `target/release/retrobbs-admin --config ~/myboard time-zone Europe/London`
+  `target/release/thea-admin --config ~/myboard time-zone Europe/London`
   (any IANA name; `time-zone` alone shows it).
-- [ ] **Try sample values in `retroview` (M3).** `target/release/retroview
+- [ ] **Try sample values in `thea-view` (M3).** `target/release/thea-view
   starter/screens main`, then tick "Sample values in placeholders" and the
   `sysop` box in the side panel (I sent you a screenshot of this).
 
 - [ ] **Two-step login with your phone (M3).** Install an authenticator
   app (any that takes a QR code: Aegis, FreeOTP, Google Authenticator,
   1Password and so on), then make it compulsory for sysops and log in:
-  `target/release/retrobbs-admin --config ~/myboard two-step sysops`.
+  `target/release/thea-admin --config ~/myboard two-step sysops`.
   The set-up screen shows a QR code to scan; tell me if your app does not
   take it. There is no menu entry for members who want it by choice yet
   (that comes with the starter board's end check, step 3.8).
 - [ ] **Back up `~/myboard/keys/secret.key` (M3).** The server made it on
   its first start; two-step secrets in the database are sealed with it. If
   it is lost, everyone with two-step login needs
-  `retrobbs-admin user two-step <handle> off`. Keep it out of anything
+  `thea-admin user two-step <handle> off`. Keep it out of anything
   that also holds `board.db`, or a stolen backup gives both away.
 
 - [ ] **Grayed out or hidden (your question, M3).** Locked tiles are
   grayed out by default. To hide them instead:
-  `target/release/retrobbs-admin --config ~/myboard locked hide`
+  `target/release/thea-admin --config ~/myboard locked hide`
   (`locked gray` puts them back). Screens you write can follow the same
   setting with `If(when: "not bbs.hide_locked", ...)`.
 
@@ -87,7 +87,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 - [ ] **Documents (M4 step 4.2).** House rules, Bulletins and the Sysop
   button now open real documents in their own windows. They live in your
   board's `documents/` folder; to try writing one in Markdown:
-  `target/release/retrobbs-admin --config ~/myboard doc import news.md bulletins --replace`.
+  `target/release/thea-admin --config ~/myboard doc import news.md bulletins --replace`.
   A board made before this step has no `documents/` folder: copy
   `starter/documents/` into it (or the three tiles say the document is
   not on the board).
@@ -102,18 +102,18 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 - [ ] **Forums (M4 step 4.4).** A board made before this step has no
   conference, so the Forums screen's "General discussion" says it is not
   on the board. Make it once:
-  `target/release/retrobbs-admin --config ~/myboard conference create main "General"`.
+  `target/release/thea-admin --config ~/myboard conference create main "General"`.
   More conferences: `conference create games "Games"`, and to keep one
   for sysops only:
   `permission set read sysop --conference staff`. How long members may
   change a message after posting is `[forums] edit_minutes` in
-  `retrobbsd.toml` (15 unless you add it).
+  `thea-server.toml` (15 unless you add it).
 
 - [ ] **Paging and broadcasts (M4 step 4.5).** With two terminals
   logged in as different members: Who is on → Show the list → Page.
   F5 pages you as sysop. "Do not disturb" is in the status bar. To send
   everyone a notice:
-  `target/release/retrobbs-admin --config ~/myboard broadcast "Back in ten minutes"`
+  `target/release/thea-admin --config ~/myboard broadcast "Back in ten minutes"`
   (`--to <handle>` for one member). Your paging hours:
   `paging-hours 18:00-23:00` (or `always`, the default, or `never`);
   messages left outside them: `sysop-messages`.
@@ -121,14 +121,14 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 - [ ] **Chat rooms (M4 step 4.6).** A board made before this step has
   no rooms, so the chat screen's buttons say the room is not on the
   board. Make them once:
-  `target/release/retrobbs-admin --config ~/myboard room create lobby "Lobby" --topic "Say hello"`
+  `target/release/thea-admin --config ~/myboard room create lobby "Lobby" --topic "Say hello"`
   and `room create games "Games room"`. To keep a log (latecomers see
   the last lines): `room log lobby on`. A sysops-only room:
   `room create staff "Staff" ` then `room access staff sysop`.
 
 - [ ] **Keys for private messages (M4 step 4.7).** Log in with the new
   terminal on your own desktop: it makes your keys, saves the master key
-  in your keyring (an item called "retroterm master key"; your desktop may
+  in your keyring (an item called "thea-term master key"; your desktop may
   ask to unlock the keyring once), and asks for a **key passphrase**. Pick
   a few words you won't forget, and write down the recovery code it shows.
   Then Window → "Keys and safety numbers": type another member's handle
@@ -138,7 +138,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 - [ ] **Private mail (M4 step 4.8).** Main menu → Mail → Open my mail,
   then Write. The person you write to needs keys first (they get them at
-  their next call). Your board's `retrobbsd.toml` has no `[mail]` section
+  their next call). Your board's `thea-server.toml` has no `[mail]` section
   yet, so the defaults apply (20 recipients, 256 KiB, 50 letters a day);
   copy the section from a new template if you want to change them.
 
@@ -162,7 +162,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `documents/` folder can be found, because documents have no
   permissions of their own. If one is meant only for some callers (say,
   sysop notes linked from a sysop-only screen), hide it from Search in
-  `retrobbsd.toml`: `[search]` then `hide_documents = ["sysop-notes"]`
+  `thea-server.toml`: `[search]` then `hide_documents = ["sysop-notes"]`
   (a folder's name hides everything in it). Members are found by handle,
   location and the first line of their "about", never by real name or
   e-mail, and guests don't get members at all.
@@ -177,7 +177,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   themselves cost nothing. The Details list gained **By** and **About**
   (the title, or the description's first line).
 - **Uploads (M5 step 5.4):** the largest upload is 100 MiB
-  (`[files] max_upload_mib` in `retrobbsd.toml`). Your own uploads, and
+  (`[files] max_upload_mib` in `thea-server.toml`). Your own uploads, and
   anyone's holding `admin.files`, skip approval. "Upload credit" (a share
   of an approved upload given back as download allowance) is off;
   `[files] upload_credit = 50` would give half back.
@@ -201,8 +201,8 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `count(person, people)` for irregular words.
 - **Q2, which flags screens may change (M3, D-41):** I took the
   recommendation: only flags marked screen-settable
-  (`retrobbs-admin flag define games --screen-settable`). I added the same
-  rule for templates (`retrobbs-admin template screens <name> on`),
+  (`thea-admin flag define games --screen-settable`). I added the same
+  rule for templates (`thea-admin template screens <name> on`),
   because otherwise a screen's `ApplyTemplate` could hand out any flag a
   template carries, `sysop` included.
 - **Q3, the two "Go" menus (M3, #24):** I took the recommendation: the
@@ -220,7 +220,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `admin.chat`, and the first to accept takes it.
 - **D-47, chat (M4 4.6):** guests can't chat; `@handle` mentions send a
   notice; 5 lines in 10 seconds is the flood limit (`[chat]` in
-  `retrobbsd.toml`); turning a room's log off deletes what it kept.
+  `thea-server.toml`); turning a room's log off deletes what it kept.
 - **D-49, keys (M4 4.7):** the plan said X25519 keys, but the encryption
   library now treats those as legacy, so I used its post-quantum hybrid
   keys instead (still X25519 inside, plus ML-KEM). Bigger public keys,
@@ -273,7 +273,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   copy `starter/screens/main.screen/screen.ron` and
   `starter/screens/files.screen/screen.ron` over yours.
 
-- **Statistics (D-60):** `retrobbs-admin stats` (whole board), `stats
+- **Statistics (D-60):** `thea-admin stats` (whole board), `stats
   user Ann` and `stats file main big.bin`, with `--days 7` and `--top 25`.
   The window comes with the other sysop windows in M6. The starter house
   rules now say the sysop can see what members download and watch: to
@@ -290,7 +290,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   <name> --bonus 50`, `file reject <lib> <name> --reason "…"`.
 
 - **Switching moderation off (D-62):** every library stays moderated
-  until you say otherwise: `retrobbs-admin library set uploads
+  until you say otherwise: `thea-admin library set uploads
   --moderated no` lets uploads there in at once. To trust a member in
-  every library instead: `retrobbs-admin user flag Pat +trusted_uploader`.
+  every library instead: `thea-admin user flag Pat +trusted_uploader`.
   Credit is still earned only by other members' downloads.

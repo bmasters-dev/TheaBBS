@@ -1,14 +1,14 @@
-# RetroBBS M6 work plan: the sysop's chair
+# TheaBBS M6 work plan: the sysop's chair
 
 Status: **agreed** 2026-12-14, every question answered by the sysop. Follows
 `roadmap.md` (M6) and builds on M5 (`plan-m5.md`). The shape comes from
 **D-64**: moderation in the terminal, setting up in a separate
-configuration app (`retroconf`) on the board's own computer, and
+configuration app (`thea-conf`) on the board's own computer, and
 nothing that needs the command line. Specs: `accounts.md` §4.2, §5 and
 §6, `data-model.md` §3.3, §3.5 and §3.11, `architecture.md` §3,
 `terminal.md` §8, D-15, D-19, D-60.
 
-**M6 is done when**, on this machine: the sysop starts `retroconf` with
+**M6 is done when**, on this machine: the sysop starts `thea-conf` with
 the board stopped, makes a library, a chat room and a template with a
 30-minute daily limit, puts Bob on it and changes the board's name,
 without typing a command; starts the board; Bob calls, gets the
@@ -18,15 +18,15 @@ disconnects Pat; Ann buys "VIP for a month" for 50 credits on a screen;
 the nightly job prunes old log rows on its own. Screenshots go to the
 sysop.
 
-**D-65** adds a first step: `retroterm` and `retroview` move from egui
+**D-65** adds a first step: `thea-term` and `thea-view` move from egui
 to GTK4 (6.0), so every new window in this milestone is written once,
 in GTK4.
 
-Not in M6: add-ons and their scheduled jobs (M7); `retroconf` over the
+Not in M6: add-ons and their scheduled jobs (M7); `thea-conf` over the
 network, for a board on a server with no desktop (M8, D-64); packaging
 (M8).
 
-## 6.0 `retroterm` and `retroview` in GTK4 (D-65)
+## 6.0 `thea-term` and `thea-view` in GTK4 (D-65)
 
 **Done 2026-12-14** (commits "M6 6.0: …", ending with the walk
 fixes). The walk on Xvfb covered every window as it was ported, then the
@@ -38,12 +38,12 @@ can't show (KDE's dialogs, full screen, sound) is in `FOR-YOU.md`.
   state and messages (what it asks the board, what it shows) from its
   drawing, where they are still mixed, with the existing tests kept
   green on egui. Then rebuild the drawing in GTK4, window by window.
-- **The screen**: `retrobbs-canvas` becomes a GTK drawing area showing
-  `retrobbs-render`'s picture, with the same hit areas, hover and press
+- **The screen**: `thea-canvas` becomes a GTK drawing area showing
+  `thea-render`'s picture, with the same hit areas, hover and press
   effects, keys, tooltips, transitions and fields (fields as GTK
   entries over the picture).
 - **Windows, in order**: the main window, board list and login; the
-  `retroview` window; Transfers; Files, gallery and viewer (the player on
+  `thea-view` window; Transfers; Files, gallery and viewer (the player on
   GStreamer); Mail and the rich-text editor (on GTK's text
   view); Forums and the reader; Chat, private chat, Who is on, paging;
   Search; Keys and safety numbers; Settings.
@@ -55,8 +55,8 @@ can't show (KDE's dialogs, full screen, sound) is in `FOR-YOU.md`.
 
 **How the port is done** (notes kept while doing it):
 
-- The screen's fields stay drawn by `retrobbs-render`, as before, not
-  GTK entries: the canvas core (`retrobbs-canvas`) already does typing,
+- The screen's fields stay drawn by `thea-render`, as before, not
+  GTK entries: the canvas core (`thea-canvas`) already does typing,
   selection and focus without a toolkit, and the screen looks the same
   on every terminal that way. `gtk_view::ScreenArea` is the widget.
 - Each window's state and outbox stay where they are; only the drawing
@@ -84,7 +84,7 @@ can't show (KDE's dialogs, full screen, sound) is in `FOR-YOU.md`.
 
 - Migration: `activity_log(id, at, user_id, node, kind, related_id,
   text)` as in `data-model.md` §3.11, indexed by time and by user.
-- The board writes it from one place (`retrobbsd::activity`): logins and
+- The board writes it from one place (`thea_server::activity`): logins and
   logoffs, lost lines, bad logins, new members and approvals, uploads,
   downloads, posts, mail sent (never its words), pages, kicks,
   out-of-time, credits, settings changed. Which kinds are kept is a
@@ -135,19 +135,19 @@ desktop window, beside the caller's own windows:
 - **Done when**: a call test has Ann see Bob in Who is on, read his login
   in the log, and disconnect Pat, who sees why.
 
-## 6.5 `retroconf`, the configuration app (D-64)
+## 6.5 `thea-conf`, the configuration app (D-64)
 
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board
 folder (the last one used, or one chosen), reads and writes the board's
 database and settings file directly, and works with the board stopped.
 Changes reach a running board at once, as the admin tool's do now.
 
-Everything `retrobbs-admin` does gets a place here (D-64), as pages in
+Everything `thea-admin` does gets a place here (D-64), as pages in
 one window:
 
 - **Board**: name, sysop, time zone, joining (open, approval, invite,
   closed), invitations, guests, two-step rules, who may connect
-  (`access`), paging hours, reserved handles, `retrobbsd.toml`'s
+  (`access`), paging hours, reserved handles, `thea-server.toml`'s
   settings (with the same checks the board makes when it starts).
 - **Members**: list and search, show (flags, template, allowances, usage
   and what is left, credits, calls), approve, set a temporary password,
@@ -158,13 +158,13 @@ one window:
 - **Areas**: conferences, file libraries (with scan, moderation,
   look-alikes, pending files), chat rooms; create, edit, order, remove.
 - **Documents and screens**: import a document, check screens (the
-  problems `retroview` lists), open `retroview` on them.
+  problems `thea-view` lists), open `thea-view` on them.
 - **Statistics** (D-60): the `stats` numbers as tables, by period, file
   and member.
 - **Activity log** too, for reading it with the board stopped.
 - **Backups** (Q9).
 - **Done when**: the opening "done when" works without a command, and
-  every `retrobbs-admin` command has a page (a test lists the commands
+  every `thea-admin` command has a page (a test lists the commands
   and checks each is mapped).
 
 ## 6.6 The scheduler
@@ -172,7 +172,7 @@ one window:
 - Built-in jobs on a simple timetable (Q5): prune the activity log and
   old usage rows, expire accounts, clean unsent attachments (now an
   ad-hoc check), and later backups. Each job can be turned off or run
-  now from `retroconf`; the log says when each ran and how it went.
+  now from `thea-conf`; the log says when each ran and how it went.
 - Add-ons' jobs come in M7.
 - **Done when**: a test with a fast clock sees the nightly jobs run once
   each.
@@ -186,13 +186,13 @@ one window:
 ## 6.8 Guides and the end of M6
 
 - Both guides brought up to date, with a third part, or a new guide, for
-  `retroconf`; then the test session (D-46).
+  `thea-conf`; then the test session (D-46).
 
 ## Questions (asked one at a time)
 
-- **Q1 Where `retroconf` runs** (D-64): on the board's computer, on the
+- **Q1 Where `thea-conf` runs** (D-64): on the board's computer, on the
   board folder, running or not. *Answered 2026-12-14.*
-- **Q2 Its name**: `retroconf`, window title "RetroBBS Configuration".
+- **Q2 Its name**: `thea-conf`, window title "TheaBBS Configuration".
   *Answered 2026-12-14.*
 - **Q3 Ratios and carry-over**: both, off until set. *Answered.*
 - **Q4 How long the activity log is kept**: 90 days, a setting.
@@ -203,9 +203,9 @@ one window:
 - **Q7 File prices in credits**: yes, per file or per library, 0 by
   default; downloading asks to confirm the cost, and a resumed download
   is never charged twice. *Answered.*
-- **Q8 How `retroconf` looks**: a modern desktop app in **GTK4**, like
+- **Q8 How `thea-conf` looks**: a modern desktop app in **GTK4**, like
   the sysop's other programs (Leah). *Answered 2026-12-14.*
-- **Q9 Backups in `retroconf`**: **Back up now** (a consistent
+- **Q9 Backups in `thea-conf`**: **Back up now** (a consistent
   snapshot of the database plus the board's folders, in one file) and
   **Restore**, in M6; nightly backups through the scheduler in M8.
   *Answered 2026-12-14.*

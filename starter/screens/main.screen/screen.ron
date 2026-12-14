@@ -1,6 +1,6 @@
 // The main menu: eight tiles. Each tile is a picture with an invisible hotspot over it.
 // Until the sysop approves a new member (join mode approval), Files, Mail and Chat show as closed,
-// or not at all if the sysop hides locked things (retrobbs-admin locked hide: bbs.hide_locked).
+// or not at all if the sysop hides locked things (thea-admin locked hide: bbs.hide_locked).
 Screen(
     format: 1,
     title: "Main menu",
@@ -100,7 +100,7 @@ Screen(
         If(when: "not user.approved", then: [ Text(rect: (0, 878, 1920, 40), text: "Welcome aboard! {bbs.sysop} will look at your account soon; Files, Mail and Chat open then, without logging in again.", font: Font(face: "sans", size: (0, 28), style: []), color: "#ffe080", align: Center) ]),
         If(when: "flag.games", then: [ Text(rect: (300, 940, 1320, 40), text: "Games corner: open. The games themselves come in a later version.", font: Font(face: "sans", size: (0, 26), style: [Italic]), color: "#c0d8ff", align: Center) ]),
         If(when: "not session.guest", then: [ Button(rect: (20, 930, 260, 56), style: Flat(caption: "S&ettings"), tip: "Your settings: games, two-step login", actions: [Goto("settings")]) ]),
-        If(when: "user.may.admin.settings", then: [ Button(rect: (1640, 930, 260, 56), style: Flat(caption: "&Sysop"), tip: "Notes for the sysop: running the board with retrobbs-admin", actions: [Document(name: "sysop", title: "Sysop notes")]) ]),
+        If(when: "user.may.admin.settings", then: [ Button(rect: (1640, 930, 260, 56), style: Flat(caption: "&Sysop"), tip: "Notes for the sysop: running the board with thea-admin", actions: [Document(name: "sysop", title: "Sysop notes")]) ]),
         Include("parts/footer"),
     ],
 )

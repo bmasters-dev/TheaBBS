@@ -3004,34 +3004,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
-name = "retrobbs-admin"
+name = "thea-admin"
 version = "0.1.0"
 dependencies = [
  "jiff",
- "retrobbs-expr",
- "retrobbs-net",
- "retrobbs-proto",
- "retrobbs-rtext",
- "retrobbs-store",
- "retrobbsd",
+ "thea-expr",
+ "thea-net",
+ "thea-proto",
+ "thea-rtext",
+ "thea-store",
+ "thea-server",
  "rpassword",
  "tempfile",
  "tokio",
 ]
 
 [[package]]
-name = "retrobbs-canvas"
+name = "thea-canvas"
 version = "0.1.0"
 dependencies = [
  "gtk4",
- "retrobbs-proto",
- "retrobbs-render",
- "retrobbs-screen",
+ "thea-proto",
+ "thea-render",
+ "thea-screen",
  "tiny-skia",
 ]
 
 [[package]]
-name = "retrobbs-e2e"
+name = "thea-e2e"
 version = "0.1.0"
 dependencies = [
  "age",
@@ -3048,16 +3048,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "retrobbs-expr"
+name = "thea-expr"
 version = "0.1.0"
 
 [[package]]
-name = "retrobbs-net"
+name = "thea-net"
 version = "0.1.0"
 dependencies = [
  "blake3",
  "rcgen",
- "retrobbs-proto",
+ "thea-proto",
  "rustls",
  "rustls-webpki",
  "serde",
@@ -3068,11 +3068,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "retrobbs-proto"
+name = "thea-proto"
 version = "0.1.0"
 dependencies = [
  "ciborium",
- "retrobbs-screen",
+ "thea-screen",
  "serde",
  "serde_bytes",
  "thiserror 2.0.21",
@@ -3080,37 +3080,37 @@ dependencies = [
 ]
 
 [[package]]
-name = "retrobbs-render"
+name = "thea-render"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
  "image",
- "retrobbs-expr",
- "retrobbs-rtext",
- "retrobbs-screen",
+ "thea-expr",
+ "thea-rtext",
+ "thea-screen",
  "tempfile",
  "tiny-skia",
 ]
 
 [[package]]
-name = "retrobbs-rtext"
+name = "thea-rtext"
 version = "0.1.0"
 dependencies = [
  "ciborium",
  "pulldown-cmark",
- "retrobbs-screen",
+ "thea-screen",
  "ron",
  "serde",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "retrobbs-screen"
+name = "thea-screen"
 version = "0.1.0"
 dependencies = [
  "blake3",
  "regex",
- "retrobbs-expr",
+ "thea-expr",
  "ron",
  "serde",
  "serde_bytes",
@@ -3120,18 +3120,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "retrobbs-spell"
+name = "thea-spell"
 version = "0.1.0"
 
 [[package]]
-name = "retrobbs-store"
+name = "thea-store"
 version = "0.1.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",
  "blake3",
  "getrandom 0.4.4",
- "retrobbs-rtext",
+ "thea-rtext",
  "sqlx",
  "tempfile",
  "thiserror 2.0.21",
@@ -3139,7 +3139,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "retrobbsd"
+name = "thea-server"
 version = "0.1.0"
 dependencies = [
  "blake3",
@@ -3153,13 +3153,13 @@ dependencies = [
  "png",
  "qrcodegen",
  "regex",
- "retrobbs-e2e",
- "retrobbs-expr",
- "retrobbs-net",
- "retrobbs-proto",
- "retrobbs-rtext",
- "retrobbs-screen",
- "retrobbs-store",
+ "thea-e2e",
+ "thea-expr",
+ "thea-net",
+ "thea-proto",
+ "thea-rtext",
+ "thea-screen",
+ "thea-store",
  "rqrr",
  "ruzstd",
  "serde",
@@ -3177,7 +3177,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "retroterm"
+name = "thea-term"
 version = "0.1.0"
 dependencies = [
  "blake3",
@@ -3188,14 +3188,14 @@ dependencies = [
  "gtk4",
  "jiff",
  "keyring-core",
- "retrobbs-canvas",
- "retrobbs-e2e",
- "retrobbs-net",
- "retrobbs-proto",
- "retrobbs-render",
- "retrobbs-rtext",
- "retrobbs-screen",
- "retrobbs-spell",
+ "thea-canvas",
+ "thea-e2e",
+ "thea-net",
+ "thea-proto",
+ "thea-render",
+ "thea-rtext",
+ "thea-screen",
+ "thea-spell",
  "ron",
  "secret-service",
  "serde",
@@ -3206,14 +3206,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "retroview"
+name = "thea-view"
 version = "0.1.0"
 dependencies = [
  "gtk4",
- "retrobbs-canvas",
- "retrobbs-expr",
- "retrobbs-render",
- "retrobbs-screen",
+ "thea-canvas",
+ "thea-expr",
+ "thea-render",
+ "thea-screen",
  "tempfile",
 ]
 

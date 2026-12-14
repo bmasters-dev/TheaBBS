@@ -1,0 +1,801 @@
+//! Checks a loaded screen against the rules of docs/screen-format.md, so
+//! mistakes show up when a screen is saved, not when a caller meets them.
+
+use crate::color::parse_color;
+use crate::package::{ASSET_DIRS, Package};
+use crate::types::*;
+use std::collections::BTreeSet;
+use std::fmt;
+
+/// What the checker needs to know about the rest of the board.
+pub trait Board {
+    /// Whether a screen with this name exists.
+    fn screen_exists(&self, name: &str) -> bool;
+    /// Loads another screen, to follow `Include`s.
+    fn load_screen(&self, name: &str) -> Option<Screen>;
+    /// Whether a `shared:` asset exists.
+    fn shared_asset_exists(&self, path: &str) -> bool;
+}
+
+/// One problem found in a screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    /// Where, such as `items[3].then[0].actions[1]`.
+    pub at: String,
+    pub message: String,
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.at, self.message)
+    }
+}
+
+/// Built-in form handlers (docs/screen-format.md §7.3).
+pub const BUILTIN_HANDLERS: [&str; 7] = [
+    "login",
+    "guest",
+    "newuser",
+    "totp",
+    "totp_setup",
+    "change_password",
+    "profile",
+];
+
+/// Keys that belong to the terminal and cannot be button keys
+/// (Go menu and moving between buttons, docs/terminal.md §1).
+pub const RESERVED_KEYS: [&str; 8] = ["Esc", "Escape", "Tab", "Left", "Right", "Up", "Down", "Alt"];
+
+const NAMED_KEYS: [&str; 10] = [
+    "Enter",
+    "Space",
+    "Backspace",
+    "Delete",
+    "Insert",
+    "PageUp",
+    "PageDown",
+    "Home",
+    "End",
+    "Return",
+];
+
+/// Where an asset reference points.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AssetRef<'a> {
+    /// Inside the screen's own package.
+    Package(&'a str),
+    /// A board-wide asset, written `shared:img/logo.png`.
+    Shared(&'a str),
+    /// Made by the server for this caller (`generated:totp_qr`); only the
+    /// items a generator returns may use it, never a screen file.
+    Generated(&'a str),
+}
+
+/// Splits a `src` into package or shared form.
+pub fn asset_ref(src: &str) -> AssetRef<'_> {
+    if let Some(rest) = src.strip_prefix("shared:") {
+        AssetRef::Shared(rest)
+    } else if let Some(rest) = src.strip_prefix("generated:") {
+        AssetRef::Generated(rest)
+    } else {
+        AssetRef::Package(src)
+    }
+}
+
+/// Whether `name` is a valid screen name: lower-case parts of letters,
+/// digits, `-` and `_`, separated by `/`.
+pub fn valid_screen_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('/').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+        })
+}
+
+/// Whether `name` is a valid add-on name (docs/addons.md §5).
+pub fn valid_addon_name(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    matches!(bytes.next(), Some(b'a'..=b'z'))
+        && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// Whether a key name may be used for a button, or why not.
+pub fn check_key(name: &str) -> Result<(), String> {
+    if name.contains('+') || RESERVED_KEYS.iter().any(|r| r.eq_ignore_ascii_case(name)) {
+        return Err(format!("key {name:?} is reserved for the terminal"));
+    }
+    let single = name.len() == 1 && name.bytes().all(|b| b.is_ascii_alphanumeric());
+    let function = name
+        .strip_prefix('F')
+        .and_then(|n| n.parse::<u8>().ok())
+        .is_some_and(|n| (1..=24).contains(&n));
+    if single || function || NAMED_KEYS.contains(&name) {
+        Ok(())
+    } else {
+        Err(format!(
+            "unknown key {name:?}: use a letter, a digit, F1-F24, or one of {}",
+            NAMED_KEYS.join(", ")
+        ))
+    }
+}
+
+/// The hot key a caption marks with `&`, if any (`&&` is a literal `&`).
+pub fn caption_key(caption: &str) -> Option<char> {
+    let mut chars = caption.chars();
+    while let Some(c) = chars.next() {
+        if c == '&' {
+            match chars.next() {
+                Some('&') => continue,
+                Some(k) => return Some(k.to_ascii_uppercase()),
+                None => return None,
+            }
+        }
+    }
+    None
+}
+
+/// Checks a package. `name` is the screen's own name, for include cycles.
+pub fn check(name: &str, pkg: &Package, board: &dyn Board) -> Vec<Problem> {
+    let mut c = Checker {
+        pkg,
+        board,
+        problems: Vec::new(),
+        ids: Vec::new(),
+        id_uses: Vec::new(),
+    };
+    c.screen(name);
+    c.formats();
+    c.problems
+}
+
+struct Checker<'a> {
+    pkg: &'a Package,
+    board: &'a dyn Board,
+    problems: Vec<Problem>,
+    /// Ids seen, by scope; `If` branches get their own scope.
+    ids: Vec<BTreeSet<String>>,
+    /// Ids used by `Select` and `SetText`, checked at the end.
+    id_uses: Vec<(String, String)>,
+}
+
+impl Checker<'_> {
+    fn problem(&mut self, at: &str, message: impl Into<String>) {
+        self.problems.push(Problem {
+            at: at.to_string(),
+            message: message.into(),
+        });
+    }
+
+    fn screen(&mut self, name: &str) {
+        let s = &self.pkg.screen;
+        let (w, h) = s.canvas();
+        if w == 0 || h == 0 {
+            self.problem("canvas", "width and height must be above 0");
+        }
+        self.background("background", &s.background);
+        if let Some(m) = &s.margin {
+            self.background("margin", m);
+        }
+        if s.transition_ms.is_some_and(|ms| ms > 10_000) {
+            self.problem("transition_ms", "longer than 10 seconds");
+        }
+        for (i, m) in s.menus.iter().enumerate() {
+            self.menu_bar(&format!("menus[{i}]"), m);
+        }
+        for (i, t) in s.timers.iter().enumerate() {
+            self.actions(&format!("timers[{i}].actions"), &t.actions);
+        }
+        self.ids.push(BTreeSet::new());
+        self.items("items", &s.items);
+        let all: BTreeSet<String> = self.ids.iter().flatten().cloned().collect();
+        for (at, id) in std::mem::take(&mut self.id_uses) {
+            if !all.contains(&id) {
+                self.problem(&at, format!("no item has id {id:?}"));
+            }
+        }
+        self.includes(name);
+    }
+
+    fn background(&mut self, at: &str, b: &Background) {
+        match b {
+            Background::Solid(c) => self.color(at, c),
+            Background::Image {
+                src, opacity, color, ..
+            } => {
+                self.asset(at, src, Some("img"));
+                if opacity.is_some_and(|o| !(0.0..=1.0).contains(&o)) {
+                    self.problem(at, "opacity must be between 0 and 1");
+                }
+                if let Some(c) = color {
+                    self.color(at, c);
+                }
+            }
+        }
+    }
+
+    fn color(&mut self, at: &str, c: &str) {
+        if parse_color(c).is_none() {
+            self.problem(
+                at,
+                format!(
+                    "{c:?} is not a color: use \"#rrggbb\", \"#rrggbbaa\" or a color name such as \"gold\""
+                ),
+            );
+        }
+    }
+
+    fn asset(&mut self, at: &str, src: &str, folder: Option<&str>) {
+        match asset_ref(src) {
+            AssetRef::Generated(_) => {
+                self.problem(
+                    at,
+                    format!("{src:?}: generated: images come only from the server"),
+                );
+            }
+            AssetRef::Shared(path) => {
+                if !self.board.shared_asset_exists(path) {
+                    self.problem(at, format!("shared asset {path:?} does not exist"));
+                }
+            }
+            AssetRef::Package(path) => {
+                let top = path.split('/').next().unwrap_or_default();
+                if !ASSET_DIRS.contains(&top) {
+                    self.problem(at, format!("{path:?} must be inside img/, snd/ or fonts/"));
+                } else if let Some(f) = folder
+                    && top != f
+                {
+                    self.problem(at, format!("{path:?} should be in {f}/"));
+                }
+                if !self.pkg.assets.contains_key(path) {
+                    self.problem(at, format!("{path:?} is not in the package"));
+                }
+            }
+        }
+    }
+
+    fn icon(&mut self, at: &str, i: &Icon, style: &ButtonStyle) {
+        if i.src.to_ascii_lowercase().ends_with(".ico") {
+            self.problem(
+                at,
+                format!(
+                    "{:?}: icons are pictures (PNG, JPEG, GIF, WebP or BMP), not .ico files",
+                    i.src
+                ),
+            );
+        } else {
+            self.asset(at, &i.src, Some("img"));
+        }
+        if !(Icon::MIN_SIZE..=Icon::MAX_SIZE).contains(&i.size) {
+            self.problem(
+                &format!("{at}.size"),
+                format!(
+                    "{} is not an icon size: use {} to {} (16, 32, 48 and 64 are usual)",
+                    i.size,
+                    Icon::MIN_SIZE,
+                    Icon::MAX_SIZE
+                ),
+            );
+        }
+        if matches!(style, ButtonStyle::ImageButton { .. }) {
+            self.problem(at, "an ImageButton is a picture already: its icon is not drawn");
+        }
+    }
+
+    fn rect(&mut self, at: &str, r: &Rect) {
+        if r.2 < 0 || r.3 < 0 {
+            self.problem(at, "width and height cannot be negative");
+        }
+    }
+
+    fn pen(&mut self, at: &str, p: &Pen) {
+        self.color(&format!("{at}.color"), &p.color);
+    }
+
+    fn fill(&mut self, at: &str, f: &Fill) {
+        match f {
+            Fill::None => {}
+            Fill::Solid(c) => self.color(at, c),
+            Fill::Hatch(_, c, bg) => {
+                self.color(at, c);
+                if let Some(bg) = bg {
+                    self.color(at, bg);
+                }
+            }
+            Fill::Pattern(name, fg, bg) => {
+                if name.is_empty() {
+                    self.problem(at, "pattern name is empty");
+                }
+                self.color(at, fg);
+                self.color(at, bg);
+            }
+            Fill::Gradient(g) => {
+                let stops = match g {
+                    Gradient::Linear { stops, .. } => stops,
+                    Gradient::Radial { radius, stops, .. } => {
+                        if *radius <= 0 {
+                            self.problem(at, "gradient radius must be above 0");
+                        }
+                        stops
+                    }
+                };
+                if stops.len() < 2 {
+                    self.problem(at, "a gradient needs at least two stops");
+                }
+                let mut last = 0.0f32;
+                for (pos, c) in stops {
+                    if !(0.0..=1.0).contains(pos) || *pos < last {
+                        self.problem(at, "gradient stops must be between 0 and 1, in order");
+                    }
+                    last = *pos;
+                    self.color(at, c);
+                }
+            }
+        }
+    }
+
+    fn pen_fill(&mut self, at: &str, pen: &Option<Pen>, fill: &Fill) {
+        if let Some(p) = pen {
+            self.pen(&format!("{at}.pen"), p);
+        }
+        self.fill(&format!("{at}.fill"), fill);
+    }
+
+    fn id(&mut self, at: &str, id: Option<&str>) {
+        let Some(id) = id else { return };
+        if id.is_empty() {
+            self.problem(at, "id is empty");
+        } else if self.ids.iter().any(|s| s.contains(id)) {
+            self.problem(at, format!("id {id:?} is used twice"));
+        } else if let Some(scope) = self.ids.last_mut() {
+            scope.insert(id.to_string());
+        }
+    }
+
+    fn items(&mut self, at: &str, items: &[Item]) {
+        for (i, item) in items.iter().enumerate() {
+            let at = format!("{at}[{i}]");
+            self.id(&at, item.id());
+            self.item(&at, item);
+        }
+    }
+
+    fn item(&mut self, at: &str, item: &Item) {
+        match item {
+            Item::Line { points, pen, .. } => {
+                if points.len() < 2 {
+                    self.problem(at, "a Line needs at least two points");
+                }
+                self.pen(&format!("{at}.pen"), pen);
+            }
+            Item::Rect { rect, pen, fill, .. } | Item::Ellipse { rect, pen, fill, .. } => {
+                self.rect(at, rect);
+                self.pen_fill(at, pen, fill);
+            }
+            Item::RoundRect {
+                rect,
+                radius,
+                pen,
+                fill,
+                ..
+            } => {
+                self.rect(at, rect);
+                if radius.0 < 0 || radius.1 < 0 {
+                    self.problem(at, "radius cannot be negative");
+                }
+                self.pen_fill(at, pen, fill);
+            }
+            Item::Arc { rect, pen, .. } => {
+                self.rect(at, rect);
+                self.pen(&format!("{at}.pen"), pen);
+            }
+            Item::Pie { rect, pen, fill, .. } | Item::Chord { rect, pen, fill, .. } => {
+                self.rect(at, rect);
+                self.pen_fill(at, pen, fill);
+            }
+            Item::Polygon {
+                points, pen, fill, ..
+            } => {
+                if points.len() < 3 {
+                    self.problem(at, "a Polygon needs at least three points");
+                }
+                self.pen_fill(at, pen, fill);
+            }
+            Item::Bezier {
+                points, pen, fill, ..
+            } => {
+                if points.len() < 4 || (points.len() - 1) % 3 != 0 {
+                    self.problem(
+                        at,
+                        "a Bezier needs a start point and then three points per segment",
+                    );
+                }
+                self.pen_fill(at, pen, fill);
+            }
+            Item::Dots { points, color, .. } => {
+                if points.is_empty() {
+                    self.problem(at, "Dots has no points");
+                }
+                self.color(at, color);
+            }
+            Item::Text {
+                rect,
+                font,
+                color,
+                shadow,
+                lang,
+                ..
+            } => {
+                self.rect(at, rect);
+                self.font(&format!("{at}.font"), font);
+                self.color(&format!("{at}.color"), color);
+                if let Some(s) = shadow {
+                    self.color(&format!("{at}.shadow"), &s.color);
+                }
+                for tag in lang.keys() {
+                    if tag.is_empty() || !tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+                        self.problem(at, format!("{tag:?} is not a language tag"));
+                    }
+                }
+            }
+            Item::Image {
+                rect, src, opacity, ..
+            } => {
+                self.rect(at, rect);
+                self.asset(at, src, Some("img"));
+                if opacity.is_some_and(|o| !(0.0..=1.0).contains(&o)) {
+                    self.problem(at, "opacity must be between 0 and 1");
+                }
+            }
+            Item::Card { rect, card, .. } => {
+                self.rect(at, rect);
+                if !valid_card(card) {
+                    self.problem(at, format!("{card:?} is not a card name"));
+                }
+            }
+            Item::Button {
+                rect,
+                style,
+                key,
+                actions,
+                on_hover,
+                on_press,
+                icon,
+                ..
+            } => {
+                if let Some(i) = icon {
+                    self.icon(&format!("{at}.icon"), i, style);
+                }
+                self.rect(at, rect);
+                for (name, h) in [("on_hover", on_hover), ("on_press", on_press)] {
+                    if let Some(Highlight::Outline(c) | Highlight::Tint(c)) = h {
+                        self.color(&format!("{at}.{name}"), c);
+                    }
+                }
+                let caption = match style {
+                    ButtonStyle::Raised { caption } | ButtonStyle::Flat { caption } => Some(caption),
+                    ButtonStyle::Hotspot => None,
+                    ButtonStyle::ImageButton {
+                        normal,
+                        hover,
+                        pressed,
+                    } => {
+                        for src in std::iter::once(normal).chain(hover).chain(pressed) {
+                            self.asset(at, src, Some("img"));
+                        }
+                        None
+                    }
+                };
+                match key {
+                    Some(Key::Key(k)) => {
+                        if let Err(e) = check_key(k) {
+                            self.problem(&format!("{at}.key"), e);
+                        }
+                    }
+                    Some(Key::AnyKey) => {}
+                    None => {
+                        if let Some(k) = caption.and_then(|c| caption_key(c))
+                            && let Err(e) = check_key(&k.to_string())
+                        {
+                            self.problem(&format!("{at}.style"), format!("caption hot key: {e}"));
+                        }
+                    }
+                }
+                self.actions(&format!("{at}.actions"), actions);
+            }
+            Item::Field {
+                rect, kind, pattern, ..
+            } => {
+                self.rect(at, rect);
+                match kind {
+                    FieldKind::Number { min, max } if min > max => {
+                        self.problem(at, "Number: min is above max");
+                    }
+                    FieldKind::Choice(options) if options.is_empty() => {
+                        self.problem(at, "Choice has no options");
+                    }
+                    FieldKind::Text { max: 0 } | FieldKind::MultiLine { max: 0 } => {
+                        self.problem(at, "max must be above 0");
+                    }
+                    _ => {}
+                }
+                if let Some(p) = pattern {
+                    if matches!(kind, FieldKind::Password) {
+                        self.problem(at, "a Password field cannot have a pattern");
+                    }
+                    if let Err(e) = regex::Regex::new(&format!("^(?:{p})$")) {
+                        self.problem(&format!("{at}.pattern"), format!("not a valid pattern: {e}"));
+                    }
+                }
+            }
+            Item::If {
+                when,
+                then,
+                otherwise,
+            } => {
+                self.condition(at, when);
+                // The same id may appear in `then` and in `else` (only one of
+                // them is ever shown), but not outside the If as well.
+                let mut seen = Vec::new();
+                for (branch, list) in [("then", then), ("else", otherwise)] {
+                    self.ids.push(BTreeSet::new());
+                    self.items(&format!("{at}.{branch}"), list);
+                    seen.push(self.ids.pop().unwrap_or_default());
+                }
+                if let Some(scope) = self.ids.last_mut() {
+                    seen.into_iter().for_each(|s| scope.extend(s));
+                }
+            }
+            Item::Include(name) => {
+                if !valid_screen_name(name) {
+                    self.problem(at, format!("{name:?} is not a valid screen name"));
+                } else if !self.board.screen_exists(name) {
+                    self.problem(at, format!("screen {name:?} does not exist"));
+                }
+            }
+            Item::Generated { plugin, .. } => {
+                if !valid_addon_name(plugin) {
+                    self.problem(at, format!("{plugin:?} is not a valid add-on name"));
+                }
+            }
+            Item::Sound { src, .. } => self.asset(at, src, Some("snd")),
+        }
+    }
+
+    fn font(&mut self, at: &str, f: &Font) {
+        if f.face.is_empty() {
+            self.problem(at, "font face is empty");
+        }
+        if f.size.1 == 0 {
+            self.problem(at, "font height must be above 0");
+        }
+    }
+
+    /// Every `{name:format}` in the screen's text uses a format TheaBBS
+    /// knows (docs/expressions.md §4). The text is found by writing the
+    /// screen out, so the problem names the placeholder, not the item.
+    fn formats(&mut self) {
+        let Ok(all) = ron::to_string(&self.pkg.screen) else {
+            return;
+        };
+        let mut seen = BTreeSet::new();
+        for t in crate::placeholder::tokens(&all) {
+            if let crate::placeholder::Token::Var {
+                name,
+                format: Some(f),
+            } = t
+                && !thea_expr::format::known(&f)
+                && seen.insert(format!("{name}:{f}"))
+            {
+                self.problem(
+                    &format!("{{{name}:{f}}}"),
+                    "unknown format: use thousands, upper, lower, date, time, relative, \
+                     count(word) or count(word, plural)",
+                );
+            }
+        }
+    }
+
+    fn condition(&mut self, at: &str, when: &str) {
+        if when.trim().is_empty() {
+            self.problem(&format!("{at}.when"), "condition is empty");
+        } else if let Err(e) = thea_expr::Expression::condition(when, &thea_expr::Builtin) {
+            self.problem(&format!("{at}.when"), e.to_string());
+        }
+    }
+
+    fn menu_bar(&mut self, at: &str, m: &MenuBarEntry) {
+        match m {
+            MenuBarEntry::Menu { title, items } => {
+                if title.is_empty() {
+                    self.problem(at, "menu title is empty");
+                }
+                for (i, e) in items.iter().enumerate() {
+                    self.menu_entry(&format!("{at}.items[{i}]"), e);
+                }
+            }
+            MenuBarEntry::If {
+                when,
+                then,
+                otherwise,
+            } => {
+                self.condition(at, when);
+                for (i, e) in then.iter().enumerate() {
+                    self.menu_bar(&format!("{at}.then[{i}]"), e);
+                }
+                for (i, e) in otherwise.iter().enumerate() {
+                    self.menu_bar(&format!("{at}.else[{i}]"), e);
+                }
+            }
+        }
+    }
+
+    fn menu_entry(&mut self, at: &str, e: &MenuEntry) {
+        match e {
+            MenuEntry::Item { text, actions, .. } => {
+                if text.is_empty() {
+                    self.problem(at, "menu item text is empty");
+                }
+                self.actions(&format!("{at}.actions"), actions);
+            }
+            MenuEntry::Separator => {}
+            MenuEntry::Submenu { title, items } => {
+                if title.is_empty() {
+                    self.problem(at, "submenu title is empty");
+                }
+                for (i, e) in items.iter().enumerate() {
+                    self.menu_entry(&format!("{at}.items[{i}]"), e);
+                }
+            }
+            MenuEntry::If {
+                when,
+                then,
+                otherwise,
+            } => {
+                self.condition(at, when);
+                for (i, e) in then.iter().enumerate() {
+                    self.menu_entry(&format!("{at}.then[{i}]"), e);
+                }
+                for (i, e) in otherwise.iter().enumerate() {
+                    self.menu_entry(&format!("{at}.else[{i}]"), e);
+                }
+            }
+        }
+    }
+
+    fn actions(&mut self, at: &str, actions: &[Action]) {
+        for (i, a) in actions.iter().enumerate() {
+            self.action(&format!("{at}[{i}]"), a);
+        }
+    }
+
+    fn action(&mut self, at: &str, a: &Action) {
+        let non_empty = |c: &mut Self, what: &str, s: &str| {
+            if s.trim().is_empty() {
+                c.problem(at, format!("{what} is empty"));
+            }
+        };
+        match a {
+            Action::Goto(name) => {
+                if !valid_screen_name(name) {
+                    self.problem(at, format!("{name:?} is not a valid screen name"));
+                } else if !self.board.screen_exists(name) {
+                    self.problem(at, format!("screen {name:?} does not exist"));
+                }
+            }
+            Action::Message(t) => non_empty(self, "message", t),
+            Action::WriteMail(t) => non_empty(self, "recipient", t),
+            Action::Confirm { text, yes, no } => {
+                non_empty(self, "question", text);
+                self.actions(&format!("{at}.yes"), yes);
+                self.actions(&format!("{at}.no"), no);
+            }
+            Action::Document { name, .. } => non_empty(self, "document name", name),
+            Action::SetFlag(f) | Action::ClearFlag(f) | Action::ToggleFlag(f) => {
+                if f.is_empty() || !f.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                    self.problem(at, format!("{f:?} is not a flag name (letters, digits and _)"));
+                }
+            }
+            Action::OpenLibraries { conference, .. } | Action::OpenForums { conference, .. } => {
+                non_empty(self, "conference", conference);
+            }
+            Action::Download(f) | Action::Preview(f) => non_empty(self, "file", f),
+            Action::Plugin { name, .. } => non_empty(self, "plugin name", name),
+            Action::Purchase { item, price, then } => {
+                non_empty(self, "item", item);
+                if *price < 0 {
+                    self.problem(at, "price cannot be negative");
+                }
+                self.actions(&format!("{at}.then"), then);
+            }
+            Action::Chat(room) => non_empty(self, "chat room", room),
+            Action::Upload(lib) => non_empty(self, "library", lib),
+            Action::Callback(name) => non_empty(self, "callback name", name),
+            Action::ApplyTemplate { id, .. } => non_empty(self, "template", id),
+            Action::PlaySound(src) => self.asset(at, src, Some("snd")),
+            Action::Submit { to } => {
+                if !BUILTIN_HANDLERS.contains(&to.as_str()) && !valid_addon_name(to) {
+                    self.problem(
+                        at,
+                        format!("{to:?} is neither a built-in handler nor an add-on name"),
+                    );
+                }
+            }
+            Action::Select { id, .. } | Action::SetText { id, .. } => {
+                self.id_uses.push((at.to_string(), id.clone()));
+            }
+            Action::If {
+                when,
+                then,
+                otherwise,
+            } => {
+                self.condition(at, when);
+                self.actions(&format!("{at}.then"), then);
+                self.actions(&format!("{at}.else"), otherwise);
+            }
+            Action::Back
+            | Action::Forward
+            | Action::Home
+            | Action::Bookmark
+            | Action::Bookmarks
+            | Action::Jump
+            | Action::Mail
+            | Action::WhoIsOn
+            | Action::Page
+            | Action::PageUser
+            | Action::Search
+            | Action::Transfers
+            | Action::Repaint
+            | Action::Logoff => {}
+        }
+    }
+
+    /// Follows `Include`s depth first and reports a cycle once.
+    fn includes(&mut self, name: &str) {
+        let mut path = vec![name.to_string()];
+        let own = self.pkg.screen.items.clone();
+        self.walk_includes(&own, &mut path);
+    }
+
+    fn walk_includes(&mut self, items: &[Item], path: &mut Vec<String>) {
+        for item in items {
+            match item {
+                Item::Include(next) => {
+                    if path.contains(next) {
+                        let mut cycle = path.clone();
+                        cycle.push(next.clone());
+                        self.problem("items", format!("Include cycle: {}", cycle.join(" -> ")));
+                        continue;
+                    }
+                    if let Some(screen) = self.board.load_screen(next) {
+                        path.push(next.clone());
+                        self.walk_includes(&screen.items, path);
+                        path.pop();
+                    }
+                }
+                Item::If { then, otherwise, .. } => {
+                    self.walk_includes(then, path);
+                    self.walk_includes(otherwise, path);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// `A`, `2`-`10`, `J`, `Q`, `K` + `S`/`H`/`D`/`C`, `JOKER1`, `JOKER2`, `BACK1`…
+fn valid_card(card: &str) -> bool {
+    if card == "JOKER1" || card == "JOKER2" {
+        return true;
+    }
+    if let Some(n) = card.strip_prefix("BACK") {
+        return n.parse::<u32>().is_ok_and(|n| n >= 1);
+    }
+    let Some((rank, suit)) = card.split_at_checked(card.len().saturating_sub(1)) else {
+        return false;
+    };
+    let rank_ok =
+        matches!(rank, "A" | "J" | "Q" | "K") || rank.parse::<u8>().is_ok_and(|n| (2..=10).contains(&n));
+    rank_ok && matches!(suit, "S" | "H" | "D" | "C")
+}

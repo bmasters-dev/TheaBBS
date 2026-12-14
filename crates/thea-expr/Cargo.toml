@@ -1,0 +1,11 @@
+[package]
+name = "thea-expr"
+description = "The TheaBBS expression language: conditions and placeholder formats (docs/expressions.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

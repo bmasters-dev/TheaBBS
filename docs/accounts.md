@@ -1,4 +1,4 @@
-# RetroBBS accounts, security and limits (draft)
+# TheaBBS accounts, security and limits (draft)
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`. Tables are in `data-model.md`.
 
@@ -12,13 +12,13 @@ Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md
   - `closed`: only sysops create accounts.
 - Handles are 2 to 24 characters: ASCII letters, digits, space, `_`, `-` and `.`, starting with a letter (**D-33**). Uniqueness ignores case and repeated spaces (`data-model.md` §3.2), so "Night Owl" and "night  owl" are the same handle. ASCII only rules out look-alike letters from other alphabets (a Cyrillic "Ѕysop"). A list of reserved handles (`sysop`, `guest`, …) is a setting, checked the same way.
 - A **guest** account, if the board enables it, logs in with no password and gets the guest template. Several people can be guests at once. A guest call makes no account, is never remembered, and cannot change flags.
-- These are board settings in the database (`board.join_mode`, `board.guests`, `board.reserved_handles`), changed with `retrobbs-admin join`, `guests` and `handles` until the sysop windows (M6). Invitation codes (`retrobbs-admin invite create`) are stored hashed, with a number of uses and an expiry. Approval mode marks the account as waiting (`user.approved` is false) and gives it the `restricted` template; `retrobbs-admin user approve` gives it the new-user template.
+- These are board settings in the database (`board.join_mode`, `board.guests`, `board.reserved_handles`), changed with `thea-admin join`, `guests` and `handles` until the sysop windows (M6). Invitation codes (`thea-admin invite create`) are stored hashed, with a number of uses and an expiry. Approval mode marks the account as waiting (`user.approved` is false) and gives it the `restricted` template; `thea-admin user approve` gives it the new-user template.
 
 ## 2. Logging in
 
 - Handle and password, through the `login` screen's form. Passwords are hashed with **Argon2id** and never stored or logged.
 - **Remember me**: a random token stored by the terminal for this board, stored hashed on the server, revocable by the user and the sysop.
-- **Two-step login** with a TOTP code from an authenticator app: optional per user (**D-18**). The board setting `require_two_step` (`none`, `sysops` or `everyone`; default `none`) lets the sysop make it compulsory. A user who must have it but has not set it up is sent to a `totp_setup` screen right after the password check (QR code, then one code to confirm) and can reach nothing else until it is done, like the temporary-password flow below. After the password, the `totp` screen asks for the code. A remember-me token issued after a two-step login marks a trusted device and skips the code for its lifetime, at most 90 days (**D-34**). The profile lists trusted devices (label, last used) and can revoke any or all of them. Codes are RFC 6238 (six digits, 30 seconds, one step either side allowed), each usable once; wrong codes count toward the login limits like wrong passwords. For a lost phone, `retrobbs-admin user two-step <handle> off` turns it off, and the user's devices stop being trusted; `retrobbs-admin two-step [none | sysops | everyone]` sets `require_two_step`.
+- **Two-step login** with a TOTP code from an authenticator app: optional per user (**D-18**). The board setting `require_two_step` (`none`, `sysops` or `everyone`; default `none`) lets the sysop make it compulsory. A user who must have it but has not set it up is sent to a `totp_setup` screen right after the password check (QR code, then one code to confirm) and can reach nothing else until it is done, like the temporary-password flow below. After the password, the `totp` screen asks for the code. A remember-me token issued after a two-step login marks a trusted device and skips the code for its lifetime, at most 90 days (**D-34**). The profile lists trusted devices (label, last used) and can revoke any or all of them. Codes are RFC 6238 (six digits, 30 seconds, one step either side allowed), each usable once; wrong codes count toward the login limits like wrong passwords. For a lost phone, `thea-admin user two-step <handle> off` turns it off, and the user's devices stop being trusted; `thea-admin two-step [none | sysops | everyone]` sets `require_two_step`.
 - Failed logins: after 5 failures for one account, a growing delay; after 20 from one address in an hour, that address waits an hour. Everything goes to the activity log (`bad_login`).
 - **Forgotten passwords**: a sysop sets a temporary password (`must_change_password`). At the next login the `change_password` screen comes straight after the password check, and nothing else is reachable until it is done. E-mail reset only if the board configures outgoing mail (off by default).
 - Only one session per account at a time, unless the template allows more. A second login offers to end the first.
@@ -55,12 +55,12 @@ Eleven permissions, with "implies" rules:
 - A missing permission is **open**, except `replace` and `delete_any`, which are **closed** until set (**D-16**), so nobody can overwrite or delete other people's files by accident.
 - `view_new` and `download_new` are **closed** until set too (**D-53**): an upload nobody has looked at yet is seen only by its uploader and those holding `admin.files`.
 - An area the caller cannot see at all (no `view`, `upload`, `read`) does not appear in lists.
-- **Unset forum permissions follow the one below them (D-44)**: an unset `write` is as open as `read`, an unset `add_topic` and `delete_own` as open as `write`. Only a permission that is set gives the ones it implies. So `retrobbs-admin permission set read sysop --conference staff` closes the staff conference to everyone else.
-- On screens, things a caller may not use yet (Files before approval, say) are grayed out by default, so members see what opens up later. `retrobbs-admin locked hide` hides them instead (`board.hide_locked`, `bbs.hide_locked` in conditions); `locked gray` goes back.
+- **Unset forum permissions follow the one below them (D-44)**: an unset `write` is as open as `read`, an unset `add_topic` and `delete_own` as open as `write`. Only a permission that is set gives the ones it implies. So `thea-admin permission set read sysop --conference staff` closes the staff conference to everyone else.
+- On screens, things a caller may not use yet (Files before approval, say) are grayed out by default, so members see what opens up later. `thea-admin locked hide` hides them instead (`board.hide_locked`, `bbs.hide_locked` in conditions); `locked gray` goes back.
 
 ### 4.2 Sysop powers
 
-RetroBBS splits the sysop's powers into permissions, each an expression that defaults to `sysop` (**D-19**):
+TheaBBS splits the sysop's powers into permissions, each an expression that defaults to `sysop` (**D-19**):
 
 | Power | Allows |
 |---|---|
@@ -72,7 +72,7 @@ RetroBBS splits the sysop's powers into permissions, each an expression that def
 | `admin.chat` | Moderate chat rooms, page and break into chat |
 | `admin.monitor` | See who is on, what each slot is doing, the activity log; disconnect callers |
 
-A co-sysop can then be trusted with forums without seeing accounts: `retrobbs-admin permission set admin.forums "sysop or cosysop"` (`permission list` shows them all; `permission clear` goes back to the default). Screens test a power with `user.may.admin.forums` (`expressions.md` §3.1), and the server checks the same expression before it does the thing.
+A co-sysop can then be trusted with forums without seeing accounts: `thea-admin permission set admin.forums "sysop or cosysop"` (`permission list` shows them all; `permission clear` goes back to the default). Screens test a power with `user.may.admin.forums` (`expressions.md` §3.1), and the server checks the same expression before it does the thing.
 
 ## 5. Allowances
 
@@ -94,5 +94,5 @@ A balance of whole points per user, changed only by ledger entries: starting bal
 
 - **Collect the minimum** (**D-13**): a handle, and optionally a real name. Boards may add fields, but each extra field is optional for the caller unless the sysop marks it required and explains why on the join screen. This follows data-protection laws such as the GDPR.
 - The sysop sees handles, profile fields, the activity log and IP addresses. Callers see only what each user chose to show.
-- No machine fingerprinting to stop second accounts; RetroBBS relies on the `approval` or `invite` join modes instead.
+- No machine fingerprinting to stop second accounts; TheaBBS relies on the `approval` or `invite` join modes instead.
 - A user can download their own data and ask for their account to be deleted (the deletion rules are in `data-model.md` §3.2).

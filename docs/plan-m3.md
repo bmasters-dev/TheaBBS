@@ -1,12 +1,12 @@
-# RetroBBS M3 work plan: who you are
+# TheaBBS M3 work plan: who you are
 
 Status: accepted 2026-12-13; **done 2026-12-13** (3.1 to 3.8). Follows `roadmap.md` (M3) and builds on
 M2 (`plan-m2.md`). Specs: `expressions.md`, `accounts.md` §1 to §4,
 `data-model.md` §3.2 to §3.6.
 
-**M3 is done when**, on this machine with `retroterm` against `retrobbsd`:
+**M3 is done when**, on this machine with `thea-term` against `thea-server`:
 a new user joins a board in `approval` mode and sees the restricted menu;
-the sysop approves them with `retrobbs-admin` and, while they are still
+the sysop approves them with `thea-admin` and, while they are still
 online, their menu opens up; a button on a screen sets a flag and the
 screen changes; the user turns on two-step login with the QR code and
 logs in again with a code; a template applied by the sysop changes what
@@ -17,7 +17,7 @@ purchases (M6); forums, mail and chat (M4); the sysop windows (M6). The
 tables for allowances arrive now, so templates are complete, but nothing
 enforces them yet.
 
-## 3.1 `retrobbs-expr`: the expression language (done)
+## 3.1 `thea-expr`: the expression language (done)
 
 - A new crate, no I/O: lexer, parser to a syntax tree, type checker, and
   evaluator, exactly as `expressions.md` §2 (grammar, keywords, reserved
@@ -43,12 +43,12 @@ enforces them yet.
 
 ## 3.2 Conditions in screens (done)
 
-- `retrobbs-screen`'s checker type-checks every `If(when: …)` in items,
+- `thea-screen`'s checker type-checks every `If(when: …)` in items,
   menus and actions, with the location of the mistake
   (`items[4].when: 'user.handle' is text, cannot compare with 5`).
-- The resolver evaluates conditions with `retrobbs-expr` instead of the M2
+- The resolver evaluates conditions with `thea-expr` instead of the M2
   stand-ins.
-- `retroview`: the Conditions panel lists the **names** a screen uses:
+- `thea-view`: the Conditions panel lists the **names** a screen uses:
   a tick box for each flag and boolean, and an editable sample value for
   the rest (this also covers `ISSUES.md` #18), with sensible sample
   defaults (`user.handle` = "Ann", `bbs.name` = "Castle BBS").
@@ -85,7 +85,7 @@ enforces them yet.
   again (the same way live reload works).
 - Starter templates made by `init`: `new user`, `restricted` (for
   approval mode), `guest`.
-- `retrobbs-admin`: `user flag <handle> +name -name`, `user template
+- `thea-admin`: `user flag <handle> +name -name`, `user template
   <handle> <template> [--minimum]`, `template list | show | create`,
   `flag list | define`.
 - **Done when**: tests for both ways of applying a template, and a call
@@ -96,8 +96,8 @@ enforces them yet.
 - Join modes (D-17): `open`, `approval`, `invite`, `closed`, a board
   setting, visible to screens as `bbs.join_mode` (`ISSUES.md` #17).
 - `approval`: the new account gets the `restricted` template;
-  `retrobbs-admin user approve <handle>` applies the new-user template.
-- `invite`: codes made with `retrobbs-admin invite create [--uses n]
+  `thea-admin user approve <handle>` applies the new-user template.
+- `invite`: codes made with `thea-admin invite create [--uses n]
   [--days n]`, stored hashed, single- or multi-use, with an expiry.
 - Reserved handles become a board setting (default list as now).
 - Guest logins, if the board enables them: no password, the `guest`
@@ -112,7 +112,7 @@ enforces them yet.
 - TOTP (RFC 6238: 6 digits, 30 seconds, one step either side allowed),
   each code usable once.
 - The secret is stored encrypted (`data-model.md` §3.2), with a key in a
-  file beside the settings (`tls/` style, owner-only; `/etc/retrobbs/`
+  file beside the settings (`tls/` style, owner-only; `/etc/theabbs/`
   for the system board in M8).
 - `totp_setup` screen: a QR code drawn by the server as an image asset
   (`Generated(plugin: "totp_qr")` becomes a built-in generator,
@@ -122,7 +122,7 @@ enforces them yet.
 - `require_two_step` (`none`, `sysops`, `everyone`): a user who must have
   it is sent to `totp_setup` and can reach nothing else until done.
 - Failed codes count toward the login limits.
-- `retrobbs-admin user two-step <handle> off` for a lost phone.
+- `thea-admin user two-step <handle> off` for a lost phone.
 - **Done when**: call tests for setup, login with a code, a wrong code, a
   reused code, a trusted device, and the compulsory flow.
 
@@ -138,14 +138,14 @@ enforces them yet.
 
 ## 3.8 Starter board and the end of M3 (done)
 
-**Checked 2026-12-13** with `retroterm` against `retrobbsd` (release
+**Checked 2026-12-13** with `thea-term` against `thea-server` (release
 builds) under Xvfb, on a throwaway board in approval mode: Pat joined and
-saw Files, Mail and Chat closed; `retrobbs-admin user approve Pat` opened
+saw Files, Mail and Chat closed; `thea-admin user approve Pat` opened
 them while Pat was on; Settings turned the `games` flag on and both the
 settings screen and the main menu changed; two-step set-up showed a QR
 code that a decoder read back from the screenshot, and its code turned
 two-step on; after logging off, the password led to the code screen and
-the next code logged Pat in; `retrobbs-admin user template Pat
+the next code logged Pat in; `thea-admin user template Pat
 restricted` changed the Files screen's allowance from ∞ to 0 while Pat
 was on it. Screenshots were sent to the sysop. One fault found and fixed:
 a message sent just before a new screen was lost with the old screen.

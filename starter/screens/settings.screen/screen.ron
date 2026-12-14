@@ -34,7 +34,7 @@ Screen(
         Rect(rect: (166, 226, 748, 48), fill: Gradient(Linear(from: (160, 0), to: (920, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (180, 232, 720, 40), text: "Games", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
         Text(rect: (200, 300, 680, 120), text: "The games corner is for members who like a bit of play. Turn it on and the main menu says so; turn it off any time.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
-        // The flag example (accounts.md §3): games is a screen-settable flag (retrobbs-admin flag list).
+        // The flag example (accounts.md §3): games is a screen-settable flag (thea-admin flag list).
         If(when: "flag.games",
            then: [
                Text(rect: (200, 460, 680, 60), text: "Games corner: on", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "darkgreen"),

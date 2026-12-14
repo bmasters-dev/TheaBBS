@@ -1,10 +1,10 @@
-# RetroBBS content: documents, forums, mail, files, chat (draft)
+# TheaBBS content: documents, forums, mail, files, chat (draft)
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`. Tables are in `data-model.md`.
 
 ## 1. Formatted text
 
-Bulletins (documents), forum messages, mail, file descriptions and the "about" text in profiles all use one format of our own, **RetroBBS rich text** (**D-29**, decided): what you see while writing is what readers see.
+Bulletins (documents), forum messages, mail, file descriptions and the "about" text in profiles all use one format of our own, **TheaBBS rich text** (**D-29**, decided): what you see while writing is what readers see.
 
 ### 1.1 The document model
 
@@ -19,7 +19,7 @@ A document is a list of **blocks**, and each block holds **runs** of text with a
 
 - A **WYSIWYG editor** in the terminal: a toolbar (bold, italic, underline, color, font, size, alignment, lists, quote, link, image, table) and the usual shortcuts (Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K for a link).
 - Built on **cosmic-text's editor** with styled spans, the same text engine that draws screens (**D-25**), so text looks the same in the editor, the reader and on screens.
-- **Markdown as a typing shortcut and for import**: typing `**bold**`, `# ` or `- ` at the start of a line turns into formatting as you type, and pasting Markdown converts it. `retrobbs-admin doc import file.md` converts a Markdown file into a document; `pulldown-cmark` does the parsing.
+- **Markdown as a typing shortcut and for import**: typing `**bold**`, `# ` or `- ` at the start of a line turns into formatting as you type, and pasting Markdown converts it. `thea-admin doc import file.md` converts a Markdown file into a document; `pulldown-cmark` does the parsing.
 - Quoting in replies copies the quoted part with its formatting into a quote block.
 - **Spell check (D-42)**: our own checker with a bundled English dictionary (American spelling by default; British or both by choice, D-43). It runs in the terminal only, so a draft never leaves the caller's machine. Wrong words are underlined, and a right click offers suggestions, "Add to my dictionary" and "Ignore". The same checker works in chat (§6).
 
@@ -31,10 +31,10 @@ A document is a list of **blocks**, and each block holds **runs** of text with a
 
 ## 2. Documents (bulletins)
 
-- Rich-text files (`.rtext`) in `/var/lib/retrobbs/documents/`, opened with the `Document(name, title)` action in a viewer window. The sysop writes and edits them with the same editor, from the terminal's sysop mode.
+- Rich-text files (`.rtext`) in `/var/lib/theabbs/documents/`, opened with the `Document(name, title)` action in a viewer window. The sysop writes and edits them with the same editor, from the terminal's sysop mode.
 - A document may contain placeholders (`{bbs.users}`), filled in when it is opened. They are replaced inside text runs only, so a value such as a caller's handle can never turn into a link or formatting (`expressions.md` §4).
 - **Rotating content**: a document name can point to a folder, and the viewer shows a random file, or, if the folder holds a file called `in-turn`, the next one on each of the caller's calls.
-- `retrobbs-admin doc import <file.md> <name>` turns Markdown into a document, and `retrobbs-admin doc check` checks them all. Settings file: `paths.documents` (default `documents`, beside the settings).
+- `thea-admin doc import <file.md> <name>` turns Markdown into a document, and `thea-admin doc check` checks them all. Settings file: `paths.documents` (default `documents`, beside the settings).
 - **Pictures** in documents name a file in `documents/pictures/` (PNG, JPEG, GIF, WebP or BMP, at most 8 MiB each). The board sends each document's pictures with it; the terminal shows them at their own size, made smaller to fit the window. The editor's picture picker lists the same folder (up to 200 pictures and 64 MiB together) until uploads arrive in M5. A picture that is missing, too big, or a link leading out of the folder shows its caption instead.
 
 ## 3. Forums
@@ -66,9 +66,9 @@ A document is a list of **blocks**, and each block holds **runs** of text with a
 
 ## 6. Chat and paging
 
-- **Chat rooms**: named rooms, each with an access expression, a topic, and optional logging (a room with a log shows latecomers its last 30 lines). Actions (`/me`), mentions (`@handle` sends that caller a notice wherever they are on the board), join and leave notices, and a flood limit (`[chat]` in `retrobbsd.toml`, 5 lines in 10 seconds by default). The line being typed is spell-checked (§1.2, D-42), with fixes on a right click. Guests can't chat (D-47).
+- **Chat rooms**: named rooms, each with an access expression, a topic, and optional logging (a room with a log shows latecomers its last 30 lines). Actions (`/me`), mentions (`@handle` sends that caller a notice wherever they are on the board), join and leave notices, and a flood limit (`[chat]` in `thea-server.toml`, 5 lines in 10 seconds by default). The line being typed is spell-checked (§1.2, D-42), with fixes on a right click. Guests can't chat (D-47).
 - **Private chat** between two users, started by a page, end-to-end encrypted (`e2e.md` §5).
-- **Paging**: page a user who is online, from the who-is-on window, with an optional note; they can accept, refuse, or set "do not disturb". **Page the sysop** rings every caller holding `admin.chat` inside the board's paging hours (`retrobbs-admin paging-hours`), and otherwise offers to leave a message. Screens can test `bbs.sysop_available` (in paging hours, and a sysop is on and not busy). Guests may page the sysop but not other callers.
+- **Paging**: page a user who is online, from the who-is-on window, with an optional note; they can accept, refuse, or set "do not disturb". **Page the sysop** rings every caller holding `admin.chat` inside the board's paging hours (`thea-admin paging-hours`), and otherwise offers to leave a message. Screens can test `bbs.sysop_available` (in paging hours, and a sysop is on and not busy). Guests may page the sysop but not other callers.
 - **Who is on**: list of callers with node, handle, what they are doing (the slot kinds, not the details), and time on.
 - **Sysop broadcast**: a message to every caller, or one caller, shown as a notification.
 

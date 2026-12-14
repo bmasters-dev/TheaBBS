@@ -1,4 +1,4 @@
-"""Writes the starter board's screens (RetroBBS plan step 1.4) as RON.
+"""Writes the starter board's screens (TheaBBS plan step 1.4) as RON.
 
 The output is meant to be read and edited by hand: one screen per package
 folder, with comments. Run: python3 -I gen_starter.py <screens dir>
@@ -206,7 +206,7 @@ screen("login", "Log in", [
     sky(),
     text(0, 120, 1920, 180, "{bbs.name}", face="logotype", size=150, color="gold", style=["Bold"],
          align="Center", shadow=(6, "black")),
-    text(0, 300, 1920, 90, "a RetroBBS board", face="script", size=72, color="#ffe0a0", align="Center"),
+    text(0, 300, 1920, 90, "a TheaBBS board", face="script", size=72, color="#ffe0a0", align="Center"),
     *window(610, 430, 700, 460, "Log in"),
     text(650, 510, 620, 36, "Handle", size=28),
     field("handle", 650, 550, 620, "Text(max: 24)", "Your handle", required=True),

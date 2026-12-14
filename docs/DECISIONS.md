@@ -1,4 +1,4 @@
-# RetroBBS decisions
+# TheaBBS decisions
 
 Updated 2026-12-14. Every open question from the specifications, with options and a recommendation. The drafts already assume each recommendation, so answering "agree" changes nothing; answering otherwise tells me what to rewrite.
 
@@ -8,13 +8,13 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 
 | # | Decision | Date |
 |---|---|---|
-| — | Project name **RetroBBS** | 2026-12-13 |
-| D-66 | The code lives in its own repository, **`~/RetroBBS`**, with a fresh history; private GitHub **bmasters-dev/RetroBBS** (issues, wiki); replaces D-07 | 2026-12-14 |
+| — | Project name **TheaBBS** (renamed 2026-12-14, D-70) | 2026-12-13 |
+| D-66 | The code lives in its own repository, **`~/TheaBBS`**, with a fresh history; private GitHub **bmasters-dev/TheaBBS** (issues, wiki); replaces D-07 | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
 | — | No text (ANSI) view of screens; plain telnet callers get a one-line greeting | 2026-12-13 |
-| D-03 | Database: **SQLite** ("can't see RetroBBS having enough users to justify PostgreSQL") | 2026-12-13 |
+| D-03 | Database: **SQLite** ("can't see TheaBBS having enough users to justify PostgreSQL") | 2026-12-13 |
 | D-09 | Transport: **TCP + TLS 1.3** over the internet (no dial-up or phone lines) | 2026-12-13 |
 | D-10 | Message encoding: **CBOR** | 2026-12-13 |
 | D-36 | Private mail and private chat are **end-to-end encrypted** ("even sysop can't read it if not addressed to him"), from their first version in M4 (`e2e.md`); start confirmed by the user | 2026-12-13 |
@@ -24,7 +24,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-25 | Screen renderer: **tiny-skia + cosmic-text**; images (JPEG, PNG and others) placed on screens, proven in the prototype | 2026-12-13 |
 | D-04 | Rust toolchain: **rustup stable** (1.99), pinned in `rust-toolchain.toml` | 2026-12-13 |
 | D-07 | Version control: replaced by D-66 | 2026-12-13 |
-| D-01 | Program names: **retrobbsd, retroterm, retrobbs-admin**; our own names only | 2026-12-13 |
+| D-01 | Program names: **thea-server, thea-term, thea-admin**; our own names only (renamed 2026-12-14, D-70) | 2026-12-13 |
 | D-02 | Server: **one async process** for every caller | 2026-12-13 |
 | D-05 | Packaging: **.deb** via cargo-deb, with a systemd service | 2026-12-13 |
 | D-06 | Default port **28800** (a 28.8k modem; unassigned at IANA, below Linux's temporary ports) | 2026-12-13 |
@@ -32,7 +32,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-11 | Terminal updates: **board announces, caller downloads**; no self-updater | 2026-12-13 |
 | D-12 | Dropped connection: session **held 60 seconds** for reconnecting | 2026-12-13 |
 | D-13 | Profile: **handle + optional real name**; board-defined extra fields; collect as little personal data as possible | 2026-12-13 |
-| D-14 | Credits: **points only** in RetroBBS; real payments (PayPal and similar) belong to the later modern edition | 2026-12-13 |
+| D-14 | Credits: **points only** in TheaBBS; real payments (PayPal and similar) belong to the later modern edition | 2026-12-13 |
 | D-15 | Limits: **a full system of time and download limits**, unlimited by default | 2026-12-13 |
 | D-16 | Unset permissions: **open**, except replace files and delete anyone's messages (closed) | 2026-12-13 |
 | D-17 | Joining: all four modes available, chosen at setup (`init`), changeable later; **default sysop approval** | 2026-12-13 |
@@ -56,6 +56,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-67 | The old-plugin track is **dropped**; new add-ons stay WebAssembly (D-23) | 2026-12-14 |
 | D-68 | License: **Apache 2.0**; the repository is private for now and meant to go public later | 2026-12-14 |
 | D-69 | Documentation on the **GitHub wiki**, published from the repository's files (`scripts/wiki.py`) | 2026-12-14 |
+| D-70 | The project is renamed **TheaBBS**; programs **thea-server, thea-term, thea-view, thea-admin, thea-conf** | 2026-12-14 |
 
 ## Decide first (they shape M0 to M2)
 
@@ -106,9 +107,9 @@ These affect the first code. The rest can wait until their milestone.
 ## Architecture
 
 ### D-01 Component names (`architecture.md`)
-- **A. Plain names**: `retrobbsd` (server), `retroterm` (terminal), `retrobbs-admin` (admin tool).
+- **A. Plain names**: `thea-server` (server), `thea-term` (terminal), `thea-admin` (admin tool).
 - **Recommendation: A** for program and package names. Boards are free to use their own themes on their screens.
-- **Decided 2026-12-13: program names retrobbsd, retroterm, retrobbs-admin; our own names only.**
+- **Decided 2026-12-13: our own names only.** The names themselves changed on 2026-12-14 (D-70).
 
 ### D-02 One server process (`architecture.md`)
 - **A. One async process** for everything.
@@ -159,7 +160,7 @@ These affect the first code. The rest can wait until their milestone.
 - B. Real payments through a payment provider.
 - C. No credits at all.
 - **Recommendation: A.**
-- **Decided 2026-12-13: A for RetroBBS. The later ultra-modern edition should support real payments such as PayPal (the user may run it for a model railroading board).**
+- **Decided 2026-12-13: A for TheaBBS. The later ultra-modern edition should support real payments such as PayPal (the user may run it for a model railroading board).**
 
 ### D-15 Time and download limits (`accounts.md`)
 - **A. A full system of time and download limits, with unlimited defaults.** Retro limits are available for a board that wants them.
@@ -322,7 +323,7 @@ These affect the first code. The rest can wait until their milestone.
 ### D-40 Local-network-only mode (asked for 2026-12-13)
 - The user asked for a switch so the server takes calls only from the local network; off, it takes calls from the internet.
 - As built: the setting `server.local_only` in the board's database, off by default, read again every second so it changes without a restart. Local means this machine and private addresses (10/8, 172.16/12, 192.168/16, link-local, IPv6 fc00::/7 and fe80::/10); 100.64/10 (shared by internet providers) is not local. Callers from elsewhere are dropped at once, without a greeting, so the board does not announce itself.
-- Switched with `retrobbs-admin access local | internet` until the sysop windows (M6) get it.
+- Switched with `thea-admin access local | internet` until the sysop windows (M6) get it.
 - **Decided 2026-12-13 by the user's request; details as above.**
 
 ### D-41 Which flags and templates screens may use (plan-m3.md Q2)
@@ -333,7 +334,7 @@ These affect the first code. The rest can wait until their milestone.
 
 ### D-42 Spell check (asked for 2026-12-13)
 - The user asked for built-in spell checking in mail, forum posts and chat, "with its own non external library".
-- **Our own code**, a `retrobbs-spell` crate: no system spell checker (Hunspell, Aspell, the desktop's), no online service and no spell-checking crate. It runs **in the terminal only**, so drafts never leave the caller's machine; that matters most for end-to-end encrypted mail and private chat (D-36).
+- **Our own code**, a `thea-spell` crate: no system spell checker (Hunspell, Aspell, the desktop's), no online service and no spell-checking crate. It runs **in the terminal only**, so drafts never leave the caller's machine; that matters most for end-to-end encrypted mail and private chat (D-36).
 - **The dictionary is bundled** in the terminal: English from SCOWL (Kevin Atkinson's word lists, under a permissive license that is kept with the list).
 - **American spelling by default** ("color", "center"); a caller can switch to British or to both in the terminal (D-43).
 - Wrong words are underlined as you type. Suggestions come from edit distance with a keyboard-aware ranking. Each caller has their own "add to my dictionary" list kept in the terminal, and "ignore" lasts for one message. URLs, numbers, handles, placeholders and code are not checked.
@@ -342,17 +343,17 @@ These affect the first code. The rest can wait until their milestone.
 ### D-43 American English (asked for 2026-12-13)
 - The user: "This is an American program", with American English the default.
 - The program's own text is in **American English**: code, messages, screens, the starter board, file formats and docs. The early drafts had been written with British spelling by mistake; nobody had decided it.
-- **Formats keep reading old files**: `colour` and `Centre` in screens and documents load as `color` and `Center`, so boards made before the change keep working. CSS color names accept "grey" and "gray", as CSS does, and `retrobbs-admin locked grey` still works.
+- **Formats keep reading old files**: `colour` and `Centre` in screens and documents load as `color` and `Center`, so boards made before the change keep working. CSS color names accept "grey" and "gray", as CSS does, and `thea-admin locked grey` still works.
 - The spell checker is **American by default**, with British or both as a choice per caller (D-42).
 
 ### D-44 Unset forum permissions follow the one below them (found while building 4.4)
-- The forum "implies" rules say `write` and `add_topic` give `read`. With RetroBBS's open defaults (D-16), that meant setting only `read` to `sysop` left the conference open to everyone, because the unset `write` and `add_topic` are open and imply `read`. A sysop would expect closing `read` to close the conference.
+- The forum "implies" rules say `write` and `add_topic` give `read`. With TheaBBS's open defaults (D-16), that meant setting only `read` to `sysop` left the conference open to everyone, because the unset `write` and `add_topic` are open and imply `read`. A sysop would expect closing `read` to close the conference.
 - **Rule**: an unset `write` is as open as `read`; an unset `add_topic` is as open as `write`; an unset `delete_own` is as open as `write`. Only a permission the sysop **set** gives the ones it implies, so `write: "helpers"` still lets helpers read a conference whose `read` is closed.
 - Moderators (`admin.forums`) may do everything in every conference. Guests may read where `read` allows but never write.
 - **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
 
 ### D-45 Paging details (found while building 4.5)
-- **Paging hours default to "always"** when the sysop has not set them: a new board's sysop can be paged at once, and `retrobbs-admin paging-hours 18:00-23:00` (or `never`) narrows it.
+- **Paging hours default to "always"** when the sysop has not set them: a new board's sysop can be paged at once, and `thea-admin paging-hours 18:00-23:00` (or `never`) narrows it.
 - **"Do not disturb" lasts for the call**, so nobody stays unreachable by forgetting it.
 - **Guests may page the sysop** (the usual way a visitor asks for access) **but not other callers**, so an anonymous visitor cannot pester members.
   - *Changed 2026-12-13 after the end-of-M4 test session (#45):* a page now opens an end-to-end private chat (4.9, D-52), and guests have no keys, so a guest's **Page sysop** offers to leave the sysop a message instead. The same goes for members waiting for approval (#38). The way a visitor asks for access is kept; only the live chat is gone.
@@ -370,13 +371,13 @@ These affect the first code. The rest can wait until their milestone.
 ### D-47 Chat room details (found while building 4.6)
 - **Guests can't chat**: like forums, where guests read but never write. A visitor joins to talk.
 - **Mentions are `@handle`**, any case, with the whole handle (handles with spaces work: `@Night Owl`); the mentioned caller gets a notice wherever they are on the board.
-- **Flood limit**: 5 lines in 10 seconds by default, changed in `[chat]` in `retrobbsd.toml`; a line past it is not passed on, and only its sender is told.
+- **Flood limit**: 5 lines in 10 seconds by default, changed in `[chat]` in `thea-server.toml`; a line past it is not passed on, and only its sender is told.
 - **Logs**: a room keeps lines only while its log is on; latecomers see the last 30. Turning the log off deletes what was kept. Lines are at most 500 characters.
 - **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
 
 ### D-48 Where the terminal keeps private keys (plan-m4.md Q2)
 - The user asked what storing many keys in the operating system's keyring would mean, since the keyring belongs to the OS account. Points raised: the keyring protects the account rather than the person (any program running as the user can usually read it once the desktop is unlocked); it is missing on headless machines, SSH sessions and some desktops; every entry shows in the user's password manager, where it can be deleted by mistake; it does not travel with a copied home folder; and the `keyring` crate brings D-Bus code and differs between systems. Only the terminal would use it, and only for the people who log in from that computer; the server never holds private keys.
-- **Decision**: **one entry** in the system keyring, a random retroterm master key. Every private key, for every board and handle, lives in **one file** in the terminal's folder, encrypted with that master key. Contacts' public keys are not secret and sit in an ordinary file.
+- **Decision**: **one entry** in the system keyring, a random thea-term master key. Every private key, for every board and handle, lives in **one file** in the terminal's folder, encrypted with that master key. Contacts' public keys are not secret and sit in an ordinary file.
 - **Without a keyring** (or when it fails), the same file is locked with the key passphrase instead, asked once per call.
 - **If the keyring entry is lost**, the keys come back from the server's key backup with the key passphrase (D-37).
 - **Decided 2026-12-13 by the user.**
@@ -396,7 +397,7 @@ These affect the first code. The rest can wait until their milestone.
 
 ### D-51 Mail details (found while building 4.8)
 - **Each person's copy is separate**: deleting or archiving a letter changes only your copy. A letter to yourself lands in both Sent and Inbox.
-- **Limits** in `[mail]` in `retrobbsd.toml`: 20 recipients a letter, 256 KiB sealed, 50 letters a day; 0 turns the daily limit off.
+- **Limits** in `[mail]` in `thea-server.toml`: 20 recipients a letter, 256 KiB sealed, 50 letters a day; 0 turns the daily limit off.
 - **A recipient without keys can't be written to yet** ("Pat has not set up private mail yet"); **system mail to them waits**, and is sealed and delivered when they make keys. It waits unsealed, so only the board's own words ever wait: never anything a member wrote.
 - **Messages for the sysop** left when paging is closed are kept as before and **also sent as system mail to everyone holding the `sysop` flag**, so the sysop sees them at the next call.
 - **Signature warnings**, not refusals, when the signing key isn't the one remembered for the sender or the letter names someone other than who sent it: the reader sees the letter with a red warning above it. A signature that doesn't verify at all hides the letter.
@@ -411,7 +412,7 @@ These affect the first code. The rest can wait until their milestone.
 
 ### D-53 Files waiting for approval are closed by default (found while building 5.1)
 - D-16 left every area permission open except `replace` and `delete_any`, so `view_new` and `download_new` were open: every caller would have seen and fetched uploads the sysop hadn't looked at yet. `plan-m5.md` 5.2 says the opposite: pending files are seen only by their uploader and the sysop.
-- **Decision**: `view_new` and `download_new` are **closed until set**, like `replace`. The uploader always sees their own pending files, and `admin.files` sees them all. A sysop who wants them open sets them: `retrobbs-admin permission set view_new true`.
+- **Decision**: `view_new` and `download_new` are **closed until set**, like `replace`. The uploader always sees their own pending files, and `admin.files` sees them all. A sysop who wants them open sets them: `thea-admin permission set view_new true`.
 - **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
 
 ### D-54 Picture galleries (plan-m5.md 5.5)
@@ -434,7 +435,7 @@ These affect the first code. The rest can wait until their milestone.
 - **Videos are streamed** in the viewer: playback starts while the rest arrives, with pause and seeking. **Download** is there as well, to keep the file.
 - **Pictures are viewed** in the viewer (the board's large copy, D-55), with **Download** to keep the original.
 - Built on **GStreamer** in the terminal (Debian and KDE ship it; it plays what the caller's computer has codecs for). The board sends the bytes asked for, by range, on the Transfers channel's way of doing things; it does not convert videos. A video the caller's computer cannot play says so, and offers Download.
-- Chosen over playing in the desktop's own player (simpler, but outside RetroBBS) and over playing after a whole download.
+- Chosen over playing in the desktop's own player (simpler, but outside TheaBBS) and over playing after a whole download.
 - **Decided 2026-12-13 by the user.**
 
 ### D-57 Separate allowances for streaming, viewing and downloading
@@ -461,7 +462,7 @@ These affect the first code. The rest can wait until their milestone.
 - **Decided 2026-12-13, taken on the standing instruction to go with the recommendation (`FOR-YOU.md`).**
 
 ### D-60 Statistics for the sysop: views, streams and downloads (asked 2026-12-13)
-- **Where**: `retrobbs-admin stats` now (the whole board, `stats user <handle>`, `stats file <library> <name>`); a Statistics window among the sysop windows in M6, on the same numbers (`retrobbsd::stats`).
+- **Where**: `thea-admin stats` now (the whole board, `stats user <handle>`, `stats file <library> <name>`); a Statistics window among the sysop windows in M6, on the same numbers (`thea_server::stats`).
 - **What**: pictures viewed, videos streamed, files downloaded (finished, with unfinished ones apart), bytes streamed and downloaded, and different members; for today, this week, this month and ever, then the most used files and most active members (a member's files; a file's members), with `--days` and `--top`.
 - **Counting**: each counts **once per member, file and day** in the board's time zone, so seeking through a video, or downloading over two calls, is one use; bytes are summed exactly. Chosen over once per member and file ever (repeat use never shows) and over every start (one person scrubbing a film counts many times).
 - **Per member**: totals **and which files**, seen only by the sysop (in M6: whoever holds `admin.users`). The starter house rules say so: "What the sysop can see: which files you download, which pictures you view and which videos you watch, and when."
@@ -494,34 +495,34 @@ These affect the first code. The rest can wait until their milestone.
   - **The terminal** keeps the work done **while on the board**: moderation and watching callers (who is on, disconnecting, the activity log, approving uploads and members, forum and chat moderation, broadcasts, paging). These open as their own desktop windows beside the caller's own, and one member may be on from two terminals at once, so being a caller and a sysop at the same time is never in the way.
   - **A separate configuration app** does the setting up: board settings, libraries, conferences, rooms, templates, flags, permissions, members' accounts, screens' checks, statistics, backups. It works on the board's own files, so it works whether the board is running or not.
 - **Where the app runs**: on the board's own computer, working on the board folder whether the board is running or not; nothing new faces the internet. Changes reach a running board at once, as the admin tool's do. Remote use, for a board on a server with no desktop, can come in M8 over the board's own TLS connection. (Asked 2026-12-14, the recommendation.)
-- **Its name**: `retroconf`, window title "RetroBBS Configuration". (Asked 2026-12-14, the recommendation.)
+- **Its name**: `thea-conf`, window title "TheaBBS Configuration". (Asked 2026-12-14, the recommendation.)
 - **Its look**: a modern desktop app, built with **GTK4** (the `gtk4` crate), the toolkit of the sysop's other programs (Leah), so all of them look and behave alike; on KDE it takes the Breeze GTK theme. (Asked 2026-12-14: "I want to keep that going across all my apps.")
-- **Everything has a GUI.** `retrobbs-admin` stays for scripts and for those who like it, but nothing may need it: every command gets a way in one of the two programs.
+- **Everything has a GUI.** `thea-admin` stays for scripts and for those who like it, but nothing may need it: every command gets a way in one of the two programs.
 - **Decided 2026-12-14 by the user**: "Perhaps the terminal tools should be restricted to moderation tasks and we use a separate app for configuration. What I don't want is to have to use command line for anything. We can have that but I want to be able to do everything with a gui too."
 
 ### D-65 The terminal and the viewer move to GTK4 in M6 (asked 2026-12-14)
-- **Asked**: after `retroconf` was set on GTK4 (D-64) to match the sysop's other programs, whether `retroterm` (egui since M1) should follow. Answer: "Lets do it and get it over with": now, in M6.
-- **Decision**: `retroterm` and `retroview` are rebuilt on **GTK4** (the `gtk4` crate) in M6, before the new sysop windows, so those are written once. All RetroBBS desktop programs then share one toolkit and look like the sysop's other programs.
-- **What stays**: the screen renderer (`retrobbs-render`, tiny-skia) draws screens exactly as now, into a GTK drawing area; the protocol, the network, keys, transfers, the rich-text format, the cache, and every behavior and test of M1 to M5. What changes is the windows and widgets around them: the board list, login dialogs, Files, gallery and viewer, Mail and its editor, Forums, Chat, Search, Transfers, Keys, Settings.
+- **Asked**: after `thea-conf` was set on GTK4 (D-64) to match the sysop's other programs, whether `thea-term` (egui since M1) should follow. Answer: "Lets do it and get it over with": now, in M6.
+- **Decision**: `thea-term` and `thea-view` are rebuilt on **GTK4** (the `gtk4` crate) in M6, before the new sysop windows, so those are written once. All TheaBBS desktop programs then share one toolkit and look like the sysop's other programs.
+- **What stays**: the screen renderer (`thea-render`, tiny-skia) draws screens exactly as now, into a GTK drawing area; the protocol, the network, keys, transfers, the rich-text format, the cache, and every behavior and test of M1 to M5. What changes is the windows and widgets around them: the board list, login dialogs, Files, gallery and viewer, Mail and its editor, Forums, Chat, Search, Transfers, Keys, Settings.
 - **Gained**: GTK's own text editing and spelling hooks, native file dialogs and drag and drop, real separate windows on Wayland, and GStreamer's GTK video sink for the player.
 - **Cost**: M6 is much bigger; Windows builds (M8) must bundle GTK.
 
 ### D-66 The code moves to its own repository and a private GitHub (decided 2026-12-14)
-- **Decision**: the code lives in its own repository, `~/RetroBBS`, with a **fresh git history** that starts from one clean first commit.
-- **Where it goes**: a **private GitHub repository**, `bmasters-dev/RetroBBS`. Issues go to its issue tracker, and the documentation to its wiki.
+- **Decision**: the code lives in its own repository, `~/TheaBBS`, with a **fresh git history** that starts from one clean first commit.
+- **Where it goes**: a **private GitHub repository**, `bmasters-dev/TheaBBS`. Issues go to its issue tracker, and the documentation to its wiki.
 - **Who commits**: commits are made as `bmasters-dev`, with GitHub's no-reply address.
-- **A commit check** refuses names that must stay out of the project. The list lives outside the repository, in `~/RetroBBS_Secrets/forbidden_names.txt`.
+- **A commit check** refuses names that must stay out of the project. The list lives outside the repository, in `~/TheaBBS_Secrets/forbidden_names.txt`.
 - **Replaces D-07** (local git only, no GitHub).
 - **Decided 2026-12-14 by the user.**
 
 ### D-67 The old-plugin track is dropped (decided 2026-12-14)
-- **Decision**: the old-plugin track is **dropped from RetroBBS**, by the owner's decision.
+- **Decision**: the old-plugin track is **dropped from TheaBBS**, by the owner's decision.
 - **New add-ons stay WebAssembly** (D-23).
-- Running old plugins may become a separate future project, with no connection to RetroBBS.
+- Running old plugins may become a separate future project, with no connection to TheaBBS.
 - **Decided 2026-12-14 by the user.**
 
 ### D-68 License: Apache 2.0 (decided 2026-12-14)
-- **Decision**: RetroBBS is licensed under the **Apache License 2.0** (`LICENSE`; `license = "Apache-2.0"` in `Cargo.toml`). The user: "I want to make it public, apache 2.0 but the repository is set to private for now."
+- **Decision**: TheaBBS is licensed under the **Apache License 2.0** (`LICENSE`; `license = "Apache-2.0"` in `Cargo.toml`). The user: "I want to make it public, apache 2.0 but the repository is set to private for now."
 - **Checked**: every dependency allows it (all are MIT, Apache, BSD or similar; two offer a GPL or LGPL choice beside MIT or Apache). GTK and GStreamer are LGPL system libraries, loaded at run time. The bundled fonts (OFL) and word lists (SCOWL) keep their own licenses.
 - **Before going public**: the repository's visibility is the user's switch on GitHub.
 - **Decided 2026-12-14 by the user.**
@@ -532,3 +533,25 @@ These affect the first code. The rest can wait until their milestone.
 - **Decision: A** (the user's choice, as recommended). `README.md`, `docs/` and `guides/` are published by `python3 -I scripts/wiki.py publish`: a page per file, Home, a sidebar, links between pages that work on the wiki, a note on each page naming its file. Docs and code still change in one commit, and the tests that read `expressions.md` and `screen-format.md` keep checking the docs against the code.
 - **Rules**: only committed text is published. Publishing refuses when the wiki was edited on the website since the last publish (`wiki.py diff` shows the edit; it is copied into the file first), and when a page holds a forbidden name (D-66). The same is done for Leah.
 - **When**: after each change to the docs is committed and pushed.
+
+### D-70 The project is renamed TheaBBS (decided 2026-12-14)
+- **Why**: the first working name, RetroBBS, and the terminal's name, retroterm, were already used by an older, active open-source project in the same field (a multimedia BBS for 8-bit home computers, on GitHub since 2021, with its own terminal, screen editor and plugins under those names). Two BBS projects with one name would be confused, and theirs came first. Renamed while the repository was private and a day old, when it cost least.
+- **Asked**: the user names their projects after women, like Leah; they chose **TheaBBS** (Thea: Greek for "goddess"; Theia, the Titan of sight and shining light). No BBS or terminal on GitHub used the name. A trademark search before going public is still to do.
+- **Names**: every program starts with `thea-`, because `thead` reads "the ad" and `theaterm` "theater-m":
+
+| Before | Now |
+|---|---|
+| RetroBBS | TheaBBS |
+| `retrobbsd` | `thea-server` |
+| `retroterm` | `thea-term` |
+| `retroview` | `thea-view` |
+| `retrobbs-admin` | `thea-admin` |
+| `retroconf` (planned, D-64) | `thea-conf` |
+| `retrobbs-screen`, `-proto` and the other libraries | `thea-screen`, `thea-proto` and so on |
+| `/etc/retrobbs/retrobbsd.toml` | `/etc/theabbs/thea-server.toml` |
+| `RETROTERM_*`, `RETROBBS_*` | `THEA_TERM_*`, `THEABBS_*` |
+| app ids `org.retrobbs.…` | `org.theabbs.Term`, `org.theabbs.View` |
+
+- **Kept**: a board made before the rename keeps working. `TheaBBS.sh` renames its `retrobbsd.toml` and `retrobbsd.log` once. `thea-term` moves its old folders (`~/.config/retrobbs`, `~/.cache/retrobbs`) to the new names once, and copies a master key from the keyring's old entry (`retroterm`), leaving that entry as it is.
+- **Not kept**: the signing labels of end-to-end mail and private chat now say TheaBBS, so letters sealed on a test board before the rename no longer verify, and safety numbers change. Nothing was live.
+- **Decided 2026-12-14 by the user.**

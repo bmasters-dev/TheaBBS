@@ -1,18 +1,18 @@
-# RetroBBS M4 work plan: talk
+# TheaBBS M4 work plan: talk
 
 Status: accepted 2026-12-13 ("onto the next"); **done** 2026-12-13 (all ten steps). Next: the guides and the test session (below). Follows `roadmap.md` (M4) and builds on M3
 (`plan-m3.md`). Specs: `content.md` §1 to §4 and §6, `e2e.md`,
 `protocol.md` §6 and §9, `terminal.md` §1, `data-model.md` §3.8, §3.9 and
 §3.13.
 
-**M4 is done when**, on this machine with two `retroterm`s against
-`retrobbsd`: Ann opens a bulletin and reads it formatted; she posts a
+**M4 is done when**, on this machine with two `thea-term`s against
+`thea-server`: Ann opens a bulletin and reads it formatted; she posts a
 topic in a forum and Bob, on the other terminal, sees it unread, replies
 with a quote, and Ann sees the reply; who-is-on shows both of them and
 what they are doing; they talk in a chat room; Ann pages Bob, he accepts,
 and they chat privately; Bob sends Ann a formatted mail, and the database
 holds no readable trace of its subject or body; Ann, on a third terminal
-home (a fresh `RETROTERM_HOME`), unlocks her key backup with her key
+home (a fresh `THEA_TERM_HOME`), unlocks her key backup with her key
 passphrase and reads the mail there; the sysop's broadcast reaches both
 as a notification. Screenshots go to the sysop.
 
@@ -32,7 +32,7 @@ kind that can be opened more than once.
   a session; single-instance kinds (`Mail`, `WhoIsOn`, `Search`,
   `Transfers`) are brought to the front instead of opened twice. Typed
   messages per kind, as CBOR like the rest (D-10), with the same size caps.
-- `retroterm`: each slot is a separate desktop window (D-28) through
+- `thea-term`: each slot is a separate desktop window (D-28) through
   egui viewports, titled "Forums: General · Castle BBS"; a **Window** menu
   lists them; sizes (and positions where the desktop allows) remembered
   per board and kind; closing the main window or disconnecting closes
@@ -49,7 +49,7 @@ kind that can be opened more than once.
 
 Built as planned, with these details settled on the way:
 
-- The format is `retrobbs_rtext::Doc { version: 1, blocks }`; list items
+- The format is `thea_rtext::Doc { version: 1, blocks }`; list items
   are flat blocks with a depth (simple for the editor), and the reader
   counts the numbers. Caps: 900 KiB encoded (under the protocol's 1 MiB
   message), 20,000 blocks, 512 KiB of text, nesting 8 deep, tables of
@@ -63,7 +63,7 @@ Built as planned, with these details settled on the way:
   each call shows the next one with nothing extra stored.
 - Pictures in documents showed as a caption at first; since 4.3 the
   reader fetches them from the board like screen assets.
-- `retrobbs-admin doc check` checks every document; `init` copies the
+- `thea-admin doc check` checks every document; `init` copies the
   starter documents beside the screens.
 - Checked under Xvfb: the House rules tile opens a reader window beside
   the main one with the board's name filled in; an imported Markdown
@@ -72,15 +72,15 @@ Built as planned, with these details settled on the way:
   slot on the board. The call test also opens 63 documents and has the
   65th window refused (the test 4.1 was waiting for).
 
-- A new crate, `retrobbs-rtext`, no I/O: the document model of
+- A new crate, `thea-rtext`, no I/O: the document model of
   `content.md` §1.1 (blocks, runs, styles, alignment), a version number,
   RON for `.rtext` files and CBOR for the database and envelopes, checks
   (size and nesting caps, only board assets and attachments as images,
   links shown before they open), the plain-text copy, and placeholders
   filled inside runs only (`expressions.md` §4).
-- Markdown import with `pulldown-cmark`: `retrobbs-admin doc import
+- Markdown import with `pulldown-cmark`: `thea-admin doc import
   <file.md> <name>`.
-- A reader in `retroterm`, laid out with cosmic-text like screens (D-25),
+- A reader in `thea-term`, laid out with cosmic-text like screens (D-25),
   scrolling, links confirmed before a browser opens.
 - Documents: `.rtext` files in the board's `documents/` folder, opened by
   `Document(name, title)` in a `Document` slot; a name that is a folder
@@ -94,7 +94,7 @@ Built as planned, with these details settled on the way:
 
 **Done.** What was built:
 
-- The editor's model is our own (`retrobbs-rtext::edit`), not
+- The editor's model is our own (`thea-rtext::edit`), not
   cosmic-text's editor: a flat list of blocks with quote depths, a caret
   and selection, undo grouped by word, and every edit the toolbar,
   keyboard and Markdown shortcuts make, tested without a window.
@@ -105,7 +105,7 @@ Built as planned, with these details settled on the way:
 - Pictures: `ListPictures`/`PictureList` for the picker, and documents
   carry their pictures' names and hashes; links out of
   `documents/pictures/` are refused.
-- `retroterm`: Window → Try the editor (nothing is sent; forums and mail
+- `thea-term`: Window → Try the editor (nothing is sent; forums and mail
   will use the same widget). Spelling settings live in `spelling.ron` and
   the caller's own words in `my-words.txt`, both in the terminal's config
   folder.
@@ -116,7 +116,7 @@ Built as planned, with these details settled on the way:
 
 What was planned:
 
-- A WYSIWYG editor in `retroterm` on cosmic-text's editor with styled
+- A WYSIWYG editor in `thea-term` on cosmic-text's editor with styled
   spans: the toolbar and shortcuts of `content.md` §1.2, Markdown typing
   shortcuts (`**bold**`, `# `, `- `) and pasted Markdown, quoting a
   passage into a quote block.
@@ -127,7 +127,7 @@ What was planned:
   fetches them like screen assets, and the reader shows them too.
 - Used by forums (4.4) and mail (4.8); the sysop edits documents with it
   from the terminal in M6.
-- **Spell check (D-42)**, our own code in a new crate `retrobbs-spell`
+- **Spell check (D-42)**, our own code in a new crate `thea-spell`
   with a bundled English dictionary (SCOWL; American by default,
   British or both by choice, D-43). It runs in the terminal only: wrong words are underlined as
   you type, and a right click offers suggestions, "Add to my dictionary"
@@ -152,16 +152,16 @@ What was planned:
   keeps a message's place in the reply tree; a topic with none left goes)
   and `topic_reads`. Your own messages never count as unread.
 - Protocol: `ToServer::Forum(ForumAsk)` and `ToTerminal::Forum(ForumNews)`
-  on the window's channel (`retrobbs-proto::forum`).
-- Server (`retrobbsd::forums`): conference permissions with **D-44**
+  on the window's channel (`thea-proto::forum`).
+- Server (`thea_server::forums`): conference permissions with **D-44**
   (unset `write`/`add_topic` follow `read`, so closing `read` hides a
   conference); `admin.forums` moderates everywhere; guests read only;
   edits within `[forums] edit_minutes` (default 15). Pictures in
   messages come from `documents/pictures/` like documents.
 - `user.new.messages` and `bbs.messages` are real.
-- `retrobbs-admin conference list|create|rename|order`, and
+- `thea-admin conference list|create|rename|order`, and
   `permission ... --conference <name>`. `init` makes `main` ("General").
-- `retroterm`: the Forums window, with a conference picker, topics (new,
+- `thea-term`: the Forums window, with a conference picker, topics (new,
   pinned, locked), messages flat or as a reply tree, Next unread, Mark
   all read, New topic, Reply, Quote, Change, Delete, and for moderators
   Lock, Pin, Rename and Move. Posting uses the 4.3 editor with spelling.
@@ -187,7 +187,7 @@ What was planned:
 - A public message addressed to someone ("To: Sysop") notifies them
   (4.5).
 - `user.new.messages` and `bbs.messages` get real values.
-- `retrobbs-admin conference create | list | rename | order`; the
+- `thea-admin conference create | list | rename | order`; the
   starter board gets a "General" conference.
 - **Done when**: call tests for posting, replying, unread counts across
   two callers, a conference hidden by permission, and a moderator lock;
@@ -211,11 +211,11 @@ What was planned:
   it lasts for the call. Accepting opens a private chat (since 4.9).
 - **Page the sysop** (`Page`, F5 on the starter footer): rings every
   caller holding `admin.chat` who is not busy, inside paging hours
-  (`retrobbs-admin paging-hours always | never | 18:00-23:00`, board
+  (`thea-admin paging-hours always | never | 18:00-23:00`, board
   time zone, default always); otherwise the caller may leave a message
-  (`retrobbs-admin sysop-messages`; system mail with 4.8).
+  (`thea-admin sysop-messages`; system mail with 4.8).
   `bbs.sysop_available` is real. `PageUser` opens who-is-on.
-- **Broadcast**: `retrobbs-admin broadcast "<text>" [--to <handle>]`
+- **Broadcast**: `thea-admin broadcast "<text>" [--to <handle>]`
   writes a row that the running server delivers within a second.
 - Choices made along the way are **D-45**.
 - Call tests: who-is-on updates (from M2), a page accepted, refused and
@@ -237,7 +237,7 @@ What was planned:
   board's time zone) it pages every online caller holding `admin.chat`;
   outside them it offers to leave a message, which becomes system mail
   once 4.8 lands. `bbs.sysop_available` becomes real.
-- **Broadcast**: `retrobbs-admin broadcast "<text>" [--to <handle>]`,
+- **Broadcast**: `thea-admin broadcast "<text>" [--to <handle>]`,
   passed to the running server like the other live settings.
 - **Done when**: call tests for who-is-on updates, a page accepted,
   refused and blocked by "do not disturb", paging hours, and a broadcast
@@ -255,10 +255,10 @@ What was planned:
   lines for rooms with a log, and the flood limit (`[chat] flood_lines`
   and `flood_seconds`, default 5 in 10). Rooms are left when the window
   closes or the call ends, and come back on resume.
-- `retrobbs-admin room list|create [--topic]|topic|access|log on|off`;
+- `thea-admin room list|create [--topic]|topic|access|log on|off`;
   `init` makes `lobby` ("Lobby") and `games` ("Games room"), the rooms
   the starter chat screen opens.
-- `retroterm`: the Chat window (topic, lines with times, who is here)
+- `thea-term`: the Chat window (topic, lines with times, who is here)
   and `SpellLine`, a one-line field with misspelled words underlined
   and fixes on a right click, ready for private chat (4.9).
 - Choices are **D-47**. Call tests: two callers talking (with a mention
@@ -276,7 +276,7 @@ What was planned:
 - The line you type is spell-checked like the editor (D-42), with the
   same suggestions menu and personal words. Private chat (4.9) uses it
   too.
-- `retrobbs-admin room create | list | topic | access | log on|off`; the
+- `thea-admin room create | list | topic | access | log on|off`; the
   starter board gets a "Lobby".
 - **Done when**: call tests with two callers talking, an access
   expression keeping a third out, and the flood limit.
@@ -285,7 +285,7 @@ What was planned:
 
 **Done.** What was built:
 
-- The `retrobbs-e2e` crate: key pairs (age hybrid post-quantum encryption
+- The `thea-e2e` crate: key pairs (age hybrid post-quantum encryption
   keys, D-49, and Ed25519 signing keys), the backup (scrypt with the key
   passphrase and, if wanted, a recovery code), the locked file on the
   caller's computer, contacts and safety numbers.
@@ -336,7 +336,7 @@ The plan as written:
 
 **Done.** What was built:
 
-- `retrobbs-e2e::letter`: sealing (signed, then encrypted to every
+- `thea-e2e::letter`: sealing (signed, then encrypted to every
   recipient and the sender), system mail (sealed, unsigned), and opening
   with the signature checked.
 - Migration 0010 (`mail`, `mail_recipients`, `mail_boxes`,
@@ -390,7 +390,7 @@ The plan as written:
   both sides. The board passes sealed bytes between the two windows
   (`Private(Relay)`, at most 16 KiB each, under the chat flood limit)
   and keeps nothing: no table, no log line.
-- `retrobbs-e2e::private`: Olm (`vodozemac` 0.12, Olm v1) with **fresh
+- `thea-e2e::private`: Olm (`vodozemac` 0.12, Olm v1) with **fresh
   keys per chat**, exchanged inside the relay and signed with each
   caller's long-term signing key, instead of one-time keys published on
   the server (**D-52**). The answerer offers; the pager opens with a
@@ -429,7 +429,7 @@ What was planned:
   and the welcome screen says "Welcome" rather than "Welcome back" on a
   first call.
 - Sample content: General and the Lobby and Games room were seeded since
-  4.4 and 4.6; `retrobbs-admin user create --sysop` now also posts a
+  4.4 and 4.6; `thea-admin user create --sysop` now also posts a
   **welcome topic** in General, signed by the board's first sysop. The
   bulletins say what is open and explain private mail's keys.
 - The M4 check, run under Xvfb on a fresh board ("Harbor Light BBS"), all
@@ -460,11 +460,11 @@ Before M5 starts, two sessions:
 1. **Two user guides**, written for their readers rather than for
    developers:
    - **The terminal guide**, for callers: installing and starting
-     `retroterm`, adding a board and its key, logging in and two-step,
+     `thea-term`, adding a board and its key, logging in and two-step,
      the menus and windows, forums, mail, chat, paging, do not disturb,
      the editor and spelling, settings.
    - **The sysop guide**, for whoever runs a board: setting up a board,
-     `retrobbsd.toml`, every `retrobbs-admin` command, joining and
+     `thea-server.toml`, every `thea-admin` command, joining and
      approval, templates and flags, permissions and conferences, paging
      hours and broadcasts, documents and pictures, screens, backups.
 2. **A test session by Fable 5.2 at max effort**: a fresh model, given

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publishes RetroBBS's documentation to the GitHub wiki (decision D-69).
+"""Publishes TheaBBS's documentation to the GitHub wiki (decision D-69).
 
 The files in the repository are the master copy: `README.md`, `docs/` and
 `guides/`. The wiki is made from what is **committed** (HEAD), never from
@@ -27,15 +27,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "bmasters-dev/RetroBBS"
+REPO = "bmasters-dev/TheaBBS"
 BLOB = f"https://github.com/{REPO}/blob/main/"
 WIKI_URL = f"https://github.com/{REPO}.wiki.git"
 CLONE = ROOT / "target" / "wiki"
 STATE = ROOT / "target" / "wiki.published"  # the wiki commit we last pushed
 FORBIDDEN = Path(
     os.environ.get(
-        "RETROBBS_FORBIDDEN",
-        Path.home() / "RetroBBS_Secrets" / "forbidden_names.txt",
+        "THEABBS_FORBIDDEN",
+        Path.home() / "TheaBBS_Secrets" / "forbidden_names.txt",
     )
 )
 NAME = "bmasters-dev"
@@ -214,7 +214,7 @@ def build(into: Path) -> None:
         lines.append("")
     (into / "_Sidebar.md").write_text("\n".join(lines))
     (into / "_Footer.md").write_text(
-        f"RetroBBS · Apache License 2.0 · published from commit `{head}`\n"
+        f"TheaBBS · Apache License 2.0 · published from commit `{head}`\n"
     )
     missing = {p for _, ps in SIDEBAR for p in ps} - set(PAGES.values())
     if missing:
@@ -286,7 +286,7 @@ def publish() -> None:
         STATE.write_text(head + "\n")
         return
     sha = run("git", "rev-parse", "--short", "HEAD").strip()
-    run("git", "commit", "-q", "-m", f"Publish from RetroBBS {sha}", cwd=CLONE)
+    run("git", "commit", "-q", "-m", f"Publish from TheaBBS {sha}", cwd=CLONE)
     branch = run("git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD", cwd=CLONE, check=False).strip()
     run("git", "push", "-q", "origin", f"publish:{(branch or 'origin/master').split('/', 1)[1]}", cwd=CLONE)
     new = run("git", "rev-parse", "HEAD", cwd=CLONE).strip()

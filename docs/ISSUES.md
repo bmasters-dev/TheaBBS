@@ -1,4 +1,4 @@
-# RetroBBS issues
+# TheaBBS issues
 
 A plain-file issue tracker: bugs, gaps between the code and the specs, and
 loose ends. It lives in the repository, so every change is in git history.
@@ -105,7 +105,7 @@ Entry template:
 ### #1 Field labels are drawn inside the box, not above it
 - Kind: spec · Priority: normal · Where: M1 1.4 · Opened: 2026-12-13
 - Found: comparing the renderer with my notes for 1.2.
-- Detail: `retrobbs-render` shows a text field's `label` as gray hint text
+- Detail: `thea-render` shows a text field's `label` as gray hint text
   inside the empty box (and keeps it on tick boxes, beside the box).
   `screen-format.md` §7.3 does not say where the label goes.
 - Fix idea: decide in the spec. Either keep the hint style and say so, or add
@@ -114,7 +114,7 @@ Entry template:
 ### #2 Named fill patterns are placeholders
 - Kind: debt · Priority: normal · Where: M1 1.2 · Opened: 2026-12-13
 - Detail: `Pattern("classic2-01", …)` and the other named patterns draw generic
-  8×8 bitmaps (`crates/retrobbs-render/src/paint.rs`, `pattern_bits`); unknown
+  8×8 bitmaps (`crates/thea-render/src/paint.rs`, `pattern_bits`); unknown
   names fall back to 50% dots with a warning.
 - Fix idea: design our own bitmap for each named pattern, and put them in a
   table in `paint.rs`.
@@ -122,9 +122,9 @@ Entry template:
 ### #4 The bundled fonts are found through the source tree
 - Kind: debt · Priority: normal · Where: M8 · Opened: 2026-12-13
 - Detail: `Fonts::bundled()` reads `CARGO_MANIFEST_DIR/../../assets/fonts`, so
-  an installed `retroview` or `retroterm` finds no fonts.
+  an installed `thea-view` or `thea-term` finds no fonts.
 - Fix idea: embed the fonts in the binary with `include_bytes!`, or look in
-  `/usr/share/retrobbs/fonts` first (`.deb`, D-05).
+  `/usr/share/theabbs/fonts` first (`.deb`, D-05).
 
 ### #5 Review the unmaintained `ttf-parser` warning
 - Kind: debt · Priority: normal · Where: before M4 · Opened: 2026-12-13
@@ -133,32 +133,32 @@ Entry template:
   screen packages come from the board, so the terminal parses untrusted fonts
   with it.
 - Fix idea: move to a cosmic-text release that uses a maintained parser; until
-  then, consider refusing package fonts in `retroterm`.
+  then, consider refusing package fonts in `thea-term`.
 
 ### #6 Where board-wide `shared:` assets live is not in the spec
 - Kind: spec · Priority: low · Where: M2 · Opened: 2026-12-13
-- Detail: `retroview` reads `shared:img/x.png` from `<screen folder>/shared/`
-  (`crates/retroview/src/folder.rs`). `screen-format.md` §3 names the prefix
+- Detail: `thea-view` reads `shared:img/x.png` from `<screen folder>/shared/`
+  (`crates/thea-view/src/folder.rs`). `screen-format.md` §3 names the prefix
   but not the folder, and the server will need the same rule.
 - Fix idea: write `<board>/screens/shared/` into `screen-format.md` §3 and
   `sysop.md`.
 
 ### #7 A transition is skipped if the window is resized while it plays
-- Kind: bug · Priority: low · Where: M2 (retroterm) · Opened: 2026-12-13
+- Kind: bug · Priority: low · Where: M2 (thea-term) · Opened: 2026-12-13
 - Detail: a transition blends two pictures of the same size. If the window
   changes size, `transition::frame` jumps straight to the new screen
-  (`crates/retroview/src/transition.rs`).
+  (`crates/thea-view/src/transition.rs`).
 - Fix idea: scale the old picture to the new size and carry on.
 
 ### #8 Hot keys do nothing while a field has focus
-- Kind: spec · Priority: low · Where: M2 (retroterm) · Opened: 2026-12-13
-- Detail: in `retroview`, letters go into the focused field, so a button's
+- Kind: spec · Priority: low · Where: M2 (thea-term) · Opened: 2026-12-13
+- Detail: in `thea-view`, letters go into the focused field, so a button's
   hot key only works once you press Esc or click elsewhere. That is probably
   right, but `terminal.md` §1 doesn't say.
 - Fix idea: write it into `terminal.md`. Perhaps Alt+key should press the
   button even in a field, but Alt belongs to the Go menu (screen-format §7.1).
 
-### #9 No automatic test of the retroview window
+### #9 No automatic test of the thea-view window
 - Kind: test · Priority: low · Where: M2 · Opened: 2026-12-13
 - Detail: the viewer's logic has unit tests, but the window was tested by
   hand under Xvfb with XTEST input. On a desktop without a window manager,
@@ -169,7 +169,7 @@ Entry template:
 
 ### #19 Database queries are not checked at build time
 - Kind: gap · Priority: low · Where: M2 2.2 · Opened: 2026-12-13
-- Detail: `retrobbs-store` uses sqlx's run-time `query()` rather than the
+- Detail: `thea-store` uses sqlx's run-time `query()` rather than the
   `query!` macros, which need `sqlx-cli` and a prepared database (or a
   `.sqlx/` cache) for every build. A typo in SQL shows up in the tests, not
   the compiler. Every query has a test in `tests/accounts.rs`.
@@ -179,7 +179,7 @@ Entry template:
 ### #20 Boards with a real certificate are pinned, not checked by name
 - Kind: gap · Priority: medium · Where: M2 2.3 · Opened: 2026-12-13
 - Detail: D-08 says a certificate valid for the dialed name is checked
-  the usual way and not pinned. `retrobbs-net` pins every board for now, so
+  the usual way and not pinned. `thea-net` pins every board for now, so
   a board that renews a Let's Encrypt certificate with a new key would
   trigger the "key changed" warning.
 - Fix idea: try `rustls-platform-verifier` (or webpki roots) first; fall
@@ -247,8 +247,8 @@ Entry template:
   needs the GStreamer dev packages; what `view_new`, `download_new` and
   `replace` do; `library show` keeps settings and permissions apart;
   the launcher is named; another conference needs its own button;
-  invitations approve at once; `RETROTERM_DOWNLOADS`, `.part` files,
-  binary MB, UTC log times, the board-list entry `retroterm host` adds,
+  invitations approve at once; `THEA_TERM_DOWNLOADS`, `.part` files,
+  binary MB, UTC log times, the board-list entry `thea-term host` adds,
   Forward and attachments, backups' optional files, the `count(...)`
   format, and relative `--folder`. EXIF: see #76.
 
@@ -299,7 +299,7 @@ Entry template:
   upload there) at once, instead of after the form.
 - A6: Call again sends the remembered-computer token, so a session the
   board forgot logs in without asking.
-- A8: `retrobbs-admin … | head` ends quietly (status 141).
+- A8: `thea-admin … | head` ends quietly (status 141).
 - A9: on stop, the board sends no more file bytes and waits half a
   second, so what was sent is charged before the database closes.
 
@@ -372,7 +372,7 @@ Entry template:
   reserved. `doc check` reports pictures missing from `documents/pictures/`.
   `user show` shows the real name and whether the member is approved.
   The usage text lost its stale lines. The log names the caller in
-  "session ended", has no color codes in a file, and `RETROBBS_LOG=debug`
+  "session ended", has no color codes in a file, and `THEABBS_LOG=debug`
   no longer prints every database query.
 
 ### #55 Small things callers met
@@ -469,7 +469,7 @@ Entry template:
 - Kind: bug · Where: M3 · Opened and closed: 2026-12-13 · Commit: "Fixes from the end-of-M4 test session: batch 1"
 - Found in the test session (A3). A button for a formless handler
   (`guest`) no longer asks the terminal to check the form's required
-  fields (`retrobbs_screen::FORMLESS`).
+  fields (`thea_screen::FORMLESS`).
 
 ### #41 A member could keep the sysop's temporary password
 - Kind: bug · Where: M3 · Opened and closed: 2026-12-13 · Commit: "Fixes from the end-of-M4 test session: batch 1"
@@ -555,7 +555,7 @@ Entry template:
 
 ### #24 Two "Go" menus in the terminal
 - Kind: design · Priority: medium · Where: M2 2.4 · Opened: 2026-12-13
-- Detail: `retroterm` has its own Go menu (Back, Forward, Home, as
+- Detail: `thea-term` has its own Go menu (Back, Forward, Home, as
   terminal.md says), and the starter screens add their own `&Go` menu
   beside it, so the menu bar reads "Terminal  Go | Go".
 - Choices: rename the starter's menu (for example "Board"); or let the
@@ -591,14 +591,14 @@ Entry template:
 ### #21 Times and dates on screens are UTC
 - Kind: gap · Where: M2 2.3 · Opened: 2026-12-13 · Closed: 2026-12-13 · Commit: 39d771a
 - Times are in the caller's time zone: their own, else the board's
-  (`retrobbs-admin time-zone`), else the server's.
+  (`thea-admin time-zone`), else the server's.
 
 ### #23 `client.current` is not worked out
 - Kind: gap · Where: M2 2.3 · Opened: 2026-12-13 · Closed: 2026-12-13 · Commit: 39d771a
 - `client.current` compares the terminal's version with
   `server.min_terminal`.
 
-### #18 retroview could show sample values instead of placeholder names
+### #18 thea-view could show sample values instead of placeholder names
 - Kind: idea · Where: M1 · Opened: 2026-12-13 · Closed: 2026-12-13 · Commit: e1a15ab
 - The side panel has editable samples for every name a screen's conditions
   use, and a "Sample values in placeholders" switch that shows them in text.

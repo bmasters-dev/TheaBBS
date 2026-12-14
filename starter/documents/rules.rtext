@@ -1,5 +1,5 @@
 // The house rules: shown by the "House rules" tile and the join screen.
-// RetroBBS rich text (docs/content.md §1). Placeholders such as {bbs.name}
+// TheaBBS rich text (docs/content.md §1). Placeholders such as {bbs.name}
 // are filled in when a caller opens the document.
 (
   version: 1,
