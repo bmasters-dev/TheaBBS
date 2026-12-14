@@ -212,37 +212,70 @@ pub fn open_board(state: &Shared, dir: &Path) {
     }
 }
 
+/// One page as the board is now, or a welcome without a board.
+fn build_page(state: &Shared, page: Page) -> gtk::Widget {
+    if state.borrow().board.is_none() {
+        return ui::placeholder(
+            "No board open",
+            "Open a board folder with “Open board…”. Make a new board with TheaBBS.sh, or `thea-admin init <folder>`.",
+        );
+    }
+    match page {
+        Page::Board => board_page::build(state),
+        Page::Members => members_page::build(state),
+        Page::Templates => templates_page::build(state),
+        Page::Areas => areas_page::build(state),
+        Page::Messages => messages_page::build(state),
+        Page::Documents => documents_page::build(state),
+        Page::Statistics => stats_page::build(state),
+        Page::Activity => activity_page::build(state),
+        Page::Scheduler => jobs_page::build(state),
+        Page::Backups => backups_page::build(state),
+    }
+}
+
+/// Builds `page` again into its place in the stack.
+fn refill_page(state: &Shared, page: Page) {
+    let stack = state.borrow().stack.clone();
+    if let Some(holder) = stack.child_by_name(page.id()).and_downcast::<gtk::Box>() {
+        while let Some(c) = holder.first_child() {
+            holder.remove(&c);
+        }
+        let widget = build_page(state, page);
+        widget.set_hexpand(true);
+        widget.set_vexpand(true);
+        holder.append(&widget);
+    }
+}
+
 /// (Re)builds every page for the open board, or a welcome without one.
+/// Each page sits in a holder of its own, so it can be built again each
+/// time it is shown (the guide test's A14) without the sidebar changing.
 pub fn fill_pages(state: &Shared) {
     let stack = state.borrow().stack.clone();
-    let shown = stack.visible_child_name();
-    while let Some(child) = stack.first_child() {
-        stack.remove(&child);
-    }
-    let has_board = state.borrow().board.is_some();
-    for page in Page::ALL {
-        let widget = if !has_board {
-            ui::placeholder(
-                "No board open",
-                "Open a board folder with “Open board…”. Make a new board with TheaBBS.sh, or `thea-admin init <folder>`.",
-            )
-        } else {
-            match page {
-                Page::Board => board_page::build(state),
-                Page::Members => members_page::build(state),
-                Page::Templates => templates_page::build(state),
-                Page::Areas => areas_page::build(state),
-                Page::Messages => messages_page::build(state),
-                Page::Documents => documents_page::build(state),
-                Page::Statistics => stats_page::build(state),
-                Page::Activity => activity_page::build(state),
-                Page::Scheduler => jobs_page::build(state),
-                Page::Backups => backups_page::build(state),
+    if stack.first_child().is_none() {
+        for page in Page::ALL {
+            let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            stack.add_titled(&holder, Some(page.id()), page.title());
+        }
+        let state = state.clone();
+        stack.connect_visible_child_name_notify(move |s| {
+            let Some(page) = s
+                .visible_child_name()
+                .and_then(|n| Page::ALL.into_iter().find(|p| p.id() == n.as_str()))
+            else {
+                return;
+            };
+            // Read again each time it is shown: thea-admin, the terminal or
+            // the board itself may have changed things since.
+            if let Ok(st) = state.try_borrow() {
+                st.status.set_text("");
+                st.status.remove_css_class("error");
             }
-        };
-        stack.add_titled(&widget, Some(page.id()), page.title());
+            refill_page(&state, page);
+        });
     }
-    if let Some(name) = shown {
-        stack.set_visible_child_name(&name);
+    for page in Page::ALL {
+        refill_page(state, page);
     }
 }

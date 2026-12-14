@@ -327,6 +327,9 @@ Fixed so far:
   each board letter waiting for their keys is said once as a notice.
 - **C7** members are told when the sysop removes their picture or
   clears what they wrote, from the terminal or thea-conf.
+- **A14** thea-conf's pages showed old values: each page is built again
+  from the board every time it is shown, and the status bar is cleared
+  (A28's red error that stayed).
 - **A8** restore put an unreadable database in place: a backup whose
   database is not one is refused before anything is touched.
 - **A9** thea-conf went on changing the replaced database after a
