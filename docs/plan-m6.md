@@ -365,6 +365,9 @@ Fixed so far:
   libraries, conferences, profile fields, and placeholder names against
   the built-in list), in thea-conf and in the board's log at start and
   on every reload.
+- **A21** the Waiting for approval window never refreshed: it follows
+  joins, uploads, decisions and reports as they happen (from other
+  windows and tools too), and choosing it again brings it up to date.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

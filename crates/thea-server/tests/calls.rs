@@ -5890,27 +5890,46 @@ async fn the_sysop_approves_turns_away_and_broadcasts() {
     };
     let names: Vec<&str> = members.iter().map(|m| m.handle.as_str()).collect();
     assert_eq!(names, ["Bob", "Pat"], "approval mode by default");
+
+    // The open window follows the board: Cal joins and is listed (A21).
+    let (mut cal, _) = try_join(&b, "Cal", None).await;
+    cal.screen().await;
+    loop {
+        if let SysopNews::Waiting { members, .. } = owl.sysop_news().await
+            && members.iter().any(|m| m.handle == "Cal")
+        {
+            break;
+        }
+    }
+
+    // What the sysop asks is answered; lists the board sends meanwhile
+    // are skipped.
+    async fn done(owl: &mut Term) -> String {
+        loop {
+            match owl.sysop_news().await {
+                SysopNews::Done(said) => return said,
+                SysopNews::Waiting { .. } => {}
+                other => panic!("{other:?}"),
+            }
+        }
+    }
     owl.send_on(
         waiting,
         ToServer::Sysop(SysopAsk::Approve { handle: "Bob".into() }),
     )
     .await;
-    let SysopNews::Done(said) = owl.sysop_news().await else {
-        panic!("not approved")
-    };
+    let said = done(&mut owl).await;
     assert!(said.starts_with("Approved Bob"), "{said}");
     let SysopNews::Waiting { members, .. } = owl.sysop_news().await else {
         panic!("no list")
     };
-    assert_eq!(members.len(), 1, "Pat still waits");
+    assert_eq!(members.len(), 2, "Pat and Cal still wait");
     owl.send_on(
         waiting,
         ToServer::Sysop(SysopAsk::TurnAway { handle: "Pat".into() }),
     )
     .await;
-    let SysopNews::Done(said) = owl.sysop_news().await else {
-        panic!("not turned away")
-    };
+    let said = done(&mut owl).await;
     assert!(said.starts_with("Turned Pat away"), "{said}");
     assert!(store.user_by_handle("Pat").await.expect("db").is_none());
     let reason = loop {

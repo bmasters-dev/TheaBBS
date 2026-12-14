@@ -94,6 +94,10 @@ impl Session {
         }
         if let Some(&channel) = self.sysop_channels(page).first() {
             self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
+            // Raised, and brought up to date.
+            if page == SysopPage::Waiting {
+                self.send_waiting(channel).await;
+            }
             return;
         }
         let Some(channel) = self.open_slot(SlotKind::Sysop, page.title()) else {
@@ -392,6 +396,22 @@ impl Session {
             self.seen_activity = newest;
         }
         self.tell_of_reports(&rows, me).await;
+        // Open Waiting for approval windows follow what they list (A21).
+        let listed = [
+            Kind::NewUser,
+            Kind::Approved,
+            Kind::Upload,
+            Kind::FileApproved,
+            Kind::FileRejected,
+            Kind::Report,
+            Kind::Setting,
+        ]
+        .map(Kind::name);
+        if rows.iter().any(|r| listed.contains(&r.kind.as_str())) {
+            for c in self.sysop_channels(SysopPage::Waiting) {
+                self.send_waiting(c).await;
+            }
+        }
         for r in rows {
             if r.related != Some(me) || r.user == Some(me) {
                 continue;
