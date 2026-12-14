@@ -1,6 +1,6 @@
 -- Live events (M4 step 4.5, data-model.md §3.11).
 --
--- `thea-admin broadcast` writes a row; the running server reads new
+-- `retrobbs-admin broadcast` writes a row; the running server reads new
 -- rows every second and shows them to the callers who are on. Rows are
 -- kept as a record and never shown twice.
 CREATE TABLE broadcasts (
