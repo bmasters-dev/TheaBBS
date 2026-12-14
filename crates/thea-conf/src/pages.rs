@@ -74,7 +74,10 @@ impl Page {
 
     /// Whether the page is built yet (the rest say what is coming).
     pub fn built(self) -> bool {
-        matches!(self, Page::Board | Page::Members | Page::Templates | Page::Areas)
+        matches!(
+            self,
+            Page::Board | Page::Members | Page::Templates | Page::Areas | Page::Messages
+        )
     }
 }
 

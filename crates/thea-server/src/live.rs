@@ -64,6 +64,9 @@ impl PagingHours {
     }
 }
 
+/// The longest broadcast, in characters.
+pub const MAX_BROADCAST: usize = 500;
+
 /// A time as the board shows it to the sysop: `2026-12-13 18:05`.
 pub fn when(t: i64, tz: &jiff::tz::TimeZone) -> String {
     match jiff::Timestamp::from_second(t) {

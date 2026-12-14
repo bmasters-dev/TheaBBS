@@ -1625,8 +1625,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["broadcast", text] => {
             let text = text.trim();
-            if text.is_empty() || text.chars().count() > MAX_BROADCAST {
-                return Err(format!("a broadcast has 1 to {MAX_BROADCAST} characters"));
+            let max = thea_server::live::MAX_BROADCAST;
+            if text.is_empty() || text.chars().count() > max {
+                return Err(format!("a broadcast has 1 to {max} characters"));
             }
             let store = open(config.as_deref()).await?;
             let (who, user) = match to.as_deref() {
@@ -1887,9 +1888,6 @@ fn room_line(r: &thea_store::chat::Room) -> String {
     );
     s
 }
-
-/// The longest broadcast, in characters.
-const MAX_BROADCAST: usize = 500;
 
 fn paging_line(h: PagingHours) -> String {
     match h {
