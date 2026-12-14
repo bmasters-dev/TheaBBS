@@ -23,6 +23,49 @@ pub fn folder(config: &Config, library: &Library) -> PathBuf {
     config.path(Path::new(&library.path))
 }
 
+/// A folder's path for comparing: the real path where it exists, else
+/// the path with `.` and `..` worked out.
+fn plain(p: &Path) -> PathBuf {
+    if let Ok(real) = std::fs::canonicalize(p) {
+        return real;
+    }
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        match c {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Checks `path` as the new folder of the library `id`, among the board's
+/// `libraries`, and makes it if it is not there (the guide test's A19).
+/// Two libraries on one folder, or one inside the other, would each
+/// delete the other's files, so that is refused.
+pub fn new_folder(config: &Config, libraries: &[Library], id: i64, path: &str) -> Result<PathBuf, String> {
+    let path = path.trim();
+    if path.is_empty() {
+        return Err("a library needs a folder".into());
+    }
+    let wanted = plain(&config.path(Path::new(path)));
+    for l in libraries.iter().filter(|l| l.id != id) {
+        let theirs = plain(&folder(config, l));
+        if wanted.starts_with(&theirs) || theirs.starts_with(&wanted) {
+            return Err(format!(
+                "{} already keeps its files in {}: two libraries on one folder would delete each other's files",
+                l.name,
+                theirs.display()
+            ));
+        }
+    }
+    std::fs::create_dir_all(&wanted).map_err(|e| format!("{}: {e}", wanted.display()))?;
+    Ok(wanted)
+}
+
 /// The folder a new library gets when the sysop names none.
 pub fn default_path(name: &str) -> String {
     format!("files/{}", name.to_lowercase())

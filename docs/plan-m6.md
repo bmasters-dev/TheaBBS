@@ -353,6 +353,13 @@ Fixed so far:
 - **A18** a changed profile field left answers the board then refused:
   answers are checked again, those that no longer fit are cleared (and
   thea-conf asks first), the rest are kept.
+- **A19** values that made no sense were saved: the settings file
+  refuses percents over 100, a flood limit or mail limit of 0 and an
+  empty `listen`, at the board's start as in thea-conf; a library's
+  folder may not be, hold or sit in another library's (it is made when
+  new); reserved handles must be possible handles. A 0:1 ratio stays
+  allowed and now reads "nothing beyond the free amount"; a number box
+  that can't go below 0 is how GTK spin buttons work.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

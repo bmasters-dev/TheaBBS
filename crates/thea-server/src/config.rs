@@ -259,7 +259,35 @@ impl Config {
         if c.board.name.trim().is_empty() {
             return Err("board.name is empty".into());
         }
-        Ok(c)
+        c.check().map(|()| c)
+    }
+
+    /// Values that parse but make no sense (the guide test's A19).
+    fn check(&self) -> Result<(), String> {
+        let percent = |name: &str, v: u32| {
+            if v > 100 {
+                Err(format!("{name} is a percent: 0 to 100, not {v}"))
+            } else {
+                Ok(())
+            }
+        };
+        percent("files.credit_share_percent", self.files.credit_share_percent)?;
+        percent("files.carry_over_percent", self.files.carry_over_percent)?;
+        let at_least_one = |name: &str, v: u32| {
+            if v == 0 {
+                Err(format!("{name} is at least 1"))
+            } else {
+                Ok(())
+            }
+        };
+        at_least_one("chat.flood_lines", self.chat.flood_lines)?;
+        at_least_one("chat.flood_seconds", self.chat.flood_seconds)?;
+        at_least_one("mail.max_recipients", self.mail.max_recipients)?;
+        at_least_one("mail.max_kib", self.mail.max_kib)?;
+        if self.server.listen.is_empty() {
+            return Err("server.listen names no address".into());
+        }
+        Ok(())
     }
 
     /// A path from the file, made absolute against the file's folder.
@@ -374,6 +402,25 @@ mod tests {
 
         std::fs::write(&p, "[board]\nname = \"x\"\nnmae = \"y\"\n").unwrap();
         assert!(Config::load(&p).unwrap_err().contains("nmae"));
+    }
+
+    #[test]
+    fn values_that_make_no_sense_are_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let with = |extra: &str| Config::parse(&format!("[board]\nname = \"x\"\n{extra}"), d.path());
+        assert!(with("").is_ok());
+        assert!(with("[files]\ncredit_share_percent = 100\n").is_ok());
+        assert!(
+            with("[files]\ncredit_share_percent = 150\n")
+                .unwrap_err()
+                .contains("0 to 100")
+        );
+        assert!(
+            with("[chat]\nflood_lines = 0\n")
+                .unwrap_err()
+                .contains("at least 1")
+        );
+        assert!(with("[server]\nlisten = []\n").is_err());
     }
 
     #[test]

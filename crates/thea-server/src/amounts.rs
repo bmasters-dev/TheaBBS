@@ -87,6 +87,8 @@ pub fn words(resource: &str, amount: Option<i64>) -> String {
         Unit::Minutes if n == 1 => "1 minute".into(),
         Unit::Minutes => format!("{n} minutes"),
         Unit::Count => n.to_string(),
+        // Allowed, and easily misread: only the free amount, then nothing.
+        Unit::Ratio if n == 0 => "0:1 (nothing beyond the free amount)".into(),
         Unit::Ratio => format!("{n}:1"),
     }
 }

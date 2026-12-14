@@ -183,14 +183,17 @@ pub fn definitions(board: &Board) -> Result<Vec<FlagDefinition>, String> {
 pub fn define(board: &Board, d: &FlagDefinition) -> Result<String, String> {
     board.run(board.store.define_flag(d)).map_err(words)?;
     let name = d.name.trim().to_ascii_lowercase();
-    board.note(Kind::Setting, None, format!("defined the flag {name}"));
     let mut said = format!("Defined {name}.");
+    let mut logged = format!("defined the flag {name}");
     if d.granted_to_all {
         said += " Everyone has it.";
+        logged += ", which everyone has";
     }
     if d.screen_settable {
         said += " Screens may set it.";
+        logged += ", which screens may set";
     }
+    board.note(Kind::Setting, None, logged);
     Ok(said)
 }
 

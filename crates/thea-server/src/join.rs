@@ -96,6 +96,14 @@ pub async fn reserved(store: &Store) -> Vec<String> {
 }
 
 pub async fn set_reserved(store: &Store, list: &[String]) -> Result<(), thea_store::StoreError> {
+    // Something that could never be a handle reserves nothing (A19).
+    for h in list {
+        if let Err(why) = thea_store::handle::check(h) {
+            return Err(thea_store::StoreError::Refused(format!(
+                "{h:?} could never be a handle: {why}"
+            )));
+        }
+    }
     let json = serde_json::to_string(list).unwrap_or_else(|_| "[]".into());
     store.set_setting(RESERVED_HANDLES, &json).await
 }

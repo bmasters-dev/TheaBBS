@@ -272,6 +272,7 @@ mod tests {
         assert!(set_paging(&b, "teatime").is_err());
         set_expired(&b, &Expired::Refuse).expect("expired");
         set_reserved(&b, "sysop, admin ,").expect("reserved");
+        assert!(set_reserved(&b, "sysop, bad name!").is_err_and(|e| e.contains("could never be a handle")));
         let c = current(&b);
         assert_eq!(c.join, JoinMode::Open);
         assert!(c.guests && c.hide_locked && c.local_only);

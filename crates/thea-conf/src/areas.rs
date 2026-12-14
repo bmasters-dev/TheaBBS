@@ -198,10 +198,13 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
             format!("Saved {}'s description.", l.name)
         }
         LibraryChange::Folder(f) => {
+            let config = board.config()?;
+            let all = board.run(s.libraries(None)).map_err(words)?;
+            let dir = thea_server::files::new_folder(&config, &all, id, f)?;
             board
                 .run(s.set_library(id, None, None, Some(f.trim()), None))
                 .map_err(words)?;
-            format!("{}'s folder is {}. Press Scan to read it.", l.name, f.trim())
+            format!("{}'s folder is {}. Press Scan to read it.", l.name, dir.display())
         }
         LibraryChange::Uploads(on) => {
             board
@@ -728,6 +731,28 @@ mod tests {
         let said = remove_library(&b, id).expect("remove library");
         assert!(said.contains("still there"), "{said}");
         assert!(i.folder.is_dir());
+    }
+
+    #[test]
+    fn two_libraries_never_share_a_folder() {
+        let (_d, b) = fresh();
+        let main = conferences(&b).expect("list")[0].id;
+        let (art, _) = create_library(&b, main, "art", "Pictures", true).expect("art");
+        let (games, _) = create_library(&b, main, "games", "Games", true).expect("games");
+        let art_dir = library(&b, art).expect("info").folder;
+        for clash in ["files/art", "files/art/sub", "files", "files/./art"] {
+            let r = set_library(&b, games, LibraryChange::Folder(clash.into()));
+            assert!(
+                r.as_ref().is_err_and(|e| e.contains("already keeps its files")),
+                "{clash}: {r:?}"
+            );
+        }
+        assert!(art_dir.is_dir());
+        let said = set_library(&b, games, LibraryChange::Folder("files/games2/new".into())).expect("new");
+        assert!(said.contains("games2"), "{said}");
+        assert!(library(&b, games).expect("info").folder.is_dir(), "made");
+        // Its own folder again is fine.
+        set_library(&b, games, LibraryChange::Folder("files/games2/new".into())).expect("same");
     }
 
     #[test]

@@ -1234,6 +1234,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                         .into(),
                 );
             }
+            if let Some(f) = folder.as_deref() {
+                let all = store.libraries(None).await.map_err(words_of)?;
+                thea_server::files::new_folder(&cfg, &all, l.id, f)?;
+            }
             if let Some(v) = view {
                 store.set_library_view(l.id, v).await.map_err(words_of)?;
             }

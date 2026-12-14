@@ -231,6 +231,10 @@ mod tests {
             .set("forums", "edit_minutes", &Kind::Number(-1))
             .expect_err("negative");
         assert!(e.starts_with("not saved"), "{e}");
+        let e = s
+            .set("files", "credit_share_percent", &Kind::Number(150))
+            .expect_err("over 100");
+        assert!(e.contains("0 to 100"), "{e}");
         assert!(
             std::fs::read_to_string(s.path())
                 .expect("read")
