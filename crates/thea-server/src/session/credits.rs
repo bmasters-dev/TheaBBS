@@ -5,6 +5,7 @@
 
 use super::{Pending, Session};
 use crate::activity::Kind;
+use thea_proto::live::NoticeKind;
 use thea_proto::msg::DialogKind;
 use thea_screen::types::Action;
 use thea_store::credits::{Paid, Source};
@@ -20,6 +21,9 @@ impl Session {
     pub(super) async fn purchase(&mut self, item: String, price: i64, then: Vec<Action>) {
         if !self.sellable(&then).await {
             return self.message(&not_ready(&item));
+        }
+        if self.has_already(&then).await {
+            return self.message(&format!("You have {item} already. Nothing was spent."));
         }
         let Some(user) = self.user() else { return };
         let balance = self.board.store.balance(user.id).await.unwrap_or(0);
@@ -59,6 +63,15 @@ impl Session {
                 info!(user = %user.handle, item, price, left, "purchase");
                 let text = format!("bought {item} for {}", credits(price));
                 self.log(Kind::Credit, text, None).await;
+                // Said, whatever the purchase does next (C2).
+                self.notify(
+                    NoticeKind::Board,
+                    format!(
+                        "You bought {item} for {}. You have {} left.",
+                        credits(price),
+                        credits(left)
+                    ),
+                );
                 if then.is_empty() {
                     self.reshow().await;
                 } else {
@@ -190,6 +203,30 @@ impl Session {
     }
 
     /// A file's price: its own, else its library's.
+    /// Whether everything a purchase gives, the caller has: only flags they
+    /// hold and the template they are on (anything else may be new each
+    /// time, so it can be bought again).
+    async fn has_already(&self, then: &[Action]) -> bool {
+        let Some(id) = self.user().filter(|_| !self.guest).map(|u| u.id) else {
+            return false;
+        };
+        let Ok(Some(u)) = self.board.store.user(id).await else {
+            return false;
+        };
+        let gives: Vec<&Action> = then
+            .iter()
+            .filter(|a| !matches!(a, Action::Message(_) | Action::Repaint))
+            .collect();
+        !gives.is_empty()
+            && gives.iter().all(|a| match a {
+                Action::SetFlag(f) => u.flags.iter().any(|g| g.eq_ignore_ascii_case(f)),
+                Action::ApplyTemplate { id, .. } => {
+                    u.template.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(id))
+                }
+                _ => false,
+            })
+    }
+
     pub(super) async fn price_of(&self, f: &thea_store::files::FileRow) -> i64 {
         if f.price > 0 {
             return f.price;

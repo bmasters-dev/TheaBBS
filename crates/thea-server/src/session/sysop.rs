@@ -410,6 +410,11 @@ impl Session {
             self.seen_activity = newest;
         }
         self.tell_of_reports(&rows, me).await;
+        // Credits given or taken by the sysop: a balance on screen follows.
+        let credit = Kind::Credit.name();
+        if rows.iter().any(|r| r.kind == credit && r.user == Some(me)) {
+            self.reshow_if_changed().await;
+        }
         // Open Waiting for approval windows follow what they list (A21).
         let listed = [
             Kind::NewUser,

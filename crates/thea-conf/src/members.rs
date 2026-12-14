@@ -209,6 +209,7 @@ pub fn credits(board: &Board, id: i64, amount: i64, reason: &str) -> Result<Stri
     } else {
         reason.trim()
     };
+    let before = board.run(board.store.balance(id)).map_err(words)?;
     let now = board
         .run(board.store.add_credits(id, amount, Source::Grant, reason))
         .map_err(words)?;
@@ -221,11 +222,19 @@ pub fn credits(board: &Board, id: i64, amount: i64, reason: &str) -> Result<Stri
     } else {
         format!(
             "took {} from {} ({reason})",
-            thea_server::words::count(-amount, "credit", "credits"),
+            // A balance never goes below nothing: what was really taken.
+            thea_server::words::count(before - now, "credit", "credits"),
             u.handle
         )
     };
     note(board, Kind::Credit, Some(id), text);
+    if amount < 0 && before - now < -amount {
+        return Ok(format!(
+            "{} had only {}: that much was taken. They now have 0.",
+            u.handle,
+            thea_server::words::count(before, "credit", "credits")
+        ));
+    }
     Ok(format!(
         "{} now has {}.",
         u.handle,
@@ -364,7 +373,7 @@ mod tests {
         );
         assert_eq!(
             credits(&b, ann.id, -100, "oops").expect("take"),
-            "Ann now has 0 credits."
+            "Ann had only 40 credits: that much was taken. They now have 0."
         );
         assert!(
             set_last_day(&b, ann.id, "2031-01-31")

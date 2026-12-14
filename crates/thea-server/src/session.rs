@@ -983,6 +983,12 @@ impl Session {
         self.notice_approval().await;
         self.notice_uploads().await;
         self.deliver_mail().await;
+        self.reshow_if_changed().await;
+    }
+
+    /// Shows the screen again if the facts it was drawn with changed it
+    /// (an account change, a balance: the guide test's C2).
+    pub(crate) async fn reshow_if_changed(&mut self) {
         let Some((name, old)) = self.shown.as_ref().map(|s| (s.name.clone(), s.hash)) else {
             return;
         };

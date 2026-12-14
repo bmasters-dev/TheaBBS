@@ -785,7 +785,10 @@ thea-admin file uploader <library> <name> <handle | nobody>
   pay goes to the file's uploader (`file uploader` sets who that is; files
   you put in the folder have nobody).
 - **Buying things on screens**: a `Purchase` button asks the caller to
-  confirm, spends the credits, then does what it says. For example, VIP
+  confirm, spends the credits, tells them what they bought and what is
+  left, then does what it says. What gives only flags the caller holds
+  and the template they are on already is not sold again ("You have …
+  already"). For example, VIP
   membership:
   `Button(…, actions: [Purchase(item: "VIP", price: 50, then:
   [ApplyTemplate(id: "VIP", mode: Absolute), Message("You are VIP now.")]),
@@ -795,7 +798,8 @@ thea-admin file uploader <library> <name> <handle | nobody>
   board's log says what to set). A purchase has no end of its own: a
   template has no last day, so to sell a month, give each buyer one with
   `user expires <handle> <date>` and say in `expired` (section 5) what
-  happens after it. Screens read the balance as `{user.balance}`.
+  happens after it. Screens read the balance as `{user.balance}`, which
+  follows at once when you give or take credits.
 
 ## 16. The Sysop menu in the terminal
 

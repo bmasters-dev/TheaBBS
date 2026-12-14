@@ -946,8 +946,13 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
     // The screen is drawn again first, then the purchase's message, which
     // a later screen would close (the guide test's A17).
     let mut drawn = false;
+    let mut told = None;
     let after = t
         .until(|m| match m {
+            ToTerminal::Notify(n) if n.text.starts_with("You bought") => {
+                told = Some(n.text.clone());
+                None
+            }
             ToTerminal::PatchScreen { .. }
             | ToTerminal::ShowScreen { .. }
             | ToTerminal::ShowCached { .. } => {
@@ -962,6 +967,11 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
         })
         .await;
     assert_eq!(after, (true, "You are VIP now.".to_string()));
+    // Said, whatever the purchase does (C2).
+    assert_eq!(
+        told.as_deref(),
+        Some("You bought VIP for a month for 50 credits. You have 70 credits left.")
+    );
     assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
     let owl = store.user(owl.id).await.expect("db").expect("owl");
     assert_eq!(owl.template.as_deref(), Some("VIP"));
@@ -969,6 +979,34 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
         logged(&b, "credit", 1).await,
         ["Night Owl: bought VIP for a month for 50 credits"]
     );
+
+    // What they have already is not sold again (C2).
+    let (_, kind) = t.press_for_dialog("V").await;
+    assert_eq!(
+        kind,
+        DialogKind::Message("You have VIP for a month already. Nothing was spent.".into())
+    );
+    assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
+
+    // Credits the sysop gives show on the screen at once (C2).
+    store
+        .add_credits(owl.id, 10, thea_store::credits::Source::Grant, "gift")
+        .await
+        .expect("credits");
+    store
+        .log_activity(&thea_store::activity::Entry::new(
+            thea_store::activity::Kind::Credit,
+            Some(owl.id),
+            "gave 10 credits to Night Owl (gift)",
+        ))
+        .await
+        .expect("log");
+    loop {
+        t.screen().await;
+        if t.texts().contains(&"balance=80".to_string()) {
+            break;
+        }
+    }
 
     // What can't be given is not sold (the guide test's A10).
     let vip = store.template("VIP").await.expect("db").expect("vip");
@@ -985,7 +1023,7 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
                 .into()
         )
     );
-    assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
+    assert_eq!(store.balance(owl.id).await.expect("balance"), 80);
 }
 
 #[tokio::test]
@@ -1230,10 +1268,16 @@ async fn flags_change_what_an_online_caller_sees() {
     assert!(t.texts().contains(&"games off".to_string()), "{:?}", t.texts());
 
     // A screen-settable flag: the button turns it on and the screen changes.
+    // A screen shown again from before the press may come first.
     t.press("G").await;
-    assert!(t.texts().contains(&"games on".to_string()), "{:?}", t.texts());
+    while !t.texts().contains(&"games on".to_string()) {
+        t.screen().await;
+    }
     t.press("G").await;
-    assert!(t.texts().contains(&"games off".to_string()), "{:?}", t.texts());
+    while !t.texts().contains(&"games off".to_string()) {
+        t.screen().await;
+    }
+    t.sync().await;
 
     // "vip" is not screen-settable: the press changes nothing.
     let hash = t.hash.expect("screen");
