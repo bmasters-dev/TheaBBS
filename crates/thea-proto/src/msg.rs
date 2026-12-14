@@ -280,6 +280,9 @@ pub enum ToTerminal {
     Resumed {
         resume: String,
     },
+    /// The member asked the board to forget this computer: drop the
+    /// stored remember-me token for this board.
+    ForgetLogin,
     Ping,
     Pong,
     Bye {

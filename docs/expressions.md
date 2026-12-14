@@ -77,6 +77,9 @@ list       = "[" (expr ("," expr)*)? "]"
 | `user.left.ratio_bytes`, `user.left.ratio_files` | integer | what the ratio leaves: the free start plus N per approved upload, less everything downloaded; `user.left.download_bytes` and `_files` already count it |
 | `user.new.mail`, `user.new.files`, `user.new.messages` | integer | counts since the last call |
 | `user.field.<key>` | text | a custom profile field |
+| `user.location`, `user.about` | text | where the member is and their line about themselves (#77), set on the Settings screen; Search finds members by them |
+| `user.remembered` | integer | how many computers remember this member's login |
+| `user.remembered.list` | text | those computers, one per line, newest first: "thea-term 0.6.0 on Linux, last here December 14, 2026" (at most six) |
 | `user.may.admin.<power>` | boolean | the caller holds that sysop power (`accounts.md` §4.2): `users`, `files`, `forums`, `screens`, `settings`, `chat` or `monitor` |
 
 `<resource>` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` (bytes of video watched in the viewer) or `view_files` (pictures opened in the viewer); `<period>` is `call`, `day`, `week`, `month` or `ever`. Example: `user.left.minutes` is the time the caller has left right now.
@@ -92,6 +95,7 @@ list       = "[" (expr ("," expr)*)? "]"
 | `session.adult` | age at or over the board's adult age |
 | `session.out_of_time` | time allowance used up |
 | `session.new_mail` | unread mail waiting |
+| `session.remembered` | this computer remembers the login (it holds a remember-me token) |
 | `session.node` | node number (integer) |
 | `session.minutes_on` | minutes into this session (integer) |
 | `session.address` | the caller's IP address (text); blank unless the caller holds `admin.monitor` |

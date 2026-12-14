@@ -188,6 +188,16 @@ impl View {
                     top = format!("{top}  from {}", m.location);
                 }
                 b.append(&label(&top, &["heading"]));
+                let write = gtk::Button::with_label(&format!("Write to {}", m.handle));
+                write.add_css_class("flat");
+                write.set_halign(gtk::Align::Start);
+                {
+                    let (here, found) = (here.clone(), Found::Member(m.handle.clone()));
+                    write.connect_clicked(move |_| {
+                        let found = found.clone();
+                        here.run(|s| s.open(found));
+                    });
+                }
                 let last = m
                     .last_call
                     .map_or("never called".to_string(), |t| format!("last call {}", day(t)));
@@ -203,6 +213,7 @@ impl View {
                 if !m.about.is_empty() {
                     b.append(&label(&m.about, &[]));
                 }
+                b.append(&write);
                 b.append(&gap());
             }
         });

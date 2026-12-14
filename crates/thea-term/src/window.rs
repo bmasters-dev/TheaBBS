@@ -460,6 +460,13 @@ impl BoardList {
             self.grid.attach(&key, 3, y, 1, 1);
             let b = row(6);
             b.append(&button("Connect", "", move || act(|a| a.call(i))));
+            if e.token.is_some() {
+                b.append(&button(
+                    "Someone else",
+                    "Log in with another handle this time; this computer still remembers yours",
+                    move || act(|a| a.call_as_someone_else(i)),
+                ));
+            }
             let entry = e.clone();
             b.append(&button("Edit", "", move || {
                 let entry = entry.clone();

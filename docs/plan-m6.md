@@ -256,6 +256,15 @@ day on a fast clock in Chicago's time zone.
 
 ## 6.7 Members' own settings (`ISSUES.md` #77, Q6)
 
+**Progress.** Done. The Settings screen has four panels: games, two-step,
+**About you** ("where you are" and a line about you, which Search
+finds) and **Your login** (change your password on the new `password`
+screen, which asks for the one in use; the computers that remember you,
+with Forget the others and Forget this one too). Fields may now open
+with a `value:` (placeholders filled). The terminal's board list has
+**Someone else**, a call without the remembered login, and a member
+found in Search has **Write to …**. Two call tests cover it.
+
 - Change one's own password; see and forget remembered computers; log
   in as someone else from a remembered computer; "where I am" and an
   "about me" line, which Search finds (B4).

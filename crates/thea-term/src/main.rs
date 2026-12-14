@@ -241,6 +241,9 @@ struct Online {
     board_key: Option<String>,
     /// The Sysop windows the board lets this caller open (plan-m6.md 6.4).
     powers: Vec<thea_proto::sysop::SysopPage>,
+    /// The remembered login was offered: a call again after a dropped
+    /// line offers it again (never on a call as someone else).
+    remembered: bool,
 }
 
 /// A way of leaving that would throw away a letter or message.
@@ -350,13 +353,25 @@ impl App {
     }
 
     fn call(&mut self, i: usize) {
+        self.call_as(i, true);
+    }
+
+    /// Calls without the remembered login (#77): someone else at this
+    /// computer logs in. The remembered one stays for next time, unless
+    /// the new login is remembered in its place.
+    fn call_as_someone_else(&mut self, i: usize) {
+        self.call_as(i, false);
+    }
+
+    fn call_as(&mut self, i: usize, remembered: bool) {
         let Some(e) = self.boards.list.get(i) else { return };
         let (host, port) = match parse_address(&e.address) {
             Ok(a) => a,
             Err(why) => return self.notice(format!("{}: {why}", e.name), true),
         };
         let pin = e.pin.as_deref().and_then(Pin::parse);
-        let hello = self.hello(e.token.clone(), None, (1920, 1080));
+        let token = e.token.clone().filter(|_| remembered);
+        let hello = self.hello(token, None, (1920, 1080));
         let name = e.name.clone();
         let link = dial(host, port, pin, hello, self.wake.clone());
         self.list.notice = None;
@@ -388,6 +403,7 @@ impl App {
             sent_secrets: Vec::new(),
             board_key: None,
             powers: Vec::new(),
+            remembered,
         });
     }
 
@@ -403,7 +419,8 @@ impl App {
         let pin = e.pin.as_deref().and_then(Pin::parse);
         // The remembered-computer token too: if the board no longer has
         // the session, it logs in afresh without asking.
-        let hello = self.hello(e.token.clone(), o.resume.clone(), o.size.0);
+        let token = e.token.clone().filter(|_| o.remembered);
+        let hello = self.hello(token, o.resume.clone(), o.size.0);
         let link = dial(host, port, pin, hello, self.wake.clone());
         if let Some(o) = &mut self.online {
             o.link = link;
@@ -507,7 +524,14 @@ impl App {
                     e.last_visit = Some(now());
                     if token.is_some() {
                         e.token = token;
+                        o.remembered = true;
                     }
+                    let _ = self.boards.save();
+                }
+            }
+            ToTerminal::ForgetLogin => {
+                if let Some(e) = self.boards.list.get_mut(o.board) {
+                    e.token = None;
                     let _ = self.boards.save();
                 }
             }

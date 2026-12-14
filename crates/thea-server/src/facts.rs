@@ -237,6 +237,12 @@ pub fn build(i: &Inputs) -> Table {
     for n in ["user.new.mail", "user.new.files", "user.new.messages"] {
         t.set(n, 0i64);
     }
+    // Filled in by the session for members (#77).
+    for n in ["user.location", "user.about", "user.remembered.list"] {
+        t.set(n, "");
+    }
+    t.set("user.remembered", 0i64);
+    t.set("session.remembered", false);
     t.set("session.expired", u.expires_at.is_some_and(|e| e <= i.now));
     t.set("session.adult", age.is_some_and(|a| a >= i.adult_age));
     // The powers last: their expressions may test anything above.
@@ -377,6 +383,11 @@ pub fn last_day(text: &str, tz: &TimeZone) -> Result<Option<i64>, String> {
 }
 
 /// The Unix time of midnight today in `tz`.
+/// A day as people say it: "December 14, 2026".
+pub fn day_words(t: i64, tz: &TimeZone) -> String {
+    zoned(t, tz).map_or_else(|| t.to_string(), |z| z.strftime("%B %-d, %Y").to_string())
+}
+
 pub fn midnight(now: i64, tz: &TimeZone) -> i64 {
     zoned(now, tz)
         .and_then(|z| z.start_of_day().ok())

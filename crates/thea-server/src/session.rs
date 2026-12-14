@@ -43,6 +43,9 @@ const OPEN: [&str; 7] = [
 
 /// Said for anything M2 does not do yet.
 pub const NOT_YET: &str = "That is not on this board yet.";
+/// The longest "where I am" and "about me" lines (#77).
+pub const PROFILE_LOCATION: usize = 40;
+pub const PROFILE_ABOUT: usize = 160;
 /// Board setting: the template new accounts get (a JSON string).
 pub const NEW_USER_TEMPLATE: &str = "board.new_user_template";
 /// What happens to an account past its end date (accounts.md §5): a
@@ -244,6 +247,9 @@ pub struct Session {
     next_channel: u32,
     /// The Sysop windows the terminal was last told it may open.
     powers_sent: Option<Vec<thea_proto::sysop::SysopPage>>,
+    /// The remember-me token this call was given, if any: the computer
+    /// it is on, which "forget the others" keeps.
+    token: Option<String>,
     /// A sysop disconnected this call (from the mailbox): by whom, and why.
     kicked: Option<(String, String)>,
     /// Messages to send, by channel, oldest first.
@@ -295,6 +301,7 @@ impl Session {
             slots: BTreeMap::new(),
             next_channel: SCREEN + 1,
             powers_sent: None,
+            token: None,
             kicked: None,
             out: Vec::new(),
             ended: false,
@@ -1231,6 +1238,9 @@ impl Session {
             "newuser" => self.join(form).await,
             "guest" => self.guest().await,
             "change_password" => self.change_password(form).await,
+            "profile" => self.profile(form).await,
+            "forget_computers" => self.forget_computers(false).await,
+            "forget_this_computer" => self.forget_computers(true).await,
             "totp" => self.totp(form).await,
             "totp_setup" => self.totp_setup(form).await,
             _ => {
@@ -1454,7 +1464,19 @@ impl Session {
             Stage::In(user) if !self.guest => (user.clone(), None),
             _ => return self.restart("login").await,
         };
-        let refusal = if form.get("password") != form.get("password2") {
+        // Changing one's own password asks for the one in use, so a call
+        // left open is not enough to take the account.
+        let own = matches!(self.stage, Stage::In(_));
+        let current_ok = !own
+            || self
+                .board
+                .store
+                .is_password(user.id, form.get("current"))
+                .await
+                .unwrap_or(false);
+        let refusal = if !current_ok {
+            Some("That is not your password now.".to_string())
+        } else if form.get("password") != form.get("password2") {
             Some("The two passwords are not the same.".to_string())
         } else if let Err(e) = thea_store::check_password(form.get("password")) {
             Some(sentence(&e.to_string()))
@@ -1492,9 +1514,28 @@ impl Session {
                 self.proceed(user, remember, trusted).await;
             }
             None => {
+                // Other computers that remembered the old password's
+                // owner must log in again; this one carries on.
+                let others = self
+                    .board
+                    .store
+                    .revoke_tokens_except(user.id, self.token.as_deref())
+                    .await
+                    .unwrap_or(0);
                 // The screen first: a message sent before it goes with the old one.
                 self.home().await;
-                self.message("Your password has been changed.");
+                self.message(&if others == 0 {
+                    "Your password has been changed.".to_string()
+                } else {
+                    format!(
+                        "Your password has been changed. {} that remembered you will ask for it next time.",
+                        if others == 1 {
+                            "One other computer".to_string()
+                        } else {
+                            format!("{others} other computers")
+                        }
+                    )
+                });
             }
         }
     }
@@ -1522,6 +1563,82 @@ impl Session {
                 Some(store.user(user.id).await.ok().flatten().unwrap_or(user))
             }
         }
+    }
+
+    /// What a remembered computer is called in the member's list:
+    /// "thea-term 0.6.0 on Linux".
+    fn computer_label(&self) -> String {
+        let os = match self.caller.os.trim() {
+            "linux" => "Linux",
+            "windows" => "Windows",
+            "macos" => "macOS",
+            "freebsd" => "FreeBSD",
+            other => other,
+        };
+        if os.is_empty() {
+            self.caller.terminal.clone()
+        } else {
+            format!("{} on {os}", self.caller.terminal)
+        }
+    }
+
+    /// "Where I am" and "about me" (#77): what Search finds members by.
+    async fn profile(&mut self, form: Form) {
+        let Some((id, _)) = self.member() else {
+            return self.message("Only members have a profile.");
+        };
+        let (location, about) = (form.get("location").trim(), form.get("about").trim());
+        let refusal = if location.chars().count() > PROFILE_LOCATION {
+            Some(format!("Where you are: at most {PROFILE_LOCATION} characters."))
+        } else if about.chars().count() > PROFILE_ABOUT {
+            Some(format!("About you: at most {PROFILE_ABOUT} characters."))
+        } else if [location, about].iter().any(|s| s.chars().any(char::is_control)) {
+            Some("One line each, please.".to_string())
+        } else {
+            None
+        };
+        if let Some(r) = refusal {
+            return self.again(&r, &form).await;
+        }
+        if let Err(e) = self.board.store.set_profile(id, location, about).await {
+            warn!("saving a profile: {e}");
+            return self
+                .again("The board could not do that just now. Please try again.", &form)
+                .await;
+        }
+        self.form_values.remove("form.error");
+        self.reshow().await;
+        self.message("Saved. Members can find you by these in Search.");
+    }
+
+    /// Forgets the computers that remember the member: the others, or
+    /// this one too (which is then told to drop its token).
+    async fn forget_computers(&mut self, this_one: bool) {
+        let Some((id, _)) = self.member() else {
+            return;
+        };
+        let keep = if this_one { None } else { self.token.clone() };
+        let n = match self.board.store.revoke_tokens_except(id, keep.as_deref()).await {
+            Ok(n) => n,
+            Err(e) => {
+                warn!("forgetting computers: {e}");
+                return self.message("The board could not do that just now. Please try again.");
+            }
+        };
+        info!(forgotten = n, this_one, "remembered computers forgotten");
+        if this_one {
+            self.token = None;
+            self.out.push((CONTROL, ToTerminal::ForgetLogin));
+        }
+        self.reshow().await;
+        self.message(&match (this_one, n) {
+            (true, _) => {
+                "Forgotten: next time, every computer asks for your password, this one too.".to_string()
+            }
+            (false, 0) => "No other computer remembers you.".to_string(),
+            (false, 1) => "Forgotten: the other computer will ask for your password next time.".to_string(),
+            (false, n) => format!("Forgotten: the {n} other computers will ask for your password next time."),
+        });
     }
 
     /// Not logged in yet, though perhaps part of the way: the login and
@@ -1735,10 +1852,13 @@ impl Session {
             match self
                 .board
                 .store
-                .issue_token(user.id, &self.caller.terminal, trusted)
+                .issue_token(user.id, &self.computer_label(), trusted)
                 .await
             {
-                Ok(t) => Some(t),
+                Ok(t) => {
+                    self.token = Some(t.clone());
+                    Some(t)
+                }
                 Err(e) => {
                     warn!("issuing a token: {e}");
                     None
@@ -1898,6 +2018,7 @@ impl Session {
                 }
             }
         }
+        let day_tz = tz.clone();
         let mut t = facts::build(&facts::Inputs {
             now,
             tz,
@@ -1954,6 +2075,18 @@ impl Session {
                 crate::files::new_files(store, &t, u.id, self.guest).await,
             );
             if !self.guest {
+                let (location, about) = store.profile(u.id).await.unwrap_or_default();
+                t.set("user.location", location);
+                t.set("user.about", about);
+                let computers = store.remembered(u.id).await.unwrap_or_default();
+                t.set("user.remembered", i64::try_from(computers.len()).unwrap_or(0));
+                let lines: Vec<String> = computers
+                    .iter()
+                    .take(6)
+                    .map(|(label, at)| format!("{label}, last here {}", facts::day_words(*at, &day_tz)))
+                    .collect();
+                t.set("user.remembered.list", lines.join("\n"));
+                t.set("session.remembered", self.token.is_some());
                 let mail = store.unread_mail(u.id).await.unwrap_or(0);
                 t.set("user.new.mail", i64::from(mail));
                 t.set("session.new_mail", mail > 0);

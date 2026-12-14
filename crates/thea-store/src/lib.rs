@@ -515,6 +515,62 @@ impl Store {
         Ok(user.map(|u| (u, r.get::<i64, _>("trusted") != 0)))
     }
 
+    /// The computers that remember a member (their live tokens), the
+    /// most recently used first: what the terminal called itself, and
+    /// when it last logged in (each login replaces its token).
+    pub async fn remembered(&self, user_id: i64) -> Result<Vec<(String, i64)>, StoreError> {
+        Ok(sqlx::query_as(
+            "SELECT label, created_at FROM auth_tokens WHERE user_id = ? AND expires_at > ?
+             ORDER BY created_at DESC, id DESC",
+        )
+        .bind(user_id)
+        .bind(now())
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Forgets every computer that remembers a member but the one holding
+    /// `keep`; says how many were forgotten.
+    pub async fn revoke_tokens_except(&self, user_id: i64, keep: Option<&str>) -> Result<u64, StoreError> {
+        let keep = keep
+            .map(|t| blake3::hash(t.as_bytes()).as_bytes().to_vec())
+            .unwrap_or_default();
+        Ok(
+            sqlx::query("DELETE FROM auth_tokens WHERE user_id = ? AND hash <> ?")
+                .bind(user_id)
+                .bind(keep)
+                .execute(&self.pool)
+                .await?
+                .rows_affected(),
+        )
+    }
+
+    /// Where a member is and their line about themselves (empty if unset).
+    pub async fn profile(&self, user_id: i64) -> Result<(String, String), StoreError> {
+        let r: Option<(Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT location, about FROM users WHERE id = ?")
+                .bind(user_id)
+                .fetch_optional(&self.pool)
+                .await?;
+        let (l, a) = r.unwrap_or_default();
+        Ok((l.unwrap_or_default(), a.unwrap_or_default()))
+    }
+
+    /// Sets them; empty clears. Lengths are the caller's to check.
+    pub async fn set_profile(&self, user_id: i64, location: &str, about: &str) -> Result<(), StoreError> {
+        let blank = |s: &str| {
+            let s = s.trim();
+            (!s.is_empty()).then(|| s.to_string())
+        };
+        sqlx::query("UPDATE users SET location = ?, about = ? WHERE id = ?")
+            .bind(blank(location))
+            .bind(blank(about))
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn revoke_tokens(&self, user_id: i64) -> Result<u64, StoreError> {
         Ok(sqlx::query("DELETE FROM auth_tokens WHERE user_id = ?")
             .bind(user_id)

@@ -25,6 +25,8 @@ pub enum Found {
     File(i64),
     Message(i64),
     Document(String),
+    /// A member: opens a new letter to them (#77).
+    Member(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

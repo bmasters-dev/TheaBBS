@@ -32,7 +32,7 @@ impl fmt::Display for Problem {
 }
 
 /// Built-in form handlers (docs/screen-format.md §7.3).
-pub const BUILTIN_HANDLERS: [&str; 7] = [
+pub const BUILTIN_HANDLERS: [&str; 9] = [
     "login",
     "guest",
     "newuser",
@@ -40,6 +40,8 @@ pub const BUILTIN_HANDLERS: [&str; 7] = [
     "totp_setup",
     "change_password",
     "profile",
+    "forget_computers",
+    "forget_this_computer",
 ];
 
 /// Keys that belong to the terminal and cannot be button keys

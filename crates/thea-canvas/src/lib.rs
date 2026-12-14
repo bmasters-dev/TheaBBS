@@ -108,6 +108,17 @@ impl ScreenView {
         if moved {
             self.state = UiState::default();
             self.transition_due = true;
+            // Fields that open with something in them (`value`).
+            for i in &screen.items {
+                if let RItem::Field {
+                    control, kind, value, ..
+                } = i
+                    && !value.is_empty()
+                    && !matches!(kind, FieldKind::Check | FieldKind::Password)
+                {
+                    self.state.values.insert(*control, value.clone());
+                }
+            }
         }
         self.screen = Some(screen);
         self.assets = assets;
@@ -632,6 +643,7 @@ mod tests {
                 required: false,
                 pattern: None,
                 hint: String::new(),
+                value: String::new(),
             }],
         };
         v.set(screen, BTreeMap::new(), true);

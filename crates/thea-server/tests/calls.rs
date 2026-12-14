@@ -5732,3 +5732,149 @@ async fn the_sysop_approves_turns_away_and_broadcasts() {
         .await;
     assert_eq!(heard, "Back in ten minutes");
 }
+
+/// The field with this label's opening value.
+fn field_value(t: &Term, label: &str) -> String {
+    t.shown()
+        .items
+        .iter()
+        .find_map(|i| match i {
+            RItem::Field { label: l, value, .. } if l == label => Some(value.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no field {label}"))
+}
+
+/// Logs in, remembered; returns the token.
+async fn remembered_login(b: &TestBoard) -> (Term, String) {
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", true).await;
+    let ToTerminal::LoggedIn {
+        token: Some(token), ..
+    } = t.next_main().await
+    else {
+        panic!("expected a token")
+    };
+    assert_eq!(t.screen().await, "Welcome");
+    (t, token)
+}
+
+#[tokio::test]
+async fn members_say_where_they_are_change_their_password_and_forget_computers() {
+    let b = board().await;
+    let (a, token_a) = remembered_login(&b).await;
+    drop(a);
+    let (mut t, token_b) = remembered_login(&b).await;
+    assert_eq!(t.press("C").await, "Main menu");
+    assert_eq!(t.press("E").await, "Your settings");
+    let texts = t.texts();
+    assert!(texts.contains(&"Computers that remember you, newest first:".to_string()));
+    let list = texts.iter().find(|s| s.contains("last here")).expect("the list");
+    assert_eq!(list.lines().count(), 2, "{list}");
+
+    // Where they are and a line about them: saved, shown, found.
+    assert_eq!(field_value(&t, "A town, a state or a country"), "");
+    t.submit(
+        "S",
+        vec![
+            ("A town, a state or a country", text("Lisbon")),
+            ("What you like, what you do", text("Old games and new modems")),
+        ],
+    )
+    .await;
+    assert_eq!(t.screen().await, "Your settings");
+    assert_eq!(field_value(&t, "A town, a state or a country"), "Lisbon");
+    assert_eq!(
+        field_value(&t, "What you like, what you do"),
+        "Old games and new modems"
+    );
+    let store = &b.running.board.store;
+    let found = store.search_members("lisbon", 10).await.expect("search");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].about, "Old games and new modems");
+
+    // Forget the others: computer A asks for the password again.
+    t.submit("O", vec![]).await;
+    t.screen().await;
+    let others = Term::dial(b.port, Some(token_a), None).await;
+    let mut others = others.0;
+    assert_eq!(others.screen().await, "Log in");
+    drop(others);
+
+    // A new password needs the one in use.
+    assert_eq!(t.press("P").await, "Your password");
+    let fields = |now: &str| {
+        vec![
+            ("The one you log in with", text(now)),
+            ("At least 10 characters", text("a brand new password")),
+            ("The same again", text("a brand new password")),
+        ]
+    };
+    t.submit("S", fields("not my password")).await;
+    assert_eq!(t.screen().await, "Your password");
+    assert!(
+        t.texts().contains(&"That is not your password now.".to_string()),
+        "{:?}",
+        t.texts()
+    );
+    t.submit("S", fields("correct horse battery")).await;
+    t.screen().await;
+    t.dialogs.clear();
+    t.sync().await;
+    assert!(
+        t.dialogs
+            .iter()
+            .any(|d| d.contains("Your password has been changed.")),
+        "{:?}",
+        t.dialogs
+    );
+    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    assert!(
+        store
+            .is_password(owl.id, "a brand new password")
+            .await
+            .expect("db")
+    );
+
+    // Forget this one too: the terminal is told to drop its token, and
+    // the token no longer logs in.
+    assert_eq!(t.shown().title, "Main menu");
+    assert_eq!(t.press("E").await, "Your settings");
+    t.submit("F", vec![]).await;
+    t.until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
+        .await;
+    assert!(store.remembered(owl.id).await.expect("db").is_empty());
+    let (mut again, _) = Term::dial(b.port, Some(token_b), None).await;
+    assert_eq!(again.screen().await, "Log in");
+}
+
+#[tokio::test]
+async fn a_member_found_in_search_gets_a_letter() {
+    let b = board().await;
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Night Owl", "correct horse battery").await;
+    let ch = pat.open_search().await;
+    pat.conn
+        .send(
+            ch,
+            &ToServer::Search(SearchAsk::Open(Found::Member("night owl".into()))),
+            true,
+        )
+        .await
+        .expect("send");
+    let to = pat
+        .until(|m| match m {
+            ToTerminal::Mail(thea_proto::mail::MailNews::Write { to }) => Some(to.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(to, "Night Owl");
+    let SearchNews::Refused(why) = pat
+        .search(ch, SearchAsk::Open(Found::Member("Nobody Here".into())))
+        .await
+    else {
+        panic!("a letter to nobody")
+    };
+    assert!(why.contains("not on the board"), "{why}");
+}

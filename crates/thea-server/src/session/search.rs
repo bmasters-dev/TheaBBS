@@ -64,6 +64,7 @@ impl Session {
                     Found::File(id) => self.open_found_file(id).await,
                     Found::Message(id) => self.open_found_message(id).await,
                     Found::Document(name) => self.open_found_document(&name).await,
+                    Found::Member(handle) => self.write_to_found(&handle).await,
                 };
                 if let Err(why) = done {
                     self.out
@@ -324,6 +325,20 @@ impl Session {
         };
         self.send_forum(channel, news).await;
         Ok(())
+    }
+
+    /// A member found: a new letter to them, for members only.
+    async fn write_to_found(&mut self, handle: &str) -> Result<(), &'static str> {
+        if self.member().is_none() {
+            return Err("Only members can write letters.");
+        }
+        match self.board.store.user_by_handle(handle).await {
+            Ok(Some(u)) => {
+                self.write_mail(u.handle).await;
+                Ok(())
+            }
+            _ => Err("That member is not on the board any more."),
+        }
     }
 
     async fn open_found_document(&mut self, name: &str) -> Result<(), &'static str> {

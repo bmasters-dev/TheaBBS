@@ -84,8 +84,16 @@ pub fn builtin(name: &str) -> Option<Type> {
         | "user.ratio.files"
         | "user.new.mail"
         | "user.new.files"
-        | "user.new.messages" => Int,
-        "user.handle" | "user.real_name" | "user.language" | "user.template" | "user.time_zone" => Text,
+        | "user.new.messages"
+        | "user.remembered" => Int,
+        "user.handle"
+        | "user.real_name"
+        | "user.language"
+        | "user.template"
+        | "user.time_zone"
+        | "user.location"
+        | "user.about"
+        | "user.remembered.list" => Text,
         "user.created_at" | "user.first_call_at" | "user.last_call_at" | "user.expires_at" => Time,
         "user.flags" => List(Box::new(Text)),
         "session.newuser"
@@ -94,7 +102,8 @@ pub fn builtin(name: &str) -> Option<Type> {
         | "session.expired"
         | "session.adult"
         | "session.out_of_time"
-        | "session.new_mail" => Bool,
+        | "session.new_mail"
+        | "session.remembered" => Bool,
         "session.node" | "session.minutes_on" => Int,
         "session.address" => Text,
         "client.current" => Bool,

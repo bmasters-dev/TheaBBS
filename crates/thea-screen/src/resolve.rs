@@ -365,6 +365,9 @@ pub enum RItem {
         required: bool,
         pattern: Option<String>,
         hint: String,
+        /// What it holds when the screen opens (placeholders filled).
+        #[serde(default)]
+        value: String,
     },
 }
 
@@ -838,8 +841,14 @@ impl Resolver<'_> {
                 required,
                 pattern,
                 hint,
+                value,
                 ..
             } => {
+                let value = if matches!(kind, FieldKind::Password) {
+                    String::new()
+                } else {
+                    self.text(value)
+                };
                 let control = self.control(Control::Field {
                     id: id.clone(),
                     secret: matches!(kind, FieldKind::Password),
@@ -852,6 +861,7 @@ impl Resolver<'_> {
                     required: *required,
                     pattern: pattern.clone(),
                     hint: self.text(hint),
+                    value,
                 }
             }
             Item::If {

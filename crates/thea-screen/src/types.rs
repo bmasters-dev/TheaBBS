@@ -579,6 +579,10 @@ pub enum Item {
         /// Shown when the pattern does not match.
         #[serde(default)]
         hint: String,
+        /// What the field holds when the screen opens, with placeholders:
+        /// `"{user.location}"`. Never for passwords.
+        #[serde(default)]
+        value: String,
     },
     If {
         when: String,
