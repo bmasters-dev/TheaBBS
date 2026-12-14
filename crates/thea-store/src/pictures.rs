@@ -110,14 +110,38 @@ impl Store {
         Ok(())
     }
 
-    /// Says whether there was one.
+    /// Says whether there was one. Announced like an account change, so
+    /// screens showing it are drawn again.
     pub async fn remove_picture(&self, user: i64) -> Result<bool, StoreError> {
-        Ok(sqlx::query("DELETE FROM user_pictures WHERE user_id = ?")
+        let mut tx = self.pool.begin().await?;
+        let gone = sqlx::query("DELETE FROM user_pictures WHERE user_id = ?")
             .bind(user)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?
             .rows_affected()
-            > 0)
+            > 0;
+        crate::templates::bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok(gone)
+    }
+
+    /// Clears what a member wrote about themselves: where they are, their
+    /// line and every profile field. Announced like an account change, so
+    /// a Settings screen still showing the old words is drawn again and
+    /// can't save them back (the guide test's A12).
+    pub async fn clear_profile(&self, user: i64) -> Result<(), StoreError> {
+        let mut tx = self.pool.begin().await?;
+        for sql in [
+            // Only the profile's fields: screens keep fields of their own
+            // in the same table.
+            "DELETE FROM user_fields WHERE user_id = ? AND key IN (SELECT key FROM profile_fields)",
+            "UPDATE users SET location = NULL, about = NULL WHERE id = ?",
+        ] {
+            sqlx::query(sql).bind(user).execute(&mut *tx).await?;
+        }
+        crate::templates::bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok(())
     }
 }
 

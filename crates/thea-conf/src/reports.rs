@@ -82,25 +82,22 @@ pub fn remove_picture(board: &Board, user: i64) -> Result<String, String> {
     if !board.run(board.store.remove_picture(user)).map_err(words)? {
         return Err(format!("{h} has no picture."));
     }
-    board.note(LogKind::Picture, Some(user), format!("removed {h}'s picture"));
+    board.note_about(
+        LogKind::Picture,
+        None,
+        Some(user),
+        format!("removed {h}'s picture"),
+    );
     Ok(format!("{h}'s picture is gone."))
 }
 
 /// Clears where they are, their line and their fields.
 pub fn clear_words(board: &Board, user: i64) -> Result<String, String> {
-    let keys: Vec<(String, String)> = board
-        .run(board.store.profile_fields())
-        .map_err(words)?
-        .into_iter()
-        .map(|f| (f.key, String::new()))
-        .collect();
-    board
-        .run(board.store.set_profile_values(user, &keys))
-        .map_err(words)?;
-    board.run(board.store.set_profile(user, "", "")).map_err(words)?;
+    board.run(board.store.clear_profile(user)).map_err(words)?;
     let h = handle(board, user)?;
-    board.note(
+    board.note_about(
         LogKind::Report,
+        None,
         Some(user),
         format!("cleared what {h} wrote about themselves"),
     );

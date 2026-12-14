@@ -248,6 +248,11 @@ pub struct Session {
     next_channel: u32,
     /// The Sysop windows the terminal was last told it may open.
     powers_sent: Option<Vec<thea_proto::sysop::SysopPage>>,
+    /// The newest activity entry this session has looked through, for
+    /// news about the caller (their picture removed, their words cleared).
+    seen_activity: i64,
+    /// The newest letter waiting for the caller's keys already told of.
+    seen_waiting: i64,
     /// The remember-me token this call was given, if any: the computer
     /// it is on, which "forget the others" keeps.
     token: Option<String>,
@@ -264,6 +269,7 @@ pub struct Session {
 
 impl Session {
     pub fn new(board: Arc<Board>, caller: Caller) -> Session {
+        let seen_activity = *board.activity.borrow();
         Session {
             board,
             caller,
@@ -305,6 +311,8 @@ impl Session {
             slots: BTreeMap::new(),
             next_channel: SCREEN + 1,
             powers_sent: None,
+            seen_activity,
+            seen_waiting: 0,
             token: None,
             last_picture: None,
             kicked: None,
@@ -956,6 +964,27 @@ impl Session {
         };
         let store = &self.board.store;
         if !matches!(store.current_keys(id).await, Ok(Some(_))) {
+            // No keys: the board's letters wait for them. Their subjects
+            // are said now, once each, so a member without keys still
+            // hears what became of an upload (the guide test's A13).
+            let seen = self.seen_waiting;
+            let waiting: Vec<_> = store
+                .waiting_mail(id)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|w| w.id > seen)
+                .collect();
+            for w in waiting {
+                self.seen_waiting = w.id;
+                self.notify(
+                    NoticeKind::Board,
+                    format!(
+                        "{}. A letter about it waits until you set up your keys (Window, Keys and safety numbers).",
+                        w.subject
+                    ),
+                );
+            }
             return;
         }
         if matches!(store.waiting_mail(id).await, Ok(w) if !w.is_empty()) {

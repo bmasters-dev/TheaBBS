@@ -492,7 +492,8 @@ thea-admin file remove <library> <name>
     uploader that many MiB of download allowance at once.
   - **Reject…** deletes it, with an optional **Reason**.
   - Either way the uploader gets a letter from the board, at once if they
-    are on, else at their next call.
+    are on, else at their next call. A member who hasn't set up keys yet
+    gets a notice with what happened; the letter waits for their keys.
   - On the command line: `file pending` (with any look-alikes),
     `file approve --bonus 50`, `file reject --reason "…"`.
 - **Switching moderation off.** Every library starts moderated. To let

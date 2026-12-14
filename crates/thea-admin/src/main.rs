@@ -1930,9 +1930,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             if !store.remove_picture(u.id).await.map_err(words_of)? {
                 return Err(format!("{} has no picture", u.handle));
             }
-            note(
+            note_about(
                 &store,
                 Kind::Picture,
+                None,
                 Some(u.id),
                 format!("removed {}'s picture", u.handle),
             )

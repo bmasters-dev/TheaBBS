@@ -320,6 +320,13 @@ Fixed so far:
   member's letters a forgery, and thea-conf lists the files that go. The
   sealed letters others hold keep their words: the board can't read or
   change them, and the guide says so.
+- **A12** a stale Settings screen saved back what the sysop cleared:
+  clearing a profile (and removing a picture) is announced like an
+  account change, so open screens are drawn again.
+- **A13** members without keys never heard what became of an upload:
+  each board letter waiting for their keys is said once as a notice.
+- **C7** members are told when the sysop removes their picture or
+  clears what they wrote, from the terminal or thea-conf.
 - **A8** restore put an unreadable database in place: a backup whose
   database is not one is refused before anything is touched.
 - **A9** thea-conf went on changing the replaced database after a

@@ -332,6 +332,9 @@ impl Session {
     pub async fn activity_grew(&mut self) {
         // What was changed may close a chat room to this caller.
         self.recheck_rooms().await;
+        self.moderated().await;
+        // An upload decided in thea-conf: a letter may wait for this caller.
+        self.deliver_mail().await;
         let watching: Vec<(u32, LogWatch)> = self
             .slots
             .iter()
@@ -363,6 +366,37 @@ impl Session {
                     more: false,
                 },
             );
+        }
+    }
+
+    /// Tells the caller when the sysop, here or in thea-conf, removed their
+    /// picture or cleared what they wrote (the guide test's C7).
+    async fn moderated(&mut self) {
+        let Some(me) = self.user().filter(|_| !self.guest).map(|u| u.id) else {
+            return;
+        };
+        let filter = Filter {
+            after: self.seen_activity,
+            ..Filter::default()
+        };
+        let Ok(rows) = self.board.store.activity(&filter).await else {
+            return;
+        };
+        if let Some(newest) = rows.iter().map(|r| r.id).max() {
+            self.seen_activity = newest;
+        }
+        for r in rows {
+            if r.related != Some(me) || r.user == Some(me) {
+                continue;
+            }
+            let said = if r.text.starts_with("removed ") && r.text.contains("picture") {
+                "The sysop removed your profile picture."
+            } else if r.text.starts_with("cleared what ") {
+                "The sysop cleared what you wrote about yourself: where you are, your line and your profile fields."
+            } else {
+                continue;
+            };
+            self.message(said);
         }
     }
 
@@ -496,19 +530,11 @@ impl Session {
 
     async fn clear_words_of(&mut self, handle: &str) -> Result<String, String> {
         let u = self.member_named(handle).await?;
-        let store = &self.board.store;
-        let keys: Vec<(String, String)> = store
-            .profile_fields()
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .map(|f| (f.key, String::new()))
-            .collect();
-        store
-            .set_profile_values(u.id, &keys)
+        self.board
+            .store
+            .clear_profile(u.id)
             .await
             .map_err(|e| e.to_string())?;
-        store.set_profile(u.id, "", "").await.map_err(|e| e.to_string())?;
         self.log(
             Kind::Report,
             format!("cleared what {} wrote about themselves", u.handle),

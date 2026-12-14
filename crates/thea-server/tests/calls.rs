@@ -4905,6 +4905,75 @@ async fn a_library_in_a_conference_closed_by_read_is_closed_too() {
 }
 
 #[tokio::test]
+async fn a_member_hears_when_the_sysop_clears_their_words_elsewhere() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    let store = &b.running.board.store;
+    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    store
+        .set_profile(pat_id, "Harbor", "Hello there")
+        .await
+        .expect("profile");
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    // As thea-conf does it: the change, then its log entry about Pat.
+    let v0 = store.accounts_version().await.expect("version");
+    store.clear_profile(pat_id).await.expect("clear");
+    assert!(
+        store.accounts_version().await.expect("version") > v0,
+        "screens are told"
+    );
+    assert_eq!(
+        store.profile(pat_id).await.expect("profile"),
+        (String::new(), String::new())
+    );
+    store
+        .log_activity(
+            &thea_store::activity::Entry::new(
+                thea_store::activity::Kind::Report,
+                None,
+                "cleared what Pat wrote about themselves (by the sysop, with thea-conf)",
+            )
+            .about(pat_id),
+        )
+        .await
+        .expect("log");
+    let (_, kind) = pat.dialog().await;
+    assert!(
+        format!("{kind:?}").contains("The sysop cleared what you wrote"),
+        "{kind:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_member_without_keys_hears_what_became_of_an_upload() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    let store = &b.running.board.store;
+    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    // Turned down in thea-conf: the letter waits for keys Pat doesn't have.
+    store
+        .wait_mail(pat_id, "Your upload game.zip was turned down", b"")
+        .await
+        .expect("wait");
+    store
+        .log_activity(&thea_store::activity::Entry::new(
+            thea_store::activity::Kind::FileRejected,
+            None,
+            "turned down game.zip (by the sysop, with thea-conf)",
+        ))
+        .await
+        .expect("log");
+    let said = pat.notice(NoticeKind::Board).await;
+    assert!(
+        said.starts_with("Your upload game.zip was turned down. A letter about it waits"),
+        "{said}"
+    );
+}
+
+#[tokio::test]
 async fn search_finds_what_the_caller_may_see_and_opens_it() {
     let b = board().await;
     member(&b, "Pat").await;
