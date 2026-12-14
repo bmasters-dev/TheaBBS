@@ -535,6 +535,7 @@ impl App {
                 }
             }
             ToTerminal::ForgetLogin => {
+                o.remembered = false;
                 if let Some(e) = self.boards.list.get_mut(o.board) {
                     e.token = None;
                     let _ = self.boards.save();

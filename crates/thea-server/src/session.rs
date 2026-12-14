@@ -57,6 +57,8 @@ use thea_screen::FORMLESS;
 pub const GUEST_ID: i64 = 0;
 pub const DEFAULT_NEW_USER_TEMPLATE: &str = crate::starter::NEW_USER;
 const WRONG: &str = "Wrong handle or password.";
+/// Said when a remembered login no longer works.
+const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten from another computer, or the remembering ran out. Please log in with your password.";
 
 mod chat;
 mod clock;
@@ -355,11 +357,39 @@ impl Session {
                     let trusted = trusted && user.two_step;
                     return self.proceed(user, true, trusted).await;
                 }
-                Ok(_) => debug!(address = %self.caller.address, "token not valid"),
+                Ok(Some((user, _))) => {
+                    info!(user = %user.handle, "token login refused: a new password must be chosen first");
+                    self.restart("login").await;
+                    return self.message("Please log in with your password: you need to choose a new one.");
+                }
+                Ok(None) => {
+                    // Forgotten from another computer, run out, or the
+                    // account is gone: the terminal drops it, and the
+                    // caller hears why the board asks (the guide test's A25).
+                    info!(address = %self.caller.address, "a remembered login is no longer valid");
+                    self.out.push((CONTROL, ToTerminal::ForgetLogin));
+                    self.restart("login").await;
+                    return self.message(FORGOTTEN);
+                }
                 Err(e) => warn!("checking a token: {e}"),
             }
         }
         self.restart("login").await;
+    }
+
+    /// This computer's remembered login ended elsewhere while the member is
+    /// on: it is dropped and the screens drawn again (the guide test's A25).
+    pub(crate) async fn check_token(&mut self) {
+        let Some(t) = self.token.clone() else { return };
+        if matches!(self.board.store.token_alive(&t).await, Ok(false)) {
+            self.token = None;
+            self.out.push((CONTROL, ToTerminal::ForgetLogin));
+            self.reshow().await;
+            self.notify(
+                NoticeKind::Board,
+                "This computer no longer remembers you: next time it asks for your password.",
+            );
+        }
     }
 
     /// After a reconnect: a new resume token, and the screen sent again.

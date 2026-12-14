@@ -380,6 +380,10 @@ Fixed so far:
 - **A24** a changed timetable gave a next run in the past and ran the
   job at once: the next run counts from the change (and from turning a
   job back on), never from the last run under the old timetable.
+- **A25** a remembered login ended elsewhere said nothing: a computer
+  still on hears it was forgotten, drops its token and offers "Forget
+  them all"; a dead token tried at Connect is dropped, logged, and the
+  caller told why the board asks for the password.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

@@ -6079,8 +6079,7 @@ async fn remembered_login(b: &TestBoard) -> (Term, String) {
 #[tokio::test]
 async fn members_say_where_they_are_change_their_password_and_forget_computers() {
     let b = board().await;
-    let (a, token_a) = remembered_login(&b).await;
-    drop(a);
+    let (mut a, token_a) = remembered_login(&b).await;
     let (mut t, token_b) = remembered_login(&b).await;
     assert_eq!(t.press("C").await, "Main menu");
     assert_eq!(t.press("E").await, "Your settings");
@@ -6110,12 +6109,26 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].about, "Old games and new modems");
 
-    // Forget the others: computer A asks for the password again.
+    // Forget the others: computer A, still on, hears that it was
+    // forgotten and drops its token (the guide test's A25)...
     t.submit("O", vec![]).await;
     t.screen().await;
-    let others = Term::dial(b.port, Some(token_a), None).await;
-    let mut others = others.0;
+    a.until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
+        .await;
+    let told = a.notice(NoticeKind::Board).await;
+    assert!(told.contains("no longer remembers you"), "{told}");
+    drop(a);
+    // ...and its old token, tried again, is dropped with a word.
+    let (mut others, _) = Term::dial(b.port, Some(token_a), None).await;
+    others
+        .until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
+        .await;
     assert_eq!(others.screen().await, "Log in");
+    let said = match others.dialog().await.1 {
+        thea_proto::msg::DialogKind::Message(text) => text,
+        other => panic!("{other:?}"),
+    };
+    assert!(said.contains("no longer remembers you"), "{said}");
     drop(others);
 
     // A new password needs the one in use.

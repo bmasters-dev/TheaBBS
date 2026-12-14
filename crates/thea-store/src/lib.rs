@@ -521,6 +521,19 @@ impl Store {
         Ok(user.map(|u| (u, r.get::<i64, _>("trusted") != 0)))
     }
 
+    /// Whether `token` still remembers someone, without using it up.
+    pub async fn token_alive(&self, token: &str) -> Result<bool, StoreError> {
+        let hash = blake3::hash(token.as_bytes());
+        Ok(
+            sqlx::query("SELECT 1 FROM auth_tokens WHERE hash = ? AND expires_at > ?")
+                .bind(hash.as_bytes().as_slice())
+                .bind(now())
+                .fetch_optional(&self.pool)
+                .await?
+                .is_some(),
+        )
+    }
+
     /// The computers that remember a member (their live tokens), the
     /// most recently used first: what the terminal called itself, and
     /// when it last logged in (each login replaces its token).

@@ -345,6 +345,8 @@ impl Session {
         self.moderated().await;
         // An upload decided in thea-conf: a letter may wait for this caller.
         self.deliver_mail().await;
+        // "Forget the others" on another computer may have meant this one.
+        self.check_token().await;
         let watching: Vec<(u32, LogWatch)> = self
             .slots
             .iter()
