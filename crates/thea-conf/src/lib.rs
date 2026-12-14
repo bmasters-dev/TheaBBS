@@ -10,4 +10,5 @@ pub mod members;
 pub mod messages;
 pub mod pages;
 pub mod settings;
+pub mod stats;
 pub mod templates;

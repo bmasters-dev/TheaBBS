@@ -76,7 +76,13 @@ impl Page {
     pub fn built(self) -> bool {
         matches!(
             self,
-            Page::Board | Page::Members | Page::Templates | Page::Areas | Page::Messages | Page::Documents
+            Page::Board
+                | Page::Members
+                | Page::Templates
+                | Page::Areas
+                | Page::Messages
+                | Page::Documents
+                | Page::Statistics
         )
     }
 }

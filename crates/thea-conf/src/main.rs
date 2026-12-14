@@ -9,6 +9,7 @@ mod documents_page;
 mod members_page;
 mod messages_page;
 mod split;
+mod stats_page;
 mod templates_page;
 mod ui;
 
@@ -210,6 +211,8 @@ pub fn fill_pages(state: &Shared) {
             messages_page::build(state)
         } else if page == Page::Documents {
             documents_page::build(state)
+        } else if page == Page::Statistics {
+            stats_page::build(state)
         } else {
             ui::placeholder(page.title(), &format!("{} Coming in M6 step 6.5.", page.about()))
         };

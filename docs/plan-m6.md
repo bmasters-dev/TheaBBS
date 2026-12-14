@@ -171,7 +171,10 @@ member, and the messages callers left for the sysop). Part 5 is done:
 **Documents and screens** (every screen checked as `thea-view` checks
 it, with a button to open `thea-view`; every document checked; Markdown
 imported as a document, the import and check now shared with
-`thea-admin` in `thea_server::documents`). Still to come:
+`thea-admin` in `thea_server::documents`). Part 6 is done:
+**Statistics** (the `stats` numbers as tables: by period, then the most
+used files and most active members, for the whole board, one member or
+one file, over the last 7, 30 or 365 days or ever). Still to come:
 removing a member (#62) and the other pages.
 
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board
