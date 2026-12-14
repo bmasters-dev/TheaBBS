@@ -207,7 +207,17 @@ impl MainUi {
         windows.append_section(None, &each);
         bar.append_submenu(Some("_Window"), &windows);
         append_menus(&bar, &facts.screen, "win.screen-menu");
-        self.menubar.set_menu_model(Some(&bar));
+        // A new bar in place of the old one, not a new model for it: GTK
+        // 4.18 keeps a pointer to the item under the mouse when the bar's
+        // items are rebuilt, and crashed when the mouse then moved on (the
+        // guide test's A2, after a window was closed with the mouse over
+        // the menu bar). An old bar taken away as a whole is safe.
+        let new = gtk::PopoverMenuBar::from_model(Some(&bar));
+        if let Some(parent) = self.menubar.parent().and_downcast::<gtk::Box>() {
+            parent.insert_child_after(&new, self.menubar.prev_sibling().as_ref());
+            parent.remove(&self.menubar);
+        }
+        self.menubar = new;
         self.drawn_menus = Some(facts);
     }
 

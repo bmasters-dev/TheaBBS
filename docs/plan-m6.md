@@ -290,7 +290,19 @@ ratios, carry-over, last days, removing members, profile fields,
 pictures and reports, credits, the activity log, scheduled jobs and
 backups), and a new **configuration guide**, `guides/conf.md`, page by
 page. Writing it found that thea-conf could not make invitations; the
-Board page now has an Invitations section. Next: the test session.
+Board page now has an Invitations section. The test session's report
+is `docs/tests/m6-guide-test.md` (28 program bugs, 13 guide errors, 28
+suggestions); its findings are being fixed, most serious first, before
+v0.6.0 (D-77).
+
+Fixed so far:
+- **A1** the terminal crashed when Upload was clicked: the screen's
+  hover handlers now wait when the view is busy drawing another window.
+- **A2** the terminal could crash after a window closed with the mouse
+  over the menu bar (a GTK 4.18 fault when the bar's items are rebuilt
+  under the mouse): the menu bar is now replaced whole.
+- **A3** fields on board screens dropped punctuation, on real keyboards
+  too: every printable key now types its character.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

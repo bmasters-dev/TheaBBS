@@ -96,9 +96,10 @@ impl ScreenArea {
             motion.connect_motion(move |c, x, y| {
                 let Some(w) = c.widget() else { return };
                 let s = Self::scale(&w);
-                let cursor = view
-                    .borrow_mut()
-                    .pointer(Some((x as f32 * s, y as f32 * s)), down.get());
+                // Busy (see connect_leave): the next motion catches up.
+                let Ok(mut v) = view.try_borrow_mut() else { return };
+                let cursor = v.pointer(Some((x as f32 * s, y as f32 * s)), down.get());
+                drop(v);
                 w.set_cursor_from_name(cursor.map(|c| match c {
                     Cursor::Hand => "pointer",
                     Cursor::Text => "text",
@@ -109,11 +110,28 @@ impl ScreenArea {
         {
             let view = self.view.clone();
             motion.connect_leave(move |c| {
-                view.borrow_mut().pointer(None, false);
-                if let Some(w) = c.widget() {
-                    w.set_cursor_from_name(None);
-                    w.queue_draw();
+                let Some(w) = c.widget() else { return };
+                // The pointer leaves when a window opens over the screen,
+                // and that can happen while the program is using the view
+                // (to draw that window): then the hover is cleared a
+                // moment later instead.
+                match view.try_borrow_mut() {
+                    Ok(mut v) => {
+                        v.pointer(None, false);
+                    }
+                    Err(_) => {
+                        let view = view.clone();
+                        let w = w.clone();
+                        glib::idle_add_local_once(move || {
+                            if let Ok(mut v) = view.try_borrow_mut() {
+                                v.pointer(None, false);
+                                w.queue_draw();
+                            }
+                        });
+                    }
                 }
+                w.set_cursor_from_name(None);
+                w.queue_draw();
             });
         }
         self.widget.add_controller(motion);
@@ -195,21 +213,27 @@ impl ScreenArea {
                     });
                 return glib::Propagation::Stop;
             }
-            let Some(name) = key_name(key) else {
-                return glib::Propagation::Proceed;
-            };
-            let mut events = vec![KeyEvent::Press {
-                key: name,
-                shift,
-                alt,
-                command,
-            }];
+            // A key with a name (letters, digits, Enter, F1…) is a press
+            // that screens may bind; any printable key, punctuation too,
+            // also types its character into the focused field.
+            let mut events: Vec<KeyEvent> = key_name(key)
+                .map(|name| KeyEvent::Press {
+                    key: name,
+                    shift,
+                    alt,
+                    command,
+                })
+                .into_iter()
+                .collect();
             if !alt
                 && !command
                 && let Some(ch) = key.to_unicode()
                 && !ch.is_control()
             {
                 events.push(KeyEvent::Text(ch.to_string()));
+            }
+            if events.is_empty() {
+                return glib::Propagation::Proceed;
             }
             let out = view.borrow_mut().key_events(&events);
             w.queue_draw();
