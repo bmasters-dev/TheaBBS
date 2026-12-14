@@ -747,6 +747,7 @@ impl Checker<'_> {
             | Action::Page
             | Action::PageUser
             | Action::Search
+            | Action::Profile
             | Action::Transfers
             | Action::Repaint
             | Action::Logoff => {}

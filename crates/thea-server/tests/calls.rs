@@ -5878,3 +5878,130 @@ async fn a_member_found_in_search_gets_a_letter() {
     };
     assert!(why.contains("not on the board"), "{why}");
 }
+
+#[tokio::test]
+async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
+    use thea_proto::profile::{FieldKind, ProfileAsk, ProfileNews};
+    use thea_store::profile::{Kind, ProfileField, ShownTo};
+    let b = board().await;
+    member(&b, "Pat").await;
+    let store = &b.running.board.store;
+    let field = |key: &str, label: &str, kind: Kind, shown_to: ShownTo| ProfileField {
+        key: key.into(),
+        label: label.into(),
+        kind,
+        choices: vec!["Amiga".into(), "Atari ST".into()],
+        help: String::new(),
+        shown_to,
+    };
+    for f in [
+        field("computer", "Computer", Kind::Choice, ShownTo::Members),
+        field("birthday", "Birthday", Kind::Date, ShownTo::Sysop),
+        field("bio", "Bio", Kind::Paragraph, ShownTo::Members),
+    ] {
+        store.add_profile_field(&f).await.expect("field");
+    }
+
+    // The sysop fills them in from Settings → More about you.
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    assert_eq!(owl.press("E").await, "Your settings");
+    let (hash, control) = (owl.hash.expect("screen"), owl.button("M"));
+    owl.send(ToServer::Pressed { hash, control }).await;
+    let ch = owl
+        .until(|m| match m {
+            ToTerminal::OpenSlot {
+                channel,
+                kind: SlotKind::Profile,
+                ..
+            } => Some(*channel),
+            _ => None,
+        })
+        .await;
+    let form = |m: &ToTerminal| match m {
+        ToTerminal::Profile(ProfileNews::Form { fields, location, .. }) => {
+            Some((fields.clone(), location.clone()))
+        }
+        _ => None,
+    };
+    let (fields, _) = owl.until(form).await;
+    let kinds: Vec<&FieldKind> = fields.iter().map(|f| &f.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            &FieldKind::Choice(vec!["Amiga".into(), "Atari ST".into()]),
+            &FieldKind::Date,
+            &FieldKind::Paragraph
+        ]
+    );
+    assert!(fields[1].sysop_only && !fields[0].sysop_only);
+    let save = |location: &str, birthday: &str| {
+        ToServer::Profile(ProfileAsk::Save {
+            location: location.into(),
+            about: "Sysop here".into(),
+            values: vec![
+                ("computer".into(), "amiga".into()),
+                ("birthday".into(), birthday.into()),
+                ("bio".into(), "Ran a board in 1991.\nStill here.".into()),
+            ],
+        })
+    };
+    let answer = |m: &ToTerminal| match m {
+        ToTerminal::Profile(n @ (ProfileNews::Saved(_) | ProfileNews::Refused(_))) => Some(n.clone()),
+        _ => None,
+    };
+    // A bad date saves nothing at all.
+    owl.conn
+        .send(ch, &save("Lisbon", "1971-02-30"), true)
+        .await
+        .expect("send");
+    let ProfileNews::Refused(why) = owl.until(answer).await else {
+        panic!("a bad date was taken")
+    };
+    assert!(why.starts_with("Birthday: a date"), "{why}");
+    assert_eq!(store.profile(1).await.expect("db").0, "");
+    owl.conn
+        .send(ch, &save("Lisbon", "1971-3-14"), true)
+        .await
+        .expect("send");
+    let ProfileNews::Saved(_) = owl.until(answer).await else {
+        panic!("not saved")
+    };
+    let (fields, location) = owl.until(form).await;
+    assert_eq!(location, "Lisbon");
+    // Settings is drawn again, so its facts show the new words.
+    assert_eq!(owl.screen().await, "Your settings");
+    let values: Vec<&str> = fields.iter().map(|f| f.value.as_str()).collect();
+    assert_eq!(
+        values,
+        ["Amiga", "1971-03-14", "Ran a board in 1991.\nStill here."]
+    );
+
+    // A member sees and searches the members' fields only.
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    let sc = pat.open_search().await;
+    let r = pat.find(sc, "amiga").await;
+    assert_eq!(r.members.len(), 1);
+    assert_eq!(
+        r.members[0].fields,
+        [
+            ("Computer".to_string(), "Amiga".to_string()),
+            ("Bio".to_string(), "Ran a board in 1991.\nStill here.".to_string())
+        ]
+    );
+    assert!(pat.find(sc, "1971-03-14").await.members.is_empty());
+    // The sysop sees and searches the sysop's ones too, marked.
+    owl.send(ToServer::Navigate(Nav::Back)).await;
+    assert_eq!(owl.screen().await, "Main menu");
+    let sc = owl.open_search().await;
+    let r = owl.find(sc, "1971-03-14").await;
+    assert_eq!(r.members.len(), 1);
+    assert!(
+        r.members[0]
+            .fields
+            .contains(&("Birthday (sysop only)".to_string(), "1971-03-14".to_string())),
+        "{:?}",
+        r.members[0].fields
+    );
+}

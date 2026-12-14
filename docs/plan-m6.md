@@ -265,6 +265,14 @@ with a `value:` (placeholders filled). The terminal's board list has
 **Someone else**, a call without the remembered login, and a member
 found in Search has **Write to …**. Two call tests cover it.
 
+Added on the sysop's request: **profile fields** the sysop defines
+(text, paragraph, number, date, yes or no, a choice), each seen by every
+member or only the sysop. Members fill them in from **More about you…**
+on Settings (the new About you window); Search shows and finds the ones
+the caller may see. `thea-conf` has Members → Profile fields…, and
+`thea-admin` has `profile-field` and `user field`. Profile pictures come
+next; friends, followers and a wall are a later wish (#82).
+
 - Change one's own password; see and forget remembered computers; log
   in as someone else from a remembered computer; "where I am" and an
   "about me" line, which Search finds (B4).

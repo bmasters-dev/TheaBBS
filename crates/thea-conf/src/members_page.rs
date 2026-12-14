@@ -27,6 +27,13 @@ pub fn build(state: &Shared) -> gtk::Widget {
     left.set_width_request(280);
     left.append(&search);
     left.append(&list_scroll);
+    let fields = gtk::Button::with_label("Profile fields…");
+    fields.set_tooltip_text(Some("What members fill in about themselves, and who sees it"));
+    fields.set_margin_start(12);
+    fields.set_margin_end(12);
+    fields.set_margin_top(6);
+    fields.set_margin_bottom(12);
+    left.append(&fields);
 
     let detail = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
@@ -38,6 +45,13 @@ pub fn build(state: &Shared) -> gtk::Widget {
     body.append(&left);
     body.append(&gtk::Separator::new(gtk::Orientation::Vertical));
     body.append(&detail);
+    {
+        let (state, detail, list) = (state.clone(), detail.clone(), list.clone());
+        fields.connect_clicked(move |_| {
+            list.unselect_all();
+            crate::profile_fields_page::show(&state, &detail, None);
+        });
+    }
 
     let ids: Rc<RefCell<Vec<i64>>> = Rc::default();
     let refill = {
@@ -176,6 +190,25 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             .as_deref()
             .unwrap_or("none: the account does not expire"),
     );
+
+    if let Ok(answers) = thea_conf::profile_fields::answers(b, id) {
+        let about = ui::section(&content, "About them");
+        for (name, answer, sysop_only) in answers {
+            let l = gtk::Label::new(Some(if answer.is_empty() { "not said" } else { &answer }));
+            l.set_selectable(true);
+            l.set_wrap(true);
+            l.set_max_width_chars(50);
+            if answer.is_empty() {
+                l.add_css_class("dim-label");
+            }
+            ui::row(
+                &about,
+                &name,
+                if sysop_only { "only the sysop sees it" } else { "" },
+                &l,
+            );
+        }
+    }
 
     let allow = ui::section(&content, "Allowances");
     if d.allowances.is_empty() {

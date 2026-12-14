@@ -91,4 +91,8 @@ pub struct MemberHit {
     pub since: i64,
     pub last_call: Option<i64>,
     pub calls: i64,
+    /// The profile fields the searcher may see: (label, value). Fields
+    /// only the sysop sees are among them for a sysop.
+    #[serde(default)]
+    pub fields: Vec<(String, String)>,
 }

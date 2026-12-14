@@ -76,7 +76,7 @@ list       = "[" (expr ("," expr)*)? "]"
 | `user.ratio.bytes`, `user.ratio.files` | integer | the download ratio, N to 1 (D-72); `blank` = no ratio |
 | `user.left.ratio_bytes`, `user.left.ratio_files` | integer | what the ratio leaves: the free start plus N per approved upload, less everything downloaded; `user.left.download_bytes` and `_files` already count it |
 | `user.new.mail`, `user.new.files`, `user.new.messages` | integer | counts since the last call |
-| `user.field.<key>` | text | a custom profile field |
+| `user.field.<key>` | text | a profile field the sysop defined (`accounts.md` §2), as the member filled it in; blank if not. Dates read `YYYY-MM-DD`, yes or no `yes`/`no` |
 | `user.location`, `user.about` | text | where the member is and their line about themselves (#77), set on the Settings screen; Search finds members by them |
 | `user.remembered` | integer | how many computers remember this member's login |
 | `user.remembered.list` | text | those computers, one per line, newest first: "thea-term 0.6.0 on Linux, last here December 14, 2026" (at most six) |

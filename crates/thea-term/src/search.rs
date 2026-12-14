@@ -213,6 +213,14 @@ impl View {
                 if !m.about.is_empty() {
                     b.append(&label(&m.about, &[]));
                 }
+                for (name, value) in &m.fields {
+                    let shown = if value.contains('\n') {
+                        format!("{name}:\n{value}")
+                    } else {
+                        format!("{name}: {value}")
+                    };
+                    b.append(&label(&shown, &[]));
+                }
                 b.append(&write);
                 b.append(&gap());
             }

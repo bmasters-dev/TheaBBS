@@ -44,6 +44,7 @@ pub struct SlotWin {
     pub private: Option<PrivateWin>,
     /// For `Search`.
     pub search: Option<crate::search::SearchWin>,
+    pub profile: Option<crate::profile::ProfileWin>,
     /// For `Sysop`.
     pub sysop: Option<crate::sysop::SysopWin>,
     /// For `WhoIsOn`: the node to page, once a Page button is pressed,
@@ -65,6 +66,7 @@ struct Frame {
 enum Body {
     Who(WhoView),
     Search(crate::search::View),
+    Profile(crate::profile::View),
     Sysop(crate::sysop::View),
     Document(crate::reader::ReaderView),
     Transfers(crate::transfers::View),
@@ -101,6 +103,7 @@ impl SlotWin {
             mail: None,
             private: None,
             search: None,
+            profile: None,
             sysop: None,
             page: None,
             note: String::new(),
@@ -150,6 +153,19 @@ impl SlotWin {
                         frame.body = Body::Search(view);
                     }
                     if let Body::Search(v) = &mut frame.body {
+                        v.refresh(s);
+                    }
+                }
+            }
+            SlotKind::Profile => {
+                if let Some(s) = &mut self.profile {
+                    if !matches!(frame.body, Body::Profile(_)) {
+                        let here = crate::App::slot_part(channel, |w| w.profile.as_mut());
+                        let (view, root) = crate::profile::View::new(here);
+                        frame.window.set_child(Some(&root));
+                        frame.body = Body::Profile(view);
+                    }
+                    if let Body::Profile(v) = &mut frame.body {
                         v.refresh(s);
                     }
                 }
@@ -469,6 +485,7 @@ pub fn default_size(kind: SlotKind) -> [f32; 2] {
         SlotKind::Mail => [1000.0, 720.0],
         SlotKind::Transfers => [620.0, 420.0],
         SlotKind::Search => [720.0, 640.0],
+        SlotKind::Profile => [640.0, 600.0],
         _ => [800.0, 600.0],
     }
 }

@@ -19,6 +19,7 @@ mod net;
 mod notice;
 mod player;
 mod private;
+mod profile;
 mod reader;
 mod search;
 mod slots;
@@ -655,6 +656,9 @@ impl App {
                     };
                     w.files = Some(files::FilesWin::new(prefs));
                 }
+                if kind == SlotKind::Profile && w.profile.is_none() {
+                    w.profile = Some(profile::ProfileWin::default());
+                }
                 if kind == SlotKind::Search && w.search.is_none() {
                     w.search = Some(search::SearchWin::default());
                 }
@@ -725,6 +729,11 @@ impl App {
             ToTerminal::Sysop(n) => {
                 if let Some(s) = o.slots.get_mut(&channel).and_then(|w| w.sysop.as_mut()) {
                     s.news(n);
+                }
+            }
+            ToTerminal::Profile(n) => {
+                if let Some(p) = o.slots.get_mut(&channel).and_then(|w| w.profile.as_mut()) {
+                    p.news(n);
                 }
             }
             ToTerminal::Search(n) => {
@@ -1362,6 +1371,11 @@ impl App {
             if let Some(s) = &mut w.search {
                 for ask in s.outbox.drain(..) {
                     o.link.send(*channel, ToServer::Search(ask));
+                }
+            }
+            if let Some(p) = &mut w.profile {
+                for ask in p.outbox.drain(..) {
+                    o.link.send(*channel, ToServer::Profile(ask));
                 }
             }
             if let Some(s) = &mut w.sysop {

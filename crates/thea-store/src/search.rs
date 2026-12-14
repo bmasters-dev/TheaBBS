@@ -75,6 +75,8 @@ pub struct MemberFound {
     pub since: i64,
     pub last_call: Option<i64>,
     pub calls: i64,
+    /// The profile fields this searcher may see, filled in: (label, value).
+    pub fields: Vec<(String, String)>,
 }
 
 fn json_ids(ids: &[i64]) -> String {
@@ -212,16 +214,29 @@ impl Store {
     /// Active members with every one of `words` in their handle, location
     /// or about line; handles first, then by name.
     pub async fn search_members(&self, words: &str, limit: usize) -> Result<Vec<MemberFound>, StoreError> {
+        self.search_members_with(words, limit, &[]).await
+    }
+
+    /// The same, also searching (and showing) the profile fields in
+    /// `fields`, (key, label), the ones this searcher may see.
+    pub async fn search_members_with(
+        &self,
+        words: &str,
+        limit: usize,
+        fields: &[(String, String)],
+    ) -> Result<Vec<MemberFound>, StoreError> {
         let terms = terms(words);
         if terms.is_empty() {
             return Ok(Vec::new());
         }
         let rows = sqlx::query(
-            "SELECT handle, location, about, created_at, last_call_at, calls FROM users
+            "SELECT id, handle, location, about, created_at, last_call_at, calls FROM users
              WHERE status = 'active' AND awaiting_approval = 0 ORDER BY handle_key",
         )
         .fetch_all(&self.pool)
         .await?;
+        let keys: Vec<String> = fields.iter().map(|(k, _)| k.clone()).collect();
+        let values = self.field_values(&keys).await?;
         let mut found: Vec<(bool, MemberFound)> = Vec::new();
         for r in &rows {
             let m = MemberFound {
@@ -237,11 +252,25 @@ impl Store {
                 since: r.get("created_at"),
                 last_call: r.get("last_call_at"),
                 calls: r.get("calls"),
+                fields: {
+                    let id: i64 = r.get("id");
+                    fields
+                        .iter()
+                        .filter_map(|(k, label)| {
+                            values
+                                .iter()
+                                .find(|(u, key, _)| *u == id && key == k)
+                                .map(|(_, _, v)| (label.clone(), v.clone()))
+                        })
+                        .collect()
+                },
             };
-            let (handle, rest) = (
-                m.handle.to_lowercase(),
-                format!("{} {}", m.location, m.about).to_lowercase(),
-            );
+            let mut rest = format!("{} {}", m.location, m.about);
+            for (_, v) in &m.fields {
+                rest.push(' ');
+                rest.push_str(v);
+            }
+            let (handle, rest) = (m.handle.to_lowercase(), rest.to_lowercase());
             if terms.iter().all(|t| handle.contains(t) || rest.contains(t)) {
                 let by_handle = terms.iter().all(|t| handle.contains(t));
                 found.push((by_handle, m));

@@ -42,6 +42,21 @@ usage:
       What happens to an account past its last day: put on a template
       (it then no longer expires), refused at login, or kept as it is
       (the default; screens can test session.expired).
+  thea-admin [--config <file or board folder>] profile-field list
+      The fields members fill in about themselves (About you), in order.
+  thea-admin [--config <file or board folder>] profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|sysop]
+      A new field. <key> is how screens name it (user.field.<key>): lower
+      case letters, digits and _. <kind> is text (a line), paragraph,
+      number, date, yes-no or choice (--choices lists them). --shown-to
+      says who besides the member sees and searches it: every member
+      (the default) or only the sysop.
+  thea-admin [--config <file or board folder>] profile-field set <key> name|kind|help|choices|shown-to <value>
+      Changes one part of a field; choices as a,b,c.
+  thea-admin [--config <file or board folder>] profile-field up|down <key>
+  thea-admin [--config <file or board folder>] profile-field remove <key>
+      Removes the field and every member's answer to it.
+  thea-admin [--config <file or board folder>] user field <handle> <key> [<value>]
+      Sets a member's answer (checked like theirs); no value clears it.
   thea-admin [--config <file or board folder>] user flag <handle> +<flag> -<flag> ...
       Gives (+) or takes away (-) the user's own flags. Flags from their
       template stay. A caller who is online sees the change at once.
@@ -336,6 +351,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         })
         .transpose()?;
     let reason = option(&mut args, "--reason")?;
+    let choices = option(&mut args, "--choices")?;
+    let shown_to = option(&mut args, "--shown-to")?;
     let kind = option(&mut args, "--kind")?
         .map(|k| {
             Kind::from_name(&k)
@@ -437,6 +454,19 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  calls:    {}", u.calls);
             println!("  two-step: {}", if u.two_step { "on" } else { "off" });
             println!("  credits:  {}", store.balance(u.id).await.map_err(words_of)?);
+            let (location, about) = store.profile(u.id).await.map_err(words_of)?;
+            if !location.is_empty() {
+                println!("  where:    {location}");
+            }
+            if !about.is_empty() {
+                println!("  about:    {about}");
+            }
+            let values = store.user_fields(u.id).await.map_err(words_of)?;
+            for f in store.profile_fields().await.map_err(words_of)? {
+                if let Some((_, v)) = values.iter().find(|(k, _)| *k == f.key) {
+                    println!("  {}: {}", f.label, v.replace('\n', " / "));
+                }
+            }
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
             let tz = thea_server::facts::time_zone(u.time_zone.as_deref(), board_tz.as_deref());
             let now = thea_store::now();
@@ -1836,6 +1866,26 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
         }
         ["job", rest @ ..] => job(config.as_deref(), rest).await,
+        ["profile-field", rest @ ..] => {
+            profile_field(config.as_deref(), rest, choices.as_deref(), shown_to.as_deref()).await
+        }
+        ["user", "field", handle, key, value @ ..] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let value = value.join(" ");
+            store
+                .set_profile_values(u.id, &[(key.to_string(), value.clone())])
+                .await
+                .map_err(words_of)?;
+            let said = if value.is_empty() {
+                format!("cleared {}'s {key}", u.handle)
+            } else {
+                format!("set {}'s {key}", u.handle)
+            };
+            note(&store, Kind::Setting, Some(u.id), said.clone()).await;
+            println!("{}.", capitalized(&said));
+            Ok(())
+        }
         ["activity", rest @ ..] => {
             activity(config.as_deref(), rest, days.as_deref(), kind, top.as_deref()).await
         }
@@ -1892,6 +1942,116 @@ async fn note_about(store: &Store, kind: Kind, user: Option<i64>, about: Option<
 }
 
 /// `activity`: reading the log, and choosing which kinds it keeps.
+/// `profile-field ...`: the fields members fill in about themselves.
+async fn profile_field(
+    config: Option<&str>,
+    rest: &[&str],
+    choices: Option<&str>,
+    shown_to: Option<&str>,
+) -> Result<(), String> {
+    use thea_store::profile::{Kind as FieldKind, ProfileField, ShownTo};
+    let store = open(config).await?;
+    let kind_of = |k: &str| {
+        FieldKind::from_name(k).ok_or_else(|| {
+            format!("{k:?} is not a kind of field: text, paragraph, number, date, yes-no or choice")
+        })
+    };
+    let shown_of = |s: &str| ShownTo::from_name(s).ok_or_else(|| format!("{s:?}: say members or sysop"));
+    let list_of = |c: &str| -> Vec<String> {
+        c.split(',')
+            .map(|c| c.trim().to_string())
+            .filter(|c| !c.is_empty())
+            .collect()
+    };
+    let find = async |key: &str| -> Result<ProfileField, String> {
+        store
+            .profile_fields()
+            .await
+            .map_err(words_of)?
+            .into_iter()
+            .find(|f| f.key == key)
+            .ok_or_else(|| format!("there is no field called {key} (`profile-field list` lists them)"))
+    };
+    let r: Result<String, String> = match rest {
+        ["list"] => {
+            let fields = store.profile_fields().await.map_err(words_of)?;
+            if fields.is_empty() {
+                println!("No profile fields yet: members have where they are and a line about them.");
+            }
+            for f in fields {
+                let mut line = format!("{}  {} ({}", f.key, f.label, f.kind.words());
+                if f.kind == FieldKind::Choice {
+                    line.push_str(&format!(": {}", f.choices.join(", ")));
+                }
+                line.push_str(match f.shown_to {
+                    ShownTo::Members => "; members see it)",
+                    ShownTo::Sysop => "; only the sysop sees it)",
+                });
+                println!("{line}");
+                if !f.help.is_empty() {
+                    println!("    {}", f.help);
+                }
+            }
+            Ok(String::new())
+        }
+        ["add", key, kind, name @ ..] if !name.is_empty() => {
+            let f = ProfileField {
+                key: key.to_string(),
+                label: name.join(" "),
+                kind: kind_of(kind)?,
+                choices: choices.map(list_of).unwrap_or_default(),
+                help: String::new(),
+                shown_to: shown_to.map(shown_of).transpose()?.unwrap_or(ShownTo::Members),
+            };
+            store.add_profile_field(&f).await.map_err(words_of)?;
+            Ok(format!("added the profile field {key}"))
+        }
+        ["set", key, part, value @ ..] => {
+            let mut f = find(key).await?;
+            let value = value.join(" ");
+            match *part {
+                "name" => f.label = value,
+                "kind" => f.kind = kind_of(&value)?,
+                "help" => f.help = value,
+                "choices" => f.choices = list_of(&value),
+                "shown-to" => f.shown_to = shown_of(&value)?,
+                other => return Err(format!("{other:?}: set name, kind, help, choices or shown-to")),
+            }
+            store.update_profile_field(&f).await.map_err(words_of)?;
+            Ok(format!("changed the profile field {key}'s {part}"))
+        }
+        [way @ ("up" | "down"), key] => {
+            store
+                .move_profile_field(key, *way == "up")
+                .await
+                .map_err(words_of)?;
+            Ok(format!("moved the profile field {key} {way}"))
+        }
+        ["remove", key] => {
+            let n = store.remove_profile_field(key).await.map_err(words_of)?;
+            Ok(format!(
+                "removed the profile field {key} and {n} answer{}",
+                if n == 1 { "" } else { "s" }
+            ))
+        }
+        _ => Err(not_understood(
+            &[&["profile-field"], rest].concat(),
+            "profile-field",
+        )),
+    };
+    let r = match r {
+        Ok(said) if !said.is_empty() => {
+            note(&store, Kind::Setting, None, said.clone()).await;
+            println!("{}.", capitalized(&said));
+            Ok(())
+        }
+        Ok(_) => Ok(()),
+        Err(e) => Err(e),
+    };
+    store.close().await;
+    r
+}
+
 /// `job ...`: the scheduler's jobs (M6 step 6.6).
 async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
     use thea_server::scheduler::{self, JOBS};

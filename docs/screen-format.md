@@ -320,6 +320,7 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `Chat(room)` | Open a chat room window |
 | `PageUser` | Ask for a handle and page that user |
 | `Search` | Open the search window |
+| `Profile` | Open the About you window, where a member fills in the board's profile fields (`accounts.md` §2) |
 | `Transfers` | Open the transfer queue |
 | `Upload(library)` | Open the upload dialog for a library |
 | `Callback(name)` | Hand the click back to the add-on that drew the item (add-on items only) |

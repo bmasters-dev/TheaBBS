@@ -11,6 +11,7 @@ mod documents_page;
 mod jobs_page;
 mod members_page;
 mod messages_page;
+mod profile_fields_page;
 mod split;
 mod stats_page;
 mod templates_page;

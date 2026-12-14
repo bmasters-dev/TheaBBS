@@ -17,7 +17,7 @@ Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md
 ```
 
 - **One main window** with a menu bar, the screen, and a status bar (node, time on, time left, transfers, new mail, clock).
-- **Slot windows** (forums, libraries, mail, chat, who-is-on, documents, add-ons, transfers) are **separate desktop windows** (**D-28**, decided): they can go on a second monitor, show up in the taskbar, and behave like any other window on the caller's desktop. Their titles carry the board's name, so windows from two boards are never confused.
+- **Slot windows** (forums, libraries, mail, chat, who-is-on, search, about you, documents, add-ons, transfers) are **separate desktop windows** (**D-28**, decided): they can go on a second monitor, show up in the taskbar, and behave like any other window on the caller's desktop. Their titles carry the board's name, so windows from two boards are never confused.
 - They are ordinary GTK4 windows (**D-65**). Closing the main window, or disconnecting, closes the board's slot windows.
 - The terminal remembers each window's size, and its position where the desktop allows it: Windows and X11 do, while Wayland lets only the desktop place windows.
 - A **Window** menu lists the open slot windows and can bring them all to the front.

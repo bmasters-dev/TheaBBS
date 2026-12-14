@@ -12,6 +12,7 @@ pub mod keys;
 pub mod live;
 pub mod mail;
 pub mod msg;
+pub mod profile;
 pub mod search;
 pub mod sysop;
 pub mod transfer;

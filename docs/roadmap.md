@@ -23,4 +23,5 @@ Side projects, separate from TheaBBS:
 
 Notes for the ultra-modern edition, collected as decisions are made:
 
+- **Social features** (#82): profiles with pictures, friends and followers, and a wall each member posts on, as a BBS might have grown into had they lasted.
 - **Real payments** (PayPal and similar) for memberships or downloads (**D-14**); the user may run it for a model railroading board. TheaBBS keeps points only, and its points ledger (`data-model.md`) is kept separate so that a money ledger can sit beside it later rather than replace it.

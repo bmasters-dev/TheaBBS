@@ -41,6 +41,8 @@ pub enum SlotKind {
     AddOn,
     Dialog,
     Sysop,
+    /// The About you window (#77 and after).
+    Profile,
 }
 
 impl SlotKind {
@@ -48,7 +50,7 @@ impl SlotKind {
     pub fn single(self) -> bool {
         matches!(
             self,
-            SlotKind::Mail | SlotKind::WhoIsOn | SlotKind::Search | SlotKind::Transfers
+            SlotKind::Mail | SlotKind::WhoIsOn | SlotKind::Search | SlotKind::Transfers | SlotKind::Profile
         )
     }
 
@@ -67,6 +69,7 @@ impl SlotKind {
             SlotKind::AddOn => "playing",
             SlotKind::Dialog => "answering a question",
             SlotKind::Sysop => "minding the board",
+            SlotKind::Profile => "writing about themselves",
         }
     }
 }
@@ -246,6 +249,8 @@ pub enum ToServer {
     Files(crate::files::FileAsk),
     /// The Search window's request, on its channel.
     Search(crate::search::SearchAsk),
+    /// The About you window's request, on its channel.
+    Profile(crate::profile::ProfileAsk),
     /// Opens the Transfers window (single), when the terminal has
     /// something to transfer and no window for it.
     OpenTransfers,
@@ -390,6 +395,8 @@ pub enum ToTerminal {
     Files(crate::files::FileNews),
     /// The Search window's answer, on its channel.
     Search(crate::search::SearchNews),
+    /// The About you window's news, on its channel.
+    Profile(crate::profile::ProfileNews),
     /// A transfer's news, on the Transfers window's channel.
     Transfer(crate::transfer::TransferNews),
     /// The Sysop windows this caller may open (empty: no Sysop menu); sent

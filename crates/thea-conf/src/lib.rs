@@ -12,6 +12,7 @@ pub mod jobs;
 pub mod members;
 pub mod messages;
 pub mod pages;
+pub mod profile_fields;
 pub mod settings;
 pub mod stats;
 pub mod templates;

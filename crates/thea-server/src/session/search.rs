@@ -195,7 +195,9 @@ impl Session {
 
         // Members: not for guests, who see the file lists only.
         if !self.guest {
-            match store.search_members(words, want).await {
+            let fields = self.visible_fields().await;
+            let store = &self.board.store;
+            match store.search_members_with(words, want, &fields).await {
                 Ok(found) => {
                     r.more[3] = found.len() > MAX_HITS;
                     r.members = found
@@ -208,6 +210,7 @@ impl Session {
                             since: m.since,
                             last_call: m.last_call,
                             calls: m.calls,
+                            fields: m.fields,
                         })
                         .collect();
                 }

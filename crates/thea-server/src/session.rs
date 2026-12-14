@@ -66,6 +66,7 @@ mod live;
 mod mail;
 mod moderate;
 mod private;
+mod profile;
 mod search;
 mod stream;
 mod sysop;
@@ -397,6 +398,9 @@ impl Session {
             if slot.kind == SlotKind::Mail {
                 self.fill_mail(channel).await;
             }
+            if slot.kind == SlotKind::Profile {
+                self.fill_profile(channel).await;
+            }
         }
         self.send_unread().await;
         true
@@ -522,6 +526,14 @@ impl Session {
                     return self.hostile("a search before logging in");
                 }
                 self.search_ask(channel, ask).await;
+            }
+            ToServer::Profile(ask) => {
+                if self.slots.get(&channel).map(|s| s.kind) != Some(SlotKind::Profile) {
+                    return self.hostile(&format!(
+                        "a profile on channel {channel}, not the About you window"
+                    ));
+                }
+                self.profile_ask(channel, ask).await;
             }
             ToServer::OpenSysop(page) => {
                 if self.user().is_none() {
@@ -784,6 +796,7 @@ impl Session {
                 }
                 Action::Transfers if self.user().is_some() => self.open_transfers(),
                 Action::Search if self.user().is_some() => self.open_search(),
+                Action::Profile if self.user().is_some() => self.open_profile().await,
                 Action::Upload(library) if self.user().is_some() => self.upload_here(&library).await,
                 Action::OpenLibraries { conference, title } if self.user().is_some() => {
                     self.open_libraries(&conference, &title).await;

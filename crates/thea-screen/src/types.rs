@@ -716,6 +716,8 @@ pub enum Action {
     Chat(String),
     PageUser,
     Search,
+    /// The About you window: profile fields (accounts.md §2a).
+    Profile,
     Transfers,
     Upload(String),
     Callback(String),
