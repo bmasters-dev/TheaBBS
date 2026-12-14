@@ -5,6 +5,7 @@
 use crate::settings::Settings;
 use std::future::Future;
 use std::path::{Path, PathBuf};
+use thea_server::activity::{Entry, Kind};
 use thea_server::config::Config;
 use thea_store::Store;
 
@@ -56,6 +57,14 @@ impl Board {
     /// so a call takes milliseconds and the window waits for it.
     pub fn run<F: Future>(&self, f: F) -> F::Output {
         self.rt.block_on(f)
+    }
+
+    /// Writes an activity entry for a change made here.
+    pub fn note(&self, kind: Kind, user: Option<i64>, text: impl Into<String>) {
+        let text = format!("{} (by the sysop, with thea-conf)", text.into());
+        let e = Entry::new(kind, user, text);
+        // The log is the sysop's record: a failure to write it changes nothing.
+        let _ = self.run(self.store.log_activity(&e));
     }
 
     /// The board's name, from its settings.

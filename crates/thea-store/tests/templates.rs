@@ -227,3 +227,35 @@ async fn invitations_and_approval() {
         Some("Bob Jones")
     );
 }
+
+#[tokio::test]
+async fn screens_can_never_hand_out_the_sysop_flag() {
+    let (_dir, s) = fresh().await;
+    let def = |everyone, settable| FlagDefinition {
+        name: "Sysop".into(),
+        description: "runs the board".into(),
+        granted_to_all: everyone,
+        screen_settable: settable,
+    };
+    assert!(s.define_flag(&def(true, false)).await.is_err(), "everyone's");
+    assert!(s.define_flag(&def(false, true)).await.is_err(), "screen-settable");
+    s.define_flag(&def(false, false)).await.expect("plain is fine");
+
+    let staff = s.create_template("Staff", "").await.expect("staff");
+    s.set_template_flags(staff.id, &["sysop"]).await.expect("flags");
+    assert!(
+        s.set_template_screen_applicable(staff.id, true).await.is_err(),
+        "screens may not apply a template giving sysop"
+    );
+    s.set_template_screen_applicable(staff.id, false)
+        .await
+        .expect("off is always fine");
+
+    let vip = s.create_template("VIP", "").await.expect("vip");
+    s.set_template_screen_applicable(vip.id, true).await.expect("on");
+    assert!(
+        s.set_template_flags(vip.id, &["vip", "SYSOP"]).await.is_err(),
+        "nor may a screen-applicable template start giving it"
+    );
+    s.set_template_flags(vip.id, &["vip"]).await.expect("vip alone");
+}

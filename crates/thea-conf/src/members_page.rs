@@ -310,6 +310,28 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         &line,
     );
 
+    let own = ui::entry(&d.own_flags.join(", "), "none", 24);
+    {
+        let (state, redo) = (state.clone(), redo.clone());
+        ui::on_commit(&own, move |e| {
+            let text = e.text().to_string();
+            let r = state
+                .borrow()
+                .board
+                .as_ref()
+                .map(|b| members::set_own_flags(b, id, &text));
+            if let Some(r) = r {
+                redo(r);
+            }
+        });
+    }
+    ui::row(
+        &acts,
+        "Their own flags",
+        "Comma separated, on top of their template's. Applying a template exactly removes them.",
+        &own,
+    );
+
     let amount = gtk::SpinButton::with_range(1.0, 1_000_000.0, 1.0);
     let reason = ui::entry("", "why (optional)", 16);
     let give = gtk::Button::with_label("Give");

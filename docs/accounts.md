@@ -28,7 +28,7 @@ Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md
 - A flag is a name a user holds: ASCII letters, digits and `_`, starting with a letter, up to 32 characters, case-insensitive, and not one of the expression keywords (`expressions.md` §2).
 - Flags are set and cleared by screen actions, templates, sysops, add-ons and scheduled jobs. Changes take effect at once, including for a caller who is online.
 - `flag_definitions` describes flags for pick lists; flags need not be defined to be held.
-- **Screens** change only flags defined as screen-settable, and apply only templates marked screen-applicable (**D-41**), so a mistake in a screen cannot hand out `sysop` or other powers. `ClearFlag` removes the caller's own flag; a flag that comes from their template stays.
+- **Screens** change only flags defined as screen-settable, and apply only templates marked screen-applicable (**D-41**), so a mistake in a screen cannot hand out `sysop` or other powers. The board enforces it for `sysop` itself: that flag can never be screen-settable or given to everyone, and a template that gives it can never be screen-applicable. Other flags a power's expression names (`cosysop`, say) are the sysop's to keep off screens. `ClearFlag` removes the caller's own flag; a flag that comes from their template stays.
 - Flags are visible in expressions as bare names (`games`) or `flag.games`.
 
 ## 4. Permissions

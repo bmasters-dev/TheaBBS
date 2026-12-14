@@ -14,7 +14,10 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   the same checks the board makes) and **Members** (search, the details of
   each member with what they have used and have left, approve, waiting
   room, temporary password, two-step off, template, credits, last day).
-  The other pages say what is coming. Changes reach the running board
+  **Templates and flags** (part 2) edits templates (flags, allowances
+  typed as 30 min or 5 MB, ratios, starting credits), defines flags, and
+  sets who may do what for the whole board; a condition turns red while
+  it is not one yet. The other pages say what is coming. Changes reach the running board
   within a second, except the settings file, which is read when the board
   starts (5 restarts it). Worth a look on KDE: the **Open board…**
   folder dialog, and whether it follows your colors.
@@ -359,3 +362,10 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   a `Purchase` button, e.g. VIP for a month that applies a template, and
   show `{user.balance}`. Credit history is in the activity log too.
 
+- **Screens can never hand out `sysop` (M6 6.5):** building the Flags
+  view showed that nothing stopped the `sysop` flag being marked
+  "everyone has it" or "screens may set it", or a template that gives
+  `sysop` being applied by screens. Any of those would have made every
+  caller a sysop. The board now refuses all three, in `thea-conf` and
+  `thea-admin` alike. A flag you use in a power's condition yourself
+  (`cosysop`, say) is still yours to keep off screens.

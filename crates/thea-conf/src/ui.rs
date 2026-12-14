@@ -102,7 +102,7 @@ pub fn entry(text: &str, placeholder: &str, width: i32) -> gtk::Entry {
 }
 
 /// Runs `commit` when the text is entered or the box loses focus, once
-/// per change.
+/// per change. Text `commit` itself puts in the box counts as committed.
 pub fn on_commit(e: &gtk::Entry, commit: impl Fn(&gtk::Entry) + 'static) {
     let commit = std::rc::Rc::new(commit);
     let last = std::rc::Rc::new(std::cell::RefCell::new(e.text().to_string()));
@@ -113,6 +113,7 @@ pub fn on_commit(e: &gtk::Entry, commit: impl Fn(&gtk::Entry) + 'static) {
             if *last.borrow() != now {
                 *last.borrow_mut() = now;
                 commit(e);
+                *last.borrow_mut() = e.text().to_string();
             }
         }
     };

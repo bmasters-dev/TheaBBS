@@ -7,3 +7,4 @@ pub mod board_settings;
 pub mod members;
 pub mod pages;
 pub mod settings;
+pub mod templates;

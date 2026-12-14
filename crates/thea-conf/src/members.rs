@@ -3,7 +3,7 @@
 //! as done with thea-conf.
 
 use crate::board::Board;
-use thea_server::activity::{Entry, Kind};
+use thea_server::activity::Kind;
 use thea_server::facts;
 use thea_store::credits::Source;
 use thea_store::{Apply, Member, User};
@@ -100,9 +100,7 @@ pub fn detail(board: &Board, id: i64) -> Result<Detail, String> {
 
 /// Writes an activity entry for a change made here.
 fn note(board: &Board, kind: Kind, user: Option<i64>, text: String) {
-    let e = Entry::new(kind, user, format!("{text} (by the sysop, with thea-conf)"));
-    // The log is the sysop's record: a failure to write it changes nothing.
-    let _ = board.run(board.store.log_activity(&e));
+    board.note(kind, user, text);
 }
 
 /// Approves a waiting member; what it did, in words.
@@ -233,6 +231,47 @@ pub fn set_last_day(board: &Board, id: i64, text: &str) -> Result<String, String
     Ok(format!("{} {what}.", u.handle))
 }
 
+/// Sets the flags the member holds themselves (`vip, beta`; empty for
+/// none). Flags from their template or for everyone are not touched.
+pub fn set_own_flags(board: &Board, id: i64, text: &str) -> Result<String, String> {
+    let u = detail(board, id)?.user;
+    let want = crate::templates::flag_words(text)?;
+    let had = board.run(board.store.own_flags(id)).map_err(words)?;
+    let mut changes = Vec::new();
+    for f in &want {
+        if !had.contains(f) {
+            board.run(board.store.add_flag(id, f)).map_err(words)?;
+            changes.push(format!("+{f}"));
+        }
+    }
+    for f in &had {
+        if !want.contains(f) {
+            board.run(board.store.remove_flag(id, f)).map_err(words)?;
+            changes.push(format!("-{f}"));
+        }
+    }
+    if changes.is_empty() {
+        return Ok(format!("{}'s flags are as they were.", u.handle));
+    }
+    note(
+        board,
+        Kind::Setting,
+        Some(id),
+        format!("{} flags {}", u.handle, changes.join(" ")),
+    );
+    let mut said = format!(
+        "{} holds: {}.",
+        u.handle,
+        if want.is_empty() {
+            "no flags of their own".to_string()
+        } else {
+            want.join(", ")
+        }
+    );
+    said += &crate::templates::undefined_note(board, &want);
+    Ok(said)
+}
+
 /// The templates a member can be put on, by name.
 pub fn templates(board: &Board) -> Vec<String> {
     board
@@ -297,6 +336,17 @@ mod tests {
             "{:?}",
             d.expires
         );
+
+        let said = set_own_flags(&b, ann.id, "Beta, tester").expect("flags");
+        assert!(said.starts_with("Ann holds: beta, tester."), "{said}");
+        assert!(set_own_flags(&b, ann.id, "beta, 2nd").is_err());
+        assert_eq!(
+            b.run(b.store.own_flags(ann.id)).expect("own").len(),
+            2,
+            "a bad name changes nothing"
+        );
+        set_own_flags(&b, ann.id, "tester").expect("one goes");
+        assert_eq!(b.run(b.store.own_flags(ann.id)).expect("own"), ["tester"]);
 
         let t = templates(&b);
         assert!(!t.is_empty());

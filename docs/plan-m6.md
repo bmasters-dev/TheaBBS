@@ -156,9 +156,13 @@ desktop window, beside the caller's own windows:
 ## 6.5 `thea-conf`, the configuration app (D-64)
 
 **Progress.** Part 1 is done: the app, the **Board** page and the
-**Members** page (all but flags, allowances and removing a member), the
-launcher's option 7, and the test that every `thea-admin` command maps
-to a page. The other pages show what is coming.
+**Members** page, the launcher's option 7, and the test that every
+`thea-admin` command maps to a page. Part 2 is done: **Templates and
+flags** (templates with their flags, allowances, ratios, starting
+credits and screen use; flag definitions; the whole board's permissions
+and powers, checked as typed) and members' own flags. Allowances are set
+on templates only, as in the admin tool. Still to come: removing a
+member (#62) and the other pages.
 
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board
 folder (the last one used, or one chosen), reads and writes the board's

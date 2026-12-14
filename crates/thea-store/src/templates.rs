@@ -35,6 +35,17 @@ pub const RATIOS: [&str; 4] = [
 /// Expression keywords, which cannot be flags (docs/expressions.md §2).
 const KEYWORDS: [&str; 7] = ["and", "or", "not", "in", "true", "false", "blank"];
 
+/// The flag that holds every sysop power by default (D-19). Screens may
+/// never hand it out: it cannot be everyone's or screen-settable, and a
+/// template giving it cannot be applied by screens (D-41).
+pub const SYSOP_FLAG: &str = "sysop";
+
+fn refuse_sysop_flag<T>(why: &str) -> Result<T, StoreError> {
+    Err(StoreError::Refused(format!(
+        "the {SYSOP_FLAG} flag gives every sysop power, so {why}"
+    )))
+}
+
 /// Checks a flag name and gives it in lower case: ASCII letters, digits and
 /// `_`, starting with a letter, up to 32 characters, not a keyword.
 pub fn check_flag(name: &str) -> Result<String, StoreError> {
@@ -209,6 +220,12 @@ impl Store {
     /// Adds or changes a flag's definition.
     pub async fn define_flag(&self, d: &FlagDefinition) -> Result<(), StoreError> {
         let name = check_flag(&d.name)?;
+        if name == SYSOP_FLAG && d.granted_to_all {
+            return refuse_sysop_flag("it cannot be given to everyone");
+        }
+        if name == SYSOP_FLAG && d.screen_settable {
+            return refuse_sysop_flag("screens may not set it");
+        }
         let mut tx = self.pool.begin().await?;
         sqlx::query(
             "INSERT INTO flag_definitions (name, description, granted_to_all, screen_settable) VALUES (?, ?, ?, ?)
@@ -345,6 +362,14 @@ impl Store {
             .iter()
             .map(|f| check_flag(f))
             .collect::<Result<Vec<_>, _>>()?;
+        if flags.iter().any(|f| f == SYSOP_FLAG)
+            && self
+                .template_by_id(id)
+                .await?
+                .is_some_and(|t| t.screen_applicable)
+        {
+            return refuse_sysop_flag("a template screens may apply cannot give it");
+        }
         let mut tx = self.pool.begin().await?;
         sqlx::query("DELETE FROM template_flags WHERE template_id = ?")
             .bind(id)
@@ -389,6 +414,14 @@ impl Store {
 
     /// Whether screens may apply the template with `ApplyTemplate`.
     pub async fn set_template_screen_applicable(&self, id: i64, on: bool) -> Result<(), StoreError> {
+        if on
+            && self
+                .template_by_id(id)
+                .await?
+                .is_some_and(|t| t.flags.iter().any(|f| f == SYSOP_FLAG))
+        {
+            return refuse_sysop_flag("screens may not apply a template that gives it");
+        }
         let mut tx = self.pool.begin().await?;
         sqlx::query("UPDATE templates SET screen_applicable = ? WHERE id = ?")
             .bind(on)

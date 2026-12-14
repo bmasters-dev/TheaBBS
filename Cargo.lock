@@ -3899,6 +3899,7 @@ dependencies = [
  "jiff",
  "tempfile",
  "thea-canvas",
+ "thea-expr",
  "thea-server",
  "thea-store",
  "tokio",

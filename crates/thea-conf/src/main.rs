@@ -5,6 +5,7 @@
 
 mod board_page;
 mod members_page;
+mod templates_page;
 mod ui;
 
 use gtk::prelude::*;
@@ -197,6 +198,8 @@ pub fn fill_pages(state: &Shared) {
             board_page::build(state)
         } else if page == Page::Members {
             members_page::build(state)
+        } else if page == Page::Templates {
+            templates_page::build(state)
         } else {
             ui::placeholder(page.title(), &format!("{} Coming in M6 step 6.5.", page.about()))
         };
