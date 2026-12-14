@@ -360,6 +360,11 @@ Fixed so far:
   new); reserved handles must be possible handles. A 0:1 ratio stays
   allowed and now reads "nothing beyond the free amount"; a number box
   that can't go below 0 is how GTK spin buttons work.
+- **A20** the screen check missed broken references: screens are
+  checked against the board too (templates, rooms, documents,
+  libraries, conferences, profile fields, and placeholder names against
+  the built-in list), in thea-conf and in the board's log at start and
+  on every reload.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

@@ -15,6 +15,36 @@ pub trait Board {
     fn load_screen(&self, name: &str) -> Option<Screen>;
     /// Whether a `shared:` asset exists.
     fn shared_asset_exists(&self, path: &str) -> bool;
+    /// Whether the board has a `kind` called `name`; `None` when it can't
+    /// say (a screens folder on its own), and then nothing is checked.
+    fn known(&self, _kind: Named, _name: &str) -> Option<bool> {
+        None
+    }
+}
+
+/// What a screen names that lives elsewhere on the board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named {
+    Template,
+    Room,
+    Document,
+    Library,
+    Conference,
+    /// A profile field's key, as `{user.field.<key>}` names it.
+    Field,
+}
+
+impl Named {
+    fn word(self) -> &'static str {
+        match self {
+            Named::Template => "template",
+            Named::Room => "chat room",
+            Named::Document => "document",
+            Named::Library => "library",
+            Named::Conference => "conference",
+            Named::Field => "profile field",
+        }
+    }
 }
 
 /// One problem found in a screen.
@@ -583,6 +613,11 @@ impl Checker<'_> {
         };
         let mut seen = BTreeSet::new();
         for t in crate::placeholder::tokens(&all) {
+            if let crate::placeholder::Token::Var { name, .. } = &t
+                && seen.insert(name.clone())
+            {
+                self.placeholder(name);
+            }
             if let crate::placeholder::Token::Var {
                 name,
                 format: Some(f),
@@ -596,6 +631,25 @@ impl Checker<'_> {
                      count(word) or count(word, plural)",
                 );
             }
+        }
+    }
+
+    /// A `{name}` TheaBBS fills in must be one it knows; other roots are
+    /// add-ons' values, which come with the add-on.
+    fn placeholder(&mut self, name: &str) {
+        let at = format!("{{{name}}}");
+        if let Some(key) = name.strip_prefix("user.field.") {
+            if self.board.known(Named::Field, key) == Some(false) {
+                self.problem(&at, format!("the board has no profile field {key:?}"));
+            }
+            return;
+        }
+        let root = name.split('.').next().unwrap_or("");
+        if thea_expr::check::RESERVED.contains(&root) && thea_expr::check::builtin(name).is_none() {
+            self.problem(
+                &at,
+                "not a name TheaBBS knows (the screen format guide lists them)",
+            );
         }
     }
 
@@ -666,6 +720,17 @@ impl Checker<'_> {
         }
     }
 
+    /// A name the board must know, when it can say.
+    fn named(&mut self, at: &str, kind: Named, name: &str) {
+        let name = name.trim();
+        if !name.is_empty() && self.board.known(kind, name) == Some(false) {
+            self.problem(
+                at,
+                format!("{} {name:?} does not exist on this board", kind.word()),
+            );
+        }
+    }
+
     fn actions(&mut self, at: &str, actions: &[Action]) {
         for (i, a) in actions.iter().enumerate() {
             self.action(&format!("{at}[{i}]"), a);
@@ -693,7 +758,10 @@ impl Checker<'_> {
                 self.actions(&format!("{at}.yes"), yes);
                 self.actions(&format!("{at}.no"), no);
             }
-            Action::Document { name, .. } => non_empty(self, "document name", name),
+            Action::Document { name, .. } => {
+                non_empty(self, "document name", name);
+                self.named(at, Named::Document, name);
+            }
             Action::SetFlag(f) | Action::ClearFlag(f) | Action::ToggleFlag(f) => {
                 if f.is_empty() || !f.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
                     self.problem(at, format!("{f:?} is not a flag name (letters, digits and _)"));
@@ -701,6 +769,7 @@ impl Checker<'_> {
             }
             Action::OpenLibraries { conference, .. } | Action::OpenForums { conference, .. } => {
                 non_empty(self, "conference", conference);
+                self.named(at, Named::Conference, conference);
             }
             Action::Download(f) | Action::Preview(f) => non_empty(self, "file", f),
             Action::Plugin { name, .. } => non_empty(self, "plugin name", name),
@@ -711,10 +780,19 @@ impl Checker<'_> {
                 }
                 self.actions(&format!("{at}.then"), then);
             }
-            Action::Chat(room) => non_empty(self, "chat room", room),
-            Action::Upload(lib) => non_empty(self, "library", lib),
+            Action::Chat(room) => {
+                non_empty(self, "chat room", room);
+                self.named(at, Named::Room, room);
+            }
+            Action::Upload(lib) => {
+                non_empty(self, "library", lib);
+                self.named(at, Named::Library, lib);
+            }
             Action::Callback(name) => non_empty(self, "callback name", name),
-            Action::ApplyTemplate { id, .. } => non_empty(self, "template", id),
+            Action::ApplyTemplate { id, .. } => {
+                non_empty(self, "template", id);
+                self.named(at, Named::Template, id);
+            }
             Action::PlaySound(src) => self.asset(at, src, Some("snd")),
             Action::Submit { to } => {
                 if !BUILTIN_HANDLERS.contains(&to.as_str()) && !valid_addon_name(to) {

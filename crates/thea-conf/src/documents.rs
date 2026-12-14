@@ -47,21 +47,16 @@ pub struct Screen {
     pub problems: Vec<String>,
 }
 
-/// Every screen in the screens folder, checked.
+/// Every screen in the screens folder, checked against the board.
 pub fn screens(board: &Board) -> Result<Vec<Screen>, String> {
     let folder = Folder::new(&screens_dir(board)?);
-    Ok(folder
-        .screens()
+    let config = board.config()?;
+    let known = board.run(thea_server::screen_check::Known::read(&board.store, &config));
+    Ok(thea_server::screen_check::check_all(&folder, known.as_ref())
         .into_iter()
-        .map(|name| {
-            let problems = match folder.load(&name) {
-                Ok(pkg) => thea_screen::check::check(&name, &pkg, &folder)
-                    .into_iter()
-                    .map(|p| p.to_string())
-                    .collect(),
-                Err(e) => vec![e],
-            };
-            Screen { name, problems }
+        .map(|c| Screen {
+            name: c.name,
+            problems: c.problems,
         })
         .collect())
 }

@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 use thea_expr::{Env, Value};
-use thea_screen::check::{Board, check, check_key};
+use thea_screen::check::{Board, Named, check, check_key};
 use thea_screen::package::{LoadError, Package};
 use thea_screen::placeholder::Values;
 use thea_screen::resolve::{Control, Facts, Library, NoLibrary, RButtonLook, RItem, RKey, resolve};
@@ -65,6 +65,64 @@ fn messages(source: &str, assets: &[&str], board: &TestBoard) -> Vec<String> {
         .into_iter()
         .map(|p| p.to_string())
         .collect()
+}
+
+/// A board that knows its templates, rooms and so on.
+struct KnowingBoard(TestBoard);
+
+impl Board for KnowingBoard {
+    fn screen_exists(&self, name: &str) -> bool {
+        self.0.screen_exists(name)
+    }
+    fn load_screen(&self, name: &str) -> Option<Screen> {
+        self.0.load_screen(name)
+    }
+    fn shared_asset_exists(&self, path: &str) -> bool {
+        self.0.shared_asset_exists(path)
+    }
+    fn known(&self, kind: Named, name: &str) -> Option<bool> {
+        Some(match kind {
+            Named::Template => name == "vip",
+            Named::Room => name == "lobby",
+            Named::Document => name == "rules",
+            Named::Library => name == "uploads",
+            Named::Conference => name == "main",
+            Named::Field => name == "town",
+        })
+    }
+}
+
+#[test]
+fn names_the_board_does_not_have_are_reported() {
+    let source = r##"Screen(format: 1, background: Solid("black"), items: [
+        Text(rect: (0, 0, 10, 10), text: "{bbs.name} {user.field.town} {weather.today} {form.anything}", font: Font(face: "sans", size: (0, 20)), color: "white"),
+        Text(rect: (0, 0, 10, 10), text: "{user.shoe_size} {user.field.pet} {user.allow.minutes.day}", font: Font(face: "sans", size: (0, 20)), color: "white"),
+        Button(rect: (0, 0, 1, 1), style: Hotspot, actions: [
+            ApplyTemplate(id: "vip", mode: Absolute), Chat("lobby"), Document(name: "rules", title: "Rules"),
+            Upload("uploads"), OpenLibraries(conference: "main", title: "Main"),
+            ApplyTemplate(id: "gold", mode: Absolute), Chat("attic"), Document(name: "nowhere", title: "Gone"),
+            Upload("vault"), OpenForums(conference: "staff", title: "Staff"),
+        ]),
+    ])"##;
+    let plain = messages(source, &[], &TestBoard::default());
+    assert_eq!(plain.len(), 1, "a folder alone checks only names: {plain:#?}");
+    assert!(plain[0].contains("user.shoe_size"), "{plain:#?}");
+    let problems: Vec<String> = check("test", &pkg(source, &[]), &KnowingBoard(TestBoard::default()))
+        .into_iter()
+        .map(|p| p.to_string())
+        .collect();
+    for bad in [
+        "\"gold\"",
+        "\"attic\"",
+        "\"nowhere\"",
+        "\"vault\"",
+        "\"staff\"",
+        "\"pet\"",
+        "user.shoe_size",
+    ] {
+        assert!(problems.iter().any(|p| p.contains(bad)), "{bad}: {problems:#?}");
+    }
+    assert_eq!(problems.len(), 7, "{problems:#?}");
 }
 
 #[test]

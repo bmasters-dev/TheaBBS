@@ -1,0 +1,138 @@
+//! Screens checked against the board they run on (the guide test's A20):
+//! besides what [`thea_screen::check`] finds in a screen alone, the
+//! templates, chat rooms, documents, libraries, conferences and profile
+//! fields it names must exist. thea-conf shows the result; the running
+//! board writes it to its log when the screens change.
+
+use crate::config::Config;
+use std::collections::BTreeSet;
+use thea_screen::check::{Board, Named, check};
+use thea_screen::folder::Folder;
+use thea_screen::types::Screen;
+use thea_store::Store;
+
+/// What the board has, read once for a whole check.
+#[derive(Debug, Default, Clone)]
+pub struct Known {
+    /// Lower case: the board finds these whatever their case.
+    templates: BTreeSet<String>,
+    rooms: BTreeSet<String>,
+    libraries: BTreeSet<String>,
+    conferences: BTreeSet<String>,
+    fields: BTreeSet<String>,
+    /// As `Document(...)` takes them.
+    documents: Vec<String>,
+}
+
+impl Known {
+    /// Reads it all from the board. What can't be read is left empty and
+    /// then not checked, rather than reported as missing.
+    pub async fn read(store: &Store, config: &Config) -> Option<Known> {
+        let lower = |v: Vec<String>| v.into_iter().map(|n| n.to_lowercase()).collect();
+        Some(Known {
+            templates: lower(
+                store
+                    .templates()
+                    .await
+                    .ok()?
+                    .into_iter()
+                    .map(|t| t.name)
+                    .collect(),
+            ),
+            rooms: lower(store.rooms().await.ok()?.into_iter().map(|r| r.name).collect()),
+            libraries: lower(
+                store
+                    .libraries(None)
+                    .await
+                    .ok()?
+                    .into_iter()
+                    .map(|l| l.name)
+                    .collect(),
+            ),
+            conferences: lower(
+                store
+                    .conferences()
+                    .await
+                    .ok()?
+                    .into_iter()
+                    .map(|c| c.name)
+                    .collect(),
+            ),
+            fields: store
+                .profile_fields()
+                .await
+                .ok()?
+                .into_iter()
+                .map(|f| f.key)
+                .collect(),
+            documents: crate::documents::all(&config.path(&config.paths.documents)).await,
+        })
+    }
+}
+
+/// A screens folder on a board.
+struct OnBoard<'a> {
+    folder: &'a Folder,
+    known: &'a Known,
+}
+
+impl Board for OnBoard<'_> {
+    fn screen_exists(&self, name: &str) -> bool {
+        self.folder.screen_exists(name)
+    }
+
+    fn load_screen(&self, name: &str) -> Option<Screen> {
+        self.folder.load_screen(name)
+    }
+
+    fn shared_asset_exists(&self, path: &str) -> bool {
+        self.folder.shared_asset_exists(path)
+    }
+
+    fn known(&self, kind: Named, name: &str) -> Option<bool> {
+        let k = self.known;
+        let lower = name.to_lowercase();
+        Some(match kind {
+            Named::Template => k.templates.contains(&lower),
+            Named::Room => k.rooms.contains(&lower),
+            Named::Library => k.libraries.contains(&lower),
+            Named::Conference => k.conferences.contains(&lower),
+            Named::Field => k.fields.contains(name),
+            // A folder's name picks one of the documents in it.
+            Named::Document => {
+                let folder = format!("{}/", name.trim_matches('/'));
+                k.documents.iter().any(|d| d == name || d.starts_with(&folder))
+            }
+        })
+    }
+}
+
+/// One screen and its problems: empty when it checks clean; a screen that
+/// does not load has that as its one problem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checked {
+    pub name: String,
+    pub problems: Vec<String>,
+}
+
+/// Every screen in `folder`, checked against the board; without `known`,
+/// only what a screen shows alone.
+pub fn check_all(folder: &Folder, known: Option<&Known>) -> Vec<Checked> {
+    folder
+        .screens()
+        .into_iter()
+        .map(|name| {
+            let problems = match folder.load(&name) {
+                Ok(pkg) => {
+                    let found = match known {
+                        Some(known) => check(&name, &pkg, &OnBoard { folder, known }),
+                        None => check(&name, &pkg, folder),
+                    };
+                    found.into_iter().map(|p| p.to_string()).collect()
+                }
+                Err(e) => vec![e],
+            };
+            Checked { name, problems }
+        })
+        .collect()
+}

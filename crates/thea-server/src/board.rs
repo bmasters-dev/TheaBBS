@@ -598,6 +598,26 @@ impl Board {
         });
     }
 
+    /// Checks every screen against the board and logs what is wrong, so
+    /// a broken screen shows in the log before a caller meets it.
+    async fn check_screens(self: Arc<Board>) {
+        let known = crate::screen_check::Known::read(&self.store, &self.config).await;
+        // A folder of its own: the board's cache is what callers are
+        // served from, and stays as the board loads it.
+        let folder = Folder::new(self.screens.root());
+        let Ok(checked) =
+            tokio::task::spawn_blocking(move || crate::screen_check::check_all(&folder, known.as_ref()))
+                .await
+        else {
+            return;
+        };
+        for c in checked {
+            for p in &c.problems {
+                warn!(screen = %c.name, "screen problem: {p}");
+            }
+        }
+    }
+
     /// Watches the screen folder and bumps [`Board::reload`] on a change.
     pub async fn watch_screens(self: Arc<Board>) {
         let fingerprint = |b: &Arc<Board>| {
@@ -605,6 +625,7 @@ impl Board {
             tokio::task::spawn_blocking(move || b.screens.fingerprint())
         };
         let mut last = fingerprint(&self).await.ok();
+        self.clone().check_screens().await;
         let mut tick = tokio::time::interval(Duration::from_secs(1));
         loop {
             tick.tick().await;
@@ -637,6 +658,7 @@ impl Board {
                 info!("screens changed: reloading");
                 self.screens.forget();
                 self.reload.send_modify(|g| *g += 1);
+                self.clone().check_screens().await;
             }
             if self.reload.is_closed() && Arc::strong_count(&self) == 1 {
                 warn!("board dropped; screen watcher stops");

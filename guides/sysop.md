@@ -665,6 +665,13 @@ from (`starter/README.md` lists them).
   and column. A screen that doesn't exist gives the `missing` screen.
 - Smaller problems that `thea-view` lists, such as a `Goto` to a screen
   that isn't there, don't stop the screen: only that button fails.
+- When it starts, and each time the screens change, the board checks
+  them all against itself too: a template, chat room, document,
+  library, conference or profile field a screen names must exist, and a
+  `{placeholder}` must be a name TheaBBS knows. Each problem is a
+  "screen problem" warning in the log; thea-conf's **Documents and
+  screens** page lists the same. (`thea-view` sees only the screens
+  folder, so it can't tell.)
 - Screen actions open the windows: `OpenForums`, `Chat("lobby")`,
   `Mail`, `WriteMail("{bbs.sysop}")`, `WhoIsOn`, `PageUser`, `Page`,
   `Document`, `OpenLibraries`, `Upload("uploads")`, `Search`,
