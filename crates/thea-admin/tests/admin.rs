@@ -23,6 +23,34 @@ fn admin(args: &[&str], stdin: &str) -> (bool, String) {
 }
 
 #[test]
+fn help_is_a_command_not_a_word() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    assert!(admin(&["init", b], "").0);
+    for args in [
+        &["help"][..],
+        &["--help"],
+        &["--config", b, "help"],
+        &["user", "list", "-h"],
+    ] {
+        let (ok, out) = admin(args, "");
+        assert!(ok && out.contains("thea-admin init"), "{args:?}: {out}");
+    }
+    let (ok, out) = admin(&["--config", b, "profile-field", "add", "pet", "text", "Pet"], "");
+    assert!(ok, "{out}");
+    let (ok, out) = admin(
+        &["--config", b, "profile-field", "set", "pet", "help", "help", "me"],
+        "",
+    );
+    assert!(ok && !out.contains("thea-admin init"), "{out}");
+    let (_, out) = admin(&["--config", b, "profile-field", "list"], "");
+    assert!(out.contains("help me"), "the help line was set: {out}");
+    let (ok, out) = admin(&["--config", b, "broadcast", "help"], "");
+    assert!(!out.contains("thea-admin init"), "{ok} {out}");
+}
+
+#[test]
 fn init_then_users() {
     let d = tempfile::tempdir().expect("dir");
     let board = d.path().join("board");

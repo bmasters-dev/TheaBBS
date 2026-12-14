@@ -342,7 +342,19 @@ fn switch(args: &mut Vec<String>, flag: &str) -> bool {
 }
 
 async fn run(mut args: Vec<String>) -> Result<(), String> {
-    if args.iter().any(|a| a == "--help" || a == "-h" || a == "help") {
+    // `help` as the command (with or without --config), not as a word in
+    // a value such as a field's help line (the guide test's A23).
+    let words: Vec<&str> = args
+        .iter()
+        .map(String::as_str)
+        .filter(|a| !a.starts_with("--"))
+        .collect();
+    let help_command = match words.as_slice() {
+        ["help"] => true,
+        [_, "help"] => args.first().is_some_and(|a| a == "--config"),
+        _ => false,
+    };
+    if help_command || args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{USAGE}");
         return Ok(());
     }

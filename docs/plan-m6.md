@@ -374,6 +374,9 @@ Fixed so far:
   keeps the call on, which ends a minute after the chat does.
 - **B1** "two minutes later": the starter Out of time screen no longer
   logs off after one minute itself, so the guides are right.
+- **A23** `help` anywhere on a thea-admin line printed the usage: only
+  `help` as the command (or `--help`, `-h`) does now, so a field's help
+  line or a broadcast can say "help".
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).
