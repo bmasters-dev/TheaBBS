@@ -110,6 +110,11 @@ can't show (KDE's dialogs, full screen, sound) is in `FOR-YOU.md`.
   min` as well as whole numbers (#78).
 - **Done when**: a call test (with a fast clock) gets both warnings and
   the logoff, and a store test covers each period's reset.
+- **Progress** (2026-12-14): time is counted (`time_used`, the session's
+  clock in `session/clock.rs`), with both warnings, the minutes to
+  finish, the `out_of_time` screen the caller cannot leave, logoff, and
+  the `out_of_time` activity entry; both done-when tests pass. Still to
+  do: ratios, carry-over, expiry and typed amounts.
 
 ## 6.3 Credits
 

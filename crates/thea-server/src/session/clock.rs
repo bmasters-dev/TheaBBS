@@ -1,0 +1,130 @@
+//! The caller's clock (accounts.md §5, M6 step 6.2). A minute is counted
+//! each board minute from login, except while uploading when the board
+//! says so. Warnings come at 5 minutes and 1 minute left; at none, the
+//! caller keeps `[time] finish_minutes` to finish, then gets the
+//! `out_of_time` screen, which they cannot leave, and is logged off.
+
+use super::Session;
+use crate::activity::Kind;
+use thea_expr::Value;
+use thea_proto::live::NoticeKind;
+use tokio::time::Instant;
+use tracing::{info, warn};
+
+/// The screen a caller whose time ran out sees until logoff.
+pub const OUT_OF_TIME: &str = "out_of_time";
+
+/// Board minutes a caller may stay on the `out_of_time` screen.
+const OUT_MINUTES: u32 = 2;
+
+#[derive(Debug, Default)]
+pub(super) struct Clock {
+    /// When the next minute is counted; `None` until logged in.
+    next: Option<Instant>,
+    /// Minutes counted this call.
+    pub(super) call_minutes: i64,
+    /// The last warning given, in minutes left (5, then 1).
+    warned: Option<i64>,
+    /// Time ran out: the end of the minutes to finish.
+    finish: Option<Instant>,
+    /// Out of time: only the `out_of_time` screen from now on.
+    pub(super) out: bool,
+    /// The latest the call lasts once out of time.
+    end: Option<Instant>,
+}
+
+impl Clock {
+    pub(super) fn next_timer(&self) -> Option<Instant> {
+        [self.next, self.finish, self.end].into_iter().flatten().min()
+    }
+}
+
+impl Session {
+    /// Starts the clock at login. A caller with no time left at all goes
+    /// straight to the `out_of_time` screen.
+    pub(super) async fn start_clock(&mut self) {
+        self.clock.next = Some(Instant::now() + self.board.minute());
+        if self.minutes_left().await == Some(0) {
+            self.run_out().await;
+        }
+    }
+
+    /// Whatever of the clock is due at `now`.
+    pub(super) async fn clock_due(&mut self, now: Instant) {
+        if self.clock.end.is_some_and(|t| t <= now) {
+            self.clock.end = None;
+            return self.end("Your time is up. Thanks for calling.");
+        }
+        if self.clock.finish.is_some_and(|t| t <= now) {
+            self.clock.finish = None;
+            return self.run_out().await;
+        }
+        if self.clock.next.is_some_and(|t| t <= now) {
+            self.clock.next = Some(now + self.board.minute());
+            if self.upload.is_some() && self.board.config.time.stop_for_uploads {
+                return;
+            }
+            self.count_minute().await;
+        }
+    }
+
+    async fn count_minute(&mut self) {
+        self.clock.call_minutes += 1;
+        if !self.guest
+            && let Some(u) = self.user()
+        {
+            let id = u.id;
+            if let Err(e) = self.board.store.add_time(id, thea_store::now(), 60).await {
+                warn!("counting time: {e}");
+            }
+        }
+        if self.clock.out || self.clock.finish.is_some() {
+            return;
+        }
+        let Some(left) = self.minutes_left().await else {
+            return;
+        };
+        if left == 0 {
+            let m = self.board.config.time.finish_minutes;
+            if m == 0 {
+                return self.run_out().await;
+            }
+            self.clock.finish = Some(Instant::now() + self.board.minute() * m);
+            let words = if m == 1 {
+                "1 minute".into()
+            } else {
+                format!("{m} minutes")
+            };
+            self.notify(
+                NoticeKind::Board,
+                format!("Your time is up. You have {words} to finish."),
+            );
+        } else if left <= 1 && self.clock.warned != Some(1) {
+            self.clock.warned = Some(1);
+            self.notify(NoticeKind::Board, "1 minute left on the board.");
+        } else if left <= 5 && self.clock.warned.is_none() {
+            self.clock.warned = Some(left);
+            self.notify(NoticeKind::Board, format!("{left} minutes left on the board."));
+        }
+    }
+
+    /// Out of time: the `out_of_time` screen, and logoff after it.
+    async fn run_out(&mut self) {
+        self.clock.out = true;
+        self.clock.finish = None;
+        self.clock.end = Some(Instant::now() + self.board.minute() * OUT_MINUTES);
+        if let Some(u) = self.user() {
+            info!(user = %u.handle, "out of time");
+        }
+        self.log(Kind::OutOfTime, "ran out of time", None).await;
+        self.goto(OUT_OF_TIME).await;
+    }
+
+    /// Whole minutes left in the tightest period; `None` is unlimited.
+    async fn minutes_left(&self) -> Option<i64> {
+        match self.table().await.values.get("user.left.minutes") {
+            Some(Value::Int(n)) => Some(*n),
+            _ => None,
+        }
+    }
+}

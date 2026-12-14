@@ -49,6 +49,9 @@ pub struct Board {
     /// The board is stopping: no more file bytes go out, so what was sent
     /// is charged before the database closes.
     stopping: AtomicBool,
+    /// How long a minute of callers' time is, in milliseconds: 60 000,
+    /// except in tests that run a fast clock.
+    minute_ms: AtomicU64,
 }
 
 /// Re-exported so the server and tests name the same type.
@@ -249,7 +252,20 @@ impl Board {
             broadcasts: Mutex::new(None),
             rooms: Mutex::new(BTreeMap::new()),
             stopping: AtomicBool::new(false),
+            minute_ms: AtomicU64::new(60_000),
         }
+    }
+
+    /// How long a minute of callers' time is (accounts.md §5).
+    pub fn minute(&self) -> Duration {
+        Duration::from_millis(self.minute_ms.load(Ordering::Relaxed))
+    }
+
+    /// Runs callers' clocks faster, for tests: calls that start after
+    /// this count a minute every `minute`.
+    pub fn set_minute(&self, minute: Duration) {
+        let ms = u64::try_from(minute.as_millis()).unwrap_or(u64::MAX).max(1);
+        self.minute_ms.store(ms, Ordering::Relaxed);
     }
 
     /// Stops sending file bytes (downloads, streams) before the board

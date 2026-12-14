@@ -23,6 +23,8 @@ pub struct Config {
     pub files: FilesSection,
     #[serde(default)]
     pub search: SearchSection,
+    #[serde(default)]
+    pub time: TimeSection,
     /// The folder the file was read from; paths are relative to it.
     #[serde(skip)]
     pub dir: PathBuf,
@@ -74,6 +76,26 @@ pub struct ForumsSection {
 impl Default for ForumsSection {
     fn default() -> ForumsSection {
         ForumsSection { edit_minutes: 15 }
+    }
+}
+
+/// Time on the board (accounts.md §5, M6 step 6.2).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct TimeSection {
+    /// Minutes a caller whose time runs out keeps, to finish what they
+    /// are doing, before the `out_of_time` screen.
+    pub finish_minutes: u32,
+    /// Stop the clock while the caller is uploading.
+    pub stop_for_uploads: bool,
+}
+
+impl Default for TimeSection {
+    fn default() -> TimeSection {
+        TimeSection {
+            finish_minutes: 2,
+            stop_for_uploads: true,
+        }
     }
 }
 
@@ -296,6 +318,15 @@ video_frames = true
 # as Document(...) takes them, or folders. Every other document in the
 # documents folder can be found.
 hide_documents = []
+
+[time]
+# A caller's time is set by their template (minutes per call, day, week,
+# month and ever; unlimited until set). They are warned at 5 minutes and
+# at 1 minute left. When it runs out they get this many minutes to
+# finish, then the out_of_time screen, then they are logged off.
+finish_minutes = 2
+# Stop the clock while a caller is uploading.
+stop_for_uploads = true
 "#
     )
 }

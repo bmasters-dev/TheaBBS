@@ -18,6 +18,7 @@ pub mod permissions;
 pub mod search;
 pub mod stats;
 pub mod templates;
+pub mod time;
 mod twostep;
 
 pub use joining::Invite;

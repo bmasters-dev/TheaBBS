@@ -613,6 +613,77 @@ async fn a_kind_switched_off_is_not_written() {
 }
 
 #[tokio::test]
+async fn time_runs_out_with_two_warnings_then_logoff() {
+    let b = board().await;
+    // A fast clock: a board minute every 100 ms.
+    b.running.board.set_minute(Duration::from_millis(100));
+    let store = &b.running.board.store;
+    let t = store
+        .create_template("Short", "seven minutes a call")
+        .await
+        .expect("template");
+    store
+        .set_template_allowance(t.id, "minutes", "call", Some(7))
+        .await
+        .expect("allowance");
+    let owl = store
+        .user_by_handle("Night Owl")
+        .await
+        .expect("read")
+        .expect("owl");
+    store
+        .apply_template(owl.id, t.id, thea_store::Apply::Absolute)
+        .await
+        .expect("apply");
+
+    let (mut term, _) = Term::dial(b.port, None, None).await;
+    term.log_in_to_main("Night Owl", "correct horse battery").await;
+    let mut notices = Vec::new();
+    loop {
+        match term.next().await {
+            ToTerminal::Notify(n) => notices.push(n.text.clone()),
+            ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. }
+                if term.shown().title == "Out of time" =>
+            {
+                break;
+            }
+            ToTerminal::Bye { reason } => panic!("bye too soon: {reason}"),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        notices,
+        [
+            "5 minutes left on the board.",
+            "1 minute left on the board.",
+            "Your time is up. You have 2 minutes to finish."
+        ]
+    );
+    // Nowhere to go but logoff.
+    term.send(ToServer::Navigate(Nav::Back)).await;
+    assert_eq!(term.screen().await, "Out of time");
+    let bye = loop {
+        if let ToTerminal::Bye { reason } = term.next().await {
+            break reason;
+        }
+    };
+    assert_eq!(bye, "Your time is up. Thanks for calling.");
+    assert_eq!(logged(&b, "out_of_time", 1).await, ["Night Owl: ran out of time"]);
+    let used = store.time_used_since(owl.id, 0).await.expect("used");
+    assert!(used >= 9 * 60, "the minutes to finish count too: {used}");
+
+    // A day's time used up: the next call goes straight to out of time.
+    store
+        .set_template_allowance(t.id, "minutes", "day", Some(5))
+        .await
+        .expect("allowance");
+    let (mut term, _) = Term::dial(b.port, None, None).await;
+    term.screen().await;
+    term.login("Night Owl", "correct horse battery", false).await;
+    assert_eq!(term.screen().await, "Out of time");
+}
+
+#[tokio::test]
 async fn too_many_wrong_passwords_wait() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;

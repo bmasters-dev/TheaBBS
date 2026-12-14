@@ -51,6 +51,7 @@ pub const DEFAULT_NEW_USER_TEMPLATE: &str = crate::starter::NEW_USER;
 const WRONG: &str = "Wrong handle or password.";
 
 mod chat;
+mod clock;
 mod keys;
 mod live;
 mod mail;
@@ -197,6 +198,8 @@ pub struct Session {
     download: Option<transfer::Outgoing>,
     /// The upload under way, if any.
     upload: Option<upload::Incoming>,
+    /// Time on the board (M6 step 6.2).
+    clock: clock::Clock,
     /// This call's uploads waiting for the sysop, to say when approved.
     waiting_uploads: Vec<i64>,
     previous_call: Option<i64>,
@@ -247,6 +250,7 @@ impl Session {
             streamed: std::collections::HashMap::new(),
             timers: Vec::new(),
             tick: None,
+            clock: clock::Clock::default(),
             keep_secrets: false,
             started: Instant::now(),
             call_started: thea_store::now(),
@@ -1659,6 +1663,7 @@ impl Session {
         self.log(activity::Kind::Login, from, None).await;
         self.deliver_mail().await;
         self.send_unread().await;
+        self.start_clock().await;
         self.restart("welcome").await;
     }
 
@@ -1779,6 +1784,12 @@ impl Session {
                     store.downloads_since(u.id, since).await.unwrap_or((0, 0));
                 d.stream_bytes = store.media_used_since(u.id, "stream", since).await.unwrap_or(0);
                 d.view_files = store.media_used_since(u.id, "view", since).await.unwrap_or(0);
+                // Guests share one account: their time is this call's.
+                d.minutes = if self.guest || since == self.call_started {
+                    self.clock.call_minutes
+                } else {
+                    store.time_used_since(u.id, since).await.unwrap_or(0) / 60
+                };
             }
         }
         let mut t = facts::build(&facts::Inputs {
@@ -1798,6 +1809,7 @@ impl Session {
             caller: &self.caller,
             newuser: self.newuser,
             minutes_on: self.started.elapsed().as_secs() / 60,
+            out_of_time: self.clock.out,
             node: self.node(),
             user: user.as_ref(),
             previous_call: self.previous_call,
@@ -2133,6 +2145,8 @@ impl Session {
     /// Loads, resolves and sends a screen; a missing or broken one shows the
     /// board's `missing` or `error` screen instead.
     async fn show(&mut self, name: &str) {
+        // Out of time: nowhere else to go but logoff (accounts.md §5).
+        let name = if self.clock.out { clock::OUT_OF_TIME } else { name };
         self.timers.clear();
         self.dialogs.clear();
         let mut table = self.table().await;
@@ -2229,7 +2243,13 @@ impl Session {
 
     pub fn next_timer(&self) -> Option<Instant> {
         let page = self.paging.as_ref().map(|p| p.until);
-        self.timers.iter().map(|t| t.0).chain(page).chain(self.tick).min()
+        self.timers
+            .iter()
+            .map(|t| t.0)
+            .chain(page)
+            .chain(self.tick)
+            .chain(self.clock.next_timer())
+            .min()
     }
 
     /// Fills in the shown screen's ticking text again and sends it. All of
@@ -2265,6 +2285,9 @@ impl Session {
         }
         if self.tick.is_some_and(|t| t <= now) {
             self.tick_screen().await;
+        }
+        if self.clock.next_timer().is_some_and(|t| t <= now) {
+            self.clock_due(now).await;
         }
         if let Some(i) = self.timers.iter().position(|t| t.0 <= now) {
             let (_, actions) = self.timers.remove(i);

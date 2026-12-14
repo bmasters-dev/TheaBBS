@@ -72,6 +72,8 @@ pub struct Inputs<'a> {
     pub caller: &'a Caller,
     pub newuser: bool,
     pub minutes_on: u64,
+    /// Time ran out (M6 step 6.2).
+    pub out_of_time: bool,
     /// The node number, once logged in.
     pub node: Option<u32>,
     pub user: Option<&'a User>,
@@ -128,7 +130,7 @@ pub fn build(i: &Inputs) -> Table {
     if let Some(n) = i.node {
         t.set("session.node", n);
     }
-    t.set("session.out_of_time", false);
+    t.set("session.out_of_time", i.out_of_time);
     t.set("session.new_mail", false);
     for (k, v) in i.form {
         t.set(k, v);
@@ -170,8 +172,7 @@ pub fn build(i: &Inputs) -> Table {
     let age = u.birth_date.as_deref().and_then(|b| age(b, i.now, &i.tz));
     t.set("user.age", age);
     t.set("user.balance", 0i64);
-    // Allowances (blank is unlimited). Downloads are counted (M5); minutes
-    // not yet, so what is left of them is the whole allowance.
+    // Allowances (blank is unlimited), less what was used in each period.
     for r in thea_store::templates::RESOURCES {
         let mut least: Option<i64> = None;
         for (n, p) in thea_store::templates::PERIODS.into_iter().enumerate() {
@@ -186,6 +187,7 @@ pub fn build(i: &Inputs) -> Table {
                 "download_files" => u.download_files,
                 "stream_bytes" => u.stream_bytes,
                 "view_files" => u.view_files,
+                "minutes" => u.minutes,
                 _ => 0,
             };
             let amount_left = amount.map(|a| (a - used).max(0));
@@ -228,6 +230,7 @@ pub fn build(i: &Inputs) -> Table {
 /// What a caller used of the counted allowances in one period (D-57).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Usage {
+    pub minutes: i64,
     pub download_bytes: i64,
     pub download_files: i64,
     pub stream_bytes: i64,
@@ -652,6 +655,7 @@ mod tests {
             caller: &caller,
             newuser: false,
             minutes_on: 4,
+            out_of_time: false,
             node: Some(2),
             user: Some(&user),
             previous_call: Some(SAT - 86_400),

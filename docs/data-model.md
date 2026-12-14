@@ -72,9 +72,9 @@ activity_log                     addon_data, addon_settings, scheduled_jobs
 TheaBBS stores allowance rules and usage separately, not as a "bytes left today" counter on the user, which makes carry-over and resets simple.
 
 - `template_allowances(template_id, resource, period, amount)` and `user_allowances(user_id, resource, period, amount)`, two tables so both can have real foreign keys. `resource` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` or `view_files` (the last two from migration 0013, D-57); `period` is `call`, `day`, `week`, `month` or `ever`. A NULL `amount` means unlimited. The effective allowance is the user's row if there is one, else the template's, else unlimited.
-- `usage(user_id, resource, period, period_start, used)`: one row per period actually used. "Left" = allowance + carried over − used. Old rows are pruned.
+- Usage is not a counter: each period's use is summed from event rows since the period began (`facts::period_starts`, in the board's time zone; weeks start on Sunday). Downloads come from `file_downloads`, views and streams from `media_charges`, and time from `time_used(user_id, at, seconds)` (0020), one row per minute a member's clock ran. A guest's time is counted for the call only, in memory, since guests share one account. "Left" = allowance + carried over − used. Old rows are pruned by the scheduler (6.6).
 - Ratios (download:upload by bytes and by files) are settings on the template, overridable per user.
-- Carry-over percentages and caps, the upload byte credit and the "stop the clock while uploading" switch are board settings.
+- Carry-over percentages and caps and the upload byte credit are board settings; the minutes to finish when time runs out and "stop the clock while uploading" are `[time] finish_minutes` (2) and `stop_for_uploads` (true) in `thea-server.toml`.
 - Defaults are **unlimited** everything (**D-15**). The machinery is there for a board that wants the retro feel of time limits.
 
 ### 3.4 Templates
