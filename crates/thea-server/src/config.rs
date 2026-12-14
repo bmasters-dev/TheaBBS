@@ -114,6 +114,11 @@ pub struct FilesSection {
     /// Let `ffmpeg` take a frame of each video for its thumbnail (D-55);
     /// off, videos get a plain film tile.
     pub video_frames: bool,
+    /// Percent of a day's, week's or month's unused download bytes that
+    /// carries over into the next one (D-72); 0 for none.
+    pub carry_over_percent: u32,
+    /// The most that carries over, in MiB; 0 for no cap.
+    pub carry_over_cap_mib: u64,
 }
 
 impl Default for FilesSection {
@@ -123,6 +128,8 @@ impl Default for FilesSection {
             upload_credit: 0,
             credit_cap: 10,
             video_frames: true,
+            carry_over_percent: 0,
+            carry_over_cap_mib: 0,
         }
     }
 }
@@ -312,6 +319,11 @@ credit_cap = 10
 # Take a frame of each video (through ffmpeg, if installed) for its
 # thumbnail. Turn off to keep ffmpeg away from uploaded files.
 video_frames = true
+# Carry-over: this percent of a day's, week's or month's unused download
+# allowance (bytes) is added to the next one; 0 for none. At most
+# carry_over_cap_mib carries over (0: no cap).
+carry_over_percent = 0
+carry_over_cap_mib = 0
 
 [search]
 # Documents Search never shows, though screens may still open them: names

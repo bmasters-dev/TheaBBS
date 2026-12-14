@@ -113,8 +113,9 @@ can't show (KDE's dialogs, full screen, sound) is in `FOR-YOU.md`.
 - **Progress** (2026-12-14): time is counted (`time_used`, the session's
   clock in `session/clock.rs`), with both warnings, the minutes to
   finish, the `out_of_time` screen the caller cannot leave, logoff, and
-  the `out_of_time` activity entry; both done-when tests pass. Still to
-  do: ratios, carry-over, expiry and typed amounts.
+  the `out_of_time` activity entry; both done-when tests pass. Ratios
+  with a free start and carry-over are in too (D-72). Still to do:
+  expiry and typed amounts.
 
 ## 6.3 Credits
 

@@ -85,6 +85,11 @@ pub struct Inputs<'a> {
     /// What the caller used in each period of
     /// [`thea_store::templates::PERIODS`], in that order.
     pub used: [Usage; 5],
+    /// Download bytes carried over from the last day, week and month
+    /// (D-72), in the order of the periods; 0 for the others.
+    pub carried: [i64; 5],
+    /// The caller's approved uploads: (bytes, files), for ratios.
+    pub uploaded: (i64, i64),
     /// Custom profile fields, `user.field.<key>`.
     pub fields: &'a [(String, String)],
     /// The admin powers' expressions (`admin.users` → `sysop`); a power
@@ -190,7 +195,8 @@ pub fn build(i: &Inputs) -> Table {
                 "minutes" => u.minutes,
                 _ => 0,
             };
-            let amount_left = amount.map(|a| (a - used).max(0));
+            let carried = if r == "download_bytes" { i.carried[n] } else { 0 };
+            let amount_left = amount.map(|a| (a.saturating_add(carried) - used).max(0));
             t.set(&format!("user.allow.{r}.{p}"), amount);
             t.set(&format!("user.left.{r}.{p}"), amount_left);
             if let Some(a) = amount_left {
@@ -198,6 +204,33 @@ pub fn build(i: &Inputs) -> Table {
             }
         }
         t.set(&format!("user.left.{r}"), least);
+    }
+    // Ratios (D-72): everything downloaded against approved uploads, after
+    // the free start; what they leave also bounds `user.left.download_*`.
+    let ever = |r: &str| {
+        i.allowances
+            .iter()
+            .find(|a| a.resource == r && a.period == "ever")
+            .and_then(|a| a.amount)
+    };
+    let ratios = [
+        ("bytes", i.used[4].download_bytes, i.uploaded.0),
+        ("files", i.used[4].download_files, i.uploaded.1),
+    ];
+    for (what, downloaded, uploaded) in ratios {
+        let ratio = ever(&format!("ratio_{what}")).filter(|_| !i.guest);
+        let free = ever(&format!("ratio_free_{what}")).unwrap_or(0);
+        let left = ratio.map(|n| (free.saturating_add(n.saturating_mul(uploaded)) - downloaded).max(0));
+        t.set(&format!("user.ratio.{what}"), ratio);
+        t.set(&format!("user.left.ratio_{what}"), left);
+        if let Some(l) = left {
+            let key = format!("user.left.download_{what}");
+            let before = match t.values.get(&key) {
+                Some(Value::Int(n)) => Some(*n),
+                _ => None,
+            };
+            t.set(&key, before.map_or(l, |b| b.min(l)));
+        }
     }
     for (k, v) in i.fields {
         t.set(&format!("user.field.{k}"), v);
@@ -661,6 +694,8 @@ mod tests {
             previous_call: Some(SAT - 86_400),
             form: &form,
             used: Default::default(),
+            carried: [0; 5],
+            uploaded: (0, 0),
             allowances: &[Allowance {
                 resource: "minutes".into(),
                 period: "day".into(),
@@ -669,14 +704,9 @@ mod tests {
             fields: &[("town".into(), "Leeds".into())],
             powers: &[],
         });
-        // Ratios come with files (M5).
-        let later = ["user.ratio.bytes", "user.ratio.files"];
         let doc = include_str!("../../../docs/expressions.md");
         let mut checked = 0;
         for name in names_in(doc) {
-            if later.contains(&name.as_str()) {
-                continue;
-            }
             checked += 1;
             assert!(t.values.contains_key(&name), "{name} has no value");
         }
@@ -700,6 +730,91 @@ mod tests {
             "user.allow.minutes.day == 90 and user.left.download_files == blank"
         ));
         assert!(condition(&t, "user.field.town == \"leeds\""));
+    }
+
+    #[test]
+    fn ratios_and_carry_over_bound_what_is_left() {
+        let caller = Caller::default();
+        let user = User {
+            id: 7,
+            handle: "Ann".into(),
+            ..User::default()
+        };
+        let form = BTreeMap::new();
+        let allow = |resource: &str, period: &str, amount| Allowance {
+            resource: resource.into(),
+            period: period.into(),
+            amount: Some(amount),
+        };
+        let allowances = [
+            allow("download_bytes", "day", 100),
+            allow("ratio_bytes", "ever", 3),
+            allow("ratio_free_bytes", "ever", 10),
+            allow("ratio_files", "ever", 2),
+        ];
+        let mut used = [Usage::default(); 5];
+        used[1].download_bytes = 30;
+        used[4].download_bytes = 20;
+        used[4].download_files = 4;
+        let inputs = |uploaded, carried| Inputs {
+            now: SAT,
+            tz: TimeZone::UTC,
+            board_name: "b",
+            board_sysop: "s",
+            join_mode: "open",
+            guests: false,
+            hide_locked: false,
+            guest: false,
+            adult_age: 18,
+            min_terminal: "0.1.0",
+            online: 1,
+            users: 1,
+            calls_today: 1,
+            caller: &caller,
+            newuser: false,
+            minutes_on: 0,
+            out_of_time: false,
+            node: Some(1),
+            user: Some(&user),
+            previous_call: None,
+            form: &form,
+            used,
+            carried,
+            uploaded,
+            allowances: &allowances,
+            fields: &[],
+            powers: &[],
+        };
+        // No uploads: the free start (10) is used up by 20 downloaded.
+        let t = build(&inputs((0, 0), [0; 5]));
+        assert!(condition(
+            &t,
+            "user.ratio.bytes == 3 and user.left.ratio_bytes == 0"
+        ));
+        assert!(
+            condition(&t, "user.left.download_bytes == 0"),
+            "the ratio bounds it"
+        );
+        assert!(condition(
+            &t,
+            "user.left.ratio_files == 0 and user.left.download_files == 0"
+        ));
+        // 5 bytes in 2 approved files: 10 + 3 × 5 − 20 = 5 bytes; 2 × 2 − 4 = 0 files.
+        let t = build(&inputs((5, 2), [0; 5]));
+        assert!(condition(
+            &t,
+            "user.left.ratio_bytes == 5 and user.left.download_bytes == 5"
+        ));
+        // Plenty uploaded: the day's allowance binds again, plus what carried over.
+        let t = build(&inputs((1000, 9), [0, 25, 0, 0, 0]));
+        assert!(
+            condition(&t, "user.left.download_bytes.day == 95"),
+            "100 + 25 − 30"
+        );
+        assert!(condition(
+            &t,
+            "user.left.download_bytes == 95 and user.left.download_files == 14"
+        ));
     }
 
     /// The fixed names written in backticks in the doc's §3.

@@ -4253,6 +4253,73 @@ impl Term {
     }
 }
 
+/// Asks for a download; why it was refused, if it was.
+async fn refused(term: &mut Term, ch: u32, file: i64) -> Option<String> {
+    term.transfer(ch, TransferAsk::Download { file, from: 0 }).await;
+    match term.transfer_news().await {
+        TransferNews::Refused { why, .. } => Some(why),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn a_ratio_allows_a_free_start_then_asks_for_approved_uploads() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    let store = &b.running.board.store;
+    let (big, _) = big_file(&b, "big.bin", 1_000_000).await;
+    let (next, next_bytes) = big_file(&b, "next.bin", 300_000).await;
+    let pat = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let t = store.create_template("ratio", "2 to 1").await.expect("template");
+    for (r, n) in [("ratio_bytes", 2), ("ratio_free_bytes", 1_000_000)] {
+        store
+            .set_template_allowance(t.id, r, "ever", Some(n))
+            .await
+            .expect("allowance");
+    }
+    store
+        .apply_template(pat.id, t.id, thea_store::Apply::Absolute)
+        .await
+        .expect("apply");
+
+    let (mut term, _) = Term::dial(b.port, None, None).await;
+    term.log_in_to_main("Pat", "correct horse battery").await;
+    let ch = term.open_transfers().await;
+    // The free start covers the first megabyte...
+    let (_, done) = term.download(ch, big, Vec::new(), None).await;
+    assert!(done);
+    // ...and then the ratio asks for uploads.
+    let why = refused(&mut term, ch, next).await.expect("refused");
+    assert!(why.starts_with("Upload something to download more"), "{why}");
+    assert!(why.contains("ratio of 2 to 1"), "{why}");
+
+    // An upload waiting for approval earns nothing yet.
+    let main = store.library_by_name("main").await.expect("db").expect("main");
+    let up = store
+        .add_file(&thea_store::files::NewFile {
+            library: main.id,
+            name: "mine.bin",
+            title: "",
+            description: &[],
+            description_text: "",
+            size: 200_000,
+            hash: [9; 32],
+            file_date: 0,
+            uploaded_by: Some(pat.id),
+            status: thea_store::files::FileStatus::Pending,
+        })
+        .await
+        .expect("add");
+    assert!(
+        refused(&mut term, ch, next).await.is_some(),
+        "pending uploads do not count"
+    );
+    // Approved: 1 MB free + 2 × 200 kB − 1 MB = 400 kB, enough for 300 kB.
+    store.approve_file(up.id, 0, None).await.expect("approve");
+    let (got, done) = term.download(ch, next, Vec::new(), None).await;
+    assert!(done && got == next_bytes);
+}
+
 #[tokio::test]
 async fn uploads_wait_for_approval_then_others_download_them() {
     let b = board().await;

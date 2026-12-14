@@ -21,6 +21,16 @@ pub const RESOURCES: [&str; 5] = [
     "view_files",
 ];
 pub const PERIODS: [&str; 5] = ["call", "day", "week", "month", "ever"];
+/// Download ratios (D-72), kept as allowances for the period `ever`: a
+/// member may download `ratio_bytes` bytes (and `ratio_files` files) for
+/// each one of their approved uploads, once past the free start of
+/// `ratio_free_bytes` and `ratio_free_files`. Unset is no ratio.
+pub const RATIOS: [&str; 4] = [
+    "ratio_bytes",
+    "ratio_files",
+    "ratio_free_bytes",
+    "ratio_free_files",
+];
 
 /// Expression keywords, which cannot be flags (docs/expressions.md §2).
 const KEYWORDS: [&str; 7] = ["and", "or", "not", "in", "true", "false", "blank"];
@@ -107,12 +117,22 @@ pub(crate) async fn bump(tx: &mut Transaction<'_, Sqlite>) -> Result<(), StoreEr
 }
 
 fn check_allowance(resource: &str, period: &str) -> Result<(), StoreError> {
+    if RATIOS.contains(&resource) {
+        if period != "ever" {
+            return Err(StoreError::Refused(format!(
+                "{resource} is a ratio: set it for the period \"ever\""
+            )));
+        }
+        return Ok(());
+    }
     if !RESOURCES.contains(&resource) || !PERIODS.contains(&period) {
-        return Err(StoreError::Refused(format!(
-            "allowances are for {} per {}",
-            RESOURCES.join(", "),
-            PERIODS.join(", ")
-        )));
+        return Err(StoreError::Refused(
+            format!(
+                "allowances are for {} per {}",
+                RESOURCES.join(", "),
+                PERIODS.join(", ")
+            ) + &format!(", and {} for ever", RATIOS.join(", ")),
+        ));
     }
     Ok(())
 }
@@ -393,8 +413,9 @@ impl Store {
         .fetch_all(&self.pool)
         .await?;
         let mut out = Vec::new();
-        for r in RESOURCES {
-            for p in PERIODS {
+        let ratios = RATIOS.iter().map(|r| (*r, &["ever"][..]));
+        for (r, periods) in RESOURCES.iter().map(|r| (*r, &PERIODS[..])).chain(ratios) {
+            for &p in periods {
                 let pick = |src: &str| {
                     rows.iter()
                         .find(|x| {

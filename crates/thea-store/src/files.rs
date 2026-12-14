@@ -860,6 +860,18 @@ impl Store {
         Ok((row, add))
     }
 
+    /// A member's approved uploads still on the board: (bytes, files),
+    /// what their download ratio is measured against (D-72).
+    pub async fn approved_uploads(&self, user: i64) -> Result<(i64, i64), StoreError> {
+        let (bytes, files): (Option<i64>, i64) = sqlx::query_as(
+            "SELECT SUM(size), COUNT(*) FROM files WHERE uploaded_by = ? AND status = 'approved'",
+        )
+        .bind(user)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok((bytes.unwrap_or(0), files))
+    }
+
     /// An upload arrived: the uploader's totals go up.
     pub async fn count_upload(&self, user: i64, bytes: i64) -> Result<(), StoreError> {
         sqlx::query("UPDATE users SET uploads = uploads + 1, upload_bytes = upload_bytes + ? WHERE id = ?")

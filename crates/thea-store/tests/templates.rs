@@ -112,7 +112,11 @@ async fn templates_apply_absolutely_or_as_a_minimum() {
         .await
         .expect("apply");
     let a = s.allowances(ann.id).await.expect("allowances");
-    assert_eq!(a.len(), 25, "five resources, five periods");
+    assert_eq!(
+        a.len(),
+        29,
+        "five resources, five periods, and four ratios for ever"
+    );
     assert_eq!(amount(&a, "minutes", "day"), Some(60));
     assert_eq!(amount(&a, "download_files", "day"), Some(10));
     assert_eq!(amount(&a, "minutes", "week"), None, "unset is unlimited");

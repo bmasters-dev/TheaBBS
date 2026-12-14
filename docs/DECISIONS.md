@@ -58,6 +58,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-69 | Documentation on the **GitHub wiki**, published from the repository's files (`scripts/wiki.py`) | 2026-12-14 |
 | D-70 | The project is renamed **TheaBBS**; programs **thea-server, thea-term, thea-view, thea-admin, thea-conf** | 2026-12-14 |
 | D-71 | The logo and mascot: **Thea, a pixel-art goddess** with a crown of rays | 2026-12-14 |
+| D-72 | Download ratios with a **free start**; carry-over of unused download bytes | 2026-12-14 |
 
 ## Decide first (they shape M0 to M2)
 
@@ -563,3 +564,12 @@ These affect the first code. The rest can wait until their milestone.
 - **Colors**: gold `#E9B44C`, hair `#B9822B`, ivory `#F7EFDC`, midnight indigo `#1C1F3F`.
 - **Files**: `scripts/make-icons.py` holds her pixel map and draws `assets/logo/theabbs.svg` and the PNG icons in `assets/icons/hicolor/` (16 to 256 pixels, whole pixels per cell so she stays crisp). Change her there, never in the drawn files.
 - **Where she shows**: the window icon of `thea-term` and `thea-view` (on Wayland, from the `.desktop` file that packaging adds, ISSUES.md #4), the README and the wiki's Home page.
+
+### D-72 Download ratios and carry-over (decided 2026-12-14)
+
+- **Asked** (plan-m6 Q3 settled that both come, off until set; this is how a ratio starts): a new member with no uploads yet. Options: a free start, strict (no uploads, no downloads), or the ratio only past the normal allowances.
+- **Decision**: **a free start**. A ratio of N means N bytes (or files) downloaded for each one of the member's **approved** uploads still on the board, after a free start set on the template. Pending and rejected uploads earn nothing.
+- **Where**: four allowances for the period `ever` only, so templates, members' own overrides and `ApplyTemplate` Minimum handle them like the rest: `ratio_bytes`, `ratio_files`, `ratio_free_bytes`, `ratio_free_files`. Unset is no ratio. For example: `thea-admin template allow Member ratio_bytes ever 3`.
+- **What it bounds**: everything downloaded ever (upload credit, D-61, counts in the member's favor) against the free start plus N × approved uploads. What is left is `user.left.ratio_bytes` and `_files`, and it also bounds `user.left.download_bytes` and `_files`. A download refused by the ratio says so and says that uploading helps. Guests have no ratio.
+- **Carry-over**: `[files] carry_over_percent` of what a member left unused of their day's, week's or month's download bytes is added to the next one, at most `carry_over_cap_mib` (0: no cap). Off (0) at first. Only the period just before carries, measured against today's allowance.
+

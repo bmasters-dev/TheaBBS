@@ -73,7 +73,8 @@ list       = "[" (expr ("," expr)*)? "]"
 | `user.allow.<resource>.<period>` | integer | the allowance; `blank` = unlimited |
 | `user.left.<resource>.<period>` | integer | what is left in that period |
 | `user.left.<resource>` | integer | what is left now: the smallest of all periods |
-| `user.ratio.bytes`, `user.ratio.files` | integer | download:upload ratio limits |
+| `user.ratio.bytes`, `user.ratio.files` | integer | the download ratio, N to 1 (D-72); `blank` = no ratio |
+| `user.left.ratio_bytes`, `user.left.ratio_files` | integer | what the ratio leaves: the free start plus N per approved upload, less everything downloaded; `user.left.download_bytes` and `_files` already count it |
 | `user.new.mail`, `user.new.files`, `user.new.messages` | integer | counts since the last call |
 | `user.field.<key>` | text | a custom profile field |
 | `user.may.admin.<power>` | boolean | the caller holds that sysop power (`accounts.md` §4.2): `users`, `files`, `forums`, `screens`, `settings`, `chat` or `monitor` |

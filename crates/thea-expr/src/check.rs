@@ -114,6 +114,8 @@ pub fn builtin(name: &str) -> Option<Type> {
             return match parts.as_slice() {
                 ["user", "allow", r, p] if RESOURCES.contains(r) && PERIODS.contains(p) => Some(Int),
                 ["user", "left", r] if RESOURCES.contains(r) => Some(Int),
+                ["user", "left", "ratio_bytes" | "ratio_files"] => Some(Int),
+                ["user", "ratio", "bytes" | "files"] => Some(Int),
                 ["user", "left", r, p] if RESOURCES.contains(r) && PERIODS.contains(p) => Some(Int),
                 ["user", "field", key] if valid_key(key) => Some(Text),
                 ["user", "may", "admin", p] if POWERS.contains(p) => Some(Bool),

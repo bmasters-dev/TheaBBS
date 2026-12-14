@@ -149,6 +149,29 @@ impl Session {
         let confirmed =
             u64::try_from(store.transfer_confirmed(user.id, file).await.unwrap_or(0)).unwrap_or(0);
         let cost = size.saturating_sub(from.max(confirmed));
+        // The ratio first, so its refusal says what would help (D-72).
+        if !free
+            && let Some(n) = left(&table, "user.ratio.files")
+            && left(&table, "user.left.ratio_files").is_some_and(|l| l < 1)
+        {
+            let why = format!(
+                "Upload something to download more: this board's ratio is {n} files to 1, and your free start is used up."
+            );
+            return self.refuse_download(channel, file, why);
+        }
+        if !free
+            && let Some(n) = left(&table, "user.ratio.bytes")
+            && let Some(l) = left(&table, "user.left.ratio_bytes")
+            && i64::try_from(cost).unwrap_or(i64::MAX) > l
+        {
+            let why = format!(
+                "Upload something to download more: {} is {}, and this board's ratio of {n} to 1 leaves you {}.",
+                f.name,
+                files::size_words(cost),
+                files::size_words(u64::try_from(l).unwrap_or(0))
+            );
+            return self.refuse_download(channel, file, why);
+        }
         let bytes_left = left(&table, "user.left.download_bytes");
         let files_left = left(&table, "user.left.download_files");
         if !free && files_left.is_some_and(|n| n < 1) {

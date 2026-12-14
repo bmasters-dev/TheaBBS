@@ -1777,8 +1777,14 @@ impl Session {
             None => Default::default(),
         };
         let mut used = [facts::Usage::default(); 5];
+        let mut carried = [0i64; 5];
+        let mut uploaded = (0, 0);
         if let Some(u) = &user {
             let starts = facts::period_starts(now, &tz, self.call_started);
+            if !self.guest {
+                uploaded = store.approved_uploads(u.id).await.unwrap_or((0, 0));
+                carried = carry_over(store, &b.config.files, u.id, &allowances, &starts, &tz).await;
+            }
             for (d, since) in used.iter_mut().zip(starts) {
                 (d.download_bytes, d.download_files) =
                     store.downloads_since(u.id, since).await.unwrap_or((0, 0));
@@ -1816,6 +1822,8 @@ impl Session {
             form: &self.form_values,
             allowances: &allowances,
             used,
+            carried,
+            uploaded,
             fields: &fields,
             powers: &store.admin_powers().await.unwrap_or_default(),
         });
@@ -2296,6 +2304,46 @@ impl Session {
     }
 }
 
+/// Download bytes carried over into this day, week and month (D-72): the
+/// board's percent of what was left unused in the one before, up to its
+/// cap. The last period is measured against today's allowance.
+async fn carry_over(
+    store: &thea_store::Store,
+    files: &crate::config::FilesSection,
+    user: i64,
+    allowances: &[thea_store::templates::Allowance],
+    starts: &[i64; 5],
+    tz: &jiff::tz::TimeZone,
+) -> [i64; 5] {
+    let mut carried = [0i64; 5];
+    let percent = i64::from(files.carry_over_percent.min(100));
+    if percent == 0 {
+        return carried;
+    }
+    let cap = i64::try_from(files.carry_over_cap_mib.saturating_mul(1024 * 1024)).unwrap_or(i64::MAX);
+    for n in 1..=3 {
+        let period = thea_store::templates::PERIODS[n];
+        let Some(allowed) = allowances
+            .iter()
+            .find(|a| a.resource == "download_bytes" && a.period == period)
+            .and_then(|a| a.amount)
+        else {
+            continue;
+        };
+        let before = facts::period_starts(starts[n] - 1, tz, 0)[n];
+        let since_before = store.downloads_since(user, before).await.unwrap_or((0, 0)).0;
+        let since_start = store.downloads_since(user, starts[n]).await.unwrap_or((0, 0)).0;
+        carried[n] = carry(allowed, since_before - since_start, percent, cap);
+    }
+    carried
+}
+
+/// `percent` of what `used` left of `allowed`, at most `cap` (0: no cap).
+fn carry(allowed: i64, used: i64, percent: i64, cap: i64) -> i64 {
+    let c = (allowed - used).max(0).saturating_mul(percent) / 100;
+    if cap > 0 { c.min(cap) } else { c }
+}
+
 /// Just after the clock's next whole minute.
 fn next_minute() -> Instant {
     let secs = std::time::SystemTime::now()
@@ -2322,7 +2370,16 @@ fn sentence(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::next_minute;
+    use super::{carry, next_minute};
+
+    #[test]
+    fn carry_over_is_a_share_of_what_was_left_up_to_the_cap() {
+        assert_eq!(carry(100, 40, 50, 0), 30);
+        assert_eq!(carry(100, 40, 50, 20), 20);
+        assert_eq!(carry(100, 150, 50, 0), 0, "overspent: nothing carries");
+        assert_eq!(carry(100, 0, 100, 0), 100);
+    }
+
     use std::time::Duration;
     use tokio::time::Instant;
 
