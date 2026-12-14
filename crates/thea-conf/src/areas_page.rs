@@ -833,7 +833,9 @@ fn fill_waiting(state: &Shared, holder: &gtk::Box) {
         }
         let (state2, holder2) = (state.clone(), holder.clone());
         approve_rows(state, &rows, f.id, &f.name, move || {
-            fill_waiting(&state2, &holder2)
+            fill_waiting(&state2, &holder2);
+            // The next file's Approve is now under the pointer (C3).
+            ui::pause_clicks(&holder2);
         });
     }
 }

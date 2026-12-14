@@ -30,7 +30,11 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
     );
     let redraw: Rc<dyn Fn()> = {
         let (state, pane) = (state.clone(), pane.clone());
-        Rc::new(move || show(&state, &pane))
+        Rc::new(move || {
+            show(&state, &pane);
+            // The next profile's buttons may now be under the pointer (C3).
+            ui::pause_clicks(&pane);
+        })
     };
 
     let set = ui::section(&content, "Hiding");
@@ -118,22 +122,22 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
             reports::fine,
         )
         .add_css_class("suggested-action");
-        if r.hidden.is_none() {
-            act(
-                "Hide",
-                "Hidden from members until you say it looks fine",
-                None,
-                reports::hide,
-            );
-        }
-        if pic.is_some() {
-            act(
-                "Remove picture",
-                "",
-                Some(format!("Remove {}'s picture?", r.name)),
-                reports::remove_picture,
-            );
-        }
+        // Every button is always there, grayed when it does not apply,
+        // so none moves into another's place (the guide test's C3).
+        act(
+            "Hide",
+            "Hidden from members until you say it looks fine",
+            None,
+            reports::hide,
+        )
+        .set_sensitive(r.hidden.is_none());
+        act(
+            "Remove picture",
+            "",
+            Some(format!("Remove {}'s picture?", r.name)),
+            reports::remove_picture,
+        )
+        .set_sensitive(pic.is_some());
         act(
             "Clear words",
             "Clears where they are, their line and their fields",

@@ -181,8 +181,9 @@ impl View {
     pub fn new(here: Here<SysopWin>, page: SysopPage) -> (View, gtk::Widget) {
         let root = column(8);
         pad(&root, 12);
-        let said = label("", &[]);
-        said.set_visible(false);
+        // Always there, one line: buttons below don't move when it
+        // speaks (the guide test's C3).
+        let said = crate::notice::label();
         let list = column(2);
         let mut words = None;
         let mut text = None;
@@ -273,21 +274,16 @@ impl View {
                 b.set_text(&s.broadcast);
             }
         }
-        match &s.said {
-            Some((ok, t)) => {
-                self.said.set_text(t);
-                if *ok {
-                    self.said.remove_css_class("error");
-                } else {
-                    self.said.add_css_class("error");
-                }
-                self.said.set_visible(true);
-            }
-            None => self.said.set_visible(false),
-        }
+        let said = s.said.as_ref().map(|(ok, t)| (t.clone(), !ok));
+        crate::notice::show(&self.said, &said);
         let since = s.who_since();
         if self.drawn == Some((s.shown, since)) {
             return;
+        }
+        // The list changes under the pointer after an action: a second
+        // click of a double one must not land on the next row (C3).
+        if self.page == SysopPage::Waiting && self.drawn.is_some() {
+            crate::gtk_ui::pause_clicks(&self.list);
         }
         self.drawn = Some((s.shown, since));
         empty(&self.list);
@@ -574,13 +570,15 @@ impl View {
             );
             fine.add_css_class("suggested-action");
             acts.append(&fine);
-            if !r.hidden {
-                acts.append(&act(
-                    "Hide it",
-                    "Hidden from members until you say it looks fine",
-                    SysopAsk::Hide(r.what.clone()),
-                ));
-            }
+            // Every button is always there, grayed when it does not
+            // apply, so none moves into another's place (C3).
+            let hide = act(
+                "Hide it",
+                "Hidden from members until you say it looks fine",
+                SysopAsk::Hide(r.what.clone()),
+            );
+            hide.set_sensitive(!r.hidden);
+            acts.append(&hide);
             let risky = |text: &str, tip: &str, question: String, ask: SysopAsk| {
                 let h = self.here.clone();
                 risky_button(text, tip, question, text, move || {
@@ -588,18 +586,18 @@ impl View {
                     h.run(|s| s.ask(ask))
                 })
             };
-            if r.picture.is_some() {
-                acts.append(&risky(
-                    "Remove the picture",
-                    "",
-                    format!("Remove {handle}'s picture? It can't be brought back."),
-                    SysopAsk::RemovePicture {
-                        handle: handle.clone(),
-                    },
-                ));
-            }
-            if !r.words.is_empty() {
-                acts.append(&risky(
+            let picture = risky(
+                "Remove the picture",
+                "",
+                format!("Remove {handle}'s picture? It can't be brought back."),
+                SysopAsk::RemovePicture {
+                    handle: handle.clone(),
+                },
+            );
+            picture.set_sensitive(r.picture.is_some());
+            acts.append(&picture);
+            {
+                let clear = risky(
                     "Clear what they wrote",
                     "Where they are, their line and their fields",
                     format!(
@@ -608,7 +606,9 @@ impl View {
                     SysopAsk::ClearWords {
                         handle: handle.clone(),
                     },
-                ));
+                );
+                clear.set_sensitive(!r.words.is_empty());
+                acts.append(&clear);
             }
             card.append(&acts);
             self.list.append(&card);

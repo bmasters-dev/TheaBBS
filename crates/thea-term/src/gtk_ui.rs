@@ -204,6 +204,20 @@ pub fn text_of(v: &gtk::TextView) -> String {
     b.text(&b.start_iter(), &b.end_iter(), false).to_string()
 }
 
+/// Takes no clicks for a moment: after an action that changes a list
+/// under the pointer, the second click of a double one does not land on
+/// whatever moved there (the guide test's C3). Nothing is grayed.
+pub fn pause_clicks(w: &impl IsA<gtk::Widget>) {
+    let w = w.as_ref().clone();
+    w.set_can_target(false);
+    let weak = w.downgrade();
+    glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || {
+        if let Some(w) = weak.upgrade() {
+            w.set_can_target(true);
+        }
+    });
+}
+
 /// A modal window over `parent`, closed with Escape (which runs `cancel`).
 /// The caller adds the body; the window is shown at once.
 pub fn modal(

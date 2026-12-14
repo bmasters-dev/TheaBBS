@@ -327,37 +327,8 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<(i64, String)>) 
     let list = ui::read(state, bs::invites).unwrap_or_default();
     let now = thea_store::now();
     let code = code.filter(|(id, _)| list.iter().any(|i| i.id == *id));
-    if let Some((id, code)) = &code {
-        let shown = gtk::Label::new(Some(code));
-        shown.set_selectable(true);
-        shown.add_css_class("title-3");
-        shown.add_css_class("monospace");
-        ui::row(
-            &rows,
-            &format!("The new code, #{id}"),
-            "Give it to whoever you invite. It is shown only until you leave this page; capitals or small letters both work.",
-            &shown,
-        );
-    }
-    for i in &list {
-        let revoke = gtk::Button::with_label("Revoke");
-        let (st, h, id, code) = (state.clone(), holder.clone(), i.id, code.clone());
-        revoke.connect_clicked(move |_| {
-            let (st2, h, code) = (st.clone(), h.clone(), code.clone());
-            ui::confirm(
-                &st,
-                &format!("Revoke invitation #{id}?"),
-                "Its code stops working at once. This cannot be undone.",
-                "Revoke",
-                move |yes| {
-                    if yes && ui::change(&st2, |b| bs::revoke_invite(b, id)) {
-                        fill_invites(&st2, &h, code);
-                    }
-                },
-            );
-        });
-        ui::row(&rows, &format!("#{}", i.id), &bs::invite_words(i, now), &revoke);
-    }
+    // Make one comes first: what is listed below can change without
+    // moving its button (the guide test's C3).
     let make = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     let uses = gtk::SpinButton::with_range(1.0, 1000.0, 1.0);
     uses.set_value(1.0);
@@ -391,4 +362,35 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<(i64, String)>) 
         "For the invite way of joining: good for this many joins, for this many days (0: no end date).",
         &make,
     );
+    if let Some((id, code)) = &code {
+        let shown = gtk::Label::new(Some(code));
+        shown.set_selectable(true);
+        shown.add_css_class("title-3");
+        shown.add_css_class("monospace");
+        ui::row(
+            &rows,
+            &format!("The new code, #{id}"),
+            "Give it to whoever you invite. It is shown only until you leave this page; capitals or small letters both work.",
+            &shown,
+        );
+    }
+    for i in &list {
+        let revoke = gtk::Button::with_label("Revoke");
+        let (st, h, id, code) = (state.clone(), holder.clone(), i.id, code.clone());
+        revoke.connect_clicked(move |_| {
+            let (st2, h, code) = (st.clone(), h.clone(), code.clone());
+            ui::confirm(
+                &st,
+                &format!("Revoke invitation #{id}?"),
+                "Its code stops working at once. This cannot be undone.",
+                "Revoke",
+                move |yes| {
+                    if yes && ui::change(&st2, |b| bs::revoke_invite(b, id)) {
+                        fill_invites(&st2, &h, code);
+                    }
+                },
+            );
+        });
+        ui::row(&rows, &format!("#{}", i.id), &bs::invite_words(i, now), &revoke);
+    }
 }
