@@ -148,6 +148,21 @@ pub async fn approve(store: &Store, user: &thea_store::User) -> Result<Option<Ap
         return Ok(None);
     }
     let words = |e: thea_store::StoreError| e.to_string();
+    // Sent back to the waiting room after being approved: they keep the
+    // template and flags they had (C9). Only a first approval moves them
+    // off the restricted template.
+    if let Some(kept) = user
+        .template
+        .as_deref()
+        .filter(|t| *t != crate::starter::RESTRICTED)
+    {
+        store.set_awaiting_approval(user.id, false).await.map_err(words)?;
+        let credits = store.give_start_balance(user.id).await.map_err(words)?;
+        return Ok(Some(Approved {
+            template: kept.to_string(),
+            credits,
+        }));
+    }
     let name = crate::facts::json_string(
         store
             .setting(crate::session::NEW_USER_TEMPLATE)

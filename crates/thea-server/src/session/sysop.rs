@@ -217,6 +217,18 @@ impl Session {
         let Some(callee) = self.board.callee(node) else {
             return Err(format!("Nobody is on node {node} now."));
         };
+        // A helper watching the board cannot hang up on a sysop (C5).
+        let sysop = |flags: &[String]| flags.iter().any(|f| f == thea_store::templates::SYSOP_FLAG);
+        let i_am = self.user().is_some_and(|u| sysop(&u.flags));
+        if !i_am && !callee.guest {
+            let theirs = self.board.store.user_by_handle(&callee.handle).await;
+            if theirs.ok().flatten().is_some_and(|u| sysop(&u.flags)) {
+                return Err(format!(
+                    "{} is a sysop: only another sysop can disconnect them.",
+                    callee.handle
+                ));
+            }
+        }
         let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
         let reason = if reason.is_empty() {
             "no reason given".to_string()

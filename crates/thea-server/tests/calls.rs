@@ -6029,6 +6029,38 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
             break;
         }
     }
+
+    // A helper trusted with the monitor cannot hang up on the sysop (C5).
+    let store = &b.running.board.store;
+    let bob_id = store.user_by_handle("Bob").await.expect("db").expect("Bob").id;
+    store.add_flag(bob_id, "helper").await.expect("flag");
+    store
+        .set_permission(
+            thea_store::permissions::Scope::System,
+            "admin.monitor",
+            "sysop or helper",
+        )
+        .await
+        .expect("set");
+    let owl_node = list.iter().find(|l| l.you).expect("me").node;
+    let bob_who = bob.open_sysop(SysopPage::Who).await;
+    bob.send_on(
+        bob_who,
+        ToServer::Sysop(SysopAsk::Disconnect {
+            node: owl_node,
+            reason: "mutiny".into(),
+        }),
+    )
+    .await;
+    loop {
+        if let SysopNews::Refused(why) = bob.sysop_news().await {
+            assert_eq!(
+                why,
+                "Night Owl is a sysop: only another sysop can disconnect them."
+            );
+            break;
+        }
+    }
 }
 
 #[tokio::test]

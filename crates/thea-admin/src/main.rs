@@ -2541,7 +2541,16 @@ async fn activity(
     let store = open(config).await?;
     let user = match rest {
         [] => None,
-        ["user", handle] => Some(find_user(&store, handle).await?.id),
+        ["user", handle] => match find_user(&store, handle).await {
+            Ok(u) => Some(u.id),
+            Err(e) if store.handle_held(handle).await.unwrap_or(false) => {
+                return Err(format!(
+                    "{e}: {handle} was removed, and their entries now show as \"{}\"",
+                    thea_store::removal::FORMER_MEMBER
+                ));
+            }
+            Err(e) => return Err(e),
+        },
         ["kinds"] => {
             let kept = store.activity_kinds().await.map_err(words_of)?;
             for k in Kind::ALL {

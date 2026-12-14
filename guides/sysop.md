@@ -249,10 +249,12 @@ thea-admin user remove <handle> [--erase [--yes]]
   the door, or `keep` it as it is (the default; screens can test
   `session.expired` and say something). Each is in the activity log.
 - **wait** puts a member back in the waiting room, as if new, until you
-  approve them again.
+  approve them again; approving them then gives back what they had
+  (their template and their own flags), not the `new user` template.
 - **remove** closes an account. They can no longer log on, and if they
   are on they are logged off within a second. What they wrote for others
-  stays, shown as by "a former member": posts, uploads, chat lines. What
+  stays, shown as by "a former member": posts, uploads, chat lines, and
+  their entries in the activity log. What
   was theirs alone goes: their copies of mail, keys, flags, allowances,
   credits and remembered logins. **`--erase`** is for a member who asks
   you to erase their data (the GDPR, and laws like it, give people that
@@ -802,7 +804,8 @@ power (section 7), so you can give a helper just one:
   address, the screen they are on, what their windows are doing, minutes
   on and left. Type in the box at the top, then **Message** sends it to
   them as a notice from the sysop, or **Disconnect** ends their call
-  with it as the reason they see. Your own line has neither.
+  with it as the reason they see. Your own line has neither, and only
+  a sysop can disconnect a sysop: a helper who tries is told so.
 - **Activity log** (`admin.monitor`): what happened on the board, newest
   first, chosen by kind, member and how many days; new entries appear
   within a second (section 17).

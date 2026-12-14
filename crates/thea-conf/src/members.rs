@@ -350,6 +350,13 @@ mod tests {
         let said = approve(&b, ann.id).expect("approve");
         assert!(said.starts_with("Approved Ann: they are now on"), "{said}");
         assert!(approve(&b, ann.id).expect("again").contains("already approved"));
+        // Back to the waiting room and approved again: what she had stays (C9).
+        set_own_flags(&b, ann.id, "beta").expect("flags");
+        let had = detail(&b, ann.id).expect("detail").user.template;
+        wait(&b, ann.id).expect("wait");
+        approve(&b, ann.id).expect("approve again");
+        assert_eq!(detail(&b, ann.id).expect("detail").user.template, had);
+        assert_eq!(b.run(b.store.own_flags(ann.id)).expect("own"), ["beta"]);
 
         assert_eq!(
             credits(&b, ann.id, 40, "").expect("give"),

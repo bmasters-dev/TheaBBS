@@ -71,8 +71,27 @@ async fn board() -> Board {
 async fn removing_keeps_what_they_wrote_for_others() {
     let b = board().await;
     let s = &b.s;
+    s.log_activity(&Entry::new(Kind::Login, Some(b.ann), "from 127.0.0.1"))
+        .await
+        .expect("log");
+    s.log_activity(&Entry::new(Kind::Job, None, "the board's own"))
+        .await
+        .expect("log");
     let r = s.remove_user(b.ann, How::Remove).await.expect("remove");
     assert_eq!(r.handle, "Ann");
+    // Her entries read as a former member's, not as the board's (C10).
+    let log = s
+        .activity(&thea_store::activity::Filter::default())
+        .await
+        .expect("log");
+    let who = |text: &str| {
+        log.iter()
+            .find(|r| r.text == text)
+            .map(|r| r.handle.clone())
+            .expect(text)
+    };
+    assert_eq!(who("from 127.0.0.1").as_deref(), Some(FORMER_MEMBER));
+    assert_eq!(who("the board's own"), None);
     assert_eq!(r.letters, 2, "her inbox and sent copies");
     assert!(s.user_by_handle("Ann").await.expect("ann").is_none());
 

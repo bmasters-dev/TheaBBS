@@ -231,6 +231,11 @@ impl Store {
             }
         }
 
+        // Their entries in the log read as by a former member from now on.
+        sqlx::query("UPDATE activity_log SET former = 1 WHERE user_id = ?")
+            .bind(user)
+            .execute(&mut *tx)
+            .await?;
         let now = now();
         sqlx::query("DELETE FROM retired_handles WHERE until <= ?")
             .bind(now)

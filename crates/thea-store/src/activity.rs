@@ -142,7 +142,8 @@ pub struct Row {
     pub id: i64,
     pub at: i64,
     pub user: Option<i64>,
-    /// None once the account is gone, or for an entry without one.
+    /// "a former member" once the account is gone; None for an entry
+    /// without one.
     pub handle: Option<String>,
     pub node: Option<u32>,
     /// The stored name: a kind from a newer board reads back as itself.
@@ -239,7 +240,9 @@ impl Store {
         let limit = if filter.limit > 0 { filter.limit } else { -1 };
         let rows: Vec<Raw> = sqlx::query_as(
             "SELECT * FROM (
-                 SELECT a.id, a.at, a.user_id, u.handle, a.node, a.kind, a.related_id, a.text
+                 SELECT a.id, a.at, a.user_id,
+                        COALESCE(u.handle, CASE WHEN a.former = 1 THEN 'a former member' END) AS handle,
+                        a.node, a.kind, a.related_id, a.text
                  FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
                  WHERE a.at >= ?1 AND (?2 IS NULL OR a.user_id = ?2) AND (?3 IS NULL OR a.kind = ?3)
                    AND a.id > ?5
