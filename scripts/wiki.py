@@ -203,7 +203,10 @@ def build(into: Path) -> None:
             f"repository (commit `{head}`). Edit the file there: an edit made "
             f"here is copied back before the next publish.*\n\n"
         )
+        # The mascot (D-71) is copied into the wiki, where pages can show it.
+        body = body.replace('src="assets/logo/theabbs.svg"', 'src="theabbs.svg"')
         (into / f"{page}.md").write_text(note + body.rstrip("\n") + "\n")
+    (into / "theabbs.svg").write_bytes((ROOT / "assets" / "logo" / "theabbs.svg").read_bytes())
     lines = ["**[Home](Home)**", "", f"**[Issues](https://github.com/{REPO}/issues)**", ""]
     for heading, pages in SIDEBAR:
         lines.append(f"**{heading}**")

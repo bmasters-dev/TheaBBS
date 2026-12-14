@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/theabbs.svg" width="128" alt="Thea, the TheaBBS mascot: a pixel-art goddess with a crown of light"></p>
+
 # TheaBBS
 
 A graphical bulletin board system for Linux, written in Rust, in the spirit of

@@ -57,6 +57,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-68 | License: **Apache 2.0**; the repository is private for now and meant to go public later | 2026-12-14 |
 | D-69 | Documentation on the **GitHub wiki**, published from the repository's files (`scripts/wiki.py`) | 2026-12-14 |
 | D-70 | The project is renamed **TheaBBS**; programs **thea-server, thea-term, thea-view, thea-admin, thea-conf** | 2026-12-14 |
+| D-71 | The logo and mascot: **Thea, a pixel-art goddess** with a crown of rays | 2026-12-14 |
 
 ## Decide first (they shape M0 to M2)
 
@@ -555,3 +556,10 @@ These affect the first code. The rest can wait until their milestone.
 - **Kept**: a board made before the rename keeps working. `TheaBBS.sh` renames its `retrobbsd.toml` and `retrobbsd.log` once. `thea-term` moves its old folders (`~/.config/retrobbs`, `~/.cache/retrobbs`) to the new names once, and copies a master key from the keyring's old entry (`retroterm`), leaving that entry as it is.
 - **Not kept**: the signing labels of end-to-end mail and private chat now say TheaBBS, so letters sealed on a test board before the rename no longer verify, and safety numbers change. Nothing was live.
 - **Decided 2026-12-14 by the user.**
+
+### D-71 The logo and mascot: Thea in pixels (decided 2026-12-14)
+- **Asked**: ten logo ideas for the goddess Thea (a radiant profile, an eye of light, the letter theta, a signal halo, a pixel-art goddess, a temple with a screen for a doorway, a torch, a laurel T, a constellation, an art deco face).
+- **Decision**: number 5, **the pixel goddess**: Thea drawn in 16 × 16 pixels, with a crown of rays, gold hair and robe, on midnight indigo. The user: "#5 it is. That's our project mascot going forward."
+- **Colors**: gold `#E9B44C`, hair `#B9822B`, ivory `#F7EFDC`, midnight indigo `#1C1F3F`.
+- **Files**: `scripts/make-icons.py` holds her pixel map and draws `assets/logo/theabbs.svg` and the PNG icons in `assets/icons/hicolor/` (16 to 256 pixels, whole pixels per cell so she stays crisp). Change her there, never in the drawn files.
+- **Where she shows**: the window icon of `thea-term` and `thea-view` (on Wayland, from the `.desktop` file that packaging adds, ISSUES.md #4), the README and the wiki's Home page.
