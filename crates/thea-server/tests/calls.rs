@@ -269,11 +269,13 @@ impl Term {
         .await;
     }
 
-    /// Reads past patches and dialogs to the next other message.
+    /// Reads past patches, dialogs and powers to the next other message.
     async fn next_main(&mut self) -> ToTerminal {
         loop {
             match self.next().await {
-                ToTerminal::PatchScreen { .. } | ToTerminal::Dialog { .. } => {}
+                // Powers can come first when the board's check for
+                // account changes lands in the middle of joining.
+                ToTerminal::PatchScreen { .. } | ToTerminal::Dialog { .. } | ToTerminal::Powers(_) => {}
                 m => return m,
             }
         }
