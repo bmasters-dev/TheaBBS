@@ -57,6 +57,17 @@ usage:
       Removes the field and every member's answer to it.
   thea-admin [--config <file or board folder>] user field <handle> <key> [<value>]
       Sets a member's answer (checked like theirs); no value clears it.
+  thea-admin [--config <file or board folder>] user picture <handle> <file> | remove
+      Gives a member a picture (made square and small, like theirs), or
+      removes theirs.
+  thea-admin [--config <file or board folder>] report list
+      Profiles members reported, with their reasons, and what is hidden.
+  thea-admin [--config <file or board folder>] report fine|hide <handle>
+      fine: you have looked, the reports go and the profile is shown
+      again. hide: hidden from members until you say it is fine.
+  thea-admin [--config <file or board folder>] report limit [<n>]
+      How many members' reports hide a profile until you look (3 at
+      first; 0: reports never hide anything by themselves).
   thea-admin [--config <file or board folder>] user flag <handle> +<flag> -<flag> ...
       Gives (+) or takes away (-) the user's own flags. Flags from their
       template stay. A caller who is online sees the change at once.
@@ -460,6 +471,16 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             if !about.is_empty() {
                 println!("  about:    {about}");
+            }
+            if store.picture(u.id).await.map_err(words_of)?.is_some() {
+                println!("  picture:  yes");
+            }
+            if store
+                .is_hidden(thea_store::moderation::What::Profile, u.id)
+                .await
+                .map_err(words_of)?
+            {
+                println!("  profile:  hidden from members after reports (report fine <handle>)");
             }
             let values = store.user_fields(u.id).await.map_err(words_of)?;
             for f in store.profile_fields().await.map_err(words_of)? {
@@ -1886,6 +1907,45 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("{}.", capitalized(&said));
             Ok(())
         }
+        ["user", "picture", handle, "remove"] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            if !store.remove_picture(u.id).await.map_err(words_of)? {
+                return Err(format!("{} has no picture", u.handle));
+            }
+            note(
+                &store,
+                Kind::Picture,
+                Some(u.id),
+                format!("removed {}'s picture", u.handle),
+            )
+            .await;
+            println!("Removed {}'s picture.", u.handle);
+            Ok(())
+        }
+        ["user", "picture", handle, file] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let bytes = std::fs::read(file).map_err(|e| format!("cannot read {file}: {e}"))?;
+            if bytes.len() > thea_store::pictures::MAX_SENT {
+                return Err(format!(
+                    "{file} is too big: at most {} KB (make it smaller first)",
+                    thea_store::pictures::MAX_SENT / 1024
+                ));
+            }
+            let (big, small) = thea_store::pictures::prepare(&bytes)?;
+            store.set_picture(u.id, &big, &small).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Picture,
+                Some(u.id),
+                format!("gave {} a new picture", u.handle),
+            )
+            .await;
+            println!("{} has a new picture.", u.handle);
+            Ok(())
+        }
+        ["report", rest @ ..] => report(config.as_deref(), rest).await,
         ["activity", rest @ ..] => {
             activity(config.as_deref(), rest, days.as_deref(), kind, top.as_deref()).await
         }
@@ -1942,6 +2002,95 @@ async fn note_about(store: &Store, kind: Kind, user: Option<i64>, about: Option<
 }
 
 /// `activity`: reading the log, and choosing which kinds it keeps.
+/// `report ...`: what members reported, and the limit that hides it.
+async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
+    use thea_store::moderation::What;
+    let store = open(config).await?;
+    match words {
+        ["list"] | [] => {
+            let all = store.reported().await.map_err(words_of)?;
+            if all.is_empty() {
+                println!("Nothing is reported.");
+            }
+            for r in all {
+                let state = if r.hidden.is_some() {
+                    ", hidden from members"
+                } else {
+                    ""
+                };
+                let n = r.reports.len();
+                println!(
+                    "{}'s profile: {n} report{}{state}",
+                    r.name,
+                    if n == 1 { "" } else { "s" }
+                );
+                for p in r.reports {
+                    println!("  {}: {}", p.reporter, p.reason);
+                }
+            }
+            Ok(())
+        }
+        ["fine", handle] => {
+            let u = find_user(&store, handle).await?;
+            let n = store.clear_reports(What::Profile, u.id).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Report,
+                Some(u.id),
+                format!("looked at {}'s profile: fine ({n} reports cleared)", u.handle),
+            )
+            .await;
+            println!("{}'s profile is shown again; {n} reports cleared.", u.handle);
+            Ok(())
+        }
+        ["hide", handle] => {
+            let u = find_user(&store, handle).await?;
+            store.hide(What::Profile, u.id).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Report,
+                Some(u.id),
+                format!("hid {}'s profile", u.handle),
+            )
+            .await;
+            println!("{}'s profile is hidden from members.", u.handle);
+            Ok(())
+        }
+        ["limit"] => {
+            let n = store.report_limit().await.map_err(words_of)?;
+            if n == 0 {
+                println!("Reports never hide a profile by themselves.");
+            } else {
+                println!("{n} members' reports hide a profile until you look at it.");
+            }
+            Ok(())
+        }
+        ["limit", n] => {
+            let n: i64 = n
+                .parse()
+                .ok()
+                .filter(|n| (0..=thea_store::moderation::MAX_REPORT_LIMIT).contains(n))
+                .ok_or_else(|| {
+                    format!(
+                        "{n:?} is not a number from 0 to {}",
+                        thea_store::moderation::MAX_REPORT_LIMIT
+                    )
+                })?;
+            store.set_report_limit(n).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("set reports that hide a profile to {n}"),
+            )
+            .await;
+            println!("Set: {n}.");
+            Ok(())
+        }
+        _ => Err("report list | fine <handle> | hide <handle> | limit [<n>]".into()),
+    }
+}
+
 /// `profile-field ...`: the fields members fill in about themselves.
 async fn profile_field(
     config: Option<&str>,

@@ -2,11 +2,20 @@
 //! about them, and the profile fields the sysop defined.
 
 use super::{PROFILE_ABOUT, PROFILE_LOCATION, Session};
-use crate::facts;
+use crate::{activity, facts};
+use std::time::{Duration, Instant};
+use thea_proto::moderation::{MAX_REASON, Reportable};
 use thea_proto::msg::{SlotKind, ToTerminal};
-use thea_proto::profile::{FieldForm, FieldKind, ProfileAsk, ProfileNews};
+use thea_proto::profile::{FieldForm, FieldKind, MAX_PICTURE, ProfileAsk, ProfileNews};
+use thea_store::activity::Kind as LogKind;
+use thea_store::moderation::{Filed, What};
+use thea_store::pictures;
 use thea_store::profile::{Kind, MAX_FIELDS, ProfileField, ShownTo};
 use tracing::warn;
+
+/// How soon after a new picture a member may send another.
+const PICTURE_GAP: Duration = Duration::from_secs(5);
+const TRY_AGAIN: &str = "The board could not do that just now. Please try again.";
 
 /// Members holding this see and search the fields only the sysop sees.
 pub(super) const SEES_ALL_FIELDS: &str = "user.may.admin.users";
@@ -36,6 +45,8 @@ impl Session {
         let Some((id, _)) = self.member() else { return };
         let store = &self.board.store;
         let (location, about) = store.profile(id).await.unwrap_or_default();
+        let picture = store.picture(id).await.unwrap_or_default();
+        let hidden = store.is_hidden(What::Profile, id).await.unwrap_or_default();
         let values = store.user_fields(id).await.unwrap_or_default();
         let fields = store
             .profile_fields()
@@ -61,6 +72,8 @@ impl Session {
                 location,
                 about,
                 fields,
+                picture,
+                hidden,
             }),
         ));
     }
@@ -69,11 +82,29 @@ impl Session {
         let Some((id, _)) = self.member() else {
             return self.hostile("a profile from a guest");
         };
-        let ProfileAsk::Save {
-            location,
-            about,
-            values,
-        } = ask;
+        let (location, about, values) = match ask {
+            ProfileAsk::Save {
+                location,
+                about,
+                values,
+            } => (location, about, values),
+            ProfileAsk::Picture(bytes) => return self.new_picture(channel, id, bytes).await,
+            ProfileAsk::RemovePicture => {
+                let news = match self.board.store.remove_picture(id).await {
+                    Ok(true) => {
+                        self.log(LogKind::Picture, "removed their picture", None).await;
+                        ProfileNews::Saved("Your picture is gone.".into())
+                    }
+                    Ok(false) => ProfileNews::Refused("You have no picture.".into()),
+                    Err(e) => {
+                        warn!("removing a picture: {e}");
+                        ProfileNews::Refused(TRY_AGAIN.into())
+                    }
+                };
+                self.out.push((channel, ToTerminal::Profile(news)));
+                return self.fill_profile(channel).await;
+            }
+        };
         if values.len() > MAX_FIELDS
             || location.len() > 4 * PROFILE_LOCATION
             || about.len() > 4 * PROFILE_ABOUT
@@ -97,12 +128,12 @@ impl Session {
             None => match store.set_profile_values(id, &values).await {
                 Ok(()) => store.set_profile(id, location, about).await.map_err(|e| {
                     warn!("saving a profile: {e}");
-                    "The board could not do that just now. Please try again.".to_string()
+                    TRY_AGAIN.to_string()
                 }),
                 Err(thea_store::StoreError::Refused(why)) => Err(why),
                 Err(e) => {
                     warn!("saving profile fields: {e}");
-                    Err("The board could not do that just now. Please try again.".to_string())
+                    Err(TRY_AGAIN.to_string())
                 }
             },
         };
@@ -116,6 +147,106 @@ impl Session {
             self.fill_profile(channel).await;
             // The Settings screen shows where they are too.
             self.reshow().await;
+        }
+    }
+
+    /// A picture sent from the About you window, made square and small.
+    async fn new_picture(&mut self, channel: u32, id: i64, bytes: Vec<u8>) {
+        if bytes.len() > MAX_PICTURE {
+            return self.hostile("a picture past the limit");
+        }
+        let news = if self.last_picture.is_some_and(|t| t.elapsed() < PICTURE_GAP) {
+            ProfileNews::Refused("One picture at a time, please: try again in a moment.".into())
+        } else {
+            match tokio::task::spawn_blocking(move || pictures::prepare(&bytes)).await {
+                Ok(Ok((big, small))) => match self.board.store.set_picture(id, &big, &small).await {
+                    Ok(()) => {
+                        self.last_picture = Some(Instant::now());
+                        self.log(LogKind::Picture, "has a new picture", None).await;
+                        ProfileNews::Saved("Your new picture is up.".into())
+                    }
+                    Err(e) => {
+                        warn!("keeping a picture: {e}");
+                        ProfileNews::Refused(TRY_AGAIN.into())
+                    }
+                },
+                Ok(Err(why)) => ProfileNews::Refused(why),
+                Err(e) => {
+                    warn!("making a picture: {e}");
+                    ProfileNews::Refused(TRY_AGAIN.into())
+                }
+            }
+        };
+        let ok = matches!(news, ProfileNews::Saved(_));
+        self.out.push((channel, ToTerminal::Profile(news)));
+        if ok {
+            self.fill_profile(channel).await;
+        }
+    }
+
+    /// A member reports something to the sysop. Enough reports hide it
+    /// from members until the sysop has looked.
+    pub(super) async fn report(&mut self, what: Reportable, reason: &str) {
+        let Some((id, _)) = self.member() else {
+            return self.hostile("a report from a guest");
+        };
+        if reason.len() > 4 * MAX_REASON {
+            return self.hostile("a report reason past the limit");
+        }
+        let reason = reason.trim();
+        if reason.is_empty() {
+            return self.message("Please say what is wrong, so the sysop knows what to look for.");
+        }
+        if reason.chars().count() > MAX_REASON || reason.chars().any(char::is_control) {
+            return self.message(&format!(
+                "A reason is one line of at most {MAX_REASON} characters."
+            ));
+        }
+        let Reportable::Profile(handle) = what;
+        let store = self.board.store.clone();
+        let target = match store.user_by_handle(&handle).await {
+            Ok(Some(u)) if u.approved => u,
+            Ok(_) => return self.message(&format!("No member is called {handle}.")),
+            Err(e) => {
+                warn!("a report: {e}");
+                return self.message(TRY_AGAIN);
+            }
+        };
+        if target.id == id {
+            return self.message("That is your own profile: change it in About you.");
+        }
+        match store.report(What::Profile, target.id, id, reason).await {
+            Ok(Filed::Already) => self.message(&format!(
+                "You have reported {}'s profile already; the sysop will look at it.",
+                target.handle
+            )),
+            Ok(Filed::Taken { count, hidden }) => {
+                self.log(
+                    LogKind::Report,
+                    format!("reported {}'s profile: {reason}", target.handle),
+                    Some(target.id),
+                )
+                .await;
+                if hidden {
+                    activity::log(
+                        &store,
+                        thea_store::activity::Entry::new(
+                            LogKind::Report,
+                            Some(target.id),
+                            format!("profile hidden after {count} reports, until the sysop looks at it"),
+                        ),
+                    )
+                    .await;
+                }
+                self.message(&format!(
+                    "Thank you. The sysop will look at {}'s profile.",
+                    target.handle
+                ));
+            }
+            Err(e) => {
+                warn!("a report: {e}");
+                self.message(TRY_AGAIN);
+            }
         }
     }
 

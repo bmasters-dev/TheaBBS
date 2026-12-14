@@ -86,5 +86,5 @@ The menu lists only the windows the board says the caller may open (`Powers`, `p
 
 - **Who is on (sysop)**: one row per call with node, member, address, screen, open windows, minutes on and left; **Message…** sends a notice, **Disconnect…** asks for a reason first. The caller's own line has neither.
 - **Activity log**: newest first, filtered by kind, member and the last so many days; new rows appear at the top as they happen.
-- **Waiting for approval**: members to **Approve** or **Turn away**, and uploads to **Approve** or **Reject** with a reason.
+- **Waiting for approval**: members to **Approve** or **Turn away**, uploads to **Approve** or **Reject** with a reason, and reported profiles (picture, words and each report) with **Looks fine**, **Hide it**, **Remove the picture** and **Clear what they wrote**.
 - **Broadcast**: a box and a Send button; everyone on gets it as a notice.

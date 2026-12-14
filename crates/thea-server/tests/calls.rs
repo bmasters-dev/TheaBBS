@@ -6005,3 +6005,113 @@ async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
         r.members[0].fields
     );
 }
+
+#[tokio::test]
+async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
+    use thea_proto::moderation::Reportable;
+    use thea_proto::profile::{ProfileAsk, ProfileNews};
+    use thea_store::moderation::What;
+    let b = board().await;
+    member(&b, "Pat").await;
+    member(&b, "Ann").await;
+    let store = &b.running.board.store;
+    store.set_report_limit(2).await.expect("limit");
+    let owl_id = store
+        .user_by_handle("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl")
+        .id;
+
+    // Night Owl sends a wide PNG from About you; the board keeps a square.
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    assert_eq!(owl.press("E").await, "Your settings");
+    let (hash, control) = (owl.hash.expect("screen"), owl.button("M"));
+    owl.send(ToServer::Pressed { hash, control }).await;
+    let ch = owl
+        .until(|m| match m {
+            ToTerminal::OpenSlot {
+                channel,
+                kind: SlotKind::Profile,
+                ..
+            } => Some(*channel),
+            _ => None,
+        })
+        .await;
+    let form = |m: &ToTerminal| match m {
+        ToTerminal::Profile(ProfileNews::Form { picture, hidden, .. }) => Some((picture.clone(), *hidden)),
+        _ => None,
+    };
+    assert_eq!(owl.until(form).await, (None, false));
+    let answer = |m: &ToTerminal| match m {
+        ToTerminal::Profile(n @ (ProfileNews::Saved(_) | ProfileNews::Refused(_))) => Some(n.clone()),
+        _ => None,
+    };
+    let bad = ToServer::Profile(ProfileAsk::Picture(b"not a picture".to_vec()));
+    owl.conn.send(ch, &bad, true).await.expect("send");
+    assert!(matches!(owl.until(answer).await, ProfileNews::Refused(_)));
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(400, 200, image::Rgb([200, 30, 30]))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .expect("png");
+    let send = ToServer::Profile(ProfileAsk::Picture(png.into_inner()));
+    owl.conn.send(ch, &send, true).await.expect("send");
+    assert!(matches!(owl.until(answer).await, ProfileNews::Saved(_)));
+    let (picture, _) = owl.until(form).await;
+    let shown = image::load_from_memory(&picture.expect("a picture")).expect("jpeg");
+    assert_eq!((shown.width(), shown.height()), (256, 256));
+    store
+        .set_profile(owl_id, "Lisbon", "Up all night")
+        .await
+        .expect("profile");
+
+    // Pat sees it in Search at once, small.
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.log_in_to_main("Pat", "correct horse battery").await;
+    let sc = pat.open_search().await;
+    let r = pat.find(sc, "owl").await;
+    let small = image::load_from_memory(r.members[0].picture.as_deref().expect("small")).expect("jpeg");
+    assert_eq!(small.width(), 96);
+    assert!(!r.members[0].hidden);
+
+    // Reports: a reason is needed, one each, and not of oneself.
+    let report = |reason: &str| ToServer::Report {
+        what: Reportable::Profile("Night Owl".into()),
+        reason: reason.into(),
+    };
+    let said = |t: thea_proto::msg::DialogKind| match t {
+        thea_proto::msg::DialogKind::Message(text) => text,
+        other => panic!("{other:?}"),
+    };
+    pat.send(report("  ")).await;
+    assert!(said(pat.dialog().await.1).starts_with("Please say what is wrong"));
+    pat.send(report("rude picture")).await;
+    assert!(said(pat.dialog().await.1).starts_with("Thank you"));
+    pat.send(report("still rude")).await;
+    assert!(said(pat.dialog().await.1).contains("already"));
+    assert!(!store.is_hidden(What::Profile, owl_id).await.expect("db"));
+    owl.send(report("me")).await;
+    assert!(said(owl.dialog().await.1).contains("your own profile"));
+
+    // A second member's report hides it: Pat no longer sees or finds it.
+    let (mut ann, _) = Term::dial(b.port, None, None).await;
+    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.send(report("not nice")).await;
+    assert!(said(ann.dialog().await.1).starts_with("Thank you"));
+    assert!(store.is_hidden(What::Profile, owl_id).await.expect("db"));
+    assert!(pat.find(sc, "lisbon").await.members.is_empty());
+    let r = pat.find(sc, "owl").await;
+    let m = &r.members[0];
+    assert!(m.hidden && m.picture.is_none() && m.location.is_empty() && m.about.is_empty());
+    // The sysop still sees it all, marked; the log has both reports.
+    let reported = store.reported().await.expect("db");
+    assert_eq!(reported.len(), 1);
+    assert_eq!(reported[0].reports.len(), 2);
+    assert!(reported[0].hidden.is_some());
+
+    // Looks fine: shown again.
+    store.clear_reports(What::Profile, owl_id).await.expect("clear");
+    let r = pat.find(sc, "lisbon").await;
+    assert!(!r.members[0].hidden && r.members[0].picture.is_some());
+}

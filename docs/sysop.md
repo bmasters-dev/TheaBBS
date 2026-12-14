@@ -43,6 +43,8 @@ On `thea-conf`'s **Scheduled jobs** page each job has an on/off switch, its time
 
 Members can say more about themselves than where they are and a line: the sysop decides what. In `thea-conf`, **Members → Profile fields…** lists the fields in the order members see them, with ↑ ↓ to reorder, **Change** and **Remove…**, and a form to add one: a key (how screens name it, `user.field.<key>`), the name members see, the kind (a line of text, a paragraph, a number, a date, yes or no, or a choice from a list), a line of help, and who sees it (every member, in Search too, or only you). Members fill them in from **Settings → More about you…**; each member's answers are under **About them** in their details. From the command line: `thea-admin profile-field list`, `profile-field add <key> <kind> <name> [--choices a,b] [--shown-to members|sysop]`, `profile-field set|up|down|remove`, and `thea-admin user field <handle> <key> [<value>]`. The full rules are in `accounts.md` §2.
 
+Members may also have a **picture**, shown at once, and every member's profile can be **reported** to you from Search. When 3 different members have reported one (Members → **Reports…** sets the number; 0 turns it off), it is hidden from members until you look. Reported profiles wait in the terminal's **Sysop → Waiting for approval** and on the Reports pane: **Looks fine** shows it again and clears the reports; you can also hide one yourself, remove the picture, or clear what they wrote. `thea-admin report list`, `report fine|hide <handle>`, `report limit <n>`, `user picture <handle> <file>|remove`.
+
 ## 3. Building screens without an editor
 
 Until there is a graphical editor (**D-22**), screens are RON files written by hand, with fast feedback:

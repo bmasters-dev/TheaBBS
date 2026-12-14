@@ -11,6 +11,7 @@ pub mod frame;
 pub mod keys;
 pub mod live;
 pub mod mail;
+pub mod moderation;
 pub mod msg;
 pub mod profile;
 pub mod search;

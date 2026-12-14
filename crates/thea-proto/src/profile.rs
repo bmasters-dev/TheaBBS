@@ -38,7 +38,14 @@ pub enum ProfileAsk {
         about: String,
         values: Vec<(String, String)>,
     },
+    /// A new picture: any common format, at most `MAX_PICTURE` bytes; the
+    /// board makes a square one of it.
+    Picture(#[serde(with = "serde_bytes")] Vec<u8>),
+    RemovePicture,
 }
+
+/// The most bytes of picture a terminal sends.
+pub const MAX_PICTURE: usize = 900 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProfileNews {
@@ -47,6 +54,12 @@ pub enum ProfileNews {
         location: String,
         about: String,
         fields: Vec<FieldForm>,
+        /// Their picture (a square JPEG), if they have one.
+        #[serde(default, with = "serde_bytes")]
+        picture: Option<Vec<u8>>,
+        /// Hidden from other members by reports, until the sysop looks.
+        #[serde(default)]
+        hidden: bool,
     },
     Saved(String),
     /// Nothing was saved; in plain words.

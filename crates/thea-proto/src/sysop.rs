@@ -19,7 +19,7 @@ pub const MAX_DAYS: u32 = 366;
 
 /// The kinds of activity-log entry, by their stored names, for the log's
 /// filter (the board's own list; a test keeps the two the same).
-pub const LOG_KINDS: [&str; 21] = [
+pub const LOG_KINDS: [&str; 23] = [
     "login",
     "logout",
     "lost_connection",
@@ -41,6 +41,8 @@ pub const LOG_KINDS: [&str; 21] = [
     "setting",
     "expired",
     "job",
+    "report",
+    "picture",
 ];
 
 /// One of the Sysop menu's windows.
@@ -103,6 +105,15 @@ pub enum SysopAsk {
     },
     /// To everyone on.
     Broadcast { text: String },
+    /// The sysop has looked: the reports go, and it is shown again.
+    LooksFine(crate::moderation::Reportable),
+    /// Hides it now, reports or not.
+    Hide(crate::moderation::Reportable),
+    /// Removes a member's picture.
+    RemovePicture { handle: String },
+    /// Clears what a member wrote about themselves: where they are, their
+    /// line and their fields.
+    ClearWords { handle: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -120,7 +131,10 @@ pub enum SysopNews {
     Waiting {
         members: Vec<WaitingMember>,
         files: Vec<WaitingFile>,
-        /// Which of the two the caller may judge: members, files.
+        /// What members reported (for `admin.users`).
+        #[serde(default)]
+        reports: Vec<crate::moderation::ReportedLine>,
+        /// Which the caller may judge: members (and reports), files.
         may: [bool; 2],
     },
     /// What was done, in plain words.

@@ -12,6 +12,7 @@ mod jobs_page;
 mod members_page;
 mod messages_page;
 mod profile_fields_page;
+mod reports_page;
 mod split;
 mod stats_page;
 mod templates_page;

@@ -182,6 +182,13 @@ impl Store {
         .bind(now + HOLD_DAYS * 86_400)
         .execute(&mut *tx)
         .await?;
+        // Reports about their profile go with it; their own go by cascade.
+        for sql in [
+            "DELETE FROM reports WHERE what = 'profile' AND target = ?",
+            "DELETE FROM hidden WHERE what = 'profile' AND target = ?",
+        ] {
+            sqlx::query(sql).bind(user).execute(&mut *tx).await?;
+        }
         sqlx::query("DELETE FROM users WHERE id = ?")
             .bind(user)
             .execute(&mut *tx)

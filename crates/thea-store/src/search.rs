@@ -69,6 +69,7 @@ pub struct FileFound {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemberFound {
+    pub id: i64,
     pub handle: String,
     pub location: String,
     pub about: String,
@@ -77,6 +78,9 @@ pub struct MemberFound {
     pub calls: i64,
     /// The profile fields this searcher may see, filled in: (label, value).
     pub fields: Vec<(String, String)>,
+    /// Hidden by reports: for a searcher who may not see it, nothing of
+    /// the profile is filled in, and none of it was searched.
+    pub hidden: bool,
 }
 
 fn json_ids(ids: &[i64]) -> String {
@@ -214,7 +218,7 @@ impl Store {
     /// Active members with every one of `words` in their handle, location
     /// or about line; handles first, then by name.
     pub async fn search_members(&self, words: &str, limit: usize) -> Result<Vec<MemberFound>, StoreError> {
-        self.search_members_with(words, limit, &[]).await
+        self.search_members_with(words, limit, &[], false).await
     }
 
     /// The same, also searching (and showing) the profile fields in
@@ -224,6 +228,7 @@ impl Store {
         words: &str,
         limit: usize,
         fields: &[(String, String)],
+        sees_hidden: bool,
     ) -> Result<Vec<MemberFound>, StoreError> {
         let terms = terms(words);
         if terms.is_empty() {
@@ -237,9 +242,12 @@ impl Store {
         .await?;
         let keys: Vec<String> = fields.iter().map(|(k, _)| k.clone()).collect();
         let values = self.field_values(&keys).await?;
+        let hidden = self.hidden(crate::moderation::What::Profile).await?;
         let mut found: Vec<(bool, MemberFound)> = Vec::new();
         for r in &rows {
-            let m = MemberFound {
+            let id: i64 = r.get("id");
+            let mut m = MemberFound {
+                id,
                 handle: r.get("handle"),
                 location: r.get::<Option<String>, _>("location").unwrap_or_default(),
                 about: r
@@ -253,7 +261,6 @@ impl Store {
                 last_call: r.get("last_call_at"),
                 calls: r.get("calls"),
                 fields: {
-                    let id: i64 = r.get("id");
                     fields
                         .iter()
                         .filter_map(|(k, label)| {
@@ -264,7 +271,13 @@ impl Store {
                         })
                         .collect()
                 },
+                hidden: hidden.contains(&id),
             };
+            if m.hidden && !sees_hidden {
+                m.location.clear();
+                m.about.clear();
+                m.fields.clear();
+            }
             let mut rest = format!("{} {}", m.location, m.about);
             for (_, v) in &m.fields {
                 rest.push(' ');

@@ -6,6 +6,17 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Try pictures and reports (D-75).** In **Settings → More about
+  you…**, **Choose a picture…** and pick any photo: it shows at once,
+  and beside you in Search. From a second terminal, as another member,
+  find yourself in Search and press **Report…**; with 3 reports (or
+  fewer if you lower the number in the configuration app, Members →
+  **Reports…**) the profile is hidden from members. **Sysop → Waiting for
+  approval** lists reported profiles with Looks fine, Hide it, Remove the
+  picture and Clear what they wrote. Choices I made: pictures are 256
+  pixels square, cropped from the middle; a member reports a profile
+  only once; reports are kept by kind so forum posts and files can get a
+  Report button later. Say if any should change.
 - [ ] **Try profile fields.** In the configuration app, **Members →
   Profile fields…** (the button under the member list): add a few, for
   example a choice of first computers that every member sees and a

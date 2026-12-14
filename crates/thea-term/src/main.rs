@@ -1372,6 +1372,9 @@ impl App {
                 for ask in s.outbox.drain(..) {
                     o.link.send(*channel, ToServer::Search(ask));
                 }
+                for (what, reason) in s.reports.drain(..) {
+                    o.link.send(*channel, ToServer::Report { what, reason });
+                }
             }
             if let Some(p) = &mut w.profile {
                 for ask in p.outbox.drain(..) {

@@ -95,4 +95,11 @@ pub struct MemberHit {
     /// only the sysop sees are among them for a sysop.
     #[serde(default)]
     pub fields: Vec<(String, String)>,
+    /// Their small picture (a square JPEG), if they have one.
+    #[serde(default, with = "serde_bytes")]
+    pub picture: Option<Vec<u8>>,
+    /// Hidden by reports: nothing of the profile is shown (but to the
+    /// sysop, who sees it all and this mark).
+    #[serde(default)]
+    pub hidden: bool,
 }

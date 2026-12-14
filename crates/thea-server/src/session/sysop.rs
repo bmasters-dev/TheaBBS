@@ -9,12 +9,14 @@ use crate::activity::{self, Entry, Kind};
 use crate::board::Live;
 use crate::facts;
 use thea_proto::live::{Notice, NoticeKind};
+use thea_proto::moderation::{Reportable, ReportedLine};
 use thea_proto::msg::{CONTROL, SlotKind, ToTerminal};
 use thea_proto::sysop::{
     LOG_ROWS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, SysopAsk, SysopNews, SysopPage, WaitingFile,
     WaitingMember,
 };
 use thea_store::activity::Filter;
+use thea_store::moderation::What;
 use tracing::info;
 
 /// What an Activity log window shows, to follow new rows that match.
@@ -173,6 +175,14 @@ impl Session {
                     Verdict::Reject { reason }
                 };
                 self.judge(file, verdict).await
+            }
+            (SysopPage::Waiting, SysopAsk::LooksFine(what)) if users => self.looks_fine(what).await,
+            (SysopPage::Waiting, SysopAsk::Hide(what)) if users => self.hide(what).await,
+            (SysopPage::Waiting, SysopAsk::RemovePicture { handle }) if users => {
+                self.remove_picture_of(&handle).await
+            }
+            (SysopPage::Waiting, SysopAsk::ClearWords { handle }) if users => {
+                self.clear_words_of(&handle).await
             }
             (SysopPage::Waiting, _) => Err("You do not hold the power for that.".into()),
             (SysopPage::Broadcast, SysopAsk::Broadcast { text }) => self.sysop_broadcast(&text).await,
@@ -397,7 +407,109 @@ impl Session {
                 });
             }
         }
-        self.tell(channel, SysopNews::Waiting { members, files, may });
+        let reports = if may[0] {
+            reported(&store).await
+        } else {
+            Vec::new()
+        };
+        self.tell(
+            channel,
+            SysopNews::Waiting {
+                members,
+                files,
+                reports,
+                may,
+            },
+        );
+    }
+
+    // ----- reports ---------------------------------------------------------
+
+    async fn member_named(&self, handle: &str) -> Result<thea_store::User, String> {
+        self.board
+            .store
+            .user_by_handle(handle)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("No member is called {handle}."))
+    }
+
+    async fn looks_fine(&mut self, what: Reportable) -> Result<String, String> {
+        let Reportable::Profile(handle) = what;
+        let u = self.member_named(&handle).await?;
+        let n = self
+            .board
+            .store
+            .clear_reports(What::Profile, u.id)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.log(
+            Kind::Report,
+            format!("looked at {}'s profile: fine ({n} reports cleared)", u.handle),
+            Some(u.id),
+        )
+        .await;
+        Ok(format!(
+            "{}'s profile is shown again; its reports are cleared.",
+            u.handle
+        ))
+    }
+
+    async fn hide(&mut self, what: Reportable) -> Result<String, String> {
+        let Reportable::Profile(handle) = what;
+        let u = self.member_named(&handle).await?;
+        self.board
+            .store
+            .hide(What::Profile, u.id)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.log(Kind::Report, format!("hid {}'s profile", u.handle), Some(u.id))
+            .await;
+        Ok(format!("{}'s profile is hidden from members.", u.handle))
+    }
+
+    async fn remove_picture_of(&mut self, handle: &str) -> Result<String, String> {
+        let u = self.member_named(handle).await?;
+        if !self
+            .board
+            .store
+            .remove_picture(u.id)
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            return Err(format!("{} has no picture.", u.handle));
+        }
+        self.log(
+            Kind::Picture,
+            format!("removed {}'s picture", u.handle),
+            Some(u.id),
+        )
+        .await;
+        Ok(format!("{}'s picture is gone.", u.handle))
+    }
+
+    async fn clear_words_of(&mut self, handle: &str) -> Result<String, String> {
+        let u = self.member_named(handle).await?;
+        let store = &self.board.store;
+        let keys: Vec<(String, String)> = store
+            .profile_fields()
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|f| (f.key, String::new()))
+            .collect();
+        store
+            .set_profile_values(u.id, &keys)
+            .await
+            .map_err(|e| e.to_string())?;
+        store.set_profile(u.id, "", "").await.map_err(|e| e.to_string())?;
+        self.log(
+            Kind::Report,
+            format!("cleared what {} wrote about themselves", u.handle),
+            Some(u.id),
+        )
+        .await;
+        Ok(format!("What {} wrote about themselves is cleared.", u.handle))
     }
 
     async fn approve_member(&mut self, handle: &str) -> Result<String, String> {
@@ -485,6 +597,47 @@ fn log_row(r: thea_store::activity::Row) -> LogRow {
         who,
         text: r.text,
     }
+}
+
+/// Everything reported, for the Waiting window.
+async fn reported(store: &thea_store::Store) -> Vec<ReportedLine> {
+    let all = store.reported().await.unwrap_or_default();
+    let ids: Vec<i64> = all.iter().map(|r| r.target).collect();
+    let pictures = store.small_pictures(&ids).await.unwrap_or_default();
+    let fields = store.profile_fields().await.unwrap_or_default();
+    let mut out = Vec::new();
+    for r in all {
+        let What::Profile = r.what;
+        let (location, about) = store.profile(r.target).await.unwrap_or_default();
+        let values = store.user_fields(r.target).await.unwrap_or_default();
+        let mut words = Vec::new();
+        if !location.is_empty() {
+            words.push(format!("Where: {location}"));
+        }
+        if !about.is_empty() {
+            words.push(format!("About: {about}"));
+        }
+        for f in &fields {
+            if let Some((_, v)) = values.iter().find(|(k, _)| *k == f.key) {
+                words.push(format!("{}: {v}", f.label));
+            }
+        }
+        out.push(ReportedLine {
+            what: Reportable::Profile(r.name),
+            hidden: r.hidden.is_some(),
+            reports: r
+                .reports
+                .into_iter()
+                .map(|p| (p.reporter, p.reason, p.at))
+                .collect(),
+            picture: pictures
+                .iter()
+                .find(|(u, _)| *u == r.target)
+                .map(|(_, p)| p.clone()),
+            words: words.join("\n"),
+        });
+    }
+    out
 }
 
 #[cfg(test)]

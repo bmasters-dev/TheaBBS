@@ -251,6 +251,9 @@ pub struct Session {
     /// The remember-me token this call was given, if any: the computer
     /// it is on, which "forget the others" keeps.
     token: Option<String>,
+    /// When this caller last sent a picture, to keep them from sending
+    /// one after another (each takes some work).
+    last_picture: Option<std::time::Instant>,
     /// A sysop disconnected this call (from the mailbox): by whom, and why.
     kicked: Option<(String, String)>,
     /// Messages to send, by channel, oldest first.
@@ -303,6 +306,7 @@ impl Session {
             next_channel: SCREEN + 1,
             powers_sent: None,
             token: None,
+            last_picture: None,
             kicked: None,
             out: Vec::new(),
             ended: false,
@@ -535,6 +539,7 @@ impl Session {
                 }
                 self.profile_ask(channel, ask).await;
             }
+            ToServer::Report { what, reason } => self.report(what, &reason).await,
             ToServer::OpenSysop(page) => {
                 if self.user().is_none() {
                     return self.hostile("a Sysop window before logging in");

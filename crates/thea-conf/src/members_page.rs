@@ -33,7 +33,21 @@ pub fn build(state: &Shared) -> gtk::Widget {
     fields.set_margin_end(12);
     fields.set_margin_top(6);
     fields.set_margin_bottom(12);
-    left.append(&fields);
+    let reported = gtk::Button::with_label("Reports…");
+    reported.set_tooltip_text(Some("Profiles members reported to you"));
+    let under = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    under.set_homogeneous(true);
+    under.set_margin_start(12);
+    under.set_margin_end(12);
+    under.set_margin_top(6);
+    under.set_margin_bottom(12);
+    fields.set_margin_start(0);
+    fields.set_margin_end(0);
+    fields.set_margin_top(0);
+    fields.set_margin_bottom(0);
+    under.append(&fields);
+    under.append(&reported);
+    left.append(&under);
 
     let detail = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
@@ -50,6 +64,13 @@ pub fn build(state: &Shared) -> gtk::Widget {
         fields.connect_clicked(move |_| {
             list.unselect_all();
             crate::profile_fields_page::show(&state, &detail, None);
+        });
+    }
+    {
+        let (state, detail, list) = (state.clone(), detail.clone(), list.clone());
+        reported.connect_clicked(move |_| {
+            list.unselect_all();
+            crate::reports_page::show(&state, &detail);
         });
     }
 
@@ -193,6 +214,37 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
 
     if let Ok(answers) = thea_conf::profile_fields::answers(b, id) {
         let about = ui::section(&content, "About them");
+        if let Ok(Some(bytes)) = thea_conf::reports::picture(b, id)
+            && let Some(p) = crate::reports_page::picture(&bytes, 96)
+        {
+            let r = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            r.append(&p);
+            let remove = gtk::Button::with_label("Remove");
+            remove.set_valign(gtk::Align::Center);
+            let (state, pane, refill) = (state.clone(), pane.clone(), refill.clone());
+            remove.connect_clicked(move |_| {
+                if ui::change(&state, |b| thea_conf::reports::remove_picture(b, id)) {
+                    show(&state, &pane, id, refill.clone());
+                }
+            });
+            r.append(&remove);
+            ui::row(&about, "Picture", "", &r);
+        }
+        if thea_conf::reports::is_hidden(b, id).unwrap_or(false) {
+            let fine = gtk::Button::with_label("Looks fine");
+            let (state, pane, refill) = (state.clone(), pane.clone(), refill.clone());
+            fine.connect_clicked(move |_| {
+                if ui::change(&state, |b| thea_conf::reports::fine(b, id)) {
+                    show(&state, &pane, id, refill.clone());
+                }
+            });
+            ui::row(
+                &about,
+                "Hidden",
+                "Members do not see their picture or what they wrote until you say it looks fine.",
+                &fine,
+            );
+        }
         for (name, answer, sysop_only) in answers {
             let l = gtk::Label::new(Some(if answer.is_empty() { "not said" } else { &answer }));
             l.set_selectable(true);

@@ -1,0 +1,123 @@
+//! Reports, shown in the Members page's right-hand pane: how many reports
+//! hide a profile, and each reported profile with its reasons and what to
+//! do about it.
+
+use crate::{Shared, ui};
+use gtk::prelude::*;
+use gtk::{gdk, glib};
+use gtk4 as gtk;
+use std::rc::Rc;
+use thea_conf::reports;
+use thea_store::moderation::MAX_REPORT_LIMIT;
+
+/// A picture as a widget of `side` pixels, if the bytes are one.
+pub fn picture(bytes: &[u8], side: i32) -> Option<gtk::Image> {
+    let t = gdk::Texture::from_bytes(&glib::Bytes::from(bytes)).ok()?;
+    let p = gtk::Image::from_paintable(Some(&t));
+    p.set_pixel_size(side);
+    p.set_valign(gtk::Align::Start);
+    Some(p)
+}
+
+pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
+    let Some(all) = ui::read(state, reports::list) else {
+        return;
+    };
+    let limit = ui::read(state, reports::limit).unwrap_or(0);
+    let (_, content) = ui::page(
+        "Reports",
+        "Members may report a profile (its picture and what its member wrote) to you, with a reason. When enough members have, it is hidden from members until you look at it (its member sees that in their About you window).",
+    );
+    let redraw: Rc<dyn Fn()> = {
+        let (state, pane) = (state.clone(), pane.clone());
+        Rc::new(move || show(&state, &pane))
+    };
+
+    let set = ui::section(&content, "Hiding");
+    #[expect(clippy::cast_precision_loss, reason = "a small number")]
+    let spin = gtk::SpinButton::with_range(0.0, MAX_REPORT_LIMIT as f64, 1.0);
+    #[expect(clippy::cast_precision_loss, reason = "a small number")]
+    spin.set_value(limit as f64);
+    {
+        let state = state.clone();
+        let last = Rc::new(std::cell::Cell::new(limit));
+        spin.connect_value_changed(move |s| {
+            #[expect(clippy::cast_possible_truncation, reason = "a whole number in range")]
+            let v = s.value() as i64;
+            if v != last.get() && ui::change(&state, |b| reports::set_limit(b, v)) {
+                last.set(v);
+            }
+        });
+    }
+    ui::row(
+        &set,
+        "Reports that hide a profile",
+        "From different members. 0: reports never hide anything by themselves.",
+        &spin,
+    );
+
+    let rows = ui::section(&content, "Reported profiles");
+    if all.is_empty() {
+        let none = gtk::Label::new(Some("Nothing is reported."));
+        none.add_css_class("dim-label");
+        ui::row(&rows, "None", "", &none);
+    }
+    for r in all {
+        let id = r.target;
+        let n = r.reports.len();
+        let mut name = if n == 0 {
+            format!("{}: hidden by you", r.name)
+        } else {
+            format!("{}: {n} report{}", r.name, if n == 1 { "" } else { "s" })
+        };
+        if n > 0 && r.hidden.is_some() {
+            name.push_str(", hidden");
+        }
+        let reasons: Vec<String> = r
+            .reports
+            .iter()
+            .map(|p| format!("{}: {}", p.reporter, p.reason))
+            .collect();
+        let controls = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let pic = ui::read(state, |b| reports::picture(b, id)).flatten();
+        if let Some(p) = pic.as_deref().and_then(|bytes| picture(bytes, 56)) {
+            controls.append(&p);
+        }
+        let act = |text: &str, tip: &str, f: fn(&thea_conf::board::Board, i64) -> Result<String, String>| {
+            let b = gtk::Button::with_label(text);
+            b.set_tooltip_text(Some(tip));
+            b.set_valign(gtk::Align::Center);
+            let (state, redraw) = (state.clone(), redraw.clone());
+            b.connect_clicked(move |_| {
+                if ui::change(&state, |board| f(board, id)) {
+                    redraw();
+                }
+            });
+            controls.append(&b);
+            b
+        };
+        act(
+            "Looks fine",
+            "Clears the reports and shows the profile again",
+            reports::fine,
+        )
+        .add_css_class("suggested-action");
+        if r.hidden.is_none() {
+            act(
+                "Hide",
+                "Hidden from members until you say it looks fine",
+                reports::hide,
+            );
+        }
+        if pic.is_some() {
+            act("Remove picture", "", reports::remove_picture);
+        }
+        act(
+            "Clear words",
+            "Clears where they are, their line and their fields",
+            reports::clear_words,
+        );
+        ui::row(&rows, &name, &reasons.join("\n"), &controls);
+    }
+    pane.set_child(Some(&content));
+}

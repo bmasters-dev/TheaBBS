@@ -3,9 +3,12 @@
 //! Members. Choosing a result opens it in its own window.
 
 use crate::files::{day, size_words};
+use crate::gallery;
 use crate::gtk_ui::{Here, column, empty, label, pad, row, set_text};
+use crate::gtk_ui::{button, buttons, modal};
 use gtk::prelude::*;
 use gtk4 as gtk;
+use thea_proto::moderation::{MAX_REASON, Reportable};
 use thea_proto::search::{Found, MAX_HITS, MAX_WORDS, Results, SearchAsk, SearchNews};
 
 #[derive(Debug, Default)]
@@ -18,6 +21,8 @@ pub struct SearchWin {
     /// The box has had the keyboard once.
     focused: bool,
     pub outbox: Vec<SearchAsk>,
+    /// Reports to the sysop, with their reasons.
+    pub reports: Vec<(Reportable, String)>,
     /// Goes up whenever the results change, for the window to redraw them.
     shown: u64,
 }
@@ -187,7 +192,25 @@ impl View {
                 if !m.location.is_empty() {
                     top = format!("{top}  from {}", m.location);
                 }
+                let card = row(12);
+                let words = column(2);
+                words.set_hexpand(true);
+                if let Some(t) = m.picture.as_deref().and_then(gallery::texture) {
+                    let p = gtk::Image::from_paintable(Some(&t));
+                    p.set_pixel_size(72);
+                    p.set_valign(gtk::Align::Start);
+                    card.append(&p);
+                }
+                card.append(&words);
+                b.append(&card);
+                let b = &words;
                 b.append(&label(&top, &["heading"]));
+                if m.hidden {
+                    b.append(&label(
+                        "Hidden from members after reports, until the sysop looks at it.",
+                        &["error"],
+                    ));
+                }
                 let write = gtk::Button::with_label(&format!("Write to {}", m.handle));
                 write.add_css_class("flat");
                 write.set_halign(gtk::Align::Start);
@@ -221,7 +244,21 @@ impl View {
                     };
                     b.append(&label(&shown, &[]));
                 }
-                b.append(&write);
+                let report = gtk::Button::with_label("Report\u{2026}");
+                report.add_css_class("flat");
+                report.set_tooltip_text(Some("Tell the sysop something is wrong with this profile"));
+                {
+                    let (here, handle) = (here.clone(), m.handle.clone());
+                    report.connect_clicked(move |btn| {
+                        ask_reason(&here, &handle, btn.root().and_downcast::<gtk::Window>());
+                    });
+                }
+                let acts = row(4);
+                acts.append(&write);
+                if !m.hidden {
+                    acts.append(&report);
+                }
+                b.append(&acts);
                 b.append(&gap());
             }
         });
@@ -281,4 +318,59 @@ fn hit(out: &gtk::Box, here: &Here<SearchWin>, name: &str, line: &str, words: &s
         out.append(&label(words, &[]));
     }
     out.append(&gap());
+}
+
+/// Asks why a profile is reported, then sends the report.
+fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>) {
+    let body = column(10);
+    pad(&body, 16);
+    body.append(&label(
+        &format!(
+            "What is wrong with {handle}'s profile? The sysop reads this; {handle} does not. When enough members report a profile, it is hidden until the sysop has looked."
+        ),
+        &[],
+    ));
+    let reason = gtk::Entry::builder()
+        .placeholder_text("for example: an offensive picture")
+        .max_length(MAX_REASON as i32)
+        .width_chars(48)
+        .build();
+    body.append(&reason);
+    let shut: std::rc::Rc<std::cell::RefCell<Option<gtk::Window>>> = Default::default();
+    let close = {
+        let shut = shut.clone();
+        move || {
+            if let Some(w) = shut.borrow_mut().take() {
+                w.destroy();
+            }
+        }
+    };
+    let cancel = {
+        let close = close.clone();
+        button("Cancel", "", close)
+    };
+    let send = {
+        let (here, handle, reason, close) = (here.clone(), handle.to_string(), reason.clone(), close.clone());
+        let b = button("Report", "", move || {
+            let why = reason.text().trim().to_string();
+            if why.is_empty() {
+                reason.grab_focus();
+                return;
+            }
+            let what = Reportable::Profile(handle.clone());
+            here.run(|s| s.reports.push((what, why)));
+            close();
+        });
+        b.add_css_class("destructive-action");
+        b
+    };
+    {
+        let send = send.clone();
+        reason.connect_activate(move |_| {
+            send.emit_clicked();
+        });
+    }
+    body.append(&buttons(vec![cancel, send]));
+    let w = modal(parent.as_ref(), "Report a profile", &body, close);
+    *shut.borrow_mut() = Some(w);
 }

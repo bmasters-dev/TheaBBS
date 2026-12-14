@@ -63,6 +63,7 @@ activity_log                     addon_data, addon_settings, scheduled_jobs
 | `uploads`, `upload_bytes`, `downloads`, `download_bytes` | lifetime counters |
 
 - There are no fixed extra profile fields (no title, company, address or phone numbers). A board that wants more defines them in `profile_fields(key, label, kind, choices, help, shown_to, position)` (0025): `kind` is `text`, `paragraph`, `number`, `date`, `yes_no` or `choice`, `choices` one per line, `shown_to` `members` or `sysop`. The answers are in `user_fields(user_id, key, value)`, checked and tidied by `thea_store::profile::check_value` (dates `YYYY-MM-DD`, yes/no as `yes` or `no`, a choice as the sysop wrote it); a field left empty has no row. `accounts.md` §2.
+- Pictures are in `user_pictures(user_id, picture, small, changed_at)` (0026): JPEGs the board drew, 256 and 96 pixels square. Reports are in `reports(what, target, reporter, reason, at)`, one per member and thing, and what they hid in `hidden(what, target, since)`; `what` is `profile` (the target a member's id) and will grow with other kinds (**D-75**). Removing a member removes the reports about their profile; their own reports go by cascade.
 - **Removing a user** (**D-74**, accounts.md §8) deletes the row; the foreign keys do the rest: what is theirs alone (flags, allowances, usage, mail copies, keys, credits, sessions) goes with it (`ON DELETE CASCADE`), and what others read (posts, uploads, chat lines, download and view records) stays with its link set to NULL, shown as by "a former member". Erasing also deletes their posts' words, uploads, chat lines, sysop messages, activity-log entries and login records, and puts "a former member" in place of the handle on letters others hold. `retired_handles(handle_key, until)` holds the handle for 90 days.
 
 `user_flags(user_id, flag)`: one row per flag held. `flag_definitions(name, description, granted_to_all, screen_settable)`: the sysop's list, used for pick lists and descriptions. A flag does not have to be defined to be held, but screens can change only flags defined as `screen_settable` (**D-41**). Flag names are stored in lower case.
@@ -161,6 +162,8 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 | `expired` | an account past its last day logs in, and is put on a template or refused | `Ann expired, now on Lapsed` |
 | `kicked` | the sysop disconnects a caller (6.4) | `disconnected by Sam: testing` |
 | `job` | a scheduled job runs (6.6) | `Prune the activity log: Deleted 12 entries older than 90 days.` |
+| `report` | a member reports something, reports hide it, or the sysop answers | `reported Sam's profile: rude picture` |
+| `picture` | a member's picture changes or is removed | `has a new picture` |
 
 Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kinds are kept is the setting `activity.kinds`, a JSON list of names (unset: all); `activity.keep_days` (default 90) is how long the scheduler keeps rows (6.6), and login attempts too, since they hold addresses; `thea-admin activity days <n>` or the Activity log page sets it. `thea-admin activity [user <handle>] [--days n] [--kind k] [--top n]` reads it, `activity kinds` and `activity keep all|<kind>,<kind>` choose.
 

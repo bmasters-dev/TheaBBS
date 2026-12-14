@@ -3,7 +3,7 @@
 //! what the caller may see, and opening a result in its own window.
 
 use super::Session;
-use crate::{documents, files, forums};
+use crate::{documents, facts, files, forums};
 use thea_proto::files::FileAsk;
 use thea_proto::forum::{ForumAsk, ForumNews};
 use thea_proto::msg::CONTROL;
@@ -196,14 +196,23 @@ impl Session {
         // Members: not for guests, who see the file lists only.
         if !self.guest {
             let fields = self.visible_fields().await;
+            let sees_hidden = facts::condition(&self.table().await, super::profile::SEES_ALL_FIELDS);
             let store = &self.board.store;
-            match store.search_members_with(words, want, &fields).await {
+            match store.search_members_with(words, want, &fields, sees_hidden).await {
                 Ok(found) => {
                     r.more[3] = found.len() > MAX_HITS;
+                    let found: Vec<_> = found.into_iter().take(MAX_HITS).collect();
+                    let shown: Vec<i64> = found
+                        .iter()
+                        .filter(|m| sees_hidden || !m.hidden)
+                        .map(|m| m.id)
+                        .collect();
+                    let pictures = store.small_pictures(&shown).await.unwrap_or_default();
                     r.members = found
                         .into_iter()
-                        .take(MAX_HITS)
                         .map(|m| MemberHit {
+                            picture: pictures.iter().find(|(u, _)| *u == m.id).map(|(_, p)| p.clone()),
+                            hidden: m.hidden,
                             handle: m.handle,
                             location: m.location,
                             about: m.about,

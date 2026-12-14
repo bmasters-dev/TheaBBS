@@ -251,6 +251,11 @@ pub enum ToServer {
     Search(crate::search::SearchAsk),
     /// The About you window's request, on its channel.
     Profile(crate::profile::ProfileAsk),
+    /// A report to the sysop, on any channel; answered with a message.
+    Report {
+        what: crate::moderation::Reportable,
+        reason: String,
+    },
     /// Opens the Transfers window (single), when the terminal has
     /// something to transfer and no window for it.
     OpenTransfers,

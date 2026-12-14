@@ -30,10 +30,14 @@ pub enum Kind {
     Expired,
     /// A scheduled job ran (M6 step 6.6).
     Job,
+    /// A member reported something, or reports hid it.
+    Report,
+    /// A member's picture changed, or was removed.
+    Picture,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 21] = [
+    pub const ALL: [Kind; 23] = [
         Kind::Login,
         Kind::Logout,
         Kind::LostConnection,
@@ -55,6 +59,8 @@ impl Kind {
         Kind::Setting,
         Kind::Expired,
         Kind::Job,
+        Kind::Report,
+        Kind::Picture,
     ];
 
     pub fn name(self) -> &'static str {
@@ -80,6 +86,8 @@ impl Kind {
             Kind::Setting => "setting",
             Kind::Expired => "expired",
             Kind::Job => "job",
+            Kind::Report => "report",
+            Kind::Picture => "picture",
         }
     }
 

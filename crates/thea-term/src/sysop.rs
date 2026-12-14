@@ -4,9 +4,11 @@
 //! caller may open, and checks again for everything asked.
 
 use crate::files::{day, size_words};
+use crate::gallery;
 use crate::gtk_ui::{Here, button, column, empty, label, line, pad, row, set_text};
 use gtk::prelude::*;
 use gtk4 as gtk;
+use thea_proto::moderation::{Reportable, ReportedLine};
 use thea_proto::sysop::{
     LOG_KINDS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, NodeLine, SysopAsk, SysopNews, SysopPage, WaitingFile,
     WaitingMember,
@@ -26,6 +28,7 @@ pub struct SysopWin {
     log_more: bool,
     members: Vec<WaitingMember>,
     files: Vec<WaitingFile>,
+    reports: Vec<ReportedLine>,
     may: [bool; 2],
     /// What the board said last: (done, words).
     said: Option<(bool, String)>,
@@ -57,9 +60,15 @@ impl SysopWin {
                 }
                 self.log.truncate(KEEP_ROWS);
             }
-            SysopNews::Waiting { members, files, may } => {
+            SysopNews::Waiting {
+                members,
+                files,
+                reports,
+                may,
+            } => {
                 self.members = members;
                 self.files = files;
+                self.reports = reports;
                 self.may = may;
             }
             SysopNews::Done(t) => {
@@ -429,6 +438,91 @@ impl View {
                 }));
                 self.list.append(&r);
             }
+        }
+        if s.may[0] {
+            self.draw_reports(s);
+        }
+    }
+
+    /// What members reported, each with its reasons and what to do.
+    fn draw_reports(&self, s: &SysopWin) {
+        let h = label("Reported", &["title-4"]);
+        h.set_margin_top(10);
+        self.list.append(&h);
+        if s.reports.is_empty() {
+            self.list.append(&label("Nothing is reported.", &["dim-label"]));
+        }
+        for r in &s.reports {
+            let Reportable::Profile(handle) = &r.what;
+            let card = row(10);
+            card.set_margin_bottom(8);
+            if let Some(t) = r.picture.as_deref().and_then(gallery::texture) {
+                let p = gtk::Image::from_paintable(Some(&t));
+                p.set_pixel_size(64);
+                p.set_valign(gtk::Align::Start);
+                card.append(&p);
+            }
+            let words = column(2);
+            words.set_hexpand(true);
+            let mut title = format!("{handle}'s profile");
+            if r.hidden {
+                title.push_str(if r.reports.is_empty() {
+                    " \u{b7} hidden by the sysop"
+                } else {
+                    " \u{b7} hidden from members"
+                });
+            }
+            words.append(&line(&title, &["heading"]));
+            if !r.words.is_empty() {
+                words.append(&label(&r.words, &[]));
+            }
+            for (by, why, at) in &r.reports {
+                words.append(&label(&format!("{by}, {}: {why}", when(*at)), &["dim-label"]));
+            }
+            card.append(&words);
+            let acts = column(4);
+            acts.set_valign(gtk::Align::Start);
+            let act = |text: &str, tip: &str, ask: SysopAsk| {
+                let h = self.here.clone();
+                button(text, tip, move || {
+                    let ask = ask.clone();
+                    h.run(|s| s.ask(ask))
+                })
+            };
+            let fine = act(
+                "Looks fine",
+                "Clears the reports and shows the profile again",
+                SysopAsk::LooksFine(r.what.clone()),
+            );
+            fine.add_css_class("suggested-action");
+            acts.append(&fine);
+            if !r.hidden {
+                acts.append(&act(
+                    "Hide it",
+                    "Hidden from members until you say it looks fine",
+                    SysopAsk::Hide(r.what.clone()),
+                ));
+            }
+            if r.picture.is_some() {
+                acts.append(&act(
+                    "Remove the picture",
+                    "",
+                    SysopAsk::RemovePicture {
+                        handle: handle.clone(),
+                    },
+                ));
+            }
+            if !r.words.is_empty() {
+                acts.append(&act(
+                    "Clear what they wrote",
+                    "Where they are, their line and their fields",
+                    SysopAsk::ClearWords {
+                        handle: handle.clone(),
+                    },
+                ));
+            }
+            card.append(&acts);
+            self.list.append(&card);
         }
     }
 }
