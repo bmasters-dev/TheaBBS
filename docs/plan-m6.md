@@ -292,8 +292,8 @@ backups), and a new **configuration guide**, `guides/conf.md`, page by
 page. Writing it found that thea-conf could not make invitations; the
 Board page now has an Invitations section. The test session's report
 is `docs/tests/m6-guide-test.md` (28 program bugs, 13 guide errors, 28
-suggestions); its findings are being fixed, most serious first, before
-v0.6.0 (D-77).
+suggestions); every finding is fixed (below), and v0.6.0 is ready
+(D-77).
 
 Fixed so far:
 - **A1** the terminal crashed when Upload was clicked: the screen's

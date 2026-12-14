@@ -4,9 +4,9 @@ What changed in each TheaBBS release. Versions are `0.MILESTONE.FIX` while TheaB
 (decision D-77): 0.6.0 is the end of milestone M6, 0.6.1 a fix to it, 0.7.0 the end of M7.
 The newest is first. While a version is being made, its notes collect under **Unreleased**.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-14
 
-The coming **0.6.0**, milestone M6, "The sysop's chair".
+Milestone M6, "The sysop's chair".
 
 ### Added
 
@@ -37,6 +37,24 @@ The coming **0.6.0**, milestone M6, "The sysop's chair".
 - The terminal and the screen viewer are GTK4 programs now (D-65).
 - The project is called TheaBBS, with Thea as its mascot (D-70, D-71), and the repository is
   public (D-76).
+
+### Fixed
+
+Everything a full test session of the three guides found (`docs/tests/m6-guide-test.md`: 28
+program bugs, 13 guide errors and 28 suggestions), among them:
+
+- The terminal no longer crashes when **Upload** is clicked, or when a window closes with the
+  mouse over the menu bar.
+- What can't be undone asks first, in both programs, and buttons no longer move under the
+  pointer after an action.
+- Notices pop up in every window, the footer shows the time left, and a caller who starts
+  with little time is told at once.
+- Waiting for approval says who a new member is, when they joined and where from, and an
+  upload can be opened before it is judged.
+- File prices show in the file list, a file is never sold twice, and a balance on screen
+  follows credits given or taken.
+- Search follows a profile as it is hidden or shown, and sets field names apart.
+- The activity log names former members, keeps a turn-down's reason, and says what changed.
 
 ## Before 0.6.0
 
