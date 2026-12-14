@@ -1,13 +1,14 @@
 # RetroBBS specifications
 
-Drafts from 2026-12-13. Start with `DECISIONS.md`.
+These are the specifications, for building RetroBBS. The guides for the people who use it are in `../guides/`: `terminal.md` for callers and `sysop.md` for sysops (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
 
-These are specifications, for building RetroBBS. The guides for the people who use it are in `../guides/`: `terminal.md` for callers and `sysop.md` for sysops (D-46), kept up to date at the end of each milestone.
+The files in the repository are the master copy. The wiki is published from them (`scripts/wiki.py`, D-69): change a file, commit, then publish.
 
 | File | What it covers |
 |---|---|
-| `DECISIONS.md` | Every open decision, with options and a recommendation |
-| `ISSUES.md` | Bugs, spec gaps and loose ends: the issue tracker until there is another |
+| `DECISIONS.md` | Every decision, with the options, the recommendation and the answer |
+| `ISSUES.md` | Bugs, spec gaps and loose ends, until they move to GitHub's issue tracker |
+| `FOR-YOU.md` | What the sysop needs to do at the machine, and choices made on their behalf |
 | `architecture.md` | The parts (server, terminal, admin tool), deployment on Debian 13, the Cargo workspace |
 | `screen-format.md` | The `.screen` file format: items, buttons, conditions, actions, transitions |
 | `expressions.md` | The condition and placeholder language |
@@ -17,13 +18,13 @@ These are specifications, for building RetroBBS. The guides for the people who u
 | `content.md` | Documents, forums, mail, file libraries, chat, search |
 | `e2e.md` | End-to-end encryption of private mail and private chat |
 | `addons.md` | Server-side add-ons in WebAssembly |
-| `terminal.md` | The graphical terminal `retroterm` |
-| `sysop.md` | Installing, running the board, building screens |
+| `terminal.md` | The design of the graphical terminal, `retroterm` |
+| `sysop.md` | The design of installing and running a board and building screens |
 | `roadmap.md` | Milestones M0 to M8 |
-| `plan-m0-m1.md` | Step-by-step work plan for the first two milestones |
-| `plan-m2.md` | Step-by-step work plan for M2, the first call |
-| `plan-m3.md` | Step-by-step work plan for M3, who you are (done) |
-| `plan-m4.md` | Step-by-step work plan for M4, talk: forums, mail, chat, paging |
-| `FOR-YOU.md` | What the sysop needs to do at the machine, and choices made on their behalf |
-
-`../prototypes/` holds four small throwaway checks: the screen types (every RON example in the spec parses), protocol message evolution with CBOR, the renderer (tiny-skia + cosmic-text, rotated text through glyph outlines), and the add-on interface in WIT (`addon-wit/`).
+| `plan-m0-m1.md` | Work plan for M0 and M1: foundations, screens on screen (done) |
+| `plan-m2.md` | Work plan for M2: the first call (done) |
+| `plan-m3.md` | Work plan for M3: who you are (done) |
+| `plan-m4.md` | Work plan for M4: talk, with forums, mail, chat and paging (done) |
+| `plan-m5.md` | Work plan for M5: files (done) |
+| `plan-m6.md` | Work plan for M6: the sysop's chair (under way) |
+| `tests/m4-guide-test.md`, `tests/m5-guide-test.md` | Walks through the guides, step by step, at the end of M4 and M5 |

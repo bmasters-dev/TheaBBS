@@ -55,6 +55,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-39 | Screens are **one-file packages** (zip: screen.ron + images, sounds, fonts), with an unpacked folder form for editing | 2026-12-13 |
 | D-67 | The old-plugin track is **dropped**; new add-ons stay WebAssembly (D-23) | 2026-12-14 |
 | D-68 | License: **Apache 2.0**; the repository is private for now and meant to go public later | 2026-12-14 |
+| D-69 | Documentation on the **GitHub wiki**, published from the repository's files (`scripts/wiki.py`) | 2026-12-14 |
 
 ## Decide first (they shape M0 to M2)
 
@@ -524,3 +525,10 @@ These affect the first code. The rest can wait until their milestone.
 - **Checked**: every dependency allows it (all are MIT, Apache, BSD or similar; two offer a GPL or LGPL choice beside MIT or Apache). GTK and GStreamer are LGPL system libraries, loaded at run time. The bundled fonts (OFL) and word lists (SCOWL) keep their own licenses.
 - **Before going public**: the repository's visibility is the user's switch on GitHub.
 - **Decided 2026-12-14 by the user.**
+
+### D-69 Documentation on the wiki, published from the files (decided 2026-12-14)
+- **Asked**: the user wants all the documentation on the wiki. Where should the master copy live?
+- **Options**: A. The files in the repository stay the master copy, and a script publishes them to the wiki. B. The wiki only. C. The guides, decisions and plans in the wiki only, the specs in both.
+- **Decision: A** (the user's choice, as recommended). `README.md`, `docs/` and `guides/` are published by `python3 -I scripts/wiki.py publish`: a page per file, Home, a sidebar, links between pages that work on the wiki, a note on each page naming its file. Docs and code still change in one commit, and the tests that read `expressions.md` and `screen-format.md` keep checking the docs against the code.
+- **Rules**: only committed text is published. Publishing refuses when the wiki was edited on the website since the last publish (`wiki.py diff` shows the edit; it is copied into the file first), and when a page holds a forbidden name (D-66). The same is done for Leah.
+- **When**: after each change to the docs is committed and pushed.
