@@ -199,8 +199,19 @@ fn fill(state: &Shared, holder: &gtk::Box) {
             let over = replace.is_active();
             if ui::change(&state, |b| docs::import(b, &path, &n, over)) {
                 let (state, holder) = (state.clone(), holder.clone());
-                // Keep the status: rebuilding does not touch it.
-                gtk::glib::idle_add_local_once(move || fill(&state, &holder));
+                // Keep the status: rebuilding does not touch it. Nor the
+                // place on the page (C24).
+                gtk::glib::idle_add_local_once(move || {
+                    let scrolled = |h: &gtk::Box| h.first_child().and_downcast::<gtk::ScrolledWindow>();
+                    let at = scrolled(&holder).map(|s| s.vadjustment().value());
+                    fill(&state, &holder);
+                    if let (Some(at), Some(s)) = (at, scrolled(&holder)) {
+                        // Once the new page has its height.
+                        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
+                            s.vadjustment().set_value(at);
+                        });
+                    }
+                });
             }
         });
     }

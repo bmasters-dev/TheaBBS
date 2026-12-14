@@ -527,20 +527,25 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 let allowed = words(a.amount.unwrap_or(0));
                 let Some(n) = periods.iter().position(|p| *p == a.period).filter(|n| *n > 0) else {
                     // Ratios and per-call amounts: nothing to count between calls.
-                    println!("  {} per {}: {allowed} allowed", a.resource, a.period);
+                    println!(
+                        "  {}: {allowed} allowed",
+                        thea_server::amounts::name(&a.resource, &a.period)
+                    );
                     continue;
                 };
                 if a.resource.starts_with("ratio") {
-                    println!("  {}: {allowed}", a.resource);
+                    println!(
+                        "  {}: {allowed}",
+                        thea_server::amounts::name(&a.resource, &a.period)
+                    );
                     continue;
                 }
                 let used = thea_server::facts::usage_since(&store, u.id, starts[n]).await;
                 let used = thea_server::facts::used_of(&used, &a.resource);
                 let left = (a.amount.unwrap_or(0) - used).max(0);
                 println!(
-                    "  {} per {}: {allowed} allowed, {} used, {} left",
-                    a.resource,
-                    a.period,
+                    "  {}: {allowed} allowed, {} used, {} left",
+                    thea_server::amounts::name(&a.resource, &a.period),
                     words(used),
                     words(left)
                 );
@@ -637,8 +642,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 println!("  allowed: everything, without limit");
             }
             for a in &t.allowances {
-                let amount = a.amount.map_or("unlimited".to_string(), |n| n.to_string());
-                println!("  allowed: {amount} {} per {}", a.resource, a.period);
+                let amount = thea_server::amounts::words(&a.resource, a.amount);
+                println!(
+                    "  {}: {amount}  ({} {})",
+                    thea_server::amounts::name(&a.resource, &a.period),
+                    a.resource,
+                    a.period
+                );
             }
             Ok(())
         }
@@ -703,7 +713,11 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             let words = thea_server::amounts::words(resource, amount);
-            println!("{}: {resource} per {period} is {words}.", t.name);
+            println!(
+                "{}: {} is {words}.",
+                t.name,
+                thea_server::amounts::name(resource, period)
+            );
             Ok(())
         }
         ["template", "screens", name, on @ ("on" | "off")] => {

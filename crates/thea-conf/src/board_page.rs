@@ -317,31 +317,33 @@ fn control_for(state: &Shared, e: &thea_conf::settings::Entry) -> gtk::Widget {
 }
 
 /// The Invitations section, made again after each change; `code` is a
-/// new code to show, once.
-fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<String>) {
+/// new code to show, with its number: it stays while this page is open,
+/// until that invitation is revoked (C18).
+fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<(i64, String)>) {
     while let Some(c) = holder.first_child() {
         holder.remove(&c);
     }
     let rows = ui::section(holder, "Invitations");
     let list = ui::read(state, bs::invites).unwrap_or_default();
     let now = thea_store::now();
-    if let Some(code) = code {
-        let shown = gtk::Label::new(Some(&code));
+    let code = code.filter(|(id, _)| list.iter().any(|i| i.id == *id));
+    if let Some((id, code)) = &code {
+        let shown = gtk::Label::new(Some(code));
         shown.set_selectable(true);
         shown.add_css_class("title-3");
         shown.add_css_class("monospace");
         ui::row(
             &rows,
-            "The new code",
-            "Give it to whoever you invite. This is the only time it is shown; capitals or small letters both work.",
+            &format!("The new code, #{id}"),
+            "Give it to whoever you invite. It is shown only until you leave this page; capitals or small letters both work.",
             &shown,
         );
     }
     for i in &list {
         let revoke = gtk::Button::with_label("Revoke");
-        let (st, h, id) = (state.clone(), holder.clone(), i.id);
+        let (st, h, id, code) = (state.clone(), holder.clone(), i.id, code.clone());
         revoke.connect_clicked(move |_| {
-            let (st2, h) = (st.clone(), h.clone());
+            let (st2, h, code) = (st.clone(), h.clone(), code.clone());
             ui::confirm(
                 &st,
                 &format!("Revoke invitation #{id}?"),
@@ -349,7 +351,7 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<String>) {
                 "Revoke",
                 move |yes| {
                     if yes && ui::change(&st2, |b| bs::revoke_invite(b, id)) {
-                        fill_invites(&st2, &h, None);
+                        fill_invites(&st2, &h, code);
                     }
                 },
             );
@@ -375,8 +377,11 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<String>) {
             let (n, d) = (uses.value() as i64, days.value() as i64);
             let d = (d > 0).then_some(d);
             if let Some(code) = ui::read(&st, |b| bs::make_invite(b, n, d)) {
-                st.borrow().say(Ok("Made an invitation.".to_string()));
-                fill_invites(&st, &h, Some(code));
+                // The newest is the one just made.
+                let id = ui::read(&st, bs::invites).and_then(|l| l.iter().map(|i| i.id).max());
+                st.borrow()
+                    .say(Ok(format!("Made invitation #{}.", id.unwrap_or_default())));
+                fill_invites(&st, &h, id.map(|id| (id, code)));
             }
         });
     }

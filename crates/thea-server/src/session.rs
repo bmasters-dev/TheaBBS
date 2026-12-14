@@ -1659,7 +1659,7 @@ impl Session {
         match expiry::expire(store, &user, thea_store::now(), true).await {
             Expiry::Carries => Some(user),
             Expiry::Refused => {
-                self.end("Your account has expired. Please contact the sysop.");
+                self.end("Your account has expired. The sysop is told you called, and can renew it.");
                 None
             }
             Expiry::Moved(t) => {

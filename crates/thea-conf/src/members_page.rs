@@ -280,11 +280,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             Some((used, left)) => format!("{} allowed · {used} used · {left} left", a.allowed),
             None => format!("{} allowed", a.allowed),
         };
-        let name = if a.resource.starts_with("ratio") {
-            a.resource.replace('_', " ")
-        } else {
-            format!("{} per {}", a.resource.replace('_', " "), a.period)
-        };
+        let name = thea_server::amounts::name(&a.resource, &a.period);
         fact(&allow, &name, &value);
     }
 

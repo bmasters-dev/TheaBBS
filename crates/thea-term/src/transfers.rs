@@ -1142,6 +1142,13 @@ impl View {
             }
             status.set_tooltip_text(tip);
             status.set_visible(!text.is_empty());
+            // A refusal says what would help: all of it, wrapped (C13).
+            status.set_wrap(bad);
+            status.set_ellipsize(if bad {
+                gtk::pango::EllipsizeMode::None
+            } else {
+                gtk::pango::EllipsizeMode::End
+            });
             if bad {
                 status.add_css_class("error");
             } else {

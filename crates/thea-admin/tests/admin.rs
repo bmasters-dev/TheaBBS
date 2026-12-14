@@ -177,7 +177,8 @@ fn init_then_users() {
     assert!(ok && out.contains("Screens may apply VIP"), "{out}");
     let (ok, out) = admin(&["--config", b, "template", "show", "vip"], "");
     assert!(
-        ok && out.contains("120 minutes per day") && out.contains("screens may apply it: yes"),
+        ok && out.contains("minutes per day: 120 minutes  (minutes day)")
+            && out.contains("screens may apply it: yes"),
         "{out}"
     );
     let (ok, out) = admin(
@@ -746,10 +747,10 @@ fn amounts_with_units_end_dates_and_the_waiting_room() {
         "{out}"
     );
     assert!(
-        out.contains("download_bytes per week: 5.0 MB allowed, 0 bytes used, 5.0 MB left"),
+        out.contains("bytes downloaded per week: 5.0 MB allowed, 0 bytes used, 5.0 MB left"),
         "{out}"
     );
-    assert!(out.contains("ratio_bytes: 3:1"), "{out}");
+    assert!(out.contains("download ratio (bytes): 3:1"), "{out}");
 
     let (ok, out) = admin(&["--config", b, "user", "expires", "Ann", "2030-06-30"], "");
     assert!(ok && out.contains("works through 2030-06-30"), "{out}");

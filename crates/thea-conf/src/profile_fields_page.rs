@@ -56,7 +56,7 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow, editing: Option<ProfileF
         for (b, way) in [(&up, true), (&down, false)] {
             let (state, key, redraw) = (state.clone(), f.key.clone(), redraw.clone());
             b.connect_clicked(move |_| {
-                if ui::read(&state, |b| pf::shift(b, &key, way)).is_some() {
+                if ui::change(&state, |b| pf::shift(b, &key, way)) {
                     redraw(None);
                 }
             });
@@ -129,6 +129,13 @@ fn form(
     let label = ui::entry(&f.label, "Home town", 30);
     label.set_max_length(MAX_LABEL as i32);
     ui::row(&rows, "Name", "What members see beside it.", &label);
+    if !new {
+        // The form is below the list: bring it into view (C23).
+        let label = label.clone();
+        gtk::glib::idle_add_local_once(move || {
+            label.grab_focus();
+        });
+    }
     let kind = gtk::DropDown::from_strings(&KIND_WORDS);
     kind.set_selected(Kind::ALL.iter().position(|k| *k == f.kind).unwrap_or(0) as u32);
     ui::row(&rows, "Kind", "What it holds.", &kind);

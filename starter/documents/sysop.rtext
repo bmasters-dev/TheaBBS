@@ -4,7 +4,7 @@
   version: 1,
   blocks: [
     Heading(level: 1, runs: [(text: "Sysop notes")]),
-    Para(runs: [(text: "The board's settings are changed with "), (text: "thea-admin", style: (font: "mono")), (text: " on the server, or in the terminal's Sysop menu, which shows who is on, the activity log, members and uploads waiting for approval, and a broadcast box. Some useful thea-admin commands:")]),
+    Para(runs: [(text: "The board's settings are changed in "), (text: "thea-conf", style: (font: "mono")), (text: ", the configuration program on the board's computer, which has a page for each part of the board, or with "), (text: "thea-admin", style: (font: "mono")), (text: " on the server's command line. The terminal's Sysop menu shows who is on, the activity log, members and uploads waiting for approval, and a broadcast box. Some useful thea-admin commands:")]),
     Table(header: true, rows: [
       [[(text: "Command", style: (bold: true))], [(text: "What it does", style: (bold: true))]],
       [[(text: "user approve <handle>", style: (font: "mono"))], [(text: "Opens files, mail and chat to a new member")]],
@@ -14,6 +14,6 @@
       [[(text: "doc import <file.md> <name>", style: (font: "mono"))], [(text: "Turns a Markdown file into a document")]],
     ]),
     Para(runs: [(text: "Documents are "), (text: ".rtext", style: (font: "mono")), (text: " files in the board's "), (text: "documents", style: (font: "mono")), (text: " folder. Edit them by hand, or write Markdown and import it.")]),
-    Para(runs: [(text: "The sysop guide that comes with TheaBBS ("), (text: "guides/sysop.md", style: (font: "mono")), (text: ") describes every command; "), (text: "thea-admin --help", style: (font: "mono")), (text: " lists them.")]),
+    Para(runs: [(text: "The sysop guide that comes with TheaBBS ("), (text: "guides/sysop.md", style: (font: "mono")), (text: ") describes every command; "), (text: "thea-admin help", style: (font: "mono")), (text: " lists them; "), (text: "guides/conf.md", style: (font: "mono")), (text: " walks through thea-conf.")]),
   ],
 )

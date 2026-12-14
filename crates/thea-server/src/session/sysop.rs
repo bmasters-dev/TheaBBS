@@ -432,12 +432,20 @@ impl Session {
     /// Tells a caller who may look after members of reports made since
     /// the last look, by anyone, anywhere (the guide test's A16).
     async fn tell_of_reports(&mut self, rows: &[thea_store::activity::Row], me: i64) {
-        let report = Kind::Report.name();
+        let (report, expired) = (Kind::Report.name(), Kind::Expired.name());
         let news: Vec<String> = rows
             .iter()
-            .filter(|r| r.kind == report)
+            .filter(|r| r.kind == report || r.kind == expired)
             .filter_map(|r| {
                 let who = r.handle.as_deref().unwrap_or("a former member");
+                // A member turned away at login has no other way to ask (C19).
+                if r.kind == expired {
+                    return r.text.contains("refused at login").then(|| {
+                        format!(
+                            "{who} tried to call, but their account has expired. thea-conf, Members, Last day renews it."
+                        )
+                    });
+                }
                 // A "profile hidden" entry is under the member hidden.
                 if let Some(rest) = r.text.strip_prefix("reported ")
                     && r.user != Some(me)

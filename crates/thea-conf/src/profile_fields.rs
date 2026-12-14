@@ -89,7 +89,8 @@ pub fn shift(board: &Board, key: &str, up: bool) -> Result<String, String> {
         None,
         format!("moved the profile field {key} {way}"),
     );
-    Ok(String::new())
+    let place = if up { "earlier" } else { "later" };
+    Ok(format!("Moved {key} {place} in the list."))
 }
 
 /// A member's answers, (name, answer, only the sysop sees it), with where

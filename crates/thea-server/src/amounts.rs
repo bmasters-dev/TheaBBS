@@ -77,6 +77,27 @@ pub fn parse(resource: &str, text: &str) -> Result<Option<i64>, String> {
     Ok(Some(whole as i64))
 }
 
+/// An allowance as people say it: "minutes per call", "bytes downloaded
+/// per week", "files viewed in all", "download ratio (bytes)".
+pub fn name(resource: &str, period: &str) -> String {
+    let what = match resource {
+        "minutes" => "minutes",
+        "download_bytes" => "bytes downloaded",
+        "download_files" => "files downloaded",
+        "stream_bytes" => "bytes streamed",
+        "view_files" => "files viewed",
+        "ratio_bytes" => return "download ratio (bytes)".into(),
+        "ratio_files" => return "download ratio (files)".into(),
+        "ratio_free_bytes" => return "free start (bytes)".into(),
+        "ratio_free_files" => return "free start (files)".into(),
+        other => return format!("{} per {period}", other.replace('_', " ")),
+    };
+    match period {
+        "ever" => format!("{what} in all"),
+        p => format!("{what} per {p}"),
+    }
+}
+
 /// An amount as the board writes it: `5.0 MB`, `90 minutes`, `3:1`.
 pub fn words(resource: &str, amount: Option<i64>) -> String {
     let Some(n) = amount else {
@@ -96,6 +117,13 @@ pub fn words(resource: &str, amount: Option<i64>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_people_read() {
+        assert_eq!(name("minutes", "call"), "minutes per call");
+        assert_eq!(name("download_bytes", "ever"), "bytes downloaded in all");
+        assert_eq!(name("ratio_free_bytes", "ever"), "free start (bytes)");
+    }
 
     #[test]
     fn amounts_with_and_without_units() {

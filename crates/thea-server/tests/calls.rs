@@ -843,6 +843,9 @@ async fn an_expired_account_gets_the_boards_template_or_is_refused() {
         .set_setting(thea_server::session::EXPIRED, "\"refuse\"")
         .await
         .expect("setting");
+    // A sysop on hears of the refused call (C19): it has no other way.
+    let (mut keeper, _) = Term::dial(b.port, None, None).await;
+    keeper.log_in_to_main("Keeper", "correct horse battery").await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
     t.login("Night Owl", "correct horse battery", false).await;
@@ -853,7 +856,20 @@ async fn an_expired_account_gets_the_boards_template_or_is_refused() {
             _ => {}
         }
     };
-    assert_eq!(bye, "Your account has expired. Please contact the sysop.");
+    assert_eq!(
+        bye,
+        "Your account has expired. The sysop is told you called, and can renew it."
+    );
+    let heard = keeper
+        .until(|m| match m {
+            ToTerminal::Notify(n) if n.text.contains("tried to call") => Some(n.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(
+        heard.starts_with("Night Owl tried to call, but their account has expired."),
+        "{heard}"
+    );
 }
 
 impl Term {

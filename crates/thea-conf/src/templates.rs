@@ -170,11 +170,7 @@ pub fn set_allowance(
         .run(board.store.set_template_allowance(id, resource, period, amount))
         .map_err(words)?;
     let what = amounts::words(resource, amount);
-    let name = if resource.starts_with("ratio") {
-        resource.replace('_', " ")
-    } else {
-        format!("{} per {period}", resource.replace('_', " "))
-    };
+    let name = amounts::name(resource, period);
     board.note(Kind::Setting, None, format!("{}: {name} is {what}", t.name));
     Ok(format!("{}: {name} is {what}.", t.name))
 }

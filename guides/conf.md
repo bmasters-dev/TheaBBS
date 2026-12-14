@@ -42,9 +42,9 @@ How people join and call, the time, and the settings file.
   internet too), **Reserved handles**.
 - **Invitations**, for the invite way of joining: **Make an invitation**
   for so many joins and so many days (0: no end date) and **Make one**.
-  The new code is shown at the top this once: give it to whoever you
-  invite. The codes still good are listed by number, each with
-  **Revoke**.
+  The new code is shown at the top, with its number, until you leave the
+  page: give it to whoever you invite. The codes still good are listed
+  by number, each with **Revoke**.
 - **Time**: the board's **Time zone** (a name such as
   `America/Chicago`; empty for the server's own), **Paging hours**
   (`always`, `never`, or `18:00-23:00`), and **Accounts past their last
