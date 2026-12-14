@@ -2173,109 +2173,35 @@ fn documents_dir(given: Option<&str>) -> Result<PathBuf, String> {
 }
 
 fn doc_import(given: Option<&str>, file: &Path, name: &str, replace: bool) -> Result<(), String> {
-    if !thea_server::documents::valid_name(name) {
-        return Err(format!(
-            "{name:?}: a document name is letters, digits, _ and -, with / between folder names"
-        ));
+    let dir = documents_dir(given)?;
+    match thea_server::documents::import(&dir, file, name, replace) {
+        Ok(said) => {
+            println!("{said}");
+            Ok(())
+        }
+        Err(e) if e.ends_with("exists already") => Err(format!("{e} (add --replace to write over it)")),
+        Err(e) => Err(e),
     }
-    let meta = std::fs::metadata(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    if meta.len() > thea_rtext::MAX_BYTES as u64 {
-        return Err(format!("{}: too big for a document", file.display()));
-    }
-    let md = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let doc = thea_rtext::from_markdown(&md);
-    thea_rtext::check(&doc).map_err(|p| format!("{}: {}", file.display(), p.join("; ")))?;
-    let ron = doc.to_ron();
-    if ron.len() > thea_rtext::MAX_BYTES {
-        return Err(format!("{}: too big for a document", file.display()));
-    }
-    let target = documents_dir(given)?.join(format!("{name}.rtext"));
-    if target.exists() && !replace {
-        return Err(format!(
-            "{} exists (add --replace to write over it)",
-            target.display()
-        ));
-    }
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
-    std::fs::write(&target, ron).map_err(|e| format!("{}: {e}", target.display()))?;
-    println!(
-        "Wrote {} ({} blocks). Screens open it with Document(name: {name:?}, title: \"...\").",
-        target.display(),
-        doc.blocks.len()
-    );
-    Ok(())
 }
 
 fn doc_check(given: Option<&str>) -> Result<(), String> {
     let dir = documents_dir(given)?;
-    let mut files = Vec::new();
-    find_rtext(&dir, &mut files).map_err(|e| format!("{}: {e}", dir.display()))?;
-    files.sort();
+    let all = thea_server::documents::check_all(&dir)?;
     let mut bad = 0;
-    for f in &files {
-        let shown = f.strip_prefix(&dir).unwrap_or(f).display().to_string();
-        let read = std::fs::read_to_string(f).map_err(|e| e.to_string());
-        match read.and_then(|t| thea_rtext::Doc::from_ron(&t).map_err(|e| e.to_string())) {
-            Ok(doc) => {
-                // A picture the folder does not have shows as its words
-                // only: worth knowing before callers see it (#54).
-                let mut names = Vec::new();
-                picture_names(&doc.blocks, &mut names);
-                let missing: Vec<String> = names
-                    .into_iter()
-                    .filter(|n| !dir.join("pictures").join(n).is_file())
-                    .collect();
-                if missing.is_empty() {
-                    println!("ok    {shown}");
-                } else {
-                    bad += 1;
-                    println!(
-                        "BAD   {shown}: no {} in {}",
-                        missing.join(", "),
-                        dir.join("pictures").display()
-                    );
-                }
-            }
-            Err(e) => {
+    for d in &all {
+        match &d.problem {
+            None => println!("ok    {}.rtext", d.name),
+            Some(p) => {
                 bad += 1;
-                println!("BAD   {shown}: {e}");
+                println!("BAD   {}.rtext: {p}", d.name);
             }
         }
     }
-    match (files.len(), bad) {
+    match (all.len(), bad) {
         (0, _) => Err(format!("no documents in {}", dir.display())),
         (_, 0) => Ok(()),
         (n, b) => Err(format!("{b} of {n} documents have problems")),
     }
-}
-
-/// The board pictures a document shows, by file name.
-fn picture_names(blocks: &[thea_rtext::Block], out: &mut Vec<String>) {
-    for b in blocks {
-        match b {
-            thea_rtext::Block::Image {
-                source: thea_rtext::Source::Asset(n),
-                ..
-            } => out.push(n.clone()),
-            thea_rtext::Block::Quote(inner) => picture_names(inner, out),
-            _ => {}
-        }
-    }
-}
-
-fn find_rtext(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    for e in std::fs::read_dir(dir)? {
-        let e = e?;
-        let kind = e.file_type()?;
-        if kind.is_dir() {
-            find_rtext(&e.path(), out)?;
-        } else if kind.is_file() && e.path().extension().is_some_and(|x| x == "rtext") {
-            out.push(e.path());
-        }
-    }
-    Ok(())
 }
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {

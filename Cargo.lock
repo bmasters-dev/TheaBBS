@@ -3901,6 +3901,7 @@ dependencies = [
  "thea-canvas",
  "thea-expr",
  "thea-rtext",
+ "thea-screen",
  "thea-server",
  "thea-store",
  "tokio",

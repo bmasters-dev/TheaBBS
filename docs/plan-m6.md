@@ -167,7 +167,11 @@ background, files, prices and uploaders, uploads waiting for approval,
 chat rooms, and the permissions each conference and library sets for
 itself); removing a library, a file or a room's log asks first. Part 4
 is done: **Messages** (a broadcast to everyone who is on or to one
-member, and the messages callers left for the sysop). Still to come:
+member, and the messages callers left for the sysop). Part 5 is done:
+**Documents and screens** (every screen checked as `thea-view` checks
+it, with a button to open `thea-view`; every document checked; Markdown
+imported as a document, the import and check now shared with
+`thea-admin` in `thea_server::documents`). Still to come:
 removing a member (#62) and the other pages.
 
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board

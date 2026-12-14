@@ -14,6 +14,7 @@ workspace = true
 gtk4 = { version = "0.11.5", features = ["v4_14"] }
 jiff = "1.1.1"
 thea-canvas = { version = "0.1.0", path = "../thea-canvas", features = ["gtk"] }
+thea-screen = { version = "0.1.0", path = "../thea-screen" }
 thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
 thea-expr = { version = "0.1.0", path = "../thea-expr" }
 thea-server = { version = "0.1.0", path = "../thea-server" }

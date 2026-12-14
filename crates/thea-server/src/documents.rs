@@ -341,3 +341,109 @@ mod tests {
         assert!(load(d, "bad", 0).await.unwrap_err().0.contains("version 9"));
     }
 }
+
+/// Turns the Markdown file `file` into the document `name` in `dir`
+/// (`<name>.rtext`); `replace` writes over one already there. Says what
+/// it wrote.
+pub fn import(dir: &Path, file: &Path, name: &str, replace: bool) -> Result<String, String> {
+    if !valid_name(name) {
+        return Err(format!(
+            "{name:?}: a document name is letters, digits, _ and -, with / between folder names"
+        ));
+    }
+    let meta = std::fs::metadata(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if meta.len() > MAX_BYTES as u64 {
+        return Err(format!("{}: too big for a document", file.display()));
+    }
+    let md = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let doc = thea_rtext::from_markdown(&md);
+    thea_rtext::check(&doc).map_err(|p| format!("{}: {}", file.display(), p.join("; ")))?;
+    let ron = doc.to_ron();
+    if ron.len() > MAX_BYTES {
+        return Err(format!("{}: too big for a document", file.display()));
+    }
+    let target = dir.join(format!("{name}.rtext"));
+    if target.exists() && !replace {
+        return Err(format!("{} exists already", target.display()));
+    }
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    std::fs::write(&target, ron).map_err(|e| format!("{}: {e}", target.display()))?;
+    Ok(format!(
+        "Wrote {} ({} blocks). Screens open it with Document(name: {name:?}, title: \"...\").",
+        target.display(),
+        doc.blocks.len()
+    ))
+}
+
+/// One document as `check_all` found it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checked {
+    /// Its name, as screens give it (`news/today`).
+    pub name: String,
+    /// What is wrong with it, if anything.
+    pub problem: Option<String>,
+}
+
+/// Reads every document in `dir`: each must load, and the board pictures
+/// it shows must be in `<dir>/pictures` (a missing one shows as its words
+/// only, #54). Sorted by name.
+pub fn check_all(dir: &Path) -> Result<Vec<Checked>, String> {
+    let mut files = Vec::new();
+    find_rtext(dir, &mut files).map_err(|e| format!("{}: {e}", dir.display()))?;
+    files.sort();
+    Ok(files
+        .iter()
+        .map(|f| {
+            let name = f
+                .strip_prefix(dir)
+                .unwrap_or(f)
+                .with_extension("")
+                .to_string_lossy()
+                .replace('\\', "/");
+            let read = std::fs::read_to_string(f).map_err(|e| e.to_string());
+            let problem = match read.and_then(|t| Doc::from_ron(&t).map_err(|e| e.to_string())) {
+                Ok(doc) => {
+                    let mut names = Vec::new();
+                    picture_names(&doc.blocks, &mut names);
+                    let missing: Vec<String> = names
+                        .into_iter()
+                        .filter(|n| !dir.join("pictures").join(n).is_file())
+                        .collect();
+                    (!missing.is_empty())
+                        .then(|| format!("no {} in {}", missing.join(", "), dir.join("pictures").display()))
+                }
+                Err(e) => Some(e),
+            };
+            Checked { name, problem }
+        })
+        .collect())
+}
+
+/// The board pictures a document shows, by file name.
+fn picture_names(blocks: &[Block], out: &mut Vec<String>) {
+    for b in blocks {
+        match b {
+            Block::Image {
+                source: thea_rtext::Source::Asset(n),
+                ..
+            } => out.push(n.clone()),
+            Block::Quote(inner) => picture_names(inner, out),
+            _ => {}
+        }
+    }
+}
+
+fn find_rtext(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        let kind = e.file_type()?;
+        if kind.is_dir() {
+            find_rtext(&e.path(), out)?;
+        } else if kind.is_file() && e.path().extension().is_some_and(|x| x == "rtext") {
+            out.push(e.path());
+        }
+    }
+    Ok(())
+}

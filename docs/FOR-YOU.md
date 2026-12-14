@@ -24,7 +24,10 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   approval, then approve or reject it on **Areas → Waiting files**.
   **Messages** (part 4) sends a broadcast to everyone on, or to one
   member, and lists what callers left you when nobody answered a page.
-  The other pages say what is coming. Changes reach the running board
+  **Documents and screens** (part 5) checks every screen and document
+  and imports Markdown; worth trying its **Choose…** button, which opens
+  KDE's file dialog (I never open file dialogs on my test screen). The
+  other pages say what is coming. Changes reach the running board
   within a second, except the settings file, which is read when the board
   starts (5 restarts it). Worth a look on KDE: the **Open board…**
   folder dialog, and whether it follows your colors.
