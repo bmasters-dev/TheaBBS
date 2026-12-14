@@ -16,7 +16,12 @@ for f in toml log; do
         mv "$BOARD/retrobbsd.$f" "$BOARD/thea-server.$f"
     fi
 done
-BIN="$SRC/target/release"
+# A release (D-77) has its programs ready in bin/; the source tree builds them.
+if [ -x "$SRC/bin/thea-server" ] && [ ! -f "$SRC/Cargo.toml" ]; then
+    BIN="$SRC/bin"
+else
+    BIN="$SRC/target/release"
+fi
 PATH="$HOME/.cargo/bin:$PATH"
 ADDRESS="localhost:28800"
 SERVER_PID=""
@@ -35,11 +40,15 @@ trap 'stop_board; exit' EXIT INT TERM HUP
 
 echo "== TheaBBS =="
 echo
-echo "Building the programs (only what changed; the first time takes a few minutes)..."
-if ! (cd "$SRC" && cargo build --release --quiet); then
-    echo "The build failed: see the messages above."
-    pause
-    exit 1
+if [ "$BIN" = "$SRC/target/release" ]; then
+    echo "Building the programs (only what changed; the first time takes a few minutes)..."
+    if ! (cd "$SRC" && cargo build --release --quiet); then
+        echo "The build failed: see the messages above."
+        pause
+        exit 1
+    fi
+else
+    echo "TheaBBS $("$BIN/thea-admin" --version | cut -d' ' -f2)"
 fi
 
 if [ ! -f "$BOARD/thea-server.toml" ]; then

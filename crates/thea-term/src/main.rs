@@ -57,6 +57,10 @@ const MAX_ASSET: u64 = 64 * 1024 * 1024;
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--version" || a == "-V") {
+        println!("thea-term {}", env!("CARGO_PKG_VERSION"));
+        return glib::ExitCode::SUCCESS;
+    }
     if args.len() > 1 || args.first().is_some_and(|a| a.starts_with('-')) {
         eprintln!("usage: thea-term [host[:port]]");
         std::process::exit(2);

@@ -27,6 +27,10 @@ const PANEL: i32 = 320;
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--version" || a == "-V") {
+        println!("thea-view {}", env!("CARGO_PKG_VERSION"));
+        return glib::ExitCode::SUCCESS;
+    }
     if args.is_empty() || args.len() > 2 || args[0].starts_with('-') {
         eprintln!("usage: thea-view <screen folder> [start screen]\n       thea-view <path/to/name.screen>");
         std::process::exit(2);

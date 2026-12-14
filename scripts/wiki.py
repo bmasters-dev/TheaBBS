@@ -65,6 +65,8 @@ PAGES = {
     "docs/sysop.md": "Sysop-Design",
     "docs/DECISIONS.md": "Decisions",
     "docs/roadmap.md": "Roadmap",
+    "CHANGELOG.md": "Changelog",
+    "docs/releasing.md": "Releasing",
     "docs/plan-m0-m1.md": "Plan-M0-M1",
     "docs/plan-m2.md": "Plan-M2",
     "docs/plan-m3.md": "Plan-M3",
@@ -100,6 +102,8 @@ SIDEBAR = [
         [
             "Decisions",
             "Roadmap",
+            "Changelog",
+            "Releasing",
             "Plan-M0-M1",
             "Plan-M2",
             "Plan-M3",
@@ -258,7 +262,7 @@ def remote_head() -> str:
 
 
 def publish() -> None:
-    dirty = run("git", "status", "--porcelain", "--", "README.md", "docs", "guides")
+    dirty = run("git", "status", "--porcelain", "--", "README.md", "CHANGELOG.md", "docs", "guides")
     if dirty:
         print("wiki: note: uncommitted changes in the docs are not published.")
     clone()

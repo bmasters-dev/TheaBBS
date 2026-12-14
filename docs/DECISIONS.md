@@ -11,6 +11,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | — | Project name **TheaBBS** (renamed 2026-12-14, D-70) | 2026-12-13 |
 | D-66 | The code lives in its own repository, **`~/TheaBBS`**, with a fresh history; GitHub **bmasters-dev/TheaBBS** (issues, wiki), private at first and public since D-76; replaces D-07 | 2026-12-14 |
 | D-76 | The repository **is public** (switched by the sysop 2026-12-14); alpha notice, SECURITY.md, CONTRIBUTING.md (issues welcome, no pull requests yet) | 2026-12-14 |
+| D-77 | Versions **0.MILESTONE.FIX** (0.6.0 ends M6), one for all programs; tags, CHANGELOG.md, GitHub releases with a Linux build; first release v0.6.0 when M6 closes | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -599,4 +600,13 @@ These affect the first code. The rest can wait until their milestone.
 - **Decision**: **yes**, and the sysop made it public the same day. TheaBBS has grown into its own program, and being public lets search engines find it and friends follow it. The sysop changes the visibility on GitHub by hand; no script or tool here does it.
 - **With it**: the README says plainly that TheaBBS is alpha and shows the main menu. `SECURITY.md` asks for security problems to be reported privately through GitHub, and `CONTRIBUTING.md` welcomes ideas and bug reports as issues but takes no pull requests yet. The private list of names (D-66) stays with the maintainer; `scripts/check.sh` skips that check, saying so, where the list is missing, so a fresh clone passes.
 - **Stays out**: no converter for other programs' screen files goes into this repository.
+- **Decided 2026-12-14 by the user.**
+
+### D-77 Versions and releases (decided 2026-12-14)
+
+- **Asked** (the sysop: "we need to set up versioning"): which numbering, what a release is, and when the first one comes.
+- **Decision**: **semantic versions below 1.0 that follow the milestones**, `0.MILESTONE.FIX`: 0.6.0 ends M6, 0.6.1 fixes it. One version for all the programs, set in the top `Cargo.toml`; `-dev` between releases; 1.0.0 when the sysop calls TheaBBS stable.
+- **A release** is a tag `vX.Y.Z`, a section in `CHANGELOG.md`, and a GitHub release (a pre-release while below 1.0) with a **ready-to-run build for x86-64 Linux**, so friends can try it without Rust. `scripts/release.sh` builds, tries and publishes it; `docs/releasing.md` has the routine.
+- **The first release** is **v0.6.0, when M6 closes**, after the guide test's findings are fixed. Until then the programs say 0.6.0-dev.
+- **With it**: every program answers `--version`. The programs find their fonts, icons and starter board beside their own folder (`share/theabbs/`), so a release runs from wherever it is unpacked; this settles that part of packaging, and the `.deb` stays in M8. The internal crates no longer pin each other's version numbers.
 - **Decided 2026-12-14 by the user.**

@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-thea-e2e = { version = "0.1.0", path = "../thea-e2e" }
+thea-e2e = { path = "../thea-e2e" }
 blake3 = "1"
 chacha20poly1305 = "0.11"
 getrandom = "0.4.4"
@@ -21,12 +21,12 @@ jiff = "1.1.1"
 png = "0.18"
 qrcodegen = "1"
 regex = "1"
-thea-expr = { version = "0.1.0", path = "../thea-expr" }
-thea-net = { version = "0.1.0", path = "../thea-net" }
-thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
-thea-proto = { version = "0.1.0", path = "../thea-proto" }
-thea-screen = { version = "0.1.0", path = "../thea-screen" }
-thea-store = { version = "0.1.0", path = "../thea-store" }
+thea-expr = { path = "../thea-expr" }
+thea-net = { path = "../thea-net" }
+thea-rtext = { path = "../thea-rtext" }
+thea-proto = { path = "../thea-proto" }
+thea-screen = { path = "../thea-screen" }
+thea-store = { path = "../thea-store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 sha1 = "0.11"
@@ -46,6 +46,6 @@ sevenz-rust2 = { version = "0.28.0", default-features = false }
 [dev-dependencies]
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }
 sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["compress", "util"] }
-thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
+thea-rtext = { path = "../thea-rtext" }
 rqrr = { version = "0.11.0", default-features = false }
 tempfile = "3"

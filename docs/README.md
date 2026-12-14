@@ -21,6 +21,7 @@ The files in the repository are the master copy. The wiki is published from them
 | `terminal.md` | The design of the graphical terminal, `thea-term` |
 | `sysop.md` | The design of installing and running a board and building screens |
 | `roadmap.md` | Milestones M0 to M8 |
+| `releasing.md` | Versions and how a release is made; what changed is in the top `CHANGELOG.md` |
 | `plan-m0-m1.md` | Work plan for M0 and M1: foundations, screens on screen (done) |
 | `plan-m2.md` | Work plan for M2: the first call (done) |
 | `plan-m3.md` | Work plan for M3: who you are (done) |

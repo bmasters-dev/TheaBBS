@@ -12,12 +12,13 @@ workspace = true
 
 [dependencies]
 jiff = "1.1.1"
-thea-expr = { version = "0.1.0", path = "../thea-expr" }
-thea-net = { version = "0.1.0", path = "../thea-net" }
-thea-proto = { version = "0.1.0", path = "../thea-proto" }
-thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
-thea-store = { version = "0.1.0", path = "../thea-store" }
-thea-server = { version = "0.1.0", path = "../thea-server" }
+thea-expr = { path = "../thea-expr" }
+thea-net = { path = "../thea-net" }
+thea-proto = { path = "../thea-proto" }
+thea-rtext = { path = "../thea-rtext" }
+thea-store = { path = "../thea-store" }
+thea-server = { path = "../thea-server" }
+thea-screen = { path = "../thea-screen" }
 rpassword = "7.5.5"
 tokio = { version = "1.54.2", features = ["macros", "rt"] }
 

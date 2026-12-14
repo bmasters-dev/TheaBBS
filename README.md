@@ -57,6 +57,13 @@ libgstreamer-plugins-base1.0-dev`), and playing needs the plugins (`gstreamer1.0
 `TheaBBS.sh` builds everything, sets up a board in `~/myboard` and calls it: the quickest way
 to try it.
 
+## Versions and releases
+
+Versions are `0.MILESTONE.FIX` while TheaBBS is alpha: 0.6.0 ends milestone M6, 0.6.1 fixes
+it. Every program answers `--version`. [Releases](https://github.com/bmasters-dev/TheaBBS/releases)
+come with a ready-to-run build for x86-64 Linux; what changed is in [CHANGELOG.md](CHANGELOG.md),
+and how a release is made in `docs/releasing.md`.
+
 ## Commits
 
 `scripts/check.sh` must pass before a commit. The maintainer also keeps a private list of

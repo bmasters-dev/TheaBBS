@@ -67,9 +67,10 @@ impl Fonts {
         })
     }
 
-    /// The fonts bundled in the repository's `assets/fonts/`.
+    /// The bundled fonts: in a release, `share/theabbs/fonts`; in the
+    /// source tree, `assets/fonts/` (D-77).
     pub fn bundled() -> std::io::Result<Fonts> {
-        Fonts::from_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts"))
+        Fonts::from_dir(&thea_screen::shared::folder(thea_screen::shared::Shared::Fonts))
     }
 
     /// The family for a logical face, or the face itself for a board font

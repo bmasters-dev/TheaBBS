@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 ciborium = "0.2.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
-thea-screen = { version = "0.1.0", path = "../thea-screen" }
+thea-screen = { path = "../thea-screen" }
 ron = "0.12.3"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"

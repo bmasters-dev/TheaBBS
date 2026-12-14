@@ -14,16 +14,16 @@ workspace = true
 blake3 = "1.8"
 ciborium = "0.2.2"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
-thea-e2e = { version = "0.1.0", path = "../thea-e2e" }
+thea-e2e = { path = "../thea-e2e" }
 jiff = "1.1.1"
-thea-canvas = { version = "0.1.0", path = "../thea-canvas", features = ["gtk"] }
+thea-canvas = { path = "../thea-canvas", features = ["gtk"] }
 gtk4 = { version = "0.11.5", features = ["v4_14"] }
-thea-net = { version = "0.1.0", path = "../thea-net" }
-thea-proto = { version = "0.1.0", path = "../thea-proto" }
-thea-render = { version = "0.1.0", path = "../thea-render" }
-thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
-thea-spell = { version = "0.1.0", path = "../thea-spell" }
-thea-screen = { version = "0.1.0", path = "../thea-screen" }
+thea-net = { path = "../thea-net" }
+thea-proto = { path = "../thea-proto" }
+thea-render = { path = "../thea-render" }
+thea-rtext = { path = "../thea-rtext" }
+thea-spell = { path = "../thea-spell" }
+thea-screen = { path = "../thea-screen" }
 ron = "0.12.3"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1.54.2", features = ["macros", "rt", "sync", "time"] }

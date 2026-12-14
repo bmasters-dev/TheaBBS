@@ -3866,7 +3866,7 @@ dependencies = [
 
 [[package]]
 name = "thea-admin"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "jiff",
  "rpassword",
@@ -3875,6 +3875,7 @@ dependencies = [
  "thea-net",
  "thea-proto",
  "thea-rtext",
+ "thea-screen",
  "thea-server",
  "thea-store",
  "tokio",
@@ -3882,7 +3883,7 @@ dependencies = [
 
 [[package]]
 name = "thea-canvas"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "gtk4",
  "thea-proto",
@@ -3893,7 +3894,7 @@ dependencies = [
 
 [[package]]
 name = "thea-conf"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "gtk4",
  "jiff",
@@ -3910,7 +3911,7 @@ dependencies = [
 
 [[package]]
 name = "thea-e2e"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "age",
  "blake3",
@@ -3927,11 +3928,11 @@ dependencies = [
 
 [[package]]
 name = "thea-expr"
-version = "0.1.0"
+version = "0.6.0-dev"
 
 [[package]]
 name = "thea-net"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "blake3",
  "rcgen",
@@ -3947,7 +3948,7 @@ dependencies = [
 
 [[package]]
 name = "thea-proto"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "ciborium",
  "serde",
@@ -3959,7 +3960,7 @@ dependencies = [
 
 [[package]]
 name = "thea-render"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "cosmic-text",
  "image",
@@ -3972,7 +3973,7 @@ dependencies = [
 
 [[package]]
 name = "thea-rtext"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "ciborium",
  "pulldown-cmark",
@@ -3984,7 +3985,7 @@ dependencies = [
 
 [[package]]
 name = "thea-screen"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "blake3",
  "regex",
@@ -3999,7 +4000,7 @@ dependencies = [
 
 [[package]]
 name = "thea-server"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -4038,11 +4039,11 @@ dependencies = [
 
 [[package]]
 name = "thea-spell"
-version = "0.1.0"
+version = "0.6.0-dev"
 
 [[package]]
 name = "thea-store"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -4058,7 +4059,7 @@ dependencies = [
 
 [[package]]
 name = "thea-term"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "blake3",
  "ciborium",
@@ -4088,7 +4089,7 @@ dependencies = [
 
 [[package]]
 name = "thea-view"
-version = "0.1.0"
+version = "0.6.0-dev"
 dependencies = [
  "gtk4",
  "tempfile",

@@ -24,6 +24,10 @@ async fn main() -> std::process::ExitCode {
         .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--version" || a == "-V") {
+        println!("thea-server {}", env!("CARGO_PKG_VERSION"));
+        return std::process::ExitCode::SUCCESS;
+    }
     let path = match args.as_slice() {
         [] => PathBuf::from(SYSTEM_CONFIG),
         [p] if !p.starts_with('-') => PathBuf::from(p),

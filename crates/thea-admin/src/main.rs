@@ -277,8 +277,11 @@ usage:
 The board is found with --config, else ./thea-server.toml, else
 /etc/theabbs/thea-server.toml.";
 
-/// The starter board in the source tree (until packaging, ISSUES.md #4).
-const STARTER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../starter/screens");
+/// The starter board's screens: in a release `share/theabbs/starter`, in
+/// the source tree `starter/` (D-77).
+fn starter_screens() -> PathBuf {
+    thea_screen::shared::folder(thea_screen::shared::Shared::Starter).join("screens")
+}
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
@@ -2643,9 +2646,7 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
     {
         return Err(format!("{} is not empty", dir.display()));
     }
-    let from = screens
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from(STARTER));
+    let from = screens.map(Path::to_path_buf).unwrap_or_else(starter_screens);
     if !from.join("login.screen").exists() {
         return Err(format!(
             "no starter screens in {} (give --screens <folder>)",

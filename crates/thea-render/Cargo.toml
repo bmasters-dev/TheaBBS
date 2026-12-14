@@ -13,10 +13,10 @@ workspace = true
 [dependencies]
 cosmic-text = "0.19.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
-thea-rtext = { version = "0.1.0", path = "../thea-rtext" }
-thea-screen = { version = "0.1.0", path = "../thea-screen" }
+thea-rtext = { path = "../thea-rtext" }
+thea-screen = { path = "../thea-screen" }
 tiny-skia = "0.12.0"
 
 [dev-dependencies]
-thea-expr = { version = "0.1.0", path = "../thea-expr" }
+thea-expr = { path = "../thea-expr" }
 tempfile = "3"

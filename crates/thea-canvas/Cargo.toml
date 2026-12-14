@@ -15,7 +15,7 @@ gtk = ["dep:gtk4"]
 
 [dependencies]
 gtk4 = { version = "0.11.5", features = ["v4_14"], optional = true }
-thea-proto = { version = "0.1.0", path = "../thea-proto" }
-thea-render = { version = "0.1.0", path = "../thea-render" }
-thea-screen = { version = "0.1.0", path = "../thea-screen" }
+thea-proto = { path = "../thea-proto" }
+thea-render = { path = "../thea-render" }
+thea-screen = { path = "../thea-screen" }
 tiny-skia = "0.12.0"

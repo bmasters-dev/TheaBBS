@@ -404,11 +404,12 @@ fn message(cr: &cairo::Context, text: &str, w: i32, h: i32) {
 }
 
 /// Gives every window the TheaBBS mascot as its icon (D-71). The icons are
-/// in the repository's `assets/icons/` (until packaging, ISSUES.md #4); on
+/// in `share/theabbs/icons` in a release, `assets/icons/` in the source
+/// tree (D-77); on
 /// Wayland the desktop takes the icon from the program's `.desktop` file
 /// instead, which comes with packaging. Call once, after GTK has started.
 pub fn use_mascot_icon() {
-    let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons");
+    let icons = thea_screen::shared::folder(thea_screen::shared::Shared::Icons);
     if let Some(display) = gdk::Display::default() {
         gtk::IconTheme::for_display(&display).add_search_path(icons);
     }

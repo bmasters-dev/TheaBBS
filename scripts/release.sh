@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Builds a TheaBBS release, and with "publish" puts it on GitHub (D-77).
+#
+#   scripts/release.sh build      the Linux build in target/dist/, for any version
+#   scripts/release.sh publish    build, tag vX.Y.Z, push the tag, make the GitHub release
+#
+# The version is the one in Cargo.toml. docs/releasing.md has the whole routine.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+REPO="bmasters-dev/TheaBBS"
+PROGRAMS=(thea-server thea-term thea-admin thea-conf thea-view)
+VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+ARCH=$(uname -m)
+NAME="theabbs-$VERSION-linux-$ARCH"
+DIST="$PWD/target/dist"
+TARBALL="$DIST/$NAME.tar.gz"
+
+die() { echo "release: $*" >&2; exit 1; }
+
+build() {
+    echo "== building TheaBBS $VERSION for $ARCH"
+    CARGO_TARGET_DIR="$DIST/build" cargo build --release --locked \
+        $(printf -- '-p %s ' "${PROGRAMS[@]}")
+    local out="$DIST/$NAME"
+    rm -rf "$out" "$TARBALL" "$TARBALL.sha256"
+    mkdir -p "$out/bin" "$out/share/theabbs"
+    for p in "${PROGRAMS[@]}"; do
+        install -m 755 "$DIST/build/release/$p" "$out/bin/$p"
+        strip "$out/bin/$p"
+    done
+    cp -r assets/fonts assets/icons "$out/share/theabbs/"
+    cp -r starter "$out/share/theabbs/starter"
+    rm -f "$out/share/theabbs/starter/gen_starter.py"
+    cp -r guides "$out/guides"
+    cp LICENSE CHANGELOG.md TheaBBS.sh "$out/"
+    cat > "$out/README.txt" <<TXT
+TheaBBS $VERSION for Linux ($ARCH). Alpha software: keep backups.
+
+Needs GTK 4 and GStreamer. On Debian 13 or Ubuntu 24.04 and later:
+
+    sudo apt install libgtk-4-1 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+
+Then run ./TheaBBS.sh: it sets up a board in ~/myboard and calls it.
+
+The programs are in bin/: thea-server (the board), thea-term (the terminal callers use),
+thea-conf (the configuration app), thea-admin (the same from the command line) and
+thea-view (the screen viewer). They find their fonts, icons and starter board in
+share/theabbs/, so keep the folders together, or copy bin/ and share/ under a prefix such
+as /usr/local. The guides are in guides/.
+
+https://github.com/$REPO
+TXT
+
+    echo "== trying it"
+    local try
+    try=$(mktemp -d)
+    "$out/bin/thea-admin" --version | grep -qx "thea-admin $VERSION" || die "wrong version in thea-admin"
+    for p in "${PROGRAMS[@]}"; do "$out/bin/$p" --version >/dev/null || die "$p --version failed"; done
+    # A board made by the packaged admin, which must take the packaged
+    # starter board (marked for the test) and not the source tree's.
+    touch "$out/share/theabbs/starter/documents/release-check"
+    env -u THEABBS_SHARE "$out/bin/thea-admin" init "$try/board" --name "Release check" >/dev/null \
+        || die "thea-admin init failed"
+    rm "$out/share/theabbs/starter/documents/release-check"
+    [ -f "$try/board/documents/release-check" ] || die "the release did not find its own starter board"
+    rm -rf "$try"
+
+    tar -C "$DIST" -czf "$TARBALL" "$NAME"
+    (cd "$DIST" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
+    echo "== $TARBALL ($(du -h "$TARBALL" | cut -f1))"
+}
+
+# The CHANGELOG section of this version, without its heading.
+notes() {
+    awk -v v="## [$VERSION]" '
+        index($0, v) == 1 { on = 1; next }
+        on && /^## / { exit }
+        on { print }' CHANGELOG.md
+}
+
+publish() {
+    [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cargo.toml says $VERSION: set the release version first"
+    [ "$(git branch --show-current)" = main ] || die "not on main"
+    [ -z "$(git status --porcelain)" ] || die "uncommitted changes"
+    git fetch -q origin main
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not the same as on GitHub: push first"
+    git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && die "v$VERSION is already tagged"
+    [ -n "$(notes | tr -d '[:space:]')" ] || die "CHANGELOG.md has no section ## [$VERSION]"
+
+    scripts/check.sh
+    build
+
+    local token
+    token=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
+    [ -n "$token" ] || die "no GitHub token from the git credential helper"
+    api() { curl -fsS -H @<(printf 'Authorization: Bearer %s\nAccept: application/vnd.github+json\n' "$token") "$@"; }
+
+    git tag -a "v$VERSION" -m "TheaBBS $VERSION"
+    git push -q origin "v$VERSION"
+
+    local body id
+    # Alpha (0.x) releases are marked as pre-releases on GitHub.
+    body=$(notes | python3 -I -c 'import json,sys
+v, pre = sys.argv[1], sys.argv[1].startswith("0.")
+print(json.dumps({"tag_name": "v"+v, "name": "TheaBBS "+v, "body": sys.stdin.read().strip(), "prerelease": pre}))' "$VERSION")
+    id=$(api -X POST "https://api.github.com/repos/$REPO/releases" -d "$body" \
+        | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+    for f in "$TARBALL" "$TARBALL.sha256"; do
+        api -X POST -H "Content-Type: application/octet-stream" --data-binary @"$f" \
+            "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=$(basename "$f")" >/dev/null
+    done
+    echo "== released: https://github.com/$REPO/releases/tag/v$VERSION"
+}
+
+case "${1:-}" in
+    build) build ;;
+    publish) publish ;;
+    *) echo "usage: scripts/release.sh build|publish" >&2; exit 2 ;;
+esac
