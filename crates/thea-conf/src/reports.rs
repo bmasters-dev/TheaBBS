@@ -73,6 +73,11 @@ pub fn is_hidden(board: &Board, user: i64) -> Result<bool, String> {
         .map_err(words)
 }
 
+/// What the member wrote about themselves, a line each (C6).
+pub fn profile_words(board: &Board, user: i64) -> Result<String, String> {
+    board.run(board.store.profile_words(user)).map_err(words)
+}
+
 pub fn picture(board: &Board, user: i64) -> Result<Option<Vec<u8>>, String> {
     board.run(board.store.picture(user)).map_err(words)
 }

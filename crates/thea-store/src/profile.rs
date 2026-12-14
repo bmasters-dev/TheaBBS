@@ -263,6 +263,27 @@ fn refused(s: String) -> StoreError {
 
 impl Store {
     /// The board's fields, in the order members see them.
+    /// What a member wrote about themselves, a line each: "Where: …",
+    /// "About: …", then each field answered, by its name. For a sysop
+    /// judging a report, in either program (the guide test's C6).
+    pub async fn profile_words(&self, user_id: i64) -> Result<String, StoreError> {
+        let (location, about) = self.profile(user_id).await?;
+        let values = self.user_fields(user_id).await?;
+        let mut words = Vec::new();
+        if !location.is_empty() {
+            words.push(format!("Where: {location}"));
+        }
+        if !about.is_empty() {
+            words.push(format!("About: {about}"));
+        }
+        for f in self.profile_fields().await? {
+            if let Some((_, v)) = values.iter().find(|(k, _)| *k == f.key) {
+                words.push(format!("{}: {v}", f.label));
+            }
+        }
+        Ok(words.join("\n"))
+    }
+
     pub async fn profile_fields(&self) -> Result<Vec<ProfileField>, StoreError> {
         let rows = sqlx::query("SELECT * FROM profile_fields ORDER BY position, key")
             .fetch_all(&self.pool)

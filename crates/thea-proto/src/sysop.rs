@@ -96,6 +96,9 @@ pub enum SysopAsk {
     Approve { handle: String },
     /// Turns a waiting member away: their account is removed.
     TurnAway { handle: String },
+    /// Shows a waiting upload in a Files window, to look at or download
+    /// it first (the guide test's C6).
+    OpenFile { file: i64 },
     /// Approves or turns down a pending upload (the reason goes to the
     /// uploader).
     File {
@@ -178,12 +181,24 @@ pub struct LogRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WaitingMember {
     pub handle: String,
+    /// What they gave when they joined; empty if nothing.
+    #[serde(default)]
+    pub real_name: String,
+    /// When they joined, Unix seconds.
+    #[serde(default)]
+    pub joined: i64,
+    /// Where they called from.
+    #[serde(default)]
+    pub address: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WaitingFile {
     pub id: i64,
     pub name: String,
+    /// What the uploader called it; may be empty.
+    #[serde(default)]
+    pub title: String,
     pub library: String,
     pub uploader: Option<String>,
     pub size: u64,

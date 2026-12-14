@@ -143,7 +143,16 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
             )),
             reports::clear_words,
         );
-        ui::row(&rows, &name, &reasons.join("\n"), &controls);
+        // What they wrote, as the terminal's Reported list shows it (C6).
+        let mut about = reasons.join("\n");
+        let wrote = ui::read(state, |b| reports::profile_words(b, id)).unwrap_or_default();
+        if !wrote.is_empty() {
+            if !about.is_empty() {
+                about.push_str("\n\n");
+            }
+            about.push_str(&format!("What they wrote:\n{wrote}"));
+        }
+        ui::row(&rows, &name, &about, &controls);
     }
     pane.set_child(Some(&content));
 }

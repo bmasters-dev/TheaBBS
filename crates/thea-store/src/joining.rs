@@ -16,6 +16,18 @@ pub struct Invite {
     pub uses_left: i64,
 }
 
+/// An account waiting for approval, as the sysop judges it (the guide
+/// test's C6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiter {
+    pub handle: String,
+    pub real_name: Option<String>,
+    /// When the account was made, Unix seconds.
+    pub joined: i64,
+    /// Where they last called from (where they joined, at first).
+    pub address: String,
+}
+
 /// `abcd efgh-jkmn` → `ABCDEFGHJKMN`: case, spaces and dashes do not count.
 fn normalize(code: &str) -> String {
     code.chars()
@@ -51,6 +63,28 @@ impl Store {
         )
         .fetch_all(&self.pool)
         .await?)
+    }
+
+    /// The accounts waiting for approval, oldest first, with what the
+    /// sysop needs to judge them.
+    pub async fn waiters(&self) -> Result<Vec<Waiter>, StoreError> {
+        let rows = sqlx::query(
+            "SELECT handle, real_name, created_at, \
+             COALESCE((SELECT address FROM login_attempts a WHERE a.user_id = u.id AND a.ok = 1 \
+                       ORDER BY a.at DESC LIMIT 1), '') AS address \
+             FROM users u WHERE awaiting_approval = 1 AND status = 'active' ORDER BY created_at, id",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .iter()
+            .map(|r| Waiter {
+                handle: r.get("handle"),
+                real_name: r.get("real_name"),
+                joined: r.get("created_at"),
+                address: r.get("address"),
+            })
+            .collect())
     }
 
     pub async fn set_real_name(&self, user_id: i64, name: Option<&str>) -> Result<(), StoreError> {

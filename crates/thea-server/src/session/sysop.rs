@@ -160,6 +160,12 @@ impl Session {
                 };
                 return self.sysop_log(channel, kind, &handle, days).await;
             }
+            (SysopPage::Waiting, SysopAsk::OpenFile { file }) if files => {
+                if let Err(why) = self.open_found_file(file).await {
+                    self.tell(channel, SysopNews::Refused(why.into()));
+                }
+                return;
+            }
             (SysopPage::Waiting, SysopAsk::Approve { handle }) if users => self.approve_member(&handle).await,
             (SysopPage::Waiting, SysopAsk::TurnAway { handle }) if users => self.turn_away(&handle).await,
             (
@@ -503,11 +509,16 @@ impl Session {
         let may = [facts::condition(&t, USERS), facts::condition(&t, FILES)];
         let members = if may[0] {
             store
-                .awaiting_approval()
+                .waiters()
                 .await
                 .unwrap_or_default()
                 .into_iter()
-                .map(|handle| WaitingMember { handle })
+                .map(|w| WaitingMember {
+                    handle: w.handle,
+                    real_name: w.real_name.unwrap_or_default(),
+                    joined: w.joined,
+                    address: w.address,
+                })
                 .collect()
         } else {
             Vec::new()
@@ -531,6 +542,7 @@ impl Session {
                 files.push(WaitingFile {
                     id: f.id,
                     name: f.name.clone(),
+                    title: f.title.clone(),
                     library: lib.name.clone(),
                     uploader: f.uploader.clone(),
                     size: u64::try_from(f.size).unwrap_or(0),
@@ -731,24 +743,10 @@ async fn reported(store: &thea_store::Store) -> Vec<ReportedLine> {
     let all = store.reported().await.unwrap_or_default();
     let ids: Vec<i64> = all.iter().map(|r| r.target).collect();
     let pictures = store.small_pictures(&ids).await.unwrap_or_default();
-    let fields = store.profile_fields().await.unwrap_or_default();
     let mut out = Vec::new();
     for r in all {
         let What::Profile = r.what;
-        let (location, about) = store.profile(r.target).await.unwrap_or_default();
-        let values = store.user_fields(r.target).await.unwrap_or_default();
-        let mut words = Vec::new();
-        if !location.is_empty() {
-            words.push(format!("Where: {location}"));
-        }
-        if !about.is_empty() {
-            words.push(format!("About: {about}"));
-        }
-        for f in &fields {
-            if let Some((_, v)) = values.iter().find(|(k, _)| *k == f.key) {
-                words.push(format!("{}: {v}", f.label));
-            }
-        }
+        let words = store.profile_words(r.target).await.unwrap_or_default();
         out.push(ReportedLine {
             what: Reportable::Profile(r.name),
             hidden: r.hidden.is_some(),
@@ -761,7 +759,7 @@ async fn reported(store: &thea_store::Store) -> Vec<ReportedLine> {
                 .iter()
                 .find(|(u, _)| *u == r.target)
                 .map(|(_, p)| p.clone()),
-            words: words.join("\n"),
+            words,
         });
     }
     out

@@ -462,6 +462,11 @@ Fixed so far:
   and the guides and thea-conf say a name reads best as a label ("Age",
   not "Your age"); an open Search window searches again when a profile
   is hidden, shown or cleared, and redraws only if that changed it.
+- **C6**: Waiting for approval shows a new member's real name, when
+  they joined and where from, and an upload's title with **Open** (a
+  Files window on it); a turn-down's reason is in the activity log;
+  thea-conf's Reports shows what the member wrote, and its **Reject…**
+  question names the file.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).

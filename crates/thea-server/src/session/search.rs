@@ -250,7 +250,7 @@ impl Session {
 
     /// The file's library in a Files window (one already open on its
     /// conference, or a new one), with the file's details.
-    async fn open_found_file(&mut self, id: i64) -> Result<(), &'static str> {
+    pub(super) async fn open_found_file(&mut self, id: i64) -> Result<(), &'static str> {
         let user = self.user().cloned().ok_or(GONE)?;
         let store = self.board.store.clone();
         let f = store.file(id).await.ok().flatten().ok_or(GONE)?;

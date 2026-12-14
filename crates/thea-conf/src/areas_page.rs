@@ -709,7 +709,7 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
 
     let acts = ui::section(&content, "Approve or remove");
     if f.status == FileStatus::Pending {
-        approve_rows(state, &acts, id, back_to_library.clone());
+        approve_rows(state, &acts, id, &f.name, back_to_library.clone());
     }
     let remove = gtk::Button::with_label("Remove…");
     remove.add_css_class("destructive-action");
@@ -741,7 +741,7 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
 }
 
 /// Approve (with an optional bonus) and reject, for an upload waiting.
-fn approve_rows(state: &Shared, rows: &gtk::Box, id: i64, then: impl Fn() + Clone + 'static) {
+fn approve_rows(state: &Shared, rows: &gtk::Box, id: i64, name: &str, then: impl Fn() + Clone + 'static) {
     let bonus = gtk::SpinButton::with_range(0.0, 10_000.0, 1.0);
     bonus.set_tooltip_text(Some("A bonus of download MB for the uploader"));
     let approve = gtk::Button::with_label("Approve");
@@ -772,12 +772,14 @@ fn approve_rows(state: &Shared, rows: &gtk::Box, id: i64, then: impl Fn() + Clon
     reject.add_css_class("destructive-action");
     {
         let (state, reason) = (state.clone(), reason.clone());
+        // The question names the file (the guide test's C6).
+        let question = format!("Reject {name}?");
         reject.connect_clicked(move |_| {
             let why = reason.text().to_string();
             let (state2, then) = (state.clone(), then.clone());
             ui::confirm(
                 &state,
-                "Reject this upload?",
+                &question,
                 "The file is deleted and the uploader is told why by mail. This cannot be undone.",
                 "Reject",
                 move |yes| {
@@ -830,7 +832,9 @@ fn fill_waiting(state: &Shared, holder: &gtk::Box) {
             );
         }
         let (state2, holder2) = (state.clone(), holder.clone());
-        approve_rows(state, &rows, f.id, move || fill_waiting(&state2, &holder2));
+        approve_rows(state, &rows, f.id, &f.name, move || {
+            fill_waiting(&state2, &holder2)
+        });
     }
 }
 

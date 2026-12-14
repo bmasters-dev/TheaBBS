@@ -357,7 +357,14 @@ async fn log_in_click_through_and_log_off() {
         "{:?}",
         t.texts()
     );
-    t.sync().await;
+    // The values come on the screen's channel, the Pong on the control
+    // one: under load the Pong can come first.
+    for _ in 0..20 {
+        t.sync().await;
+        if !t.values.is_empty() {
+            break;
+        }
+    }
     let handle_field = t.field("Your handle");
     assert!(
         t.values.contains(&(handle_field, text("Night Owl"))),
@@ -5796,6 +5803,11 @@ async fn moderators_check_approve_and_reject_uploads() {
         rejected[0].starts_with("Night Owl: bars.bin in uploads: Turned down"),
         "{rejected:?}"
     );
+    // The reason is kept in the log too (the guide test's C6).
+    assert!(
+        rejected[0].ends_with(&format!("The reason: {reason}")),
+        "{rejected:?}"
+    );
     assert_eq!(
         logged(&b, "credit", 1).await,
         ["Night Owl: a bonus of 2 MB to Pat, for good.bin"]
@@ -6194,6 +6206,9 @@ async fn the_sysop_approves_turns_away_and_broadcasts() {
     };
     let names: Vec<&str> = members.iter().map(|m| m.handle.as_str()).collect();
     assert_eq!(names, ["Bob", "Pat"], "approval mode by default");
+    // When and where from, to judge them by (the guide test's C6).
+    assert_eq!(members[0].address, "127.0.0.1");
+    assert!(members[0].joined > 0);
 
     // The open window follows the board: Cal joins and is listed (A21).
     let (mut cal, _) = try_join(&b, "Cal", None).await;

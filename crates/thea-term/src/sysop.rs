@@ -396,9 +396,25 @@ impl View {
             }
             for m in &s.members {
                 let r = row(8);
-                let name = line(&m.handle, &["heading"]);
-                name.set_hexpand(true);
-                r.append(&name);
+                // Who they say they are, when and where from (C6).
+                let words = column(2);
+                words.set_hexpand(true);
+                let mut top = m.handle.clone();
+                if !m.real_name.is_empty() {
+                    top = format!("{top}  ({})", m.real_name);
+                }
+                words.append(&line(&top, &["heading"]));
+                let mut facts = Vec::new();
+                if m.joined > 0 {
+                    facts.push(format!("joined {}", when(m.joined)));
+                }
+                if !m.address.is_empty() {
+                    facts.push(format!("from {}", m.address));
+                }
+                if !facts.is_empty() {
+                    words.append(&line(&facts.join(" \u{b7} "), &["dim-label"]));
+                }
+                r.append(&words);
                 let (h, who) = (self.here.clone(), m.handle.clone());
                 let ok = button("Approve", "", move || {
                     let handle = who.clone();
@@ -437,6 +453,9 @@ impl View {
                 let words = column(2);
                 words.set_hexpand(true);
                 words.append(&line(&f.name, &["heading"]));
+                if !f.title.is_empty() && f.title != f.name {
+                    words.append(&label(&f.title, &[]));
+                }
                 words.append(&label(
                     &format!(
                         "{} · by {} · {} · {}",
@@ -449,6 +468,13 @@ impl View {
                 ));
                 r.append(&words);
                 let (h, file) = (self.here.clone(), f.id);
+                let open = button(
+                    "Open",
+                    "In a Files window, to look at it or download it",
+                    move || h.run(|s| s.ask(SysopAsk::OpenFile { file })),
+                );
+                r.append(&open);
+                let h = self.here.clone();
                 let ok = button("Approve", "", move || {
                     h.run(|s| {
                         s.ask(SysopAsk::File {
@@ -480,6 +506,14 @@ impl View {
                         })
                     },
                 ));
+                // The buttons keep their height beside the three lines.
+                let mut c = r.first_child();
+                while let Some(w) = c {
+                    if w.is::<gtk::Button>() {
+                        w.set_valign(gtk::Align::Center);
+                    }
+                    c = w.next_sibling();
+                }
                 self.list.append(&r);
             }
         }

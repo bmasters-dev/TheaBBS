@@ -63,6 +63,13 @@ impl Session {
             Verdict::Approve { .. } => Kind::FileApproved,
             Verdict::Reject { .. } => Kind::FileRejected,
         };
+        // The reason goes in the log too (the guide test's C6).
+        let why = match &verdict {
+            Verdict::Reject { reason } if !reason.trim().is_empty() => {
+                format!(" The reason: {}", reason.trim())
+            }
+            _ => String::new(),
+        };
         let bonus = match verdict {
             Verdict::Approve { bonus_mib } if bonus_mib > 0 => Some(bonus_mib),
             _ => None,
@@ -74,7 +81,7 @@ impl Session {
         info!(by = %user.handle, file = %f.name, library = %library.name, "{said}");
         self.log(
             kind,
-            format!("{} in {}: {said}", f.name, library.name),
+            format!("{} in {}: {said}{why}", f.name, library.name),
             Some(f.id),
         )
         .await;
