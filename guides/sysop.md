@@ -305,7 +305,10 @@ it shows at once: in their About you window and beside them in Search.
 The board makes a 256-pixel square of the middle of whatever they send,
 and keeps nothing else of the file (no camera notes, no GPS position).
 Since nobody checks pictures first, every member's profile in Search has
-**Report…**: a member says what is wrong, and you are told. A member
+**Report…**: a member says what is wrong. Whoever holds `admin.users`
+and is on sees a notice at once, with the reason, and another when
+reports hide a profile; later, **Sysop**, then **Waiting for approval**,
+lists every report. A member
 reports a profile once, never their own. When **3** different members
 have reported a profile, it is **hidden**: other members see only the
 handle, and Search no longer finds them by what they wrote. Its member

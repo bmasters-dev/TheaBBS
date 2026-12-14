@@ -6298,6 +6298,12 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
     assert!(said(pat.dialog().await.1).starts_with("Please say what is wrong"));
     pat.send(report("rude picture")).await;
     assert!(said(pat.dialog().await.1).starts_with("Thank you"));
+    // The sysop, on, is told (the guide test's A16).
+    let told = owl.notice(NoticeKind::Board).await;
+    assert!(
+        told.starts_with("Pat reported Night Owl's profile: rude picture."),
+        "{told}"
+    );
     pat.send(report("still rude")).await;
     assert!(said(pat.dialog().await.1).contains("already"));
     assert!(!store.is_hidden(What::Profile, owl_id).await.expect("db"));
@@ -6309,6 +6315,12 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
     ann.log_in_to_main("Ann", "correct horse battery").await;
     ann.send(report("not nice")).await;
     assert!(said(ann.dialog().await.1).starts_with("Thank you"));
+    assert!(owl.notice(NoticeKind::Board).await.starts_with("Ann reported"));
+    assert!(
+        owl.notice(NoticeKind::Board)
+            .await
+            .contains("is hidden after its reports")
+    );
     assert!(store.is_hidden(What::Profile, owl_id).await.expect("db"));
     assert!(pat.find(sc, "lisbon").await.members.is_empty());
     let r = pat.find(sc, "owl").await;

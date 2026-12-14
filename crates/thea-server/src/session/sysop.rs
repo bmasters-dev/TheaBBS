@@ -391,6 +391,7 @@ impl Session {
         if let Some(newest) = rows.iter().map(|r| r.id).max() {
             self.seen_activity = newest;
         }
+        self.tell_of_reports(&rows, me).await;
         for r in rows {
             if r.related != Some(me) || r.user == Some(me) {
                 continue;
@@ -403,6 +404,43 @@ impl Session {
                 continue;
             };
             self.message(said);
+        }
+    }
+
+    /// Tells a caller who may look after members of reports made since
+    /// the last look, by anyone, anywhere (the guide test's A16).
+    async fn tell_of_reports(&mut self, rows: &[thea_store::activity::Row], me: i64) {
+        let report = Kind::Report.name();
+        let news: Vec<String> = rows
+            .iter()
+            .filter(|r| r.kind == report)
+            .filter_map(|r| {
+                let who = r.handle.as_deref().unwrap_or("a former member");
+                // A "profile hidden" entry is under the member hidden.
+                if let Some(rest) = r.text.strip_prefix("reported ")
+                    && r.user != Some(me)
+                {
+                    Some(format!(
+                        "{who} reported {rest}. Sysop, then Waiting for approval, shows the reports."
+                    ))
+                } else if r.text.starts_with("profile hidden after ") {
+                    Some(format!(
+                        "{who}'s profile is hidden after its reports, until you look at it."
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if news.is_empty() {
+            return;
+        }
+        let t = self.table().await;
+        if !facts::condition(&t, USERS) {
+            return;
+        }
+        for n in news {
+            self.notify(NoticeKind::Board, n);
         }
     }
 

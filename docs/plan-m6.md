@@ -347,6 +347,9 @@ Fixed so far:
   others, the sysop's Message to one caller, and flags and templates
   set by screens now all write an entry. `credits take` logs what was
   really taken, and says when that is less than asked (half of C16).
+- **A16** the sysop was not told of profile reports: whoever may look
+  after members, and is on, gets a notice for each report and for a
+  profile that reports hid.
 
 - Both guides brought up to date, with a third part, or a new guide, for
   `thea-conf`; then the test session (D-46).
