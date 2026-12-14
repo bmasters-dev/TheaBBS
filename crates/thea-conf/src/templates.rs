@@ -205,7 +205,8 @@ pub struct Permission {
     pub help: &'static str,
 }
 
-fn help(p: &str) -> &'static str {
+/// What a permission or power lets a member do.
+pub fn permission_help(p: &str) -> &'static str {
     match p {
         "admin.users" => "Edit accounts, flags, allowances and templates; approve new members.",
         "admin.files" => "Approve uploads, edit and move files, manage libraries.",
@@ -241,7 +242,7 @@ pub fn permissions(board: &Board) -> Result<Vec<Permission>, String> {
                 name: p,
                 expression: set.map_or(default_expression(p).to_string(), |r| r.expression.clone()),
                 default: set.is_none(),
-                help: help(p),
+                help: permission_help(p),
             }
         })
         .collect())

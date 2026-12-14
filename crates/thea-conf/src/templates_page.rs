@@ -7,7 +7,6 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 use std::cell::RefCell;
 use std::rc::Rc;
-use thea_conf::board::Board;
 use thea_conf::templates as tp;
 use thea_store::templates::{FlagDefinition, PERIODS, RATIOS, RESOURCES};
 
@@ -27,21 +26,6 @@ pub fn build(state: &Shared) -> gtk::Widget {
     page.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     page.append(&views);
     page.upcast()
-}
-
-/// Runs a change on the open board and says how it went; whether it worked.
-fn change(state: &Shared, f: impl FnOnce(&Board) -> Result<String, String>) -> bool {
-    let s = state.borrow();
-    let Some(b) = s.board.as_ref() else { return false };
-    let r = f(b);
-    let ok = r.is_ok();
-    s.say(r);
-    ok
-}
-
-/// Reads something from the open board (nothing when it fails).
-fn read<T>(state: &Shared, f: impl FnOnce(&Board) -> Result<T, String>) -> Option<T> {
-    state.borrow().board.as_ref().and_then(|b| f(b).ok())
 }
 
 /// Refreshes the list, keeping a template selected; whether it still is.
@@ -153,7 +137,7 @@ fn fill_templates(
         list.remove(&c);
     }
     ids.borrow_mut().clear();
-    for t in read(state, tp::list).unwrap_or_default() {
+    for t in ui::read(state, tp::list).unwrap_or_default() {
         let row = gtk::Box::new(gtk::Orientation::Vertical, 2);
         row.set_margin_start(12);
         row.set_margin_end(12);
@@ -184,28 +168,6 @@ fn fill_templates(
     row.is_some()
 }
 
-/// A text box that saves on Enter or on leaving it, then shows what the
-/// board holds now (`now`), whether the change worked or not.
-fn saving_entry(
-    state: &Shared,
-    text: &str,
-    placeholder: &str,
-    width: i32,
-    save: impl Fn(&Board, &str) -> Result<String, String> + 'static,
-    now: impl Fn(&Board) -> Option<String> + 'static,
-) -> gtk::Entry {
-    let e = ui::entry(text, placeholder, width);
-    let state = state.clone();
-    ui::on_commit(&e, move |e| {
-        let typed = e.text().to_string();
-        change(&state, |b| save(b, &typed));
-        if let Some(t) = state.borrow().board.as_ref().and_then(&now) {
-            e.set_text(&t);
-        }
-    });
-    e
-}
-
 /// A resource's name on the page.
 fn resource_name(r: &str) -> &'static str {
     match r {
@@ -233,13 +195,13 @@ fn ratio_help(r: &str) -> &'static str {
 }
 
 fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
-    let Some(t) = read(state, |b| tp::template(b, id)) else {
+    let Some(t) = ui::read(state, |b| tp::template(b, id)) else {
         return;
     };
     let (_, content) = ui::page(&t.name, &t.description);
 
     let gives = ui::section(&content, "Gives");
-    let flags = saving_entry(
+    let flags = ui::saving_entry(
         state,
         &t.flags.join(", "),
         "no flags",
@@ -253,7 +215,7 @@ fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
         "Comma separated. Members on this template hold them; conditions test them.",
         &flags,
     );
-    let balance = saving_entry(
+    let balance = ui::saving_entry(
         state,
         &t.start_balance.to_string(),
         "0",
@@ -275,26 +237,12 @@ fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
         "What a new account on this template starts with, once.",
         &balance,
     );
-    let screens = gtk::Switch::new();
-    screens.set_active(t.screen_applicable);
-    {
-        let state = state.clone();
-        let undoing = Rc::new(std::cell::Cell::new(false));
-        screens.connect_state_set(move |s, on| {
-            if undoing.get() || change(&state, |b| tp::set_screens(b, id, on)) {
-                return gtk::glib::Propagation::Proceed;
-            }
-            // Refused: put the switch back once the click is over, saying
-            // nothing more (the status shows why).
-            let (s, undoing) = (s.clone(), undoing.clone());
-            gtk::glib::idle_add_local_once(move || {
-                undoing.set(true);
-                s.set_active(!on);
-                undoing.set(false);
-            });
-            gtk::glib::Propagation::Stop
-        });
-    }
+    let screens = ui::saving_switch(
+        state,
+        t.screen_applicable,
+        move |b, on| tp::set_screens(b, id, on),
+        None,
+    );
     ui::row(
         &gives,
         "Screens may apply it",
@@ -336,7 +284,7 @@ fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
         l.set_hexpand(true);
         grid.attach(&l, 0, row as i32 + 1, 1, 1);
         for (col, p) in PERIODS.iter().enumerate() {
-            let e = saving_entry(
+            let e = ui::saving_entry(
                 state,
                 &tp::allowance_text(&t, r, p),
                 "no limit",
@@ -360,7 +308,7 @@ fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
 
     let ratios = ui::section(&content, "Ratios");
     for r in RATIOS {
-        let e = saving_entry(
+        let e = ui::saving_entry(
             state,
             &tp::allowance_text(&t, r, "ever"),
             "none",
@@ -401,7 +349,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
     let settable = gtk::CheckButton::with_label("screens may set it");
 
     let defined = ui::section(&content, "Defined flags");
-    let defs = read(state, tp::definitions).unwrap_or_default();
+    let defs = ui::read(state, tp::definitions).unwrap_or_default();
     if defs.is_empty() {
         ui::row(&defined, "None yet", "", &gtk::Label::new(None));
     }
@@ -461,7 +409,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
                 granted_to_all: everyone.is_active(),
                 screen_settable: settable.is_active(),
             };
-            if change(&state, |b| tp::define(b, &d)) {
+            if ui::change(&state, |b| tp::define(b, &d)) {
                 let (state, holder) = (state.clone(), holder.clone());
                 gtk::glib::idle_add_local_once(move || fill_flags(&state, &holder));
             }
@@ -476,7 +424,7 @@ fn permissions_view(state: &Shared) -> gtk::Widget {
         "Who may do what on the whole board, each a condition such as sysop, \"vip\" in user.flags, or user.calls >= 10. Leave a box empty for the default. Conferences and libraries can set their own on the Areas page.",
     );
     scroll.set_vexpand(true);
-    let all = read(state, tp::permissions).unwrap_or_default();
+    let all = ui::read(state, tp::permissions).unwrap_or_default();
     let powers = ui::section(&content, "Sysop powers");
     let areas = ui::section(&content, "Files and forums");
     for p in all {
@@ -488,7 +436,7 @@ fn permissions_view(state: &Shared) -> gtk::Widget {
         let text = if p.default { "" } else { p.expression.as_str() };
         let default = thea_store::permissions::default_expression(p.name);
         let name = p.name;
-        let e = saving_entry(
+        let e = ui::saving_entry(
             state,
             text,
             &format!("default: {default}"),
@@ -502,20 +450,7 @@ fn permissions_view(state: &Shared) -> gtk::Widget {
                     .map(|q| if q.default { String::new() } else { q.expression })
             },
         );
-        // Checked as it is typed: red until it is a condition.
-        e.connect_changed(|e| {
-            let text = e.text();
-            match (text.trim().is_empty(), tp::check_condition(&text)) {
-                (false, Err(why)) => {
-                    e.add_css_class("error");
-                    e.set_tooltip_text(Some(&why));
-                }
-                _ => {
-                    e.remove_css_class("error");
-                    e.set_tooltip_text(None);
-                }
-            }
-        });
+        ui::check_as_typed(&e);
         ui::row(rows, p.name, p.help, &e);
     }
     scroll.upcast()

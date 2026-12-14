@@ -1,7 +1,11 @@
 //! Small pieces every page is made of, so the pages look alike.
 
+use crate::Shared;
 use gtk::prelude::*;
 use gtk4 as gtk;
+use std::cell::Cell;
+use std::rc::Rc;
+use thea_conf::board::Board;
 
 /// A page not built yet, or no board open: a title and what it is for.
 pub fn placeholder(title: &str, text: &str) -> gtk::Widget {
@@ -127,4 +131,142 @@ pub fn on_commit(e: &gtk::Entry, commit: impl Fn(&gtk::Entry) + 'static) {
         focus.connect_leave(move |_| fire(&e2, &*commit));
     }
     e.add_controller(focus);
+}
+
+/// Runs a change on the open board and says how it went; whether it worked.
+pub fn change(state: &Shared, f: impl FnOnce(&Board) -> Result<String, String>) -> bool {
+    let s = state.borrow();
+    let Some(b) = s.board.as_ref() else { return false };
+    let r = f(b);
+    let ok = r.is_ok();
+    s.say(r);
+    ok
+}
+
+/// Reads something from the open board (nothing when it fails).
+pub fn read<T>(state: &Shared, f: impl FnOnce(&Board) -> Result<T, String>) -> Option<T> {
+    state.borrow().board.as_ref().and_then(|b| f(b).ok())
+}
+
+/// A text box that saves on Enter or on leaving it, then shows what the
+/// board holds now (`now`), whether the change worked or not.
+pub fn saving_entry(
+    state: &Shared,
+    text: &str,
+    placeholder: &str,
+    width: i32,
+    save: impl Fn(&Board, &str) -> Result<String, String> + 'static,
+    now: impl Fn(&Board) -> Option<String> + 'static,
+) -> gtk::Entry {
+    saving_entry_then(state, text, placeholder, width, save, now, || {})
+}
+
+/// The same, running `then` after a change that worked (to refresh a
+/// list, say).
+pub fn saving_entry_then(
+    state: &Shared,
+    text: &str,
+    placeholder: &str,
+    width: i32,
+    save: impl Fn(&Board, &str) -> Result<String, String> + 'static,
+    now: impl Fn(&Board) -> Option<String> + 'static,
+    then: impl Fn() + 'static,
+) -> gtk::Entry {
+    let e = entry(text, placeholder, width);
+    let state = state.clone();
+    on_commit(&e, move |e| {
+        let typed = e.text().to_string();
+        let ok = change(&state, |b| save(b, &typed));
+        if let Some(t) = state.borrow().board.as_ref().and_then(&now) {
+            e.set_text(&t);
+        }
+        if ok {
+            then();
+        }
+    });
+    e
+}
+
+/// Checks a condition as it is typed: red, with the reason as a tooltip,
+/// until it is one. Empty is fine (it means the default).
+pub fn check_as_typed(e: &gtk::Entry) {
+    e.connect_changed(|e| {
+        let text = e.text();
+        match (
+            text.trim().is_empty(),
+            thea_conf::templates::check_condition(&text),
+        ) {
+            (false, Err(why)) => {
+                e.add_css_class("error");
+                e.set_tooltip_text(Some(&why));
+            }
+            _ => {
+                e.remove_css_class("error");
+                e.set_tooltip_text(None);
+            }
+        }
+    });
+}
+
+/// Asks before something hard to undo; `then` hears whether to go ahead.
+pub fn confirm(state: &Shared, message: &str, detail: &str, yes: &str, then: impl FnOnce(bool) + 'static) {
+    let window = state.borrow().window.clone();
+    let dialog = gtk::AlertDialog::builder()
+        .message(message)
+        .detail(detail)
+        .buttons(["Cancel", yes])
+        .cancel_button(0)
+        .default_button(0)
+        .modal(true)
+        .build();
+    dialog.choose(Some(&window), None::<&gtk::gio::Cancellable>, move |r| {
+        then(r == Ok(1));
+    });
+}
+
+/// A switch that saves when flipped; a refused change flips it back.
+/// With `ask_off` (a question and what it means), turning it off asks
+/// first, for a change that is hard to undo.
+pub fn saving_switch(
+    state: &Shared,
+    on: bool,
+    set: impl Fn(&Board, bool) -> Result<String, String> + 'static,
+    ask_off: Option<(&'static str, &'static str)>,
+) -> gtk::Switch {
+    let switch = gtk::Switch::new();
+    switch.set_active(on);
+    let undoing = Rc::new(Cell::new(false));
+    let set = Rc::new(set);
+    let state = state.clone();
+    switch.connect_state_set(move |sw, on| {
+        if undoing.get() {
+            return gtk::glib::Propagation::Proceed;
+        }
+        // Shows `to` once the click is over, without saving it again.
+        let put = {
+            let (sw, undoing) = (sw.clone(), undoing.clone());
+            move |to: bool| {
+                gtk::glib::idle_add_local_once(move || {
+                    undoing.set(true);
+                    sw.set_active(to);
+                    sw.set_state(to);
+                    undoing.set(false);
+                });
+            }
+        };
+        if !on && let Some((question, detail)) = ask_off {
+            let (state2, set) = (state.clone(), set.clone());
+            confirm(&state, question, detail, "Turn it off", move |yes| {
+                put(!(yes && change(&state2, |b| set(b, false))));
+            });
+            return gtk::glib::Propagation::Stop;
+        }
+        if change(&state, |b| set(b, on)) {
+            gtk::glib::Propagation::Proceed
+        } else {
+            put(!on);
+            gtk::glib::Propagation::Stop
+        }
+    });
+    switch
 }

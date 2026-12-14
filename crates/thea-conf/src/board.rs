@@ -61,8 +61,16 @@ impl Board {
 
     /// Writes an activity entry for a change made here.
     pub fn note(&self, kind: Kind, user: Option<i64>, text: impl Into<String>) {
+        self.note_about(kind, user, None, text);
+    }
+
+    /// The same, about a file.
+    pub fn note_about(&self, kind: Kind, user: Option<i64>, file: Option<i64>, text: impl Into<String>) {
         let text = format!("{} (by the sysop, with thea-conf)", text.into());
-        let e = Entry::new(kind, user, text);
+        let mut e = Entry::new(kind, user, text);
+        if let Some(id) = file {
+            e = e.about(id);
+        }
         // The log is the sysop's record: a failure to write it changes nothing.
         let _ = self.run(self.store.log_activity(&e));
     }

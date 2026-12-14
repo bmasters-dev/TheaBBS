@@ -2,6 +2,7 @@
 //! parts that need no window, so tests can drive them. The window itself
 //! is `main.rs`.
 
+pub mod areas;
 pub mod board;
 pub mod board_settings;
 pub mod members;

@@ -3900,6 +3900,7 @@ dependencies = [
  "tempfile",
  "thea-canvas",
  "thea-expr",
+ "thea-rtext",
  "thea-server",
  "thea-store",
  "tokio",
