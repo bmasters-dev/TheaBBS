@@ -6,6 +6,11 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Pin the welcome in Discussions (D-78).** I posted "Welcome to
+  TheaBBS" in Announcements
+  (https://github.com/bmasters-dev/TheaBBS/discussions/83), but GitHub
+  doesn't let programs pin. Open it and click **Pin discussion** in the
+  right-hand column.
 - [ ] **Turn on security reporting, now that the repository is public
   (D-76).** On GitHub, **Settings → Code security**: turn on **Private
   vulnerability reporting** (SECURITY.md sends people there), **Dependabot
