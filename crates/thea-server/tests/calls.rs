@@ -684,6 +684,71 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
 }
 
 #[tokio::test]
+async fn an_expired_account_gets_the_boards_template_or_is_refused() {
+    let b = board().await;
+    let store = &b.running.board.store;
+    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    store
+        .create_template("Lapsed", "after the end date")
+        .await
+        .expect("template");
+    store
+        .set_expires(owl.id, Some(thea_store::now() - 60))
+        .await
+        .expect("expires");
+
+    // Unset: the account carries on; screens can tell.
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.log_in_to_main("Night Owl", "correct horse battery").await;
+    drop(t);
+
+    // A template: put on it at login, told so, and no longer expiring.
+    store
+        .set_setting(thea_server::session::EXPIRED, "\"Lapsed\"")
+        .await
+        .expect("setting");
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    let told = t
+        .until(|m| match m {
+            ToTerminal::Notify(n) => Some(n.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(told, "Your account reached its end date: it is now on Lapsed.");
+    let owl = store.user(owl.id).await.expect("db").expect("owl");
+    assert_eq!(owl.template.as_deref(), Some("Lapsed"));
+    assert_eq!(owl.expires_at, None);
+    assert_eq!(
+        logged(&b, "expired", 1).await,
+        ["Night Owl: Night Owl expired, now on Lapsed"]
+    );
+    drop(t);
+
+    // Refuse: the call ends at the door.
+    store
+        .set_expires(owl.id, Some(thea_store::now() - 60))
+        .await
+        .expect("expires");
+    store
+        .set_setting(thea_server::session::EXPIRED, "\"refuse\"")
+        .await
+        .expect("setting");
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    let bye = loop {
+        match t.next().await {
+            ToTerminal::Bye { reason } => break reason,
+            ToTerminal::LoggedIn { .. } => panic!("an expired account got in"),
+            _ => {}
+        }
+    };
+    assert_eq!(bye, "Your account has expired. Please contact the sysop.");
+}
+
+#[tokio::test]
 async fn too_many_wrong_passwords_wait() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;

@@ -157,7 +157,9 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 | `page_user`, `page_sysop` | a page, or a message left for the sysop | `paged Ann` |
 | `credit` | a bonus given with an approval | `a bonus of 2 MB to Pat, for good.bin` |
 | `setting` | a board setting changed with `thea-admin` | `paging hours set to 18:00-23:00` |
-| `kicked`, `out_of_time` | reserved for the sysop's kick (6.5) and time limits (6.2) | |
+| `out_of_time` | a caller's time ran out (6.2) | `ran out of time` |
+| `expired` | an account past its last day logs in, and is put on a template or refused | `Ann expired, now on Lapsed` |
+| `kicked` | reserved for the sysop's kick (6.5) | |
 
 Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kinds are kept is the setting `activity.kinds`, a JSON list of names (unset: all); `activity.keep_days` (default 90) is how long the scheduler keeps rows (6.6). `thea-admin activity [user <handle>] [--days n] [--kind k] [--top n]` reads it, `activity kinds` and `activity keep all|<kind>,<kind>` choose.
 

@@ -26,10 +26,12 @@ pub enum Kind {
     OutOfTime,
     Credit,
     Setting,
+    /// An account past its end date (accounts.md §5).
+    Expired,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 19] = [
+    pub const ALL: [Kind; 20] = [
         Kind::Login,
         Kind::Logout,
         Kind::LostConnection,
@@ -49,6 +51,7 @@ impl Kind {
         Kind::OutOfTime,
         Kind::Credit,
         Kind::Setting,
+        Kind::Expired,
     ];
 
     pub fn name(self) -> &'static str {
@@ -72,6 +75,7 @@ impl Kind {
             Kind::OutOfTime => "out_of_time",
             Kind::Credit => "credit",
             Kind::Setting => "setting",
+            Kind::Expired => "expired",
         }
     }
 

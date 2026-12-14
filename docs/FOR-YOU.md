@@ -327,3 +327,12 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   carry_over_percent = 50` and `carry_over_cap_mib = 100` in
   `thea-server.toml` turn it on.
 
+- **End dates and typed amounts (M6 6.2, #78):** `thea-admin user
+  expires Pat 2027-06-30` (or `never`) sets an account's last day. What
+  happens after it is yours to choose with `thea-admin expired`: `keep`
+  (the default, nothing changes), `refuse` (turned away at login), or a
+  template name (put on it at the next login, after which it no longer
+  expires). Amounts can now be typed like `30 min`, `2 h`, `5 MB`,
+  `1.5 GB` or `3:1`. `user show Pat` lists each allowance with what is
+  used and left. `user wait Pat` puts someone back in the waiting room.
+

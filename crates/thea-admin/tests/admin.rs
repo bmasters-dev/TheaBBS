@@ -125,7 +125,7 @@ fn init_then_users() {
         ],
         "",
     );
-    assert!(!ok && out.contains("whole number"), "{out}");
+    assert!(!ok && out.contains("such as 30 min"), "{out}");
     let (ok, out) = admin(&["--config", b, "template", "screens", "vip", "on"], "");
     assert!(ok && out.contains("Screens may apply VIP"), "{out}");
     let (ok, out) = admin(&["--config", b, "template", "show", "vip"], "");
@@ -615,4 +615,108 @@ fn the_activity_log() {
     assert!(admin(&["--config", b, "activity", "keep", "all"], "").0);
     let (_, out) = admin(&["--config", b, "activity", "kinds"], "");
     assert!(!out.contains("not kept"), "{out}");
+}
+
+#[test]
+fn amounts_with_units_end_dates_and_the_waiting_room() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    assert!(admin(&["init", b], "").0);
+    let pw = "long enough pw\nlong enough pw\n";
+    assert!(admin(&["--config", b, "user", "create", "Ann"], pw).0);
+    assert!(admin(&["--config", b, "template", "create", "Short"], "").0);
+
+    let (ok, out) = admin(
+        &[
+            "--config", b, "template", "allow", "Short", "minutes", "day", "1.5 h",
+        ],
+        "",
+    );
+    assert!(ok && out.contains("minutes per day is 90 minutes"), "{out}");
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "template",
+            "allow",
+            "Short",
+            "download_bytes",
+            "week",
+            "5 MB",
+        ],
+        "",
+    );
+    assert!(ok && out.contains("is 5.0 MB"), "{out}");
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "template",
+            "allow",
+            "Short",
+            "ratio_bytes",
+            "ever",
+            "3:1",
+        ],
+        "",
+    );
+    assert!(ok && out.contains("is 3:1"), "{out}");
+    let (ok, out) = admin(
+        &[
+            "--config", b, "template", "allow", "Short", "minutes", "day", "5 MB",
+        ],
+        "",
+    );
+    assert!(!ok && out.contains("30 min"), "{out}");
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "template",
+            "allow",
+            "Short",
+            "ratio_files",
+            "day",
+            "2",
+        ],
+        "",
+    );
+    assert!(!ok && out.contains("ever"), "{out}");
+
+    assert!(admin(&["--config", b, "user", "template", "Ann", "Short"], "").0);
+    let (_, out) = admin(&["--config", b, "user", "show", "Ann"], "");
+    assert!(
+        out.contains("minutes per day: 90 minutes allowed, 0 minutes used, 90 minutes left"),
+        "{out}"
+    );
+    assert!(
+        out.contains("download_bytes per week: 5.0 MB allowed, 0 bytes used, 5.0 MB left"),
+        "{out}"
+    );
+    assert!(out.contains("ratio_bytes: 3:1"), "{out}");
+
+    let (ok, out) = admin(&["--config", b, "user", "expires", "Ann", "2030-06-30"], "");
+    assert!(ok && out.contains("works through 2030-06-30"), "{out}");
+    let (_, out) = admin(&["--config", b, "user", "show", "Ann"], "");
+    assert!(out.contains("expires:"), "{out}");
+    let (ok, out) = admin(&["--config", b, "user", "expires", "Ann", "June"], "");
+    assert!(!ok && out.contains("not a date"), "{out}");
+    assert!(admin(&["--config", b, "user", "expires", "Ann", "never"], "").0);
+    let (_, out) = admin(&["--config", b, "user", "show", "Ann"], "");
+    assert!(!out.contains("expires:"), "{out}");
+
+    let (_, out) = admin(&["--config", b, "expired"], "");
+    assert!(out.contains("carry on"), "{out}");
+    let (ok, out) = admin(&["--config", b, "expired", "short"], "");
+    assert!(ok && out.contains("template Short"), "{out}");
+    let (_, out) = admin(&["--config", b, "expired", "refuse"], "");
+    assert!(out.contains("refused at login"), "{out}");
+    let (ok, out) = admin(&["--config", b, "expired", "Nonesuch"], "");
+    assert!(!ok, "{out}");
+
+    let (ok, out) = admin(&["--config", b, "user", "wait", "ann"], "");
+    assert!(ok && out.contains("waiting room"), "{out}");
+    let (_, out) = admin(&["--config", b, "user", "pending"], "");
+    assert!(out.contains("Ann"), "{out}");
 }

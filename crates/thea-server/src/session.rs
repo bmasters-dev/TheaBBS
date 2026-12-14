@@ -44,6 +44,10 @@ const OPEN: [&str; 7] = [
 pub const NOT_YET: &str = "That is not on this board yet.";
 /// Board setting: the template new accounts get (a JSON string).
 pub const NEW_USER_TEMPLATE: &str = "board.new_user_template";
+/// What happens to an account past its end date (accounts.md §5): a
+/// template's name (JSON text) to put it on, or `"refuse"`. Unset, the
+/// account carries on and screens see `session.expired`.
+pub const EXPIRED: &str = "board.expired";
 use thea_screen::FORMLESS;
 /// The account number guests are given: no account has it.
 pub const GUEST_ID: i64 = 0;
@@ -1426,6 +1430,60 @@ impl Session {
         }
     }
 
+    /// An account past its end date gets what the board says (`EXPIRED`):
+    /// a template, after which it no longer expires, or a refusal (`None`).
+    async fn expire(&mut self, user: User) -> Option<User> {
+        let now = thea_store::now();
+        if self.guest || user.expires_at.is_none_or(|e| e > now) {
+            return Some(user);
+        }
+        let board = self.board.clone();
+        let store = &board.store;
+        let what = facts::json_string(store.setting(EXPIRED).await.ok().flatten().as_deref());
+        match what.as_deref() {
+            None => Some(user),
+            Some("refuse") => {
+                info!(user = %user.handle, "login refused: the account expired");
+                let text = format!("{} was refused at login: the account expired", user.handle);
+                activity::log(
+                    store,
+                    activity::Entry::new(activity::Kind::Expired, Some(user.id), text),
+                )
+                .await;
+                self.end("Your account has expired. Please contact the sysop.");
+                None
+            }
+            Some(name) => {
+                let Ok(Some(t)) = store.template(name).await else {
+                    warn!(
+                        template = name,
+                        "the expired template does not exist: the account carries on"
+                    );
+                    return Some(user);
+                };
+                if let Err(e) = store.apply_template(user.id, t.id, Apply::Absolute).await {
+                    warn!("applying the expired template: {e}");
+                    return Some(user);
+                }
+                if let Err(e) = store.set_expires(user.id, None).await {
+                    warn!("clearing the end date: {e}");
+                }
+                info!(user = %user.handle, template = %t.name, "account expired");
+                let text = format!("{} expired, now on {}", user.handle, t.name);
+                activity::log(
+                    store,
+                    activity::Entry::new(activity::Kind::Expired, Some(user.id), text),
+                )
+                .await;
+                self.notify(
+                    NoticeKind::Board,
+                    format!("Your account reached its end date: it is now on {}.", t.name),
+                );
+                Some(store.user(user.id).await.ok().flatten().unwrap_or(user))
+            }
+        }
+    }
+
     /// Not logged in yet, though perhaps part of the way: the login and
     /// join handlers start again from here.
     fn at_the_door(&self) -> bool {
@@ -1624,6 +1682,9 @@ impl Session {
     /// Login is complete: `LoggedIn`, then the welcome screen. A
     /// remember-me token is a trusted device if two-step login was passed.
     async fn logged_in(&mut self, user: User, remember: bool, trusted: bool) {
+        let Some(user) = self.expire(user).await else {
+            return;
+        };
         self.previous_call = user.last_call_at;
         if !self.guest
             && let Err(e) = self.board.store.record_call(user.id).await
@@ -1786,16 +1847,11 @@ impl Session {
                 carried = carry_over(store, &b.config.files, u.id, &allowances, &starts, &tz).await;
             }
             for (d, since) in used.iter_mut().zip(starts) {
-                (d.download_bytes, d.download_files) =
-                    store.downloads_since(u.id, since).await.unwrap_or((0, 0));
-                d.stream_bytes = store.media_used_since(u.id, "stream", since).await.unwrap_or(0);
-                d.view_files = store.media_used_since(u.id, "view", since).await.unwrap_or(0);
+                *d = facts::usage_since(store, u.id, since).await;
                 // Guests share one account: their time is this call's.
-                d.minutes = if self.guest || since == self.call_started {
-                    self.clock.call_minutes
-                } else {
-                    store.time_used_since(u.id, since).await.unwrap_or(0) / 60
-                };
+                if self.guest || since == self.call_started {
+                    d.minutes = self.clock.call_minutes;
+                }
             }
         }
         let mut t = facts::build(&facts::Inputs {

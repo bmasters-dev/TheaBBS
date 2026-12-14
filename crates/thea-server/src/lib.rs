@@ -6,6 +6,7 @@
 
 pub mod access;
 pub mod activity;
+pub mod amounts;
 pub mod board;
 pub mod config;
 pub mod documents;

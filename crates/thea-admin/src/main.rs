@@ -31,6 +31,15 @@ usage:
       Asks for the password twice (never on the command line). `password`
       sets a temporary one: the user picks a new one at the next login.
   thea-admin [--config <file or board folder>] user show <handle>
+      The account, and each allowance with what is used and left.
+  thea-admin [--config <file or board folder>] user expires <handle> <YYYY-MM-DD | never>
+      The last day the account works as it is (in the board's time zone).
+  thea-admin [--config <file or board folder>] user wait <handle>
+      Puts a member back in the waiting room, until `user approve`.
+  thea-admin [--config <file or board folder>] expired [<template> | refuse | keep]
+      What happens to an account past its last day: put on a template
+      (it then no longer expires), refused at login, or kept as it is
+      (the default; screens can test session.expired).
   thea-admin [--config <file or board folder>] user flag <handle> +<flag> -<flag> ...
       Gives (+) or takes away (-) the user's own flags. Flags from their
       template stay. A caller who is online sees the change at once.
@@ -45,9 +54,11 @@ usage:
       `none` takes them all away.
   thea-admin [--config <file or board folder>] template allow <name> <resource> <period> <amount | unlimited>
       Resources: minutes, download_bytes, download_files, stream_bytes,
-      view_files. Periods: call, day, week, month, ever. Amounts are whole
-      numbers (bytes for the _bytes ones). Downloads, streaming and viewing
-      are counted; minutes not yet.
+      view_files. Periods: call, day, week, month, ever. Amounts such as
+      30 min, 2 h, 5 MB, 1.5 GB, 10 (files).
+      Ratios, for the period ever only: ratio_bytes and ratio_files (3 or
+      3:1: downloads for each approved upload), after the free start of
+      ratio_free_bytes (10 MB) and ratio_free_files (10).
   thea-admin [--config <file or board folder>] template screens <name> on|off
       Whether screens may apply the template (ApplyTemplate).
   thea-admin [--config <file or board folder>] flag list
@@ -374,12 +385,36 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  own:      {}", list(&own));
             println!("  calls:    {}", u.calls);
             println!("  two-step: {}", if u.two_step { "on" } else { "off" });
+            let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+            let tz = thea_server::facts::time_zone(u.time_zone.as_deref(), board_tz.as_deref());
+            let now = thea_store::now();
+            if let Some(e) = u.expires_at {
+                let state = if e <= now { "expired" } else { "expires" };
+                println!("  {state}:  {}", thea_server::live::when(e, &tz));
+            }
+            let starts = thea_server::facts::period_starts(now, &tz, now);
+            let periods = thea_store::templates::PERIODS;
             for a in allowances.iter().filter(|a| a.amount.is_some()) {
+                let words = |n| thea_server::amounts::words(&a.resource, Some(n));
+                let allowed = words(a.amount.unwrap_or(0));
+                let Some(n) = periods.iter().position(|p| *p == a.period).filter(|n| *n > 0) else {
+                    // Ratios and per-call amounts: nothing to count between calls.
+                    println!("  {} per {}: {allowed} allowed", a.resource, a.period);
+                    continue;
+                };
+                if a.resource.starts_with("ratio") {
+                    println!("  {}: {allowed}", a.resource);
+                    continue;
+                }
+                let used = thea_server::facts::usage_since(&store, u.id, starts[n]).await;
+                let used = thea_server::facts::used_of(&used, &a.resource);
+                let left = (a.amount.unwrap_or(0) - used).max(0);
                 println!(
-                    "  allowed:  {} {} per {}",
-                    a.amount.unwrap_or(0),
+                    "  {} per {}: {allowed} allowed, {} used, {} left",
                     a.resource,
-                    a.period
+                    a.period,
+                    words(used),
+                    words(left)
                 );
             }
             Ok(())
@@ -517,20 +552,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["template", "allow", name, resource, period, amount] => {
             let store = open(config.as_deref()).await?;
             let t = find_template(&store, name).await?;
-            let amount = match *amount {
-                "unlimited" => None,
-                n => Some(
-                    n.parse::<i64>()
-                        .ok()
-                        .filter(|n| *n >= 0)
-                        .ok_or_else(|| format!("{n:?} is not a whole number or \"unlimited\""))?,
-                ),
-            };
+            let amount = thea_server::amounts::parse(resource, amount)?;
             store
                 .set_template_allowance(t.id, resource, period, amount)
                 .await
                 .map_err(words_of)?;
-            println!("Set.");
+            let words = thea_server::amounts::words(resource, amount);
+            println!("{}: {resource} per {period} is {words}.", t.name);
             Ok(())
         }
         ["template", "screens", name, on @ ("on" | "off")] => {
@@ -596,6 +624,81 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             join::set_join_mode(&store, m).await.map_err(words_of)?;
             println!("Join mode: {m}: {}.", m.explain());
             note(&store, Kind::Setting, None, format!("join mode set to {m}")).await;
+            Ok(())
+        }
+        ["user", "expires", handle, when] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let at = if *when == "never" {
+                None
+            } else {
+                let day: jiff::civil::Date = when
+                    .parse()
+                    .map_err(|_| format!("{when:?} is not a date such as 2027-06-30, or \"never\""))?;
+                let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+                let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
+                // The account works all of that day: it ends at the next midnight.
+                let next = day
+                    .tomorrow()
+                    .and_then(|d| d.to_zoned_datetime(tz))
+                    .map_err(|e| format!("{when}: {e}"))?;
+                Some(next.timestamp().as_second())
+            };
+            store.set_expires(u.id, at).await.map_err(words_of)?;
+            let what = at.map_or("never expires".to_string(), |_| format!("works through {when}"));
+            println!("{} {what}.", u.handle);
+            note(&store, Kind::Setting, Some(u.id), format!("{}: {what}", u.handle)).await;
+            Ok(())
+        }
+        ["user", "wait", handle] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            store.set_awaiting_approval(u.id, true).await.map_err(words_of)?;
+            println!(
+                "{} is back in the waiting room until `user approve {}`.",
+                u.handle, u.handle
+            );
+            note(
+                &store,
+                Kind::Setting,
+                Some(u.id),
+                format!("{} back in the waiting room", u.handle),
+            )
+            .await;
+            Ok(())
+        }
+        ["expired"] => {
+            let store = open(config.as_deref()).await?;
+            let v = json_string(
+                store
+                    .setting(thea_server::session::EXPIRED)
+                    .await
+                    .map_err(words_of)?
+                    .as_deref(),
+            );
+            println!("{}", expired_line(v.as_deref()));
+            Ok(())
+        }
+        ["expired", what] => {
+            let store = open(config.as_deref()).await?;
+            let value = match *what {
+                "keep" => "null".to_string(),
+                "refuse" => "\"refuse\"".to_string(),
+                name => {
+                    let t = find_template(&store, name).await?;
+                    if t.name.contains(['"', '\\']) {
+                        return Err(format!("{:?}: pick a template name without quotes", t.name));
+                    }
+                    format!("\"{}\"", t.name)
+                }
+            };
+            store
+                .set_setting(thea_server::session::EXPIRED, &value)
+                .await
+                .map_err(words_of)?;
+            let line = expired_line(json_string(Some(&value)).as_deref());
+            println!("{line}");
+            note(&store, Kind::Setting, None, format!("expired accounts: {what}")).await;
             Ok(())
         }
         ["user", "pending"] => {
@@ -1470,6 +1573,19 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         [] => Err(USAGE.into()),
         [first, ..] => Err(not_understood(&words, first)),
+    }
+}
+
+/// What `expired` is set to, in words.
+fn expired_line(v: Option<&str>) -> String {
+    match v {
+        None => {
+            "Accounts past their last day carry on as they are (screens can test session.expired).".into()
+        }
+        Some("refuse") => "Accounts past their last day are refused at login.".into(),
+        Some(t) => {
+            format!("Accounts past their last day are put on the template {t} (and no longer expire).")
+        }
     }
 }
 

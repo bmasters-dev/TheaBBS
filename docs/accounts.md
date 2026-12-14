@@ -83,7 +83,7 @@ Allowances come in full, with **unlimited** defaults (**D-15**):
 - **Ratios** (D-72): download:upload by bytes and by files, N to 1 against the member's approved uploads, after a free start set on the template. Upload credit (D-61) is earned when others download a member's upload.
 - **Carry-over** (D-72): a percentage of unused daily, weekly and monthly download bytes carries into the next period, up to a cap; off until set.
 - **Periods** follow the board's time zone: days start at midnight, weeks on a board-set weekday, months on the 1st.
-- **Expiry**: an account past `expires_at` gets the board's expired template (or is refused), and `session.expired` is true.
+- **Expiry**: an account past `expires_at` (`thea-admin user expires <handle> <last day>`) gets what the board says at its next login (`thea-admin expired`): put on a template, after which it no longer expires; refused at the door; or, by default, kept as it is with `session.expired` true for screens. Each is an `expired` entry in the activity log.
 - **Applying a template** (`ApplyTemplate`, sysop action, new user, expiry): Absolute or Minimum, as in `data-model.md` §3.4.
 
 ## 6. Credits

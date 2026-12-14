@@ -187,14 +187,7 @@ pub fn build(i: &Inputs) -> Table {
                 .find(|a| a.resource == r && a.period == p)
                 .and_then(|a| a.amount);
             let u = &i.used[n];
-            let used = match r {
-                "download_bytes" => u.download_bytes,
-                "download_files" => u.download_files,
-                "stream_bytes" => u.stream_bytes,
-                "view_files" => u.view_files,
-                "minutes" => u.minutes,
-                _ => 0,
-            };
+            let used = used_of(u, r);
             let carried = if r == "download_bytes" { i.carried[n] } else { 0 };
             let amount_left = amount.map(|a| (a.saturating_add(carried) - used).max(0));
             t.set(&format!("user.allow.{r}.{p}"), amount);
@@ -268,6 +261,30 @@ pub struct Usage {
     pub download_files: i64,
     pub stream_bytes: i64,
     pub view_files: i64,
+}
+
+/// What a member used since `since` (an error counts as nothing used).
+pub async fn usage_since(store: &thea_store::Store, user: i64, since: i64) -> Usage {
+    let (download_bytes, download_files) = store.downloads_since(user, since).await.unwrap_or((0, 0));
+    Usage {
+        minutes: store.time_used_since(user, since).await.unwrap_or(0) / 60,
+        download_bytes,
+        download_files,
+        stream_bytes: store.media_used_since(user, "stream", since).await.unwrap_or(0),
+        view_files: store.media_used_since(user, "view", since).await.unwrap_or(0),
+    }
+}
+
+/// The amount of `resource` in `u`, for the resources counted per period.
+pub fn used_of(u: &Usage, resource: &str) -> i64 {
+    match resource {
+        "download_bytes" => u.download_bytes,
+        "download_files" => u.download_files,
+        "stream_bytes" => u.stream_bytes,
+        "view_files" => u.view_files,
+        "minutes" => u.minutes,
+        _ => 0,
+    }
 }
 
 /// Whether version `have` is at least `want` (dotted numbers; anything

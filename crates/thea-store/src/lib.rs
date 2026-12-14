@@ -380,6 +380,19 @@ impl Store {
         Ok(())
     }
 
+    /// Sets when an account expires (`None`: never), accounts.md §5.
+    pub async fn set_expires(&self, user_id: i64, at: Option<i64>) -> Result<(), StoreError> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("UPDATE users SET expires_at = ? WHERE id = ?")
+            .bind(at)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        templates::bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Sets a password. `temporary` makes the user choose a new one at the
     /// next login (`change_password` screen).
     pub async fn set_password(
