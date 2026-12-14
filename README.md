@@ -16,8 +16,9 @@ end, so not even the sysop can read them.
 <p align="center"><img src="docs/images/main-menu.png" width="800" alt="The main menu of a TheaBBS board in the terminal: eight big buttons for forums, files, mail, chat, who is on, house rules, bulletins and log off"></p>
 
 The guides and specifications are also on the [wiki](https://github.com/bmasters-dev/TheaBBS/wiki).
-Licensed under the [Apache License 2.0](LICENSE). Ideas and bug reports are welcome as issues;
-see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
+Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcome in
+[Discussions](https://github.com/bmasters-dev/TheaBBS/discussions), bugs in issues; see
+[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
 
 ## Layout
 

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A question about TheaBBS
+    url: https://github.com/bmasters-dev/TheaBBS/discussions/categories/q-a
+    about: Ask in Discussions; issues are for bugs and planned work.
+  - name: An idea or a wish
+    url: https://github.com/bmasters-dev/TheaBBS/discussions/categories/ideas
+    about: Talk it over in Discussions first.
+  - name: A security problem
+    url: https://github.com/bmasters-dev/TheaBBS/security
+    about: Please report it privately, not in an issue (see SECURITY.md).

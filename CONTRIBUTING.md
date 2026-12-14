@@ -2,11 +2,14 @@
 
 Thank you for looking! TheaBBS is alpha and still changes quickly, so for now:
 
-- **Ideas, questions and bug reports are welcome** as [issues](https://github.com/bmasters-dev/TheaBBS/issues).
-  For a bug, say what you did, what you expected and what happened, and include the
-  version (commit) and your Linux distribution.
-- **Pull requests aren't being taken yet.** The design is still settling; an issue first is
-  the best way to suggest a change.
+- **Questions, ideas and showing off your board** go in
+  [Discussions](https://github.com/bmasters-dev/TheaBBS/discussions): Q&A for questions,
+  Ideas for wishes and suggestions, Show and tell for your board.
+- **Bug reports** go in [issues](https://github.com/bmasters-dev/TheaBBS/issues). Say what you
+  did, what you expected and what happened, and include the version (`thea-term --version`)
+  and your Linux distribution.
+- **Pull requests aren't being taken yet.** The design is still settling; an idea in
+  Discussions is the best way to suggest a change.
 - **Security problems** go privately: see [SECURITY.md](SECURITY.md).
 
 ## Building and checking
