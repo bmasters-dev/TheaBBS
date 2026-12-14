@@ -1,6 +1,6 @@
 # RetroBBS specifications
 
-These are the specifications, for building RetroBBS. The guides for the people who use it are in `../guides/`: `terminal.md` for callers and `sysop.md` for sysops (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
+These are the specifications, for building RetroBBS. The guides for the people who use it are `guides/terminal.md` for callers and `guides/sysop.md` for sysops (D-46), kept up to date at the end of each milestone. Every decision is in `DECISIONS.md`.
 
 The files in the repository are the master copy. The wiki is published from them (`scripts/wiki.py`, D-69): change a file, commit, then publish.
 
