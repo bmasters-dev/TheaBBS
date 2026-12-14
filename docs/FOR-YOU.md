@@ -24,6 +24,12 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   later, or a minute after your chat with them ends. To have that, copy
   `starter/screens/out_of_time.screen` over `~/myboard/screens/`
   (or just delete its `timers: [...]` lines).
+- [ ] **Optional: your board's welcome screen.** When a membership has
+  run out, it says "some areas are closed until the sysop renews it",
+  which is wrong if accounts past their day carry on (`expired keep`).
+  The starter now says "Your membership has run out: ask the sysop to
+  renew it." Change that line in `~/myboard/screens/welcome.screen` in
+  thea-design, or leave it.
 - [ ] **Try pictures and reports (D-75).** In **Settings → More about
   you…**, **Choose a picture…** and pick any photo: it shows at once,
   and beside you in Search. From a second terminal, as another member,
