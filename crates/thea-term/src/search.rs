@@ -25,9 +25,19 @@ pub struct SearchWin {
     pub reports: Vec<(Reportable, String)>,
     /// Goes up whenever the results change, for the window to redraw them.
     shown: u64,
+    /// The searcher's own handle: their own profile offers no Report or
+    /// Write to.
+    me: Option<String>,
 }
 
 impl SearchWin {
+    pub fn new(me: Option<String>) -> SearchWin {
+        SearchWin {
+            me,
+            ..SearchWin::default()
+        }
+    }
+
     pub fn news(&mut self, n: SearchNews) {
         match n {
             SearchNews::Results(r) => {
@@ -253,12 +263,17 @@ impl View {
                         ask_reason(&here, &handle, btn.root().and_downcast::<gtk::Window>());
                     });
                 }
-                let acts = row(4);
-                acts.append(&write);
-                if !m.hidden {
-                    acts.append(&report);
+                let mine =
+                    s.me.as_deref()
+                        .is_some_and(|me| me.to_lowercase() == m.handle.to_lowercase());
+                if !mine {
+                    let acts = row(4);
+                    acts.append(&write);
+                    if !m.hidden {
+                        acts.append(&report);
+                    }
+                    b.append(&acts);
                 }
-                b.append(&acts);
                 b.append(&gap());
             }
         });
@@ -335,6 +350,7 @@ fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>)
         .max_length(MAX_REASON as i32)
         .width_chars(48)
         .build();
+    reason.connect_changed(|e| e.remove_css_class("error"));
     body.append(&reason);
     let shut: std::rc::Rc<std::cell::RefCell<Option<gtk::Window>>> = Default::default();
     let close = {
@@ -354,6 +370,8 @@ fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>)
         let b = button("Report", "", move || {
             let why = reason.text().trim().to_string();
             if why.is_empty() {
+                reason.set_placeholder_text(Some("say why first: the sysop reads it"));
+                reason.add_css_class("error");
                 reason.grab_focus();
                 return;
             }

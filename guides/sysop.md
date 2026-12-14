@@ -51,7 +51,7 @@ call them by name alone: either copy them to a folder on your `PATH`
 ```
 thea-admin init ~/myboard --name "Harbor Light BBS"
 thea-admin --config ~/myboard user create Sam --sysop
-thea-server ~/myboard/thea-server.toml
+thea-server ~/myboard
 ```
 
 - `init` makes the board folder: the settings file `thea-server.toml`, the
@@ -183,7 +183,8 @@ Each command with no value after it shows the current setting.
   log notes "approved while on". (The launcher, `TheaBBS.sh` in the
   TheaBBS folder, has this in its menu as **Approve a new member**.)
 - **Invitations**: `invite create [--uses <n>] [--days <n>]` (one use and
-  14 days unless you say otherwise; the code is shown once),
+  14 days unless you say otherwise, `--days 0` for no end date; the
+  code is shown once, with its number),
   `invite list`, `invite revoke <number>`. In `invite` mode,
   someone who joins with a code is approved at once (on `new user`).
   Codes work in capitals or small letters.
@@ -266,8 +267,9 @@ thea-admin user remove <handle> [--erase [--yes]]
   files that will go and asks you to type the handle; a script gives
   `--yes` instead.
   Either way nobody may join with the
-  handle for 90 days, so nobody can pass for them (`handles allow
-  <handle>` lets it go sooner). The board's only sysop can't be removed,
+  handle for 90 days, so nobody can pass for them (`handles` lists the
+  handles held and until when; `handles allow <handle>` lets one go
+  sooner). The board's only sysop can't be removed,
   and can't lose `sysop` either: taking the flag away, a template without
   it, or sending them back to the waiting room is refused until someone
   else is a sysop too.
@@ -290,6 +292,8 @@ thea-admin profile-field remove <key>
 thea-admin user field <handle> <key> [<value>]
 ```
 
+- `user field <handle> <key>` shows a member's answer, with a value
+  sets it, and with `""` clears it. `user show` lists every answer.
 - Kinds are `text`, `paragraph`, `number`, `date`, `yes-no` and
   `choice`. For example: `profile-field add computer choice "First
   computer" --choices "Amiga,Atari ST,C64"`, or `profile-field add

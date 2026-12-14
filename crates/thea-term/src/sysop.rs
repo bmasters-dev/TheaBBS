@@ -86,8 +86,12 @@ impl SysopWin {
             }
             SysopNews::Done(t) => {
                 self.said = Some((true, t));
+                // What was typed went with it: a message sent is not the
+                // next disconnect's reason, nor a reason the next file's.
                 if self.page == Some(SysopPage::Broadcast) {
                     self.broadcast.clear();
+                } else {
+                    self.words.clear();
                 }
             }
             SysopNews::Refused(t) => self.said = Some((false, t)),
@@ -131,6 +135,8 @@ impl SysopWin {
     fn send_broadcast(&mut self) {
         let text = self.broadcast.trim().to_string();
         if text.is_empty() {
+            self.said = Some((false, "Type the broadcast in the box first.".into()));
+            self.shown += 1;
             return;
         }
         self.ask(SysopAsk::Broadcast { text });

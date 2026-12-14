@@ -141,14 +141,18 @@ impl Store {
             .collect())
     }
 
-    /// Withdraws an invitation; false if there was none with that number.
+    /// Withdraws an invitation; false if there was none with that number
+    /// still usable. The row stays (used up) for the clean-up job, so its
+    /// number is not given to the next one.
     pub async fn revoke_invite(&self, id: i64) -> Result<bool, StoreError> {
-        Ok(sqlx::query("DELETE FROM invites WHERE id = ?")
-            .bind(id)
-            .execute(&self.pool)
-            .await?
-            .rows_affected()
-            == 1)
+        Ok(
+            sqlx::query("UPDATE invites SET uses_left = 0 WHERE id = ? AND uses_left > 0")
+                .bind(id)
+                .execute(&self.pool)
+                .await?
+                .rows_affected()
+                == 1,
+        )
     }
 }
 

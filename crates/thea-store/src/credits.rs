@@ -45,6 +45,18 @@ pub struct LedgerRow {
     pub related: Option<i64>,
 }
 
+impl LedgerRow {
+    /// What the row was, for people: "given" and "taken" for the
+    /// sysop's grants, otherwise the source's name.
+    pub fn kind_words(&self) -> &str {
+        match (self.kind.as_str(), self.amount < 0) {
+            ("grant", false) => "given",
+            ("grant", true) => "taken",
+            (k, _) => k,
+        }
+    }
+}
+
 /// A file paid for: what it cost and who earned a share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Paid {

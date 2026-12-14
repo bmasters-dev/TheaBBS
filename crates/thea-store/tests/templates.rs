@@ -251,8 +251,20 @@ async fn invitations_and_approval() {
     let list = s.invites().await.expect("list");
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].uses_left, 1);
-    assert!(s.revoke_invite(list[0].id).await.expect("revoke"));
+    let revoked = list[0].id;
+    assert!(s.revoke_invite(revoked).await.expect("revoke"));
     assert!(!s.use_invite(&twice).await.expect("revoked"));
+    assert!(!s.revoke_invite(revoked).await.expect("twice"), "once is enough");
+    // A number once seen is never given again, even after the clean-up.
+    s.create_invite(1, None, None).await.expect("next");
+    let next = s.invites().await.expect("list")[0].id;
+    assert!(next > revoked, "{next} after {revoked}");
+    assert!(s.revoke_invite(next).await.expect("revoke"));
+    s.clear_expired(thea_store::now(), 0).await.expect("clean");
+    s.create_invite(1, None, None).await.expect("after");
+    let after = s.invites().await.expect("list")[0].id;
+    assert!(after > next, "{after} after {next}");
+    assert!(s.revoke_invite(after).await.expect("revoke"));
     assert!(!s.use_invite("NOPE-NOPE-NOPE").await.expect("unknown"));
     assert!(s.create_invite(0, None, None).await.is_err());
 

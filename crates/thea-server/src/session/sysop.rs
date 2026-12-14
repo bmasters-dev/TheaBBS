@@ -627,8 +627,8 @@ impl Session {
                 Kind::Approved,
                 Some(u.id),
                 format!("{} approved by {by}, now on {}", u.handle, a.template),
-            )
-            .node(self.node()),
+            ),
+            // No node: the sysop's node is not the member's.
         )
         .await;
         Ok(format!("Approved {}: they are now on {}.", u.handle, a.template))
@@ -650,7 +650,7 @@ impl Session {
         let r = crate::removal::remove(&store, &self.board.config, u.id, crate::removal::How::Remove).await?;
         let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
         self.log(
-            Kind::Setting,
+            Kind::NewUser,
             format!("turned away {}, who was waiting ({by})", r.handle),
             None,
         )
@@ -673,7 +673,7 @@ impl Session {
             .broadcast(text, None)
             .await
             .map_err(|e| e.to_string())?;
-        self.log(Kind::Setting, format!("broadcast: {text}"), None).await;
+        self.log(Kind::PageUser, format!("broadcast: {text}"), None).await;
         Ok(format!(
             "Sent to everyone on ({} now); it shows within a second.",
             self.board.online_count()

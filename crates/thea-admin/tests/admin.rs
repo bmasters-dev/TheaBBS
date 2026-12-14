@@ -48,6 +48,25 @@ fn help_is_a_command_not_a_word() {
     assert!(out.contains("help me"), "the help line was set: {out}");
     let (ok, out) = admin(&["--config", b, "broadcast", "help"], "");
     assert!(!out.contains("thea-admin init"), "{ok} {out}");
+
+    // `user field` with no value looks; only "" clears.
+    assert!(
+        admin(
+            &["--config", b, "user", "create", "Ann"],
+            "long enough pw\nlong enough pw\n"
+        )
+        .0
+    );
+    assert!(admin(&["--config", b, "user", "field", "ann", "pet", "a", "cat"], "").0);
+    let (ok, out) = admin(&["--config", b, "user", "field", "ann", "pet"], "");
+    assert!(ok && out.contains("Ann's Pet: a cat"), "{out}");
+    let (_, out) = admin(&["--config", b, "user", "show", "ann"], "");
+    assert!(out.contains("Pet: a cat"), "still there: {out}");
+    assert!(admin(&["--config", b, "user", "field", "ann", "pet", ""], "").0);
+    let (_, out) = admin(&["--config", b, "user", "field", "ann", "pet"], "");
+    assert!(out.contains("Ann has not answered Pet"), "{out}");
+    let (ok, out) = admin(&["--config", b, "user", "field", "ann", "nope"], "");
+    assert!(!ok && out.contains("no profile field"), "{out}");
 }
 
 #[test]
@@ -735,12 +754,15 @@ fn amounts_with_units_end_dates_and_the_waiting_room() {
     let (ok, out) = admin(&["--config", b, "user", "expires", "Ann", "2030-06-30"], "");
     assert!(ok && out.contains("works through 2030-06-30"), "{out}");
     let (_, out) = admin(&["--config", b, "user", "show", "Ann"], "");
-    assert!(out.contains("expires:"), "{out}");
+    assert!(
+        out.contains("last day: 2030-06-30\n"),
+        "the day itself, not the midnight after: {out}"
+    );
     let (ok, out) = admin(&["--config", b, "user", "expires", "Ann", "June"], "");
     assert!(!ok && out.contains("not a date"), "{out}");
     assert!(admin(&["--config", b, "user", "expires", "Ann", "never"], "").0);
     let (_, out) = admin(&["--config", b, "user", "show", "Ann"], "");
-    assert!(!out.contains("expires:"), "{out}");
+    assert!(!out.contains("last day:"), "{out}");
 
     let (_, out) = admin(&["--config", b, "expired"], "");
     assert!(out.contains("carry on"), "{out}");
@@ -807,7 +829,9 @@ fn credits_prices_and_starting_balances() {
     );
     let (_, out) = admin(&["--config", b, "credits", "ann"], "");
     assert!(
-        out.contains("Ann has 0 credits") && out.contains("+30  grant    contest prize"),
+        out.contains("Ann has 0 credits")
+            && out.contains("+30  given    contest prize")
+            && out.contains("-30  taken"),
         "{out}"
     );
     let (_, out) = admin(&["--config", b, "user", "show", "ann"], "");
@@ -897,8 +921,12 @@ fn removing_a_member() {
     assert!(ok && out.starts_with("Removed Ann."), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");
     assert!(!ok && out.contains("no user called"), "{out}");
+    let (_, out) = admin(&["--config", b, "handles"], "");
+    assert!(out.contains("Held after removals: ann (until "), "{out}");
     let (ok, out) = admin(&["--config", b, "handles", "allow", "Ann"], "");
     assert!(ok && out.contains("anyone may join with it now"), "{out}");
+    let (_, out) = admin(&["--config", b, "handles"], "");
+    assert!(!out.contains("Held after removals"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "create", "Ann"], pw);
     assert!(ok, "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase"], "");
@@ -956,6 +984,8 @@ fn scheduled_jobs() {
     assert!(!ok && out.contains("the jobs are"), "{out}");
     let (ok, out) = admin(&["--config", b, "activity", "days", "30"], "");
     assert!(ok && out.contains("30 days"), "{out}");
+    let (ok, out) = admin(&["--config", b, "activity", "days"], "");
+    assert!(ok && out.contains("keeps entries for 30 days"), "{out}");
     let (ok, out) = admin(&["--config", b, "activity", "days", "0"], "");
     assert!(!ok, "{out}");
 }

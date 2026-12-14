@@ -56,7 +56,8 @@ usage:
   thea-admin [--config <file or board folder>] profile-field remove <key>
       Removes the field and every member's answer to it.
   thea-admin [--config <file or board folder>] user field <handle> <key> [<value>]
-      Sets a member's answer (checked like theirs); no value clears it.
+      Sets a member's answer (checked like theirs); with no value, shows
+      it; \"\" clears it.
   thea-admin [--config <file or board folder>] user picture <handle> <file> | remove
       Gives a member a picture (made square and small, like theirs), or
       removes theirs.
@@ -124,7 +125,8 @@ usage:
   thea-admin [--config <file or board folder>] invite list
   thea-admin [--config <file or board folder>] invite revoke <number>
       Invitation codes for the invite join mode: one use and 14 days
-      unless you say otherwise. The code is shown once.
+      unless you say otherwise (--days 0: no end date). The code is shown
+      once; a number is never given to another invitation.
   thea-admin [--config <file or board folder>] permission [list]
   thea-admin [--config <file or board folder>] permission set <permission> <expression>
   thea-admin [--config <file or board folder>] permission clear <permission>
@@ -211,7 +213,7 @@ usage:
   thea-admin [--config <file or board folder>] activity kinds
   thea-admin [--config <file or board folder>] activity keep all|<kind>,<kind>,...
       Which kinds of entry the board writes (every kind, at first).
-  thea-admin [--config <file or board folder>] activity days <n>
+  thea-admin [--config <file or board folder>] activity days [<n>]
       How many days entries are kept (90 at first); older ones go each
       night, and so do login attempts.
   thea-admin [--config <file or board folder>] job list
@@ -498,7 +500,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?
             {
-                println!("  profile:  hidden from members after reports (report fine <handle>)");
+                println!("  profile:  hidden from members (report fine <handle> shows it again)");
             }
             let values = store.user_fields(u.id).await.map_err(words_of)?;
             for f in store.profile_fields().await.map_err(words_of)? {
@@ -510,8 +512,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let tz = thea_server::facts::time_zone(u.time_zone.as_deref(), board_tz.as_deref());
             let now = thea_store::now();
             if let Some(e) = u.expires_at {
-                let state = if e <= now { "expired" } else { "expires" };
-                println!("  {state}:  {}", thea_server::live::when(e, &tz));
+                // Stored as the midnight after the last day.
+                let day = thea_server::stats::date_words(e - 1, &tz);
+                if e <= now {
+                    println!("  last day: {day} (past)");
+                } else {
+                    println!("  last day: {day}");
+                }
             }
             let starts = thea_server::facts::period_starts(now, &tz, now);
             let periods = thea_store::templates::PERIODS;
@@ -901,13 +908,18 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 None => 1,
             };
             let days = match days.as_deref() {
-                Some("never") => None,
+                // 0 is no end date, as in thea-conf.
+                Some("never" | "0") => None,
                 Some(n) => Some(n.parse().map_err(|_| format!("--days {n:?} is not a number"))?),
                 None => Some(14),
             };
             let store = open(config.as_deref()).await?;
             let code = store.create_invite(uses, days, None).await.map_err(words_of)?;
+            let number = store.invites().await.map_err(words_of)?.last().map(|i| i.id);
             println!("{code}");
+            if let Some(n) = number {
+                println!("Invitation #{n}: `invite revoke {n}` withdraws it.");
+            }
             println!(
                 "Good for {uses} join{}{}. This is the only time it is shown.",
                 if uses == 1 { "" } else { "s" },
@@ -1575,7 +1587,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     "  {}  {:>+6}  {:<8} {}",
                     thea_server::live::when(r.at, &tz),
                     r.amount,
-                    r.kind,
+                    r.kind_words(),
                     r.reason
                 );
             }
@@ -1829,6 +1841,17 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["handles"] => {
             let store = open(config.as_deref()).await?;
             println!("Nobody may join as: {}.", join::reserved(&store).await.join(", "));
+            let held = store.held_handles().await.map_err(words_of)?;
+            if !held.is_empty() {
+                let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+                let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
+                let list: Vec<String> = held
+                    .iter()
+                    .map(|(h, until)| format!("{h} (until {})", thea_server::stats::date_words(*until, &tz)))
+                    .collect();
+                println!("Held after removals: {}.", list.join(", "));
+                println!("`handles allow <handle>` lets one go early.");
+            }
             Ok(())
         }
         ["handles", verb @ ("reserve" | "allow"), handle] => {
@@ -2001,6 +2024,11 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 },
             };
             store.broadcast(text, user).await.map_err(words_of)?;
+            let did = match user {
+                None => format!("broadcast: {text}"),
+                Some(_) => format!("sent {who} a message: {text}"),
+            };
+            note(&store, Kind::PageUser, user, did).await;
             println!(
                 "Sent to {who}. A running server shows it within a second; nobody who calls later sees it."
             );
@@ -2061,6 +2089,22 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["job", rest @ ..] => job(config.as_deref(), rest).await,
         ["profile-field", rest @ ..] => {
             profile_field(config.as_deref(), rest, choices.as_deref(), shown_to.as_deref()).await
+        }
+        ["user", "field", handle, key] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, handle).await?;
+            let fields = store.profile_fields().await.map_err(words_of)?;
+            let Some(f) = fields.iter().find(|f| f.key == *key) else {
+                return Err(format!(
+                    "there is no profile field {key:?} (see: profile-field list)"
+                ));
+            };
+            let values = store.user_fields(u.id).await.map_err(words_of)?;
+            match values.iter().find(|(k, _)| k == key) {
+                Some((_, v)) if !v.is_empty() => println!("{}'s {}: {v}", u.handle, f.label),
+                _ => println!("{} has not answered {}.", u.handle, f.label),
+            }
+            Ok(())
         }
         ["user", "field", handle, key, value @ ..] => {
             let store = open(config.as_deref()).await?;
@@ -2493,6 +2537,11 @@ async fn activity(
                     k.name()
                 );
             }
+            return Ok(());
+        }
+        ["days"] => {
+            let days = store.activity_keep_days().await.map_err(words_of)?;
+            println!("The activity log keeps entries for {days} days (`activity days <n>` changes it).");
             return Ok(());
         }
         ["days", n] => {

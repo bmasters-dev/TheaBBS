@@ -30,9 +30,13 @@ async fn main() -> std::process::ExitCode {
     }
     let path = match args.as_slice() {
         [] => PathBuf::from(SYSTEM_CONFIG),
+        // The board folder works too, as with thea-admin and thea-conf.
+        [p] if std::path::Path::new(p).is_dir() => PathBuf::from(p).join("thea-server.toml"),
         [p] if !p.starts_with('-') => PathBuf::from(p),
         _ => {
-            eprintln!("usage: thea-server [path/to/thea-server.toml]   (default {SYSTEM_CONFIG})");
+            eprintln!(
+                "usage: thea-server [board folder or path/to/thea-server.toml]   (default {SYSTEM_CONFIG})"
+            );
             return std::process::ExitCode::from(2);
         }
     };

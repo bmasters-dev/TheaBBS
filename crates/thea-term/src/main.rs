@@ -665,7 +665,7 @@ impl App {
                     w.profile = Some(profile::ProfileWin::default());
                 }
                 if kind == SlotKind::Search && w.search.is_none() {
-                    w.search = Some(search::SearchWin::default());
+                    w.search = Some(search::SearchWin::new(o.user.clone()));
                 }
                 if kind == SlotKind::Sysop && w.sysop.is_none() {
                     w.sysop = Some(sysop::SysopWin::default());

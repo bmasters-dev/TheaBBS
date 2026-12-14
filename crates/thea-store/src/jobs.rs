@@ -330,8 +330,11 @@ impl Store {
             tokens: run("DELETE FROM auth_tokens WHERE expires_at <= ?", now).await?,
             attempts: run("DELETE FROM login_attempts WHERE at < ?", attempts_before).await?,
             handles: run("DELETE FROM retired_handles WHERE until <= ?", now).await?,
+            // The newest row stays, so the next invitation never takes
+            // a number the sysop has already seen.
             invites: run(
-                "DELETE FROM invites WHERE uses_left <= 0 OR (expires_at IS NOT NULL AND expires_at <= ?)",
+                "DELETE FROM invites WHERE (uses_left <= 0 OR (expires_at IS NOT NULL AND expires_at <= ?))
+                 AND id < (SELECT MAX(id) FROM invites)",
                 now,
             )
             .await?,

@@ -287,6 +287,17 @@ impl Store {
         .await?)
     }
 
+    /// Handles held after removals, with when each hold ends, soonest
+    /// first. Held handles are kept as their keys (lowercase).
+    pub async fn held_handles(&self) -> Result<Vec<(String, i64)>, StoreError> {
+        Ok(sqlx::query_as(
+            "SELECT handle_key, until FROM retired_handles WHERE until > ? ORDER BY until, handle_key",
+        )
+        .bind(now())
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     /// Lets `handle` be joined with again before its hold ends.
     pub async fn release_handle(&self, handle: &str) -> Result<bool, StoreError> {
         Ok(sqlx::query("DELETE FROM retired_handles WHERE handle_key = ?")
