@@ -9,7 +9,8 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | # | Decision | Date |
 |---|---|---|
 | — | Project name **TheaBBS** (renamed 2026-12-14, D-70) | 2026-12-13 |
-| D-66 | The code lives in its own repository, **`~/TheaBBS`**, with a fresh history; private GitHub **bmasters-dev/TheaBBS** (issues, wiki); replaces D-07 | 2026-12-14 |
+| D-66 | The code lives in its own repository, **`~/TheaBBS`**, with a fresh history; GitHub **bmasters-dev/TheaBBS** (issues, wiki), private at first and public since D-76; replaces D-07 | 2026-12-14 |
+| D-76 | The repository **is public** (switched by the sysop 2026-12-14); alpha notice, SECURITY.md, CONTRIBUTING.md (issues welcome, no pull requests yet) | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -54,7 +55,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-35 | Add-on items: **RON text in the screen format**, with a Rust helper library | 2026-12-13 |
 | D-39 | Screens are **one-file packages** (zip: screen.ron + images, sounds, fonts), with an unpacked folder form for editing | 2026-12-13 |
 | D-67 | The old-plugin track is **dropped**; new add-ons stay WebAssembly (D-23) | 2026-12-14 |
-| D-68 | License: **Apache 2.0**; the repository is private for now and meant to go public later | 2026-12-14 |
+| D-68 | License: **Apache 2.0**; the repository was private at first and is public since 2026-12-14 (D-76) | 2026-12-14 |
 | D-69 | Documentation on the **GitHub wiki**, published from the repository's files (`scripts/wiki.py`) | 2026-12-14 |
 | D-70 | The project is renamed **TheaBBS**; programs **thea-server, thea-term, thea-view, thea-admin, thea-conf** | 2026-12-14 |
 | D-71 | The logo and mascot: **Thea, a pixel-art goddess** with a crown of rays | 2026-12-14 |
@@ -591,3 +592,11 @@ These affect the first code. The rest can wait until their milestone.
 - **Asked** (step 6.7, the sysop's request for profile pictures): are a member's pictures seen at once, or only after the sysop approves them?
 - **Decision**: **seen at once**, with a **Report** button on every profile that goes to the sysop. "If they get a few reports it's taken offline": when enough different members have reported a profile (3 at first, a board setting; 0 turns hiding off), its picture and what its member wrote are hidden from members until the sysop looks at it. The sysop then says it **looks fine** (the reports go and it is shown again), removes the picture, or clears what was written.
 - **With it**: the sysop wants **community moderation like this to spread** to other things members put on the board, "if something gets reported so many times it gets hidden". So reports are stored by kind and target (`reports`, `hidden`, migration 0026), and profiles are only the first kind. Every picture is decoded under strict limits and drawn again by the board (a square JPEG of 256 pixels and one of 96), so nothing of the original file is kept: no camera data and no GPS position.
+
+### D-76 The repository goes public (decided 2026-12-14)
+
+- **Asked** (the sysop): should the GitHub repository be made public?
+- **Decision**: **yes**, and the sysop made it public the same day. TheaBBS has grown into its own program, and being public lets search engines find it and friends follow it. The sysop changes the visibility on GitHub by hand; no script or tool here does it.
+- **With it**: the README says plainly that TheaBBS is alpha and shows the main menu. `SECURITY.md` asks for security problems to be reported privately through GitHub, and `CONTRIBUTING.md` welcomes ideas and bug reports as issues but takes no pull requests yet. The private list of names (D-66) stays with the maintainer; `scripts/check.sh` skips that check, saying so, where the list is missing, so a fresh clone passes.
+- **Stays out**: no converter for other programs' screen files goes into this repository.
+- **Decided 2026-12-14 by the user.**

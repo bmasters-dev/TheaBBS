@@ -6,6 +6,14 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Two safety switches on GitHub, now that the repository is public
+  (D-76).** Both are still off (I checked):
+  1. **Settings → Code security**: turn on **Private vulnerability
+     reporting** (SECURITY.md sends people there), **Dependabot alerts**
+     and **Dependabot security updates**.
+  2. **Settings → Rules → Rulesets → New branch ruleset** for `main`:
+     block force pushes and deletion. Leave "require a pull request"
+     off, or my pushes stop working.
 - [ ] **Try pictures and reports (D-75).** In **Settings → More about
   you…**, **Choose a picture…** and pick any photo: it shows at once,
   and beside you in Search. From a second terminal, as another member,

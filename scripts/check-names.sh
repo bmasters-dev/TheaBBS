@@ -11,10 +11,21 @@
 #   scripts/check-names.sh --msg FILE a commit message (commit-msg)
 #   scripts/check-names.sh --push     every commit about to be pushed (pre-push)
 #   scripts/check-names.sh --install  installs the three git hooks
+#   scripts/check-names.sh --if-listed   as with no option, but passes (saying
+#                                     so) where there is no list: a clone
+#                                     without the maintainer's list, as
+#                                     scripts/check.sh runs it
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 LIST="${THEABBS_FORBIDDEN:-$HOME/TheaBBS_Secrets/forbidden_names.txt}"
+if [ "${1:-}" = "--if-listed" ]; then
+    if [ ! -r "$LIST" ]; then
+        echo "check-names: skipped: no list of forbidden names here (the maintainer keeps it)."
+        exit 0
+    fi
+    shift
+fi
 if [ ! -r "$LIST" ]; then
     echo "check-names: the list of forbidden names is missing: $LIST" >&2
     echo "check-names: refusing until it is there (see docs/DECISIONS.md D-66)." >&2

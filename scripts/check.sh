@@ -22,6 +22,6 @@ else
 fi
 
 step "forbidden names"
-scripts/check-names.sh
+scripts/check-names.sh --if-listed
 
 printf '\nAll checks passed.\n'
