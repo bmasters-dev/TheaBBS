@@ -215,6 +215,16 @@ impl Store {
         self.pool.close().await;
     }
 
+    /// Writes a consistent copy of the whole database to `to` (a new file),
+    /// while the board keeps running: SQLite's `VACUUM INTO`.
+    pub async fn snapshot(&self, to: &Path) -> Result<(), StoreError> {
+        let to = to
+            .to_str()
+            .ok_or_else(|| StoreError::Refused("the backup path is not valid text".into()))?;
+        sqlx::query("VACUUM INTO ?").bind(to).execute(&self.pool).await?;
+        Ok(())
+    }
+
     /// Makes an account. `sysop` adds the `sysop` flag. Reserved handles are
     /// allowed here: this is for the sysop's own tools, not for joining.
     pub async fn create_user(&self, handle: &str, password: &str, sysop: bool) -> Result<User, StoreError> {

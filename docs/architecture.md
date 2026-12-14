@@ -69,7 +69,7 @@ See `terminal.md`. In short: a desktop program with a main window for screens an
 - Paths: `/etc/theabbs/` (configuration, TLS keys), `/var/lib/theabbs/` (database, screens, assets, file libraries, add-ons), `/var/log` through the journal.
 - Packaging: `.deb` files built with `cargo-deb` (**D-05**).
 - Port: one TCP port for terminals, default **28800**, as in a 28.8k modem; unassigned at IANA and below Linux's temporary port range (**D-06**).
-- Backups: `thea-admin backup` makes a consistent snapshot (SQLite online backup plus the directories) into a tarball. A scheduled job can run it nightly.
+- Backups: `thea-admin backup` (or `thea-conf`'s Backups page) makes a consistent snapshot (SQLite's `VACUUM INTO` plus the board folder, without the two-step key) into one zip file, while the board runs; a restore needs it stopped (sysop.md §2a). A scheduled job runs it nightly from M8.
 
 ## 6. Development
 

@@ -38,6 +38,7 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tar = "0.4.46"
 flate2 = "1.1.11"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 sevenz-rust2 = { version = "0.28.0", default-features = false }

@@ -176,8 +176,14 @@ imported as a document, the import and check now shared with
 used files and most active members, for the whole board, one member or
 one file, over the last 7, 30 or 365 days or ever). Part 7 is done:
 **Activity log** (newest first, by kind, member and days, with the
-board running or stopped; which kinds it keeps). Still to come:
-removing a member (#62) and the other pages.
+board running or stopped; which kinds it keeps). Part 8 is done:
+**Backups** (Q9: **Back up now** into one zip file while the board
+runs, optionally with library files; the backups in a folder; **Restore**
+with the board stopped, setting aside what it replaces; the same as
+`thea-admin backup`, `backup list` and `restore`; `thea-server` now holds
+a lock on its board folder, so a second server or a restore is refused;
+the two-step key stays out of backups, sysop.md §2a). Every page is
+built. Still to come: removing a member (#62).
 
 A GTK4 desktop program (Q8) for the board's own computer. It opens the board
 folder (the last one used, or one chosen), reads and writes the board's

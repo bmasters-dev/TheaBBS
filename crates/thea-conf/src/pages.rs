@@ -57,7 +57,7 @@ impl Page {
         }
     }
 
-    /// What it holds, said on the page until it is built.
+    /// What it holds, in a line.
     pub fn about(self) -> &'static str {
         match self {
             Page::Board => "The board's name, joining, guests, access, time zone, paging hours and settings.",
@@ -70,21 +70,6 @@ impl Page {
             Page::Activity => "The activity log, and which kinds of entry it keeps.",
             Page::Backups => "Back up the board, and restore it.",
         }
-    }
-
-    /// Whether the page is built yet (the rest say what is coming).
-    pub fn built(self) -> bool {
-        matches!(
-            self,
-            Page::Board
-                | Page::Members
-                | Page::Templates
-                | Page::Areas
-                | Page::Messages
-                | Page::Documents
-                | Page::Statistics
-                | Page::Activity
-        )
     }
 }
 
@@ -100,6 +85,7 @@ pub fn page_for(command: &[&str]) -> Option<Page> {
         "doc" => Page::Documents,
         "stats" => Page::Statistics,
         "activity" => Page::Activity,
+        "backup" | "restore" => Page::Backups,
         _ => return None,
     })
 }

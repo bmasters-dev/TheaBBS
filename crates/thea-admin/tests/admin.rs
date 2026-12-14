@@ -796,3 +796,32 @@ fn credits_prices_and_starting_balances() {
     let (ok, out) = admin(&["--config", b, "library", "price", "main", "5"], "");
     assert!(ok && out.contains("costs 5 credits"), "{out}");
 }
+
+#[test]
+fn backup_list_and_restore() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    let (ok, out) = admin(&["init", b], "");
+    assert!(ok, "{out}");
+    let (ok, out) = admin(&["--config", b, "backup", "list"], "");
+    assert!(ok && out.contains("No backups"), "{out}");
+    let (ok, out) = admin(&["--config", b, "backup"], "");
+    assert!(ok && out.contains("Backed up to"), "{out}");
+    let elsewhere = d.path().join("elsewhere");
+    let e = elsewhere.to_str().expect("utf-8");
+    let (ok, out) = admin(&["--config", b, "backup", "--folder", e, "--library-files"], "");
+    assert!(ok && out.contains("elsewhere"), "{out}");
+    let (ok, out) = admin(&["--config", b, "backup", "list", "--folder", e], "");
+    assert!(ok && out.contains("with library files"), "{out}");
+    let file = std::fs::read_dir(&elsewhere)
+        .expect("dir")
+        .next()
+        .expect("a backup")
+        .expect("entry")
+        .path();
+    let (ok, out) = admin(&["--config", b, "restore", file.to_str().expect("utf-8")], "");
+    assert!(ok && out.contains("before-restore-"), "{out}");
+    let (ok, out) = admin(&["--config", b, "restore", "/nonexistent.zip"], "");
+    assert!(!ok, "{out}");
+}

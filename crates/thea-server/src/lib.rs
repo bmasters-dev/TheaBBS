@@ -7,6 +7,7 @@
 pub mod access;
 pub mod activity;
 pub mod amounts;
+pub mod backup;
 pub mod board;
 pub mod config;
 pub mod documents;
@@ -17,6 +18,7 @@ pub mod forums;
 pub mod join;
 pub mod listing;
 pub mod live;
+pub mod lock;
 pub mod mail;
 pub mod media;
 pub mod server;

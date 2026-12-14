@@ -175,6 +175,19 @@ usage:
   thea-admin [--config <file or board folder>] activity kinds
   thea-admin [--config <file or board folder>] activity keep all|<kind>,<kind>,...
       Which kinds of entry the board writes (every kind, at first).
+  thea-admin [--config <file or board folder>] backup [--folder <folder>] [--library-files]
+      Backs the board up into one new file (the board's backups folder
+      unless --folder names another): settings, database, screens, documents,
+      certificates and mail attachments; with --library-files, the files
+      of libraries inside the board folder too. Works while the board
+      runs. The two-step key (keys/secret.key) is never in it: keep a copy
+      of that apart; a restore leaves the board's own key in place.
+  thea-admin [--config <file or board folder>] backup list [--folder <folder>]
+      The backups in the folder, newest first.
+  thea-admin [--config <file or board folder>] restore <backup file>
+      Puts the board back as the backup has it. The board must be stopped.
+      Nothing is deleted: what the backup replaces is moved to a
+      before-restore-<time> folder in the board folder.
   thea-admin [--config <file or board folder>] locked [gray | hide]
       Shows or sets what callers see of things they may not use yet (for
       example Files before you approve them): grayed out, the default, or
@@ -291,6 +304,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
     let description = option(&mut args, "--description")?;
     let uses = option(&mut args, "--uses")?;
     let days = option(&mut args, "--days")?;
+    let library_files = switch(&mut args, "--library-files");
     let bonus = option(&mut args, "--bonus")?
         .map(|n| {
             n.parse::<u32>()
@@ -1467,6 +1481,91 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["doc", "import", file, name] => doc_import(config.as_deref(), Path::new(file), name, replace),
         ["doc", "check"] => doc_check(config.as_deref()),
+        ["backup"] => {
+            let store = open(config.as_deref()).await?;
+            let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
+            let r =
+                thea_server::backup::back_up(&store, &board, folder.as_deref().map(Path::new), library_files)
+                    .await;
+            let made = match r {
+                Ok(m) => m,
+                Err(e) => {
+                    store.close().await;
+                    return Err(e);
+                }
+            };
+            println!(
+                "Backed up to {} ({}).",
+                made.file.display(),
+                thea_server::files::size_words(made.bytes)
+            );
+            for l in &made.manifest.left_out {
+                println!("  not in it: {l}");
+            }
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("backed up the board to {}", made.file.display()),
+            )
+            .await;
+            store.close().await;
+            Ok(())
+        }
+        ["backup", "list"] => {
+            let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
+            let dir = match &folder {
+                Some(d) => PathBuf::from(d),
+                None => board.dir.join(thea_server::backup::BACKUPS_DIR),
+            };
+            let found = thea_server::backup::list(&dir);
+            if found.is_empty() {
+                println!("No backups in {}.", dir.display());
+            }
+            for f in found {
+                let size = thea_server::files::size_words(f.bytes);
+                match f.manifest {
+                    Ok(m) => println!(
+                        "{}  {}, made {} · {size}{}",
+                        f.file.display(),
+                        m.board,
+                        m.made,
+                        if m.library_files {
+                            ", with library files"
+                        } else {
+                            ""
+                        }
+                    ),
+                    Err(e) => println!("{}  {size} · cannot be restored: {e}", f.file.display()),
+                }
+            }
+            Ok(())
+        }
+        ["restore", file] => {
+            let path = config_path(config.as_deref());
+            let board = thea_server::config::Config::load(&path)?;
+            let dir = if board.dir.as_os_str().is_empty() {
+                PathBuf::from(".")
+            } else {
+                board.dir
+            };
+            let r = thea_server::backup::restore(Path::new(file), &dir)?;
+            println!(
+                "Restored from the backup made {}. The files it replaced are in {}.",
+                r.manifest.made,
+                r.aside.display()
+            );
+            let store = open(config.as_deref()).await?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("restored the board from {file}"),
+            )
+            .await;
+            store.close().await;
+            Ok(())
+        }
         ["locked"] => {
             let store = open(config.as_deref()).await?;
             println!("{}", locked_line(join::hide_locked(&store).await));

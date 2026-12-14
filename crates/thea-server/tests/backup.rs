@@ -1,0 +1,165 @@
+//! Backups (M6 step 6.5): one file back, the board as it was restored, and
+//! nothing deleted on the way.
+
+use std::fs;
+use std::path::Path;
+use thea_server::backup::{self, BACKUPS_DIR};
+use thea_server::config::Config;
+use thea_server::lock;
+use thea_store::Store;
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+    fs::write(path, text).expect("write");
+}
+
+fn names(file: &Path) -> Vec<String> {
+    let f = fs::File::open(file).expect("open");
+    let zip = zip::ZipArchive::new(f).expect("zip");
+    zip.file_names().map(|n| n.expect("name").into_owned()).collect()
+}
+
+#[tokio::test]
+async fn backs_up_and_restores_a_board() {
+    let dir = tempfile::tempdir().expect("dir");
+    let d = dir.path();
+    write(&d.join("thea-server.toml"), "[board]\nname = \"Test Board\"\n");
+    write(&d.join("screens/welcome.txt"), "hello");
+    write(&d.join("keys/secret.key"), "secret");
+    write(&d.join("files/main/game.zip"), "a big file");
+    write(&d.join("before-restore-old/stale.txt"), "left from before");
+    let config = Config::load(&d.join("thea-server.toml")).expect("config");
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .expect("open");
+    store
+        .create_user("Ann", "a good password", true)
+        .await
+        .expect("ann");
+    let general = store.create_conference("general", "General").await.expect("conf");
+    store
+        .create_library(general.id, "main", "Main", "files/main", true)
+        .await
+        .expect("library");
+
+    let made = backup::back_up(&store, &config, None, false)
+        .await
+        .expect("backup");
+    assert!(made.file.starts_with(d.join(BACKUPS_DIR)));
+    assert_eq!(made.manifest.board, "Test Board");
+    assert!(!made.manifest.library_files);
+    let inside = names(&made.file);
+    for want in [
+        "backup.json",
+        "database.db",
+        "board/thea-server.toml",
+        "board/screens/welcome.txt",
+    ] {
+        assert!(inside.iter().any(|n| n == want), "{want} missing from {inside:?}");
+    }
+    for never in [
+        "board/keys/secret.key",
+        "board/board.db",
+        "board/files/main/game.zip",
+        "board/thea-server.lock",
+    ] {
+        assert!(!inside.iter().any(|n| n == never), "{never} is in {inside:?}");
+    }
+    assert!(
+        !inside
+            .iter()
+            .any(|n| n.starts_with("board/backups") || n.starts_with("board/before-restore"))
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&made.file).expect("meta").permissions().mode();
+        assert_eq!(mode & 0o077, 0, "a backup holds secrets: owner only");
+    }
+    let with = backup::back_up(&store, &config, None, true)
+        .await
+        .expect("with files");
+    assert!(names(&with.file).iter().any(|n| n == "board/files/main/game.zip"));
+    fs::remove_file(&with.file).expect("remove");
+    assert_eq!(backup::list(&d.join(BACKUPS_DIR)).len(), 1);
+
+    // Life goes on: a member joins, a screen changes, a screen is added.
+    store
+        .create_user("Bob", "another good password", false)
+        .await
+        .expect("bob");
+    write(&d.join("screens/welcome.txt"), "changed");
+    write(&d.join("screens/new.txt"), "new");
+    write(&d.join("keys/secret.key"), "the key now");
+
+    // Not while the board runs.
+    let running = lock::hold(d).expect("lock");
+    let refused = backup::restore(&made.file, d).expect_err("refused");
+    assert!(refused.contains("in use"), "{refused}");
+    drop(running);
+
+    store.close().await;
+    let restored = backup::restore(&made.file, d).expect("restore");
+    assert_eq!(restored.manifest, made.manifest);
+    assert_eq!(
+        fs::read_to_string(d.join("screens/welcome.txt")).expect("read"),
+        "hello"
+    );
+    assert!(!d.join("screens/new.txt").exists());
+    // The two-step key is never in a backup: the board keeps its own.
+    assert_eq!(
+        fs::read_to_string(d.join("keys/secret.key")).expect("read"),
+        "the key now"
+    );
+    assert!(made.manifest.left_out.iter().any(|l| l.contains("two-step key")));
+    // Library files were not in the backup, and are not touched.
+    assert_eq!(
+        fs::read_to_string(d.join("files/main/game.zip")).expect("read"),
+        "a big file"
+    );
+    // What was replaced is set aside, not deleted.
+    let aside = &restored.aside;
+    assert_eq!(
+        fs::read_to_string(aside.join("screens/welcome.txt")).expect("read"),
+        "changed"
+    );
+    assert!(aside.join("screens/new.txt").exists());
+    assert!(aside.join("board.db").exists());
+    assert!(d.join("before-restore-old/stale.txt").exists());
+    assert!(!fs::read_dir(d).expect("dir").any(|e| {
+        e.expect("entry")
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".restoring-")
+    }));
+
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .expect("reopen");
+    assert!(store.user_by_handle("Ann").await.expect("ann").is_some());
+    assert!(store.user_by_handle("Bob").await.expect("bob").is_none());
+    assert_eq!(store.libraries(None).await.expect("libs").len(), 1);
+    store.close().await;
+}
+
+#[test]
+fn refuses_what_is_not_a_backup() {
+    let dir = tempfile::tempdir().expect("dir");
+    let file = dir.path().join("x.zip");
+    fs::write(&file, "not a zip").expect("write");
+    assert!(backup::check(&file).expect_err("no").contains("not a zip"));
+    let f = fs::File::create(&file).expect("create");
+    let mut zip = zip::ZipWriter::new(f);
+    zip.start_file("../evil.txt", zip::write::SimpleFileOptions::default())
+        .expect("start");
+    zip.finish().expect("finish");
+    assert!(
+        backup::check(&file)
+            .expect_err("no")
+            .contains("not a TheaBBS backup")
+    );
+    let board = dir.path().join("board");
+    fs::create_dir_all(&board).expect("dir");
+    assert!(backup::restore(&file, &board).is_err());
+    assert!(!dir.path().join("evil.txt").exists());
+}

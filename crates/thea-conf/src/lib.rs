@@ -4,6 +4,7 @@
 
 pub mod activity;
 pub mod areas;
+pub mod backups;
 pub mod board;
 pub mod board_settings;
 pub mod documents;

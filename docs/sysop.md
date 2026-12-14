@@ -14,8 +14,16 @@ sudo systemctl enable --now thea-server
 
 ## 2. Two places to work
 
-- **`thea-admin`** on the host, for things that need the machine: `init`, `backup`, `restore`, `check` (validate every screen, expression and add-on), `user` (create, reset password, set flags), `addon install|remove|list`, `import` (later: data from other boards), `logs`, `status`.
+- **`thea-admin`** on the host, for things that need the machine: `init`, `backup`, `restore` (§2a), `check` (validate every screen, expression and add-on), `user` (create, reset password, set flags), `addon install|remove|list`, `import` (later: data from other boards), `logs`, `status`.
 - **The Sysop menu in the terminal**, for day-to-day work from anywhere: approving users and uploads, editing users, conferences, libraries and settings, monitoring callers, reading the activity log, broadcasting. Access follows the admin powers in `accounts.md` §4.2. It does not need to run on the host.
+
+## 2a. Backups
+
+A backup is one zip file holding the whole board: the settings, a consistent snapshot of the database (taken while the board runs), the screens, documents, certificates and mail attachments, and, when asked for, the files of libraries inside the board folder. Make one with **Backups → Back up now** in `thea-conf`, or `thea-admin backup [--folder <folder>] [--library-files]`; they go to `backups/` in the board folder unless another folder is named. Backups are readable by their owner only.
+
+The two-step key, `keys/secret.key`, is never in a backup: it unseals the two-step secrets in the database, so a stolen backup must not carry both. Keep a copy of it somewhere apart.
+
+**Restore** (the page's **Restore…**, or `thea-admin restore <file>`) needs the board stopped: `thea-server` holds a lock on `thea-server.lock` in the board folder while it runs, and a second server, or a restore, is refused. A restore deletes nothing. What it replaces goes to a `before-restore-<time>` folder in the board folder. Library folders the backup did not hold, and the two-step key, are left where they are. Nightly backups come with the scheduler (M8).
 
 ## 3. Building screens without an editor
 

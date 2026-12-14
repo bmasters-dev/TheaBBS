@@ -39,6 +39,14 @@ async fn main() -> std::process::ExitCode {
             return std::process::ExitCode::FAILURE;
         }
     };
+    // One server per board, and none while a restore replaces its files.
+    let _lock = match thea_server::lock::hold(&config.dir) {
+        Ok(l) => l,
+        Err(e) => {
+            error!("{e}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
     let name = config.board.name.clone();
     let cert = config.path(&config.paths.certificate);
     let running = match thea_server::start(config, None).await {

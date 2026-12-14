@@ -75,6 +75,11 @@ impl Board {
         let _ = self.run(self.store.log_activity(&e));
     }
 
+    /// Closes the database, for a restore to replace it.
+    pub fn close(self) {
+        self.rt.block_on(self.store.close());
+    }
+
     /// The board's name, from its settings.
     pub fn name(&self) -> String {
         self.settings

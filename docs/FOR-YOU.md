@@ -29,7 +29,11 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   KDE's file dialog (I never open file dialogs on my test screen).
   **Statistics** (part 6) shows the `stats` numbers as tables.
   **Activity log** (part 7) reads the log, newest first, and chooses
-  which kinds it keeps. Backups is still to come. Changes reach the running board
+  which kinds it keeps. **Backups** (part 8) backs the board up into
+  one file while it runs, and restores one with the board stopped (quit
+  the board with 5 first; Restore is grayed out while it runs). A restore
+  deletes nothing: what it replaces goes to a `before-restore-…` folder.
+  Its **Choose…** button opens KDE's folder dialog, untested here. Changes reach the running board
   within a second, except the settings file, which is read when the board
   starts (5 restarts it). Worth a look on KDE: the **Open board…**
   folder dialog, and whether it follows your colors.
@@ -98,7 +102,9 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   its first start; two-step secrets in the database are sealed with it. If
   it is lost, everyone with two-step login needs
   `thea-admin user two-step <handle> off`. Keep it out of anything
-  that also holds `board.db`, or a stolen backup gives both away.
+  that also holds `board.db`, or a stolen backup gives both away. The
+  board's own backups (M6) leave it out for that reason, so copy it once,
+  by hand, somewhere apart (a USB stick will do).
 
 - [ ] **Grayed out or hidden (your question, M3).** Locked tiles are
   grayed out by default. To hide them instead:
@@ -176,6 +182,16 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   computer only, beside the keys.
 
 ## Choices made for you (check when convenient)
+
+- **Backups leave the two-step key out (M6 step 6.5, part 8):** your own
+  advice above says `keys/secret.key` must not travel with `board.db`, so
+  backups never hold it, and a restore leaves the board's current key in
+  place. The TLS certificate and key are in backups, so terminals don't
+  warn "the board's key changed" after a restore. Backups are owner-only
+  files in `backups/` in the board folder. Mail attachments and the
+  thumbnails in `files/.media` are in them; library files only if you
+  tick **Library files too**. `thea-server` now refuses to start if
+  another one is already running the same board folder.
 
 - **After the M5 test session (2026-12-14):** a duplicate upload of a
   file the caller can't see is refused with just "The board has that

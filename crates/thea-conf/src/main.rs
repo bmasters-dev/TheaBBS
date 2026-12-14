@@ -5,6 +5,7 @@
 
 mod activity_page;
 mod areas_page;
+mod backups_page;
 mod board_page;
 mod documents_page;
 mod members_page;
@@ -200,24 +201,18 @@ pub fn fill_pages(state: &Shared) {
                 "No board open",
                 "Open a board folder with “Open board…”. Make a new board with TheaBBS.sh, or `thea-admin init <folder>`.",
             )
-        } else if page == Page::Board {
-            board_page::build(state)
-        } else if page == Page::Members {
-            members_page::build(state)
-        } else if page == Page::Templates {
-            templates_page::build(state)
-        } else if page == Page::Areas {
-            areas_page::build(state)
-        } else if page == Page::Messages {
-            messages_page::build(state)
-        } else if page == Page::Documents {
-            documents_page::build(state)
-        } else if page == Page::Statistics {
-            stats_page::build(state)
-        } else if page == Page::Activity {
-            activity_page::build(state)
         } else {
-            ui::placeholder(page.title(), &format!("{} Coming in M6 step 6.5.", page.about()))
+            match page {
+                Page::Board => board_page::build(state),
+                Page::Members => members_page::build(state),
+                Page::Templates => templates_page::build(state),
+                Page::Areas => areas_page::build(state),
+                Page::Messages => messages_page::build(state),
+                Page::Documents => documents_page::build(state),
+                Page::Statistics => stats_page::build(state),
+                Page::Activity => activity_page::build(state),
+                Page::Backups => backups_page::build(state),
+            }
         };
         stack.add_titled(&widget, Some(page.id()), page.title());
     }
