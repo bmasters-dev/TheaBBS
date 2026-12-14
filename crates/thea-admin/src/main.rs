@@ -30,6 +30,8 @@ usage:
   thea-admin [--config <file or board folder>] user password <handle>
       Asks for the password twice (never on the command line). `password`
       sets a temporary one: the user picks a new one at the next login.
+  thea-admin [--config <file or board folder>] user list [<search>]
+      Members by handle (those whose handle or name contains <search>).
   thea-admin [--config <file or board folder>] user show <handle>
       The account, and each allowance with what is used and left.
   thea-admin [--config <file or board folder>] user expires <handle> <YYYY-MM-DD | never>
@@ -718,6 +720,36 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note(&store, Kind::Setting, None, format!("expired accounts: {what}")).await;
             Ok(())
         }
+        ["user", "list", rest @ ..] if rest.len() <= 1 => {
+            let store = open(config.as_deref()).await?;
+            let search = rest.first().copied().unwrap_or("");
+            let list = store.members(search).await.map_err(words_of)?;
+            if list.is_empty() {
+                println!(
+                    "No members{}.",
+                    if search.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" match {search:?}")
+                    }
+                );
+            }
+            let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+            let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
+            for m in list {
+                let last = m.last_call_at.map_or("never called".to_string(), |t| {
+                    format!("last call {}", thea_server::live::when(t, &tz))
+                });
+                let waiting = if m.approved { "" } else { ", waiting for approval" };
+                println!(
+                    "  {:<20} {:<12} {:>5} calls, {last}{waiting}",
+                    m.handle,
+                    m.template.as_deref().unwrap_or("-"),
+                    m.calls
+                );
+            }
+            Ok(())
+        }
         ["user", "pending"] => {
             let store = open(config.as_deref()).await?;
             let list = store.awaiting_approval().await.map_err(words_of)?;
@@ -732,36 +764,16 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["user", "approve", handle] => {
             let store = open(config.as_deref()).await?;
             let u = find_user(&store, handle).await?;
-            if u.approved {
+            let Some(a) = join::approve(&store, &u).await? else {
                 println!("{} is already approved.", u.handle);
                 return Ok(());
+            };
+            println!("Approved {}: they are now on {}.", u.handle, a.template);
+            if a.credits > 0 {
+                println!("They start with {}.", credits_words(a.credits));
             }
-            let name = json_string(
-                store
-                    .setting(thea_server::session::NEW_USER_TEMPLATE)
-                    .await
-                    .map_err(words_of)?
-                    .as_deref(),
-            )
-            .unwrap_or_else(|| thea_server::session::DEFAULT_NEW_USER_TEMPLATE.into());
-            let t = find_template(&store, &name).await?;
-            store
-                .apply_template(u.id, t.id, Apply::Absolute)
-                .await
-                .map_err(words_of)?;
-            store.set_awaiting_approval(u.id, false).await.map_err(words_of)?;
-            println!("Approved {}: they are now on {}.", u.handle, t.name);
-            let start = store.give_start_balance(u.id).await.map_err(words_of)?;
-            if start > 0 {
-                println!("They start with {}.", credits_words(start));
-            }
-            note(
-                &store,
-                Kind::Approved,
-                Some(u.id),
-                format!("{} approved, now on {}", u.handle, t.name),
-            )
-            .await;
+            let what = format!("{} approved, now on {}", u.handle, a.template);
+            note(&store, Kind::Approved, Some(u.id), what).await;
             Ok(())
         }
         ["invite", "create"] => {

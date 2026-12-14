@@ -99,6 +99,17 @@ pub enum LoginError {
     Locked,
 }
 
+/// A line of the member list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Member {
+    pub id: i64,
+    pub handle: String,
+    pub template: Option<String>,
+    pub approved: bool,
+    pub calls: i64,
+    pub last_call_at: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct User {
     pub id: i64,
@@ -287,6 +298,41 @@ impl Store {
             Some(id) => self.user(id).await,
             None => Ok(None),
         }
+    }
+
+    /// Active members whose handle or real name contains `search` (case
+    /// ignored; empty: everyone), by handle.
+    pub async fn members(&self, search: &str) -> Result<Vec<Member>, StoreError> {
+        let like = format!(
+            "%{}%",
+            search
+                .trim()
+                .to_lowercase()
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        );
+        let rows = sqlx::query(
+            "SELECT u.id, u.handle, t.name AS template, u.awaiting_approval, u.calls, u.last_call_at
+             FROM users u LEFT JOIN templates t ON t.id = u.template_id
+             WHERE u.status = 'active'
+               AND (lower(u.handle) LIKE ?1 ESCAPE '\\' OR lower(ifnull(u.real_name, '')) LIKE ?1 ESCAPE '\\')
+             ORDER BY lower(u.handle)",
+        )
+        .bind(like)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .iter()
+            .map(|r| Member {
+                id: r.get("id"),
+                handle: r.get("handle"),
+                template: r.get("template"),
+                approved: r.get::<i64, _>("awaiting_approval") == 0,
+                calls: r.get("calls"),
+                last_call_at: r.get("last_call_at"),
+            })
+            .collect())
     }
 
     pub async fn user_count(&self) -> Result<i64, StoreError> {

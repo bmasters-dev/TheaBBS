@@ -715,6 +715,13 @@ fn amounts_with_units_end_dates_and_the_waiting_room() {
     let (ok, out) = admin(&["--config", b, "expired", "Nonesuch"], "");
     assert!(!ok, "{out}");
 
+    let (ok, out) = admin(&["--config", b, "user", "list"], "");
+    assert!(
+        ok && out.contains("Ann") && out.contains("Short") && out.contains("never called"),
+        "{out}"
+    );
+    let (_, out) = admin(&["--config", b, "user", "list", "zz"], "");
+    assert!(out.contains("No members match"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "wait", "ann"], "");
     assert!(ok && out.contains("waiting room"), "{out}");
     let (_, out) = admin(&["--config", b, "user", "pending"], "");

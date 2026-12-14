@@ -123,6 +123,48 @@ pub async fn set_guests(store: &Store, on: bool) -> Result<(), thea_store::Store
     store.set_setting(GUESTS, if on { "true" } else { "false" }).await
 }
 
+/// A waiting member approved: the template they are now on, and the
+/// starting balance it gave them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Approved {
+    pub template: String,
+    pub credits: i64,
+}
+
+/// Approves a member waiting for it (accounts.md §1): the board's
+/// new-user template, out of the waiting room, and its starting balance.
+/// `None` if they were approved already. The caller writes the activity
+/// entry, saying which tool did it.
+pub async fn approve(store: &Store, user: &thea_store::User) -> Result<Option<Approved>, String> {
+    if user.approved {
+        return Ok(None);
+    }
+    let words = |e: thea_store::StoreError| e.to_string();
+    let name = crate::facts::json_string(
+        store
+            .setting(crate::session::NEW_USER_TEMPLATE)
+            .await
+            .map_err(words)?
+            .as_deref(),
+    )
+    .unwrap_or_else(|| crate::session::DEFAULT_NEW_USER_TEMPLATE.into());
+    let t = store
+        .template(&name)
+        .await
+        .map_err(words)?
+        .ok_or_else(|| format!("the new-user template {name:?} does not exist"))?;
+    store
+        .apply_template(user.id, t.id, thea_store::Apply::Absolute)
+        .await
+        .map_err(words)?;
+    store.set_awaiting_approval(user.id, false).await.map_err(words)?;
+    let credits = store.give_start_balance(user.id).await.map_err(words)?;
+    Ok(Some(Approved {
+        template: t.name,
+        credits,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

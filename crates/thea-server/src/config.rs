@@ -247,10 +247,17 @@ impl Default for Paths {
 impl Config {
     pub fn load(path: &Path) -> Result<Config, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut c: Config = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        c.dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        Config::parse(&text, &dir).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The settings in `text`, with the checks the board makes at start;
+    /// `dir` is the folder relative paths are under.
+    pub fn parse(text: &str, dir: &Path) -> Result<Config, String> {
+        let mut c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        c.dir = dir.to_path_buf();
         if c.board.name.trim().is_empty() {
-            return Err(format!("{}: board.name is empty", path.display()));
+            return Err("board.name is empty".into());
         }
         Ok(c)
     }
