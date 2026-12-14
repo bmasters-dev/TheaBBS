@@ -55,6 +55,8 @@ program bugs, 13 guide errors and 28 suggestions), among them:
   follows credits given or taken.
 - Search follows a profile as it is hidden or shown, and sets field names apart.
 - The activity log names former members, keeps a turn-down's reason, and says what changed.
+- A screen with a clock no longer redraws in full when the minute turns just as the account
+  changes; only the clock moves.
 
 ## Before 0.6.0
 

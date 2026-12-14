@@ -1007,7 +1007,19 @@ impl Session {
             return self.reshow().await;
         };
         let table = self.table().await;
-        let res = resolve(&name, &package, &table, &self.board.screens);
+        let mut res = resolve(&name, &package, &table, &self.board.screens);
+        // Text that ticks (the clock, minutes on, time left) moves on by
+        // itself and is patched each minute: compare it as first sent, or a
+        // refresh just after the minute turns sends the whole screen again.
+        if let Some(shown) = &self.shown {
+            for (item, _) in &res.ticking {
+                if let (Some(RItem::Text { text, .. }), Some(RItem::Text { text: was, .. })) =
+                    (res.screen.items.get_mut(*item), shown.res.screen.items.get(*item))
+                {
+                    text.clone_from(was);
+                }
+            }
+        }
         if msg::screen_hash(&res.screen).ok() != Some(old) {
             debug!(screen = %name, "account changed: screen shown again");
             self.reshow().await;
