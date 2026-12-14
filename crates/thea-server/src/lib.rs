@@ -5,6 +5,7 @@
 //! "not on this board yet".
 
 pub mod access;
+pub mod activity;
 pub mod board;
 pub mod config;
 pub mod documents;

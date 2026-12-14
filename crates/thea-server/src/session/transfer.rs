@@ -3,6 +3,7 @@
 //! the charge against the caller's allowances as bytes are confirmed.
 
 use super::Session;
+use crate::activity::Kind;
 use crate::files::{self, Who};
 use std::io::SeekFrom;
 use std::path::PathBuf;
@@ -312,8 +313,12 @@ impl Session {
         d.confirmed = offset;
         if d.attachment || d.free {
             if offset == d.size {
-                let channel = d.channel;
+                let (channel, attachment, name) = (d.channel, d.attachment, d.name.clone());
                 self.download = None;
+                if !attachment {
+                    self.log(Kind::Download, format!("{name} (free)"), Some(file))
+                        .await;
+                }
                 self.out
                     .push((channel, ToTerminal::Transfer(TransferNews::Done { file })));
             } else {
@@ -348,6 +353,7 @@ impl Session {
                 Err(e) => warn!("upload credit: {e}"),
             }
             info!(file = %name, "downloaded");
+            self.log(Kind::Download, name, Some(file)).await;
             self.out
                 .push((channel, ToTerminal::Transfer(TransferNews::Done { file })));
             // What is left of the caller's allowances shows on screens.

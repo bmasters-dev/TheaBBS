@@ -294,3 +294,14 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   --moderated no` lets uploads there in at once. To trust a member in
   every library instead: `thea-admin user flag Pat +trusted_uploader`.
   Credit is still earned only by other members' downloads.
+
+- **The activity log (M6 6.1):** the board now keeps a log of logins,
+  logoffs, dropped lines, bad logins, joins and approvals, uploads,
+  downloads, posts and replies, mail sent (who to, never the words),
+  pages, bonuses and setting changes. `thea-admin activity` shows the
+  last day (`--days 7`, `--kind download`, `--top 200`, or `activity
+  user Pat`). `activity kinds` lists what is kept, and `activity keep
+  login,logout,bad_login` keeps only those (`activity keep all` undoes
+  it). Entries older than 90 days get pruned once the scheduler arrives
+  (6.6). I chose to write a page's target but not its note, and a mail's
+  recipients but not its subject.

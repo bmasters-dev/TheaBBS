@@ -2,6 +2,7 @@
 //! caller, paging the sysop, and "do not disturb".
 
 use super::{Pending, Session};
+use crate::activity::Kind;
 use crate::board::{Live, Mailbox};
 use crate::facts;
 use crate::live::{PAGE_RINGS, PAGING_HOURS, PagingHours};
@@ -221,6 +222,8 @@ impl Session {
                         },
                     );
                     info!(from = %handle, to = %c.handle, "page");
+                    self.log(Kind::PageUser, format!("paged {}", c.handle), None)
+                        .await;
                     self.notify(NoticeKind::Page, format!("Paging {}…", c.handle));
                     self.paging = Some(Paging {
                         page,
@@ -355,6 +358,7 @@ impl Session {
             );
         }
         info!(from = %handle, sysops = admins.len(), "sysop paged");
+        self.log(Kind::PageSysop, "paged the sysop", None).await;
         self.notify(NoticeKind::Page, "Paging the sysop…");
         self.paging = Some(Paging {
             page,
@@ -379,6 +383,8 @@ impl Session {
         match self.board.store.leave_sysop_message(id, &handle, &body).await {
             Ok(_) => {
                 info!(from = %handle, "message left for the sysop");
+                self.log(Kind::PageSysop, "left a message for the sysop", None)
+                    .await;
                 // Also as mail to each sysop, sealed to them (or waiting
                 // for their keys).
                 let subject = format!("A message from {handle}");

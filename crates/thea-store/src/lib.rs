@@ -4,6 +4,7 @@
 //! tokens and login attempts. Queries are checked by the tests in
 //! `tests/`; build-time checking waits for `ISSUES.md` #19.
 
+pub mod activity;
 pub mod chat;
 pub mod files;
 pub mod forums;

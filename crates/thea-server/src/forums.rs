@@ -3,6 +3,7 @@
 //! `admin.forums` power for moderators. No session state here: the caller's
 //! facts table and account are passed in.
 
+use crate::activity::{Entry, Kind};
 use crate::facts::Table;
 use crate::facts::condition;
 use thea_proto::forum::{ConferenceInfo, ForumAsk, ForumNews, MessageInfo, Rights, TopicChange, TopicInfo};
@@ -15,11 +16,19 @@ use tracing::{info, warn};
 #[derive(Debug)]
 pub struct Who<'a> {
     pub user: i64,
+    /// Their node, for the activity log.
+    pub node: Option<u32>,
     pub handle: &'a str,
     pub guest: bool,
     /// Their facts, for permission expressions.
     pub table: &'a Table,
     pub edit_minutes: u32,
+}
+
+/// An activity-log entry for a post (never its words).
+async fn log(store: &Store, who: &Who<'_>, kind: Kind, text: String, topic: i64) {
+    let user = (!who.guest).then_some(who.user);
+    crate::activity::log(store, Entry::new(kind, user, text).node(who.node).about(topic)).await;
 }
 
 /// What the caller may do in a conference.
@@ -363,6 +372,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, note: &mut Addr
             match store.new_topic(conference, who.user, &title, &body, to).await {
                 Ok((t, m)) => {
                     info!(user = %who.handle, topic = t, "new topic");
+                    log(store, who, Kind::Post, format!("new topic \"{title}\""), t).await;
                     *note = addressed(store, who, to, conference, &title).await;
                     after(store, who, conference, Some(t), Some(m)).await
                 }
@@ -394,6 +404,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, note: &mut Addr
             };
             match store.reply(t.id, parent, who.user, &body, to).await {
                 Ok(m) => {
+                    log(store, who, Kind::Reply, format!("reply in \"{}\"", t.title), t.id).await;
                     *note = addressed(store, who, to, t.conference_id, &t.title).await;
                     after(store, who, t.conference_id, Some(t.id), Some(m)).await
                 }

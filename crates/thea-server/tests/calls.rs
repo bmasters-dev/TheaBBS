@@ -293,6 +293,31 @@ fn text(s: &str) -> FieldValue {
     FieldValue::Text(s.into())
 }
 
+/// The activity log's entries of one kind, as "handle: text", waiting up
+/// to a second for `want` of them (logoffs and lost lines are written as
+/// the session ends).
+async fn logged(b: &TestBoard, kind: &str, want: usize) -> Vec<String> {
+    use thea_store::activity::{Filter, Kind};
+    let kind = Kind::from_name(kind).expect("a kind");
+    let filter = Filter {
+        since: 0,
+        user: None,
+        kind: Some(kind),
+        limit: 0,
+    };
+    let mut rows = Vec::new();
+    for _ in 0..20 {
+        rows = b.running.board.store.activity(&filter).await.expect("activity");
+        if rows.len() >= want {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    rows.into_iter()
+        .map(|r| format!("{}: {}", r.handle.as_deref().unwrap_or("-"), r.text))
+        .collect()
+}
+
 #[tokio::test]
 async fn log_in_click_through_and_log_off() {
     let b = board().await;
@@ -386,6 +411,13 @@ async fn log_in_click_through_and_log_off() {
         .await
         .expect("db");
     assert_eq!(n.expect("user").calls, 1);
+    // The activity log (M6 6.1): one login, one logoff, and the two
+    // wrong tries, which name no member.
+    assert_eq!(logged(&b, "login", 1).await, ["Night Owl: from 127.0.0.1"]);
+    assert_eq!(logged(&b, "logout", 1).await, ["Night Owl: logged off"]);
+    let bad = logged(&b, "bad_login", 2).await;
+    assert_eq!(bad.len(), 2, "{bad:?}");
+    assert!(bad.iter().all(|e| e.starts_with("-: as \"")), "{bad:?}");
 }
 
 #[tokio::test]
@@ -458,6 +490,17 @@ async fn a_dropped_line_resumes_within_the_minute() {
     // The old token does not work twice; the caller gets a fresh login.
     let (mut t, _) = Term::dial(b.port, None, Some(resume)).await;
     assert_eq!(t.screen().await, "Log in");
+
+    // A resumed call is not a lost line; one never resumed is, once.
+    assert!(logged(&b, "lost_connection", 0).await.is_empty());
+    b.running
+        .board
+        .sweep_at(tokio::time::Instant::now() + Duration::from_secs(61));
+    assert_eq!(
+        logged(&b, "lost_connection", 1).await,
+        ["Night Owl: the line dropped and they did not come back"]
+    );
+    assert_eq!(logged(&b, "login", 1).await.len(), 1, "a resume is no new login");
 }
 
 #[tokio::test]
@@ -516,6 +559,10 @@ async fn joining_checks_the_form() {
         t.texts().iter().any(|s| s.starts_with("This is your first call")),
         "session.newuser holds"
     );
+    assert_eq!(
+        logged(&b, "new_user", 1).await,
+        ["Ann: Ann joined from 127.0.0.1 (approval)"]
+    );
 }
 
 impl Term {
@@ -542,6 +589,27 @@ impl Term {
             })
             .collect()
     }
+}
+
+#[tokio::test]
+async fn a_kind_switched_off_is_not_written() {
+    use thea_store::activity::Kind;
+    let b = board().await;
+    let keep: Vec<Kind> = Kind::ALL.into_iter().filter(|k| *k != Kind::BadLogin).collect();
+    b.running
+        .board
+        .store
+        .set_activity_kinds(&keep)
+        .await
+        .expect("kinds");
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "wrong wrong wrong", false).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    t.screen().await;
+    assert_eq!(logged(&b, "login", 1).await, ["Night Owl: from 127.0.0.1"]);
+    assert!(logged(&b, "bad_login", 0).await.is_empty());
 }
 
 #[tokio::test]
@@ -2080,6 +2148,8 @@ async fn forums_post_reply_and_count_unread_for_two_callers() {
     pat.forum(pc, ForumAsk::Delete { message: msgs[1].id }).await;
     let (_, after) = pat.topic().await;
     assert!(after[1].deleted && after[1].body.is_empty());
+    assert_eq!(logged(&b, "post", 1).await, ["Night Owl: new topic \"Welcome\""]);
+    assert_eq!(logged(&b, "reply", 1).await, ["Pat: reply in \"Welcome\""]);
 }
 
 #[tokio::test]
@@ -2346,6 +2416,7 @@ async fn pages_are_accepted_refused_and_blocked_by_do_not_disturb() {
         })
         .await;
     assert_eq!(over, page);
+    assert_eq!(logged(&b, "page_user", 4).await, ["Pat: paged Ann"; 4]);
 }
 
 #[tokio::test]
@@ -2432,6 +2503,14 @@ async fn paging_the_sysop_follows_paging_hours() {
     .await;
     pat.sync().await;
     assert_eq!(store.sysop_messages().await.expect("messages").len(), 1);
+    assert_eq!(
+        logged(&b, "page_sysop", 3).await,
+        [
+            "Pat: paged the sysop",
+            "Pat: paged the sysop",
+            "Pat: left a message for the sysop"
+        ]
+    );
 }
 
 #[tokio::test]
@@ -3111,6 +3190,11 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
     let opened = open_letter(&inbox[0].envelope, &bob_id).expect("opens");
     assert_eq!(opened.signer, Signer::System);
     assert_eq!(opened.letter.subject, "A message from Pat");
+    // Who wrote to whom, never the words.
+    assert_eq!(
+        logged(&b, "mail_sent", 2).await,
+        ["Pat: to Ann, Eve", "Eve: to Ann"]
+    );
 }
 
 // ----- private chat (M4 step 4.9) ----------------------------------------
@@ -4044,6 +4128,10 @@ async fn downloads_whole_refused_and_resumed_are_charged_once() {
 
     // Transfers only on the Transfers window's channel.
     pat.transfer(SCREEN, TransferAsk::Cancel { file }).await;
+    // One entry per finished download, none for the refused one.
+    let mut got = logged(&b, "download", 3).await;
+    got.sort();
+    assert_eq!(got, ["Pat: big.bin", "Pat: big.bin", "Pat: small.txt"]);
 }
 
 impl Term {
@@ -4805,6 +4893,31 @@ async fn moderators_check_approve_and_reject_uploads() {
     assert_eq!(said[1].0, "Your upload good.bin was approved");
     assert!(said[1].1.contains("2.0 MB"), "{}", said[1].1);
     assert!(store.waiting_mail(pat_user.id).await.expect("db").is_empty());
+    let mut up = logged(&b, "upload", 2).await;
+    up.sort();
+    assert_eq!(
+        up,
+        [
+            "Pat: bars.bin to uploads, waiting for approval",
+            "Pat: good.bin to uploads, waiting for approval"
+        ]
+    );
+    let approved = logged(&b, "file_approved", 1).await;
+    assert_eq!(approved.len(), 1);
+    assert!(
+        approved[0].starts_with("Night Owl: good.bin in uploads: Approved"),
+        "{approved:?}"
+    );
+    let rejected = logged(&b, "file_rejected", 1).await;
+    assert_eq!(rejected.len(), 1);
+    assert!(
+        rejected[0].starts_with("Night Owl: bars.bin in uploads: Turned down"),
+        "{rejected:?}"
+    );
+    assert_eq!(
+        logged(&b, "credit", 1).await,
+        ["Night Owl: a bonus of 2 MB to Pat, for good.bin"]
+    );
 }
 
 #[tokio::test]

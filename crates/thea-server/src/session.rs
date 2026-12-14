@@ -4,6 +4,7 @@
 //! A session outlives its connection by up to a minute (D-12), so it holds
 //! no socket: it reads decoded input and leaves its replies in `out`.
 
+use crate::activity;
 use crate::board::{Board, Online};
 use crate::documents;
 use crate::facts::{self, Table};
@@ -1079,6 +1080,32 @@ impl Session {
         self.online.as_ref().map(|o| o.node)
     }
 
+    /// An activity-log entry about this caller, on their node; none before
+    /// they log in. A guest has no account, so their entries say so.
+    pub fn activity(&self, kind: activity::Kind, text: impl Into<String>) -> Option<activity::Entry> {
+        let user = self.user()?;
+        let text = text.into();
+        let (id, text) = if self.guest {
+            let text = if text.is_empty() {
+                "a guest".to_string()
+            } else {
+                format!("a guest: {text}")
+            };
+            (None, text)
+        } else {
+            (Some(user.id), text)
+        };
+        Some(activity::Entry::new(kind, id, text).node(self.node()))
+    }
+
+    /// Writes an activity-log entry about this caller.
+    pub(crate) async fn log(&self, kind: activity::Kind, text: impl Into<String>, related: Option<i64>) {
+        if let Some(mut e) = self.activity(kind, text) {
+            e.related = related;
+            activity::log(&self.board.store, e).await;
+        }
+    }
+
     // ----- forms and the login steps ----------------------------------
 
     async fn submit(&mut self, hash: &ScreenHash, control: u32, fields: &[(u32, FieldValue)]) {
@@ -1167,6 +1194,17 @@ impl Session {
             Err(LoginErrorOr::Login(why)) => {
                 self.board.limiter().failed(&self.caller.address, &key, now);
                 info!(address = %self.caller.address, ?why, "login failed");
+                let what = if why == LoginError::Locked {
+                    "a closed account"
+                } else {
+                    "wrong handle or password"
+                };
+                let text = format!("as \"{handle}\" from {}: {what}", self.caller.address);
+                activity::log(
+                    &self.board.store,
+                    activity::Entry::new(activity::Kind::BadLogin, None, text),
+                )
+                .await;
                 let msg = if why == LoginError::Locked {
                     "This account is closed."
                 } else {
@@ -1245,6 +1283,12 @@ impl Session {
             Ok(user) => {
                 self.keep_secrets = false;
                 info!(user = %user.handle, address = %self.caller.address, %mode, "new user");
+                let text = format!("{} joined from {} ({mode})", user.handle, self.caller.address);
+                activity::log(
+                    &store,
+                    activity::Entry::new(activity::Kind::NewUser, Some(user.id), text),
+                )
+                .await;
                 if let Err(e) = store.set_real_name(user.id, Some(form.get("real_name"))).await {
                     debug!("real name not kept: {e}");
                 }
@@ -1611,6 +1655,8 @@ impl Session {
         ));
         self.online = Some(self.board.online(&user.handle, user.id, self.guest));
         self.stage = Stage::In(user);
+        let from = format!("from {}", self.caller.address);
+        self.log(activity::Kind::Login, from, None).await;
         self.deliver_mail().await;
         self.send_unread().await;
         self.restart("welcome").await;
@@ -1770,6 +1816,7 @@ impl Session {
         t.set("bbs.files", files);
         if let Some(u) = &user {
             let who = forums::Who {
+                node: self.node(),
                 user: u.id,
                 handle: &u.handle,
                 guest: self.guest,
@@ -1802,6 +1849,7 @@ impl Session {
         };
         let table = self.table().await;
         let who = forums::Who {
+            node: self.node(),
             user: u.id,
             handle: &u.handle,
             guest: self.guest,
@@ -2041,6 +2089,7 @@ impl Session {
         };
         let table = self.table().await;
         let who = forums::Who {
+            node: self.node(),
             user: u.id,
             handle: &u.handle,
             guest: self.guest,
@@ -2070,6 +2119,7 @@ impl Session {
         let Some(u) = self.user().cloned() else { return };
         let table = self.table().await;
         let who = forums::Who {
+            node: self.node(),
             user: u.id,
             handle: &u.handle,
             guest: self.guest,

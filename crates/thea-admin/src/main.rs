@@ -13,6 +13,7 @@ use thea_server::facts::{TIME_ZONE, json_string, known_time_zone};
 use thea_server::join::{self, JoinMode};
 use thea_server::live::{PAGING_HOURS, PagingHours};
 use thea_server::twostep::{self, Required};
+use thea_store::activity::{Entry, Filter, Kind};
 use thea_store::files::{FileRow, FileStatus, Library};
 use thea_store::permissions::{
     ADMIN_POWERS, AREA_PERMISSIONS, FORUM_PERMISSIONS, LIBRARY_PERMISSIONS, Scope, default_expression,
@@ -142,6 +143,12 @@ usage:
       Each counts once per member, file and day; downloads count when
       finished. --days limits the lists to the last n days; --top sets
       their length (10).
+  thea-admin [--config <file or board folder>] activity [user <handle>] [--days <n>] [--kind <kind>] [--top <n>]
+      The activity log, oldest first: the last day unless --days says
+      more, the newest --top (50) entries at most.
+  thea-admin [--config <file or board folder>] activity kinds
+  thea-admin [--config <file or board folder>] activity keep all|<kind>,<kind>,...
+      Which kinds of entry the board writes (every kind, at first).
   thea-admin [--config <file or board folder>] locked [gray | hide]
       Shows or sets what callers see of things they may not use yet (for
       example Files before you approve them): grayed out, the default, or
@@ -267,6 +274,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         })
         .transpose()?;
     let reason = option(&mut args, "--reason")?;
+    let kind = option(&mut args, "--kind")?
+        .map(|k| {
+            Kind::from_name(&k)
+                .ok_or_else(|| format!("--kind {k:?} is not a kind of entry (`activity kinds` lists them)"))
+        })
+        .transpose()?;
     let top = option(&mut args, "--top")?;
     let sysop = switch(&mut args, "--sysop");
     let minimum = switch(&mut args, "--minimum");
@@ -313,6 +326,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("Made {}{}.", u.handle, if u.sysop { ", a sysop" } else { "" });
+            let what = format!("{} made{}", u.handle, if u.sysop { ", a sysop" } else { "" });
+            note(&store, Kind::NewUser, Some(u.id), what).await;
             if u.sysop {
                 let board = thea_server::config::Config::load(&config_path(config.as_deref()))?
                     .board
@@ -580,6 +595,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             join::set_join_mode(&store, m).await.map_err(words_of)?;
             println!("Join mode: {m}: {}.", m.explain());
+            note(&store, Kind::Setting, None, format!("join mode set to {m}")).await;
             Ok(())
         }
         ["user", "pending"] => {
@@ -615,6 +631,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map_err(words_of)?;
             store.set_awaiting_approval(u.id, false).await.map_err(words_of)?;
             println!("Approved {}: they are now on {}.", u.handle, t.name);
+            note(
+                &store,
+                Kind::Approved,
+                Some(u.id),
+                format!("{} approved, now on {}", u.handle, t.name),
+            )
+            .await;
             Ok(())
         }
         ["invite", "create"] => {
@@ -1135,6 +1158,19 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             let said = thea_server::files::approve(&store, &cfg, &f, bonus.unwrap_or(0)).await?;
             println!("{said} {} hears by mail at their next call.", uploader(&f));
+            note_about(
+                &store,
+                Kind::FileApproved,
+                None,
+                Some(f.id),
+                format!("{} approved", f.name),
+            )
+            .await;
+            if let Some(mib) = bonus.filter(|b| *b > 0) {
+                let to = f.uploader.as_deref().unwrap_or("a closed account");
+                let what = format!("a bonus of {mib} MB to {to}, for {}", f.name);
+                note_about(&store, Kind::Credit, None, Some(f.id), what).await;
+            }
             Ok(())
         }
         ["file", "reject", lib, name] => {
@@ -1149,6 +1185,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let said =
                 thea_server::files::reject(&store, &cfg, &l, &f, reason.as_deref().unwrap_or("")).await?;
             println!("{said} {} hears by mail at their next call.", uploader(&f));
+            let why = reason.as_deref().map_or(String::new(), |r| format!(": {r}"));
+            note_about(
+                &store,
+                Kind::FileRejected,
+                None,
+                Some(f.id),
+                format!("{} rejected{why}", f.name),
+            )
+            .await;
             Ok(())
         }
         ["file", "remove", lib, name] => {
@@ -1257,6 +1302,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("{}", access_line(local));
+            note(&store, Kind::Setting, None, format!("access set to {mode}")).await;
             Ok(())
         }
         ["time-zone"] => {
@@ -1272,6 +1318,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             store.set_setting(TIME_ZONE, "null").await.map_err(words_of)?;
             println!("The board uses the server's time zone.");
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                "time zone set to the server's".into(),
+            )
+            .await;
             Ok(())
         }
         ["time-zone", zone] => {
@@ -1286,6 +1339,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("The board's time zone is now {zone}.");
+            note(&store, Kind::Setting, None, format!("time zone set to {zone}")).await;
             Ok(())
         }
         ["room"] | ["room", "list"] => {
@@ -1377,6 +1431,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("{}", paging_line(h));
+            note(&store, Kind::Setting, None, format!("paging hours set to {h}")).await;
             Ok(())
         }
         ["sysop-messages"] => {
@@ -1410,9 +1465,119 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 Err(format!("there is no message {n}"))
             }
         }
+        ["activity", rest @ ..] => {
+            activity(config.as_deref(), rest, days.as_deref(), kind, top.as_deref()).await
+        }
         [] => Err(USAGE.into()),
         [first, ..] => Err(not_understood(&words, first)),
     }
+}
+
+/// An activity-log entry for something done here (M6 step 6.1). The log
+/// is the sysop's record, so a failure to write it is only reported.
+async fn note(store: &Store, kind: Kind, user: Option<i64>, text: String) {
+    note_about(store, kind, user, None, text).await;
+}
+
+/// `note`, for an entry about a file or topic.
+async fn note_about(store: &Store, kind: Kind, user: Option<i64>, about: Option<i64>, text: String) {
+    let mut e = Entry::new(kind, user, format!("{text} (by the sysop, with thea-admin)"));
+    if let Some(id) = about {
+        e = e.about(id);
+    }
+    if let Err(err) = store.log_activity(&e).await {
+        eprintln!("thea-admin: not written to the activity log: {}", words_of(err));
+    }
+}
+
+/// `activity`: reading the log, and choosing which kinds it keeps.
+async fn activity(
+    config: Option<&str>,
+    rest: &[&str],
+    days: Option<&str>,
+    kind: Option<Kind>,
+    top: Option<&str>,
+) -> Result<(), String> {
+    let store = open(config).await?;
+    let user = match rest {
+        [] => None,
+        ["user", handle] => Some(find_user(&store, handle).await?.id),
+        ["kinds"] => {
+            let kept = store.activity_kinds().await.map_err(words_of)?;
+            for k in Kind::ALL {
+                println!(
+                    "{} {}",
+                    if kept.contains(&k) { "kept   " } else { "not kept" },
+                    k.name()
+                );
+            }
+            return Ok(());
+        }
+        ["keep", "all"] => {
+            store.set_activity_kinds(&Kind::ALL).await.map_err(words_of)?;
+            println!("Every kind of entry is kept.");
+            return Ok(());
+        }
+        ["keep", list] => {
+            let kinds = list
+                .split(',')
+                .map(|k| {
+                    Kind::from_name(k.trim())
+                        .ok_or_else(|| format!("{k:?} is not a kind of entry (`activity kinds` lists them)"))
+                })
+                .collect::<Result<Vec<Kind>, String>>()?;
+            store.set_activity_kinds(&kinds).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("the activity log keeps {list}"),
+            )
+            .await;
+            println!(
+                "Kept from now on: {}.",
+                kinds.iter().map(|k| k.name()).collect::<Vec<_>>().join(", ")
+            );
+            return Ok(());
+        }
+        _ => {
+            return Err(not_understood(
+                &std::iter::once("activity")
+                    .chain(rest.iter().copied())
+                    .collect::<Vec<_>>(),
+                "activity",
+            ));
+        }
+    };
+    let days: i64 = days.map_or(Ok(1), |d| {
+        d.parse().map_err(|_| format!("--days {d:?} is not a number"))
+    })?;
+    let top: i64 = top.map_or(Ok(50), |t| {
+        t.parse().map_err(|_| format!("--top {t:?} is not a number"))
+    })?;
+    let filter = Filter {
+        since: thea_store::now() - days * 86_400,
+        user,
+        kind,
+        limit: top,
+    };
+    let rows = store.activity(&filter).await.map_err(words_of)?;
+    if rows.is_empty() {
+        println!("Nothing in the activity log for that.");
+    }
+    let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
+    let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
+    for r in rows {
+        let who = r.handle.as_deref().unwrap_or("-");
+        let node = r.node.map_or(String::new(), |n| format!(" (node {n})"));
+        println!(
+            "{}  {:<15} {who}{node}: {}",
+            thea_server::live::when(r.at, &tz),
+            r.kind,
+            r.text
+        );
+    }
+    Ok(())
 }
 
 /// A command that matched nothing: what was typed, and the usage lines

@@ -3004,220 +3004,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
-name = "thea-admin"
-version = "0.1.0"
-dependencies = [
- "jiff",
- "thea-expr",
- "thea-net",
- "thea-proto",
- "thea-rtext",
- "thea-store",
- "thea-server",
- "rpassword",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "thea-canvas"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "thea-proto",
- "thea-render",
- "thea-screen",
- "tiny-skia",
-]
-
-[[package]]
-name = "thea-e2e"
-version = "0.1.0"
-dependencies = [
- "age",
- "blake3",
- "ciborium",
- "ed25519-dalek",
- "getrandom 0.4.4",
- "serde",
- "serde_bytes",
- "tempfile",
- "thiserror 2.0.21",
- "vodozemac",
- "zeroize",
-]
-
-[[package]]
-name = "thea-expr"
-version = "0.1.0"
-
-[[package]]
-name = "thea-net"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "rcgen",
- "thea-proto",
- "rustls",
- "rustls-webpki",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-rustls",
-]
-
-[[package]]
-name = "thea-proto"
-version = "0.1.0"
-dependencies = [
- "ciborium",
- "thea-screen",
- "serde",
- "serde_bytes",
- "thiserror 2.0.21",
- "zstd",
-]
-
-[[package]]
-name = "thea-render"
-version = "0.1.0"
-dependencies = [
- "cosmic-text",
- "image",
- "thea-expr",
- "thea-rtext",
- "thea-screen",
- "tempfile",
- "tiny-skia",
-]
-
-[[package]]
-name = "thea-rtext"
-version = "0.1.0"
-dependencies = [
- "ciborium",
- "pulldown-cmark",
- "thea-screen",
- "ron",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "thea-screen"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "regex",
- "thea-expr",
- "ron",
- "serde",
- "serde_bytes",
- "tempfile",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "thea-spell"
-version = "0.1.0"
-
-[[package]]
-name = "thea-store"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "base64 0.23.1",
- "blake3",
- "getrandom 0.4.4",
- "thea-rtext",
- "sqlx",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "thea-server"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "chacha20poly1305",
- "flate2",
- "getrandom 0.4.4",
- "hmac",
- "image",
- "jiff",
- "lzma-rust2",
- "png",
- "qrcodegen",
- "regex",
- "thea-e2e",
- "thea-expr",
- "thea-net",
- "thea-proto",
- "thea-rtext",
- "thea-screen",
- "thea-store",
- "rqrr",
- "ruzstd",
- "serde",
- "serde_json",
- "sevenz-rust2",
- "sha1",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-rustls",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "thea-term"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "ciborium",
- "gstreamer",
- "gstreamer-app",
- "gstreamer-video",
- "gtk4",
- "jiff",
- "keyring-core",
- "thea-canvas",
- "thea-e2e",
- "thea-net",
- "thea-proto",
- "thea-render",
- "thea-rtext",
- "thea-screen",
- "thea-spell",
- "ron",
- "secret-service",
- "serde",
- "tempfile",
- "tokio",
- "windows-native-keyring-store",
- "zeroize",
-]
-
-[[package]]
-name = "thea-view"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "thea-canvas",
- "thea-expr",
- "thea-render",
- "thea-screen",
- "tempfile",
-]
-
-[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4076,6 +3862,220 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "thea-admin"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "rpassword",
+ "tempfile",
+ "thea-expr",
+ "thea-net",
+ "thea-proto",
+ "thea-rtext",
+ "thea-server",
+ "thea-store",
+ "tokio",
+]
+
+[[package]]
+name = "thea-canvas"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "thea-proto",
+ "thea-render",
+ "thea-screen",
+ "tiny-skia",
+]
+
+[[package]]
+name = "thea-e2e"
+version = "0.1.0"
+dependencies = [
+ "age",
+ "blake3",
+ "ciborium",
+ "ed25519-dalek",
+ "getrandom 0.4.4",
+ "serde",
+ "serde_bytes",
+ "tempfile",
+ "thiserror 2.0.21",
+ "vodozemac",
+ "zeroize",
+]
+
+[[package]]
+name = "thea-expr"
+version = "0.1.0"
+
+[[package]]
+name = "thea-net"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "rcgen",
+ "rustls",
+ "rustls-webpki",
+ "serde",
+ "tempfile",
+ "thea-proto",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
+name = "thea-proto"
+version = "0.1.0"
+dependencies = [
+ "ciborium",
+ "serde",
+ "serde_bytes",
+ "thea-screen",
+ "thiserror 2.0.21",
+ "zstd",
+]
+
+[[package]]
+name = "thea-render"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "image",
+ "tempfile",
+ "thea-expr",
+ "thea-rtext",
+ "thea-screen",
+ "tiny-skia",
+]
+
+[[package]]
+name = "thea-rtext"
+version = "0.1.0"
+dependencies = [
+ "ciborium",
+ "pulldown-cmark",
+ "ron",
+ "serde",
+ "thea-screen",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "thea-screen"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "regex",
+ "ron",
+ "serde",
+ "serde_bytes",
+ "tempfile",
+ "thea-expr",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "thea-server"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "chacha20poly1305",
+ "flate2",
+ "getrandom 0.4.4",
+ "hmac",
+ "image",
+ "jiff",
+ "lzma-rust2",
+ "png",
+ "qrcodegen",
+ "regex",
+ "rqrr",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sevenz-rust2",
+ "sha1",
+ "tar",
+ "tempfile",
+ "thea-e2e",
+ "thea-expr",
+ "thea-net",
+ "thea-proto",
+ "thea-rtext",
+ "thea-screen",
+ "thea-store",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "thea-spell"
+version = "0.1.0"
+
+[[package]]
+name = "thea-store"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "base64 0.23.1",
+ "blake3",
+ "getrandom 0.4.4",
+ "sqlx",
+ "tempfile",
+ "thea-rtext",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "thea-term"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "ciborium",
+ "gstreamer",
+ "gstreamer-app",
+ "gstreamer-video",
+ "gtk4",
+ "jiff",
+ "keyring-core",
+ "ron",
+ "secret-service",
+ "serde",
+ "tempfile",
+ "thea-canvas",
+ "thea-e2e",
+ "thea-net",
+ "thea-proto",
+ "thea-render",
+ "thea-rtext",
+ "thea-screen",
+ "thea-spell",
+ "tokio",
+ "windows-native-keyring-store",
+ "zeroize",
+]
+
+[[package]]
+name = "thea-view"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "tempfile",
+ "thea-canvas",
+ "thea-expr",
+ "thea-render",
+ "thea-screen",
 ]
 
 [[package]]

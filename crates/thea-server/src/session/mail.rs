@@ -3,6 +3,7 @@
 //! server checks only what it can see: who, how many, how big, how often.
 
 use super::Session;
+use crate::activity::Kind;
 use crate::board::Live;
 use thea_proto::keys::PublicKeys;
 use thea_proto::live::{Notice, NoticeKind};
@@ -290,6 +291,9 @@ impl Session {
                 {
                     Ok(_) => {
                         info!(from = %handle, to = recipients.len(), size = envelope.len(), "mail sent");
+                        let to: Vec<&str> = recipients.iter().map(|(_, h)| h.as_str()).collect();
+                        self.log(Kind::MailSent, format!("to {}", to.join(", ")), None)
+                            .await;
                         self.out.push((channel, ToTerminal::Mail(MailNews::Sent)));
                         for (id, _) in &recipients {
                             self.board

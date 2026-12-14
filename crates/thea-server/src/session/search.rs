@@ -134,6 +134,7 @@ impl Session {
 
         // Forum messages, in the conferences the caller may read.
         let fwho = forums::Who {
+            node: self.node(),
             user: user.id,
             handle: &user.handle,
             guest: self.guest,
@@ -288,6 +289,7 @@ impl Session {
             .ok_or(GONE)?;
         let table = self.table().await;
         let who = forums::Who {
+            node: self.node(),
             user: user.id,
             handle: &user.handle,
             guest: self.guest,

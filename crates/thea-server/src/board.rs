@@ -496,10 +496,20 @@ impl Board {
 
     /// Drops parked sessions whose minute is up.
     pub fn sweep(&self) {
-        let now = Instant::now();
+        self.sweep_at(Instant::now());
+    }
+
+    /// [`Board::sweep`] as if it were `now`: tests look past the minute.
+    pub fn sweep_at(&self, now: Instant) {
         self.parked().retain(|_, (until, s)| {
             let keep = *until > now;
             if !keep {
+                if let Some(e) = s.activity(
+                    crate::activity::Kind::LostConnection,
+                    "the line dropped and they did not come back",
+                ) {
+                    crate::activity::log_later(self.store.clone(), e);
+                }
                 info!(
                     address = %s.caller.address,
                     user = s.user().map_or("-", |u| u.handle.as_str()),

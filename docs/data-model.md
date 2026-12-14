@@ -139,7 +139,27 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 
 ### 3.11 Activity log
 
-`activity_log(id, at, user_id, node, kind, related_id, text)`. `kind` is a short name (`login`, `logout`, `kicked`, `lost_connection`, `idle_timeout`, `out_of_time`, `bad_login`, `new_user`, `mail_sent`, `upload`, `download`, `preview`, `post`, `reply`, `page_user`, `page_sysop`, `addon_used`, `credit`, `misc`, …). Which kinds get logged is a board setting.
+`activity_log(id, at, user_id, node, kind, related_id, text)`, indexed by time and by member; `user_id` becomes NULL when the account is deleted, and is NULL for guests (whose text begins "a guest") and for bad logins. `related_id` points at the file or topic an entry is about. The board writes it from one place, `thea_server::activity`, and a failed write is logged as a warning and never stops the caller.
+
+| Kind | Written when | Text, for example |
+|---|---|---|
+| `login` | a caller logs in | `from 203.0.113.5` |
+| `logout` | a caller logs off | `logged off` |
+| `lost_connection` | a dropped line is not resumed within the minute | `the line dropped and they did not come back` |
+| `bad_login` | a wrong handle or password, or a closed account | `as "Pat" from 203.0.113.5: wrong handle or password` |
+| `new_user` | someone joins, or the sysop makes an account | `Ann joined from 203.0.113.5 (approval)` |
+| `approved` | the sysop approves a waiting member | `Cal approved, now on Member` |
+| `upload` | an upload finishes | `song.mp3 to uploads, waiting for approval` |
+| `file_approved`, `file_rejected` | a moderator decides on an upload | `good.bin in uploads: Approved good.bin.` |
+| `download` | a download finishes | `big.bin` (`(free)` when nothing was charged) |
+| `post`, `reply` | a new topic, a reply | `new topic "Welcome"` |
+| `mail_sent` | a letter is sent: who to, never its words | `to Ann, Eve` |
+| `page_user`, `page_sysop` | a page, or a message left for the sysop | `paged Ann` |
+| `credit` | a bonus given with an approval | `a bonus of 2 MB to Pat, for good.bin` |
+| `setting` | a board setting changed with `thea-admin` | `paging hours set to 18:00-23:00` |
+| `kicked`, `out_of_time` | reserved for the sysop's kick (6.5) and time limits (6.2) | |
+
+Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kinds are kept is the setting `activity.kinds`, a JSON list of names (unset: all); `activity.keep_days` (default 90) is how long the scheduler keeps rows (6.6). `thea-admin activity [user <handle>] [--days n] [--kind k] [--top n]` reads it, `activity kinds` and `activity keep all|<kind>,<kind>` choose.
 
 ### 3.12 Navigation
 
@@ -155,7 +175,7 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 - `addon_data(addon, user_id NULL, key, value BLOB)`: a namespaced store per add-on, global or per user. An add-on cannot see another's data.
 - `scheduled_jobs(id, owner, schedule, last_run, next_run, enabled)`.
 
-### 3.11 Live events
+### 3.15 Live events
 
 - `broadcasts(id, text, to_user_id, created_at)`: written by `thea-admin broadcast`; the running server reads new rows every second and shows them to the callers who are on (`to_user_id` NULL: everyone). Rows from before the server started are not shown.
 - `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `thea-admin sysop-messages` lists them.

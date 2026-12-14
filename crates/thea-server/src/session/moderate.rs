@@ -3,6 +3,7 @@
 //! holding `admin.files` on its library. The uploader hears by mail.
 
 use super::Session;
+use crate::activity::Kind;
 use crate::files::{self, Who};
 use thea_proto::files::{FileNews, MAX_BONUS_MIB, MAX_REASON};
 use thea_proto::msg::ToTerminal;
@@ -58,11 +59,34 @@ impl Session {
             return Err(format!("{} is not waiting for approval.", f.name));
         }
         let config = &self.board.config;
+        let kind = match verdict {
+            Verdict::Approve { .. } => Kind::FileApproved,
+            Verdict::Reject { .. } => Kind::FileRejected,
+        };
+        let bonus = match verdict {
+            Verdict::Approve { bonus_mib } if bonus_mib > 0 => Some(bonus_mib),
+            _ => None,
+        };
         let said = match verdict {
             Verdict::Approve { bonus_mib } => files::approve(&store, config, &f, bonus_mib).await?,
             Verdict::Reject { reason } => files::reject(&store, config, &library, &f, &reason).await?,
         };
         info!(by = %user.handle, file = %f.name, library = %library.name, "{said}");
+        self.log(
+            kind,
+            format!("{} in {}: {said}", f.name, library.name),
+            Some(f.id),
+        )
+        .await;
+        if let Some(mib) = bonus {
+            let to = f.uploader.as_deref().unwrap_or("a closed account");
+            self.log(
+                Kind::Credit,
+                format!("a bonus of {mib} MB to {to}, for {}", f.name),
+                Some(f.id),
+            )
+            .await;
+        }
         Ok(said)
     }
 }

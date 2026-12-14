@@ -1,4 +1,4 @@
-//! Broadcasts and messages for the sysop (data-model.md §3.11).
+//! Broadcasts and messages for the sysop (data-model.md §3.15).
 
 use crate::{Store, StoreError, now};
 use sqlx::Row;

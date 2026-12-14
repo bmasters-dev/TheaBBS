@@ -1,6 +1,7 @@
 //! Listening, the plain-text greeter, the handshake, and each connection's
 //! loop (protocol.md §2, §5, §10).
 
+use crate::activity;
 use crate::board::Board;
 use crate::session::{Caller, Session};
 use std::net::SocketAddr;
@@ -164,6 +165,9 @@ where
             said = Instant::now();
         }
         if session.ended {
+            if let Some(e) = session.activity(activity::Kind::Logout, "logged off") {
+                activity::log(&board.store, e).await;
+            }
             info!(
                 address = %session.caller.address,
                 user = session.user().map_or("-", |u| u.handle.as_str()),

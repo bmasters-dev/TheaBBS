@@ -92,6 +92,10 @@ can't show (KDE's dialogs, full screen, sound) is in `FOR-YOU.md`.
 - Old rows are pruned by the scheduler (6.6; Q4).
 - **Done when**: a call test sees each kind written once, and a kind
   switched off is not written.
+- **Done** (2026-12-14): every kind the board can produce yet is written
+  and tested (`calls.rs`, `admin.rs`). `kicked` and `out_of_time` are
+  in the list now and get written by 6.5 and 6.2, which make them
+  happen. A bonus with an approval is the only `credit` so far.
 
 ## 6.2 Time, and the rest of allowances (`ISSUES.md` #63, #78)
 

@@ -552,3 +552,67 @@ fn libraries_and_scans() {
     let (ok, out) = admin(&["--config", b, "library", "remove", "games"], "");
     assert!(ok && board.join("files/games").is_dir(), "{out}");
 }
+
+#[test]
+fn the_activity_log() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    assert!(admin(&["init", b], "").0);
+    let (ok, out) = admin(&["--config", b, "activity"], "");
+    assert!(ok && out.contains("Nothing in the activity log"), "{out}");
+
+    let pw = "long enough pw\nlong enough pw\n";
+    assert!(admin(&["--config", b, "user", "create", "Ann"], pw).0);
+    assert!(admin(&["--config", b, "paging-hours", "18:00-23:00"], "").0);
+    let (ok, out) = admin(&["--config", b, "activity"], "");
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("new_user") && out.contains("Ann: Ann made (by the sysop"),
+        "{out}"
+    );
+    assert!(
+        out.contains("setting") && out.contains("paging hours set to 18:00-23:00"),
+        "{out}"
+    );
+    let (_, out) = admin(&["--config", b, "activity", "user", "ann"], "");
+    assert!(out.contains("Ann made") && !out.contains("paging"), "{out}");
+    let (_, out) = admin(&["--config", b, "activity", "--kind", "setting"], "");
+    assert!(!out.contains("Ann made") && out.contains("paging"), "{out}");
+    let (ok, out) = admin(&["--config", b, "activity", "--kind", "lunch"], "");
+    assert!(!ok && out.contains("not a kind"), "{out}");
+
+    // A member waiting for approval (as joining in approval mode leaves
+    // one), then approved here.
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(async {
+            let store = thea_store::Store::open(&board.join("board.db"))
+                .await
+                .expect("open");
+            let u = store
+                .create_user("Cal", "long enough pw", false)
+                .await
+                .expect("user");
+            store.set_awaiting_approval(u.id, true).await.expect("waiting");
+        });
+    assert!(admin(&["--config", b, "user", "approve", "cal"], "").0);
+    let (_, out) = admin(&["--config", b, "activity", "--kind", "approved"], "");
+    assert!(out.contains("Cal: Cal approved, now on"), "{out}");
+
+    let (ok, out) = admin(&["--config", b, "activity", "keep", "login,setting"], "");
+    assert!(ok && out.contains("login, setting"), "{out}");
+    let (_, out) = admin(&["--config", b, "activity", "kinds"], "");
+    assert!(
+        out.contains("kept    login") && out.contains("not kept new_user"),
+        "{out}"
+    );
+    assert!(admin(&["--config", b, "user", "create", "Bob"], pw).0);
+    let (_, out) = admin(&["--config", b, "activity", "--kind", "new_user"], "");
+    assert!(!out.contains("Bob"), "a kind switched off is not written: {out}");
+    assert!(admin(&["--config", b, "activity", "keep", "all"], "").0);
+    let (_, out) = admin(&["--config", b, "activity", "kinds"], "");
+    assert!(!out.contains("not kept"), "{out}");
+}

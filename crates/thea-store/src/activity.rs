@@ -1,0 +1,266 @@
+//! The activity log (data-model.md §3.11, M6 step 6.1): what happened on
+//! the board, for the sysop. Which kinds are kept is a board setting,
+//! [`KINDS_SETTING`]; old rows are pruned after [`KEEP_DAYS_SETTING`] days.
+
+use crate::{Store, StoreError, now};
+
+/// What an entry records. The names are stored, so they never change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Kind {
+    Login,
+    Logout,
+    LostConnection,
+    BadLogin,
+    NewUser,
+    Approved,
+    Upload,
+    FileApproved,
+    FileRejected,
+    Download,
+    Post,
+    Reply,
+    MailSent,
+    PageUser,
+    PageSysop,
+    Kicked,
+    OutOfTime,
+    Credit,
+    Setting,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 19] = [
+        Kind::Login,
+        Kind::Logout,
+        Kind::LostConnection,
+        Kind::BadLogin,
+        Kind::NewUser,
+        Kind::Approved,
+        Kind::Upload,
+        Kind::FileApproved,
+        Kind::FileRejected,
+        Kind::Download,
+        Kind::Post,
+        Kind::Reply,
+        Kind::MailSent,
+        Kind::PageUser,
+        Kind::PageSysop,
+        Kind::Kicked,
+        Kind::OutOfTime,
+        Kind::Credit,
+        Kind::Setting,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Login => "login",
+            Kind::Logout => "logout",
+            Kind::LostConnection => "lost_connection",
+            Kind::BadLogin => "bad_login",
+            Kind::NewUser => "new_user",
+            Kind::Approved => "approved",
+            Kind::Upload => "upload",
+            Kind::FileApproved => "file_approved",
+            Kind::FileRejected => "file_rejected",
+            Kind::Download => "download",
+            Kind::Post => "post",
+            Kind::Reply => "reply",
+            Kind::MailSent => "mail_sent",
+            Kind::PageUser => "page_user",
+            Kind::PageSysop => "page_sysop",
+            Kind::Kicked => "kicked",
+            Kind::OutOfTime => "out_of_time",
+            Kind::Credit => "credit",
+            Kind::Setting => "setting",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Kind> {
+        Kind::ALL.into_iter().find(|k| k.name() == name)
+    }
+}
+
+/// The kinds kept, as a JSON list of names; not set means every kind.
+pub const KINDS_SETTING: &str = "activity.kinds";
+/// How many days entries are kept (Q4); not set means [`KEEP_DAYS`].
+pub const KEEP_DAYS_SETTING: &str = "activity.keep_days";
+pub const KEEP_DAYS: i64 = 90;
+
+/// One event to write.
+#[derive(Debug, Clone)]
+pub struct Entry {
+    pub user: Option<i64>,
+    pub node: Option<u32>,
+    pub kind: Kind,
+    pub related: Option<i64>,
+    pub text: String,
+}
+
+impl Entry {
+    pub fn new(kind: Kind, user: Option<i64>, text: impl Into<String>) -> Entry {
+        Entry {
+            user,
+            node: None,
+            kind,
+            related: None,
+            text: text.into(),
+        }
+    }
+
+    pub fn node(mut self, node: Option<u32>) -> Entry {
+        self.node = node;
+        self
+    }
+
+    pub fn about(mut self, related: i64) -> Entry {
+        self.related = Some(related);
+        self
+    }
+}
+
+/// One entry as read back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Row {
+    pub id: i64,
+    pub at: i64,
+    pub user: Option<i64>,
+    /// None once the account is gone, or for an entry without one.
+    pub handle: Option<String>,
+    pub node: Option<u32>,
+    /// The stored name: a kind from a newer board reads back as itself.
+    pub kind: String,
+    pub related: Option<i64>,
+    pub text: String,
+}
+
+/// Which entries to read.
+#[derive(Debug, Clone, Default)]
+pub struct Filter {
+    /// Only entries at or after this time.
+    pub since: i64,
+    pub user: Option<i64>,
+    pub kind: Option<Kind>,
+    /// The newest this many; 0 means all.
+    pub limit: i64,
+}
+
+/// The names in a JSON list of short lowercase names, such as the kinds
+/// setting: `["login", "logout"]`.
+fn names(json: &str) -> Vec<&str> {
+    json.split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'))
+        .collect()
+}
+
+impl Store {
+    /// The kinds the board keeps.
+    pub async fn activity_kinds(&self) -> Result<Vec<Kind>, StoreError> {
+        Ok(match self.setting(KINDS_SETTING).await? {
+            None => Kind::ALL.to_vec(),
+            Some(json) => names(&json).into_iter().filter_map(Kind::from_name).collect(),
+        })
+    }
+
+    /// Keeps only these kinds from now on.
+    pub async fn set_activity_kinds(&self, kinds: &[Kind]) -> Result<(), StoreError> {
+        let list: Vec<String> = kinds.iter().map(|k| format!("\"{}\"", k.name())).collect();
+        self.set_setting(KINDS_SETTING, &format!("[{}]", list.join(", ")))
+            .await
+    }
+
+    /// Writes an entry, if its kind is kept. Says whether it was written.
+    pub async fn log_activity(&self, e: &Entry) -> Result<bool, StoreError> {
+        if !self.activity_kinds().await?.contains(&e.kind) {
+            return Ok(false);
+        }
+        sqlx::query(
+            "INSERT INTO activity_log (at, user_id, node, kind, related_id, text)
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(now())
+        .bind(e.user)
+        .bind(e.node.map(i64::from))
+        .bind(e.kind.name())
+        .bind(e.related)
+        .bind(&e.text)
+        .execute(&self.pool)
+        .await?;
+        Ok(true)
+    }
+
+    /// The entries matching `filter`, oldest first.
+    pub async fn activity(&self, filter: &Filter) -> Result<Vec<Row>, StoreError> {
+        type Raw = (
+            i64,
+            i64,
+            Option<i64>,
+            Option<String>,
+            Option<i64>,
+            String,
+            Option<i64>,
+            String,
+        );
+        let limit = if filter.limit > 0 { filter.limit } else { -1 };
+        let rows: Vec<Raw> = sqlx::query_as(
+            "SELECT * FROM (
+                 SELECT a.id, a.at, a.user_id, u.handle, a.node, a.kind, a.related_id, a.text
+                 FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
+                 WHERE a.at >= ?1 AND (?2 IS NULL OR a.user_id = ?2) AND (?3 IS NULL OR a.kind = ?3)
+                 ORDER BY a.id DESC LIMIT ?4
+             ) ORDER BY id",
+        )
+        .bind(filter.since)
+        .bind(filter.user)
+        .bind(filter.kind.map(Kind::name))
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, at, user, handle, node, kind, related, text)| Row {
+                id,
+                at,
+                user,
+                handle,
+                node: node.and_then(|n| u32::try_from(n).ok()),
+                kind,
+                related,
+                text,
+            })
+            .collect())
+    }
+
+    /// Deletes entries older than `before`; says how many went.
+    pub async fn prune_activity(&self, before: i64) -> Result<u64, StoreError> {
+        Ok(sqlx::query("DELETE FROM activity_log WHERE at < ?")
+            .bind(before)
+            .execute(&self.pool)
+            .await?
+            .rows_affected())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_has_one_name() {
+        for k in Kind::ALL {
+            assert_eq!(Kind::from_name(k.name()), Some(k));
+        }
+        let mut names: Vec<&str> = Kind::ALL.iter().map(|k| k.name()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), Kind::ALL.len());
+    }
+
+    #[test]
+    fn the_kinds_setting_is_read_leniently() {
+        assert_eq!(names(r#"["login", "logout"]"#), ["login", "logout"]);
+        assert_eq!(names(r#"[]"#), Vec::<&str>::new());
+        assert_eq!(names(r#"["login", "Bad Name", "post"]"#), ["login", "post"]);
+    }
+}

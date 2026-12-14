@@ -3,6 +3,7 @@
 //! check at the end, and the move into the library as pending.
 
 use super::Session;
+use crate::activity::Kind;
 use crate::files::{self, Who};
 use std::path::PathBuf;
 use thea_proto::live::NoticeKind;
@@ -302,6 +303,9 @@ impl Session {
         match added {
             Ok(f) => {
                 info!(file = %f.name, library = %library.name, pending = !manage, "uploaded");
+                let waits = if manage { "" } else { ", waiting for approval" };
+                let text = format!("{} to {}{waits}", f.name, library.name);
+                self.log(Kind::Upload, text, Some(f.id)).await;
                 if files::describable(&f.name) {
                     // A video's frame can take a while: not on the caller's time.
                     let board = self.board.clone();
