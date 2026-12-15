@@ -22,6 +22,11 @@ The newest is first. While a version is being made, its notes collect under **Un
   activity log; they give or take at most 1,000,000 credits at a time, and can't send callers
   to the login screens or keep them on the out-of-time screen.
 
+- **Two sample add-ons**: **Trivia**, a game for everyone on at once with credits for the
+  winner, and a **Poll** the sysop sets up. A new board has both installed but off; once
+  granted, members with the games corner on reach them from the main menu. A new guide,
+  *Writing add-ons*, is for people who make their own.
+
 - **Nightly backups**: a new scheduled job, on from the start, backs the board up every night
   at 04:00 and keeps the newest 7. The number kept, library files and the folder are set on
   `thea-conf`'s Backups page or with `thea-admin backup keep|library-files|folder`, and

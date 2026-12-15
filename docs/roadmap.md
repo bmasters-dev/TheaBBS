@@ -39,6 +39,16 @@ Asked for on 2026-12-14; to discuss, one at a time, when M9 begins:
 
 Asked for on 2026-12-14. Before TheaBBS goes out widely, design eye-catching demo screens together: a set that shows what the screen format can do, with pictures made with Flux.3, then screenshots of them in the README and on the GitHub page. To settle when it starts: which Flux.3 model and whether its licence lets its pictures ship in an Apache 2.0 repository and on boards; whether the demo screens become the starter board's (`starter/gen_starter.py` is out of date with the hand-edited screens, so that needs sorting first); and what the screenshots show.
 
+### Later: an AI sysbot
+
+Asked for on 2026-12-14. A way for a board to have an AI helper that knows the house rules and talks with members as a human moderator would. TheaBBS doesn't bundle a model: the sysop runs [llama.cpp](https://github.com/ggml-org/llama.cpp)'s server (or anything with the same HTTP interface) on a computer they choose, and the board connects to it. The natural shape is an add-on, once add-ons can reach the network (`http`, held back in M7, `plan-m7.md` Q3), limited to the one address the sysop gives. To settle when it starts:
+
+1. **What it may do**: answer questions in chat rooms and forums, greet new members, point to the rules; and whether it may act (hide a post, mute someone) or only report to the sysop (the community reports, #82's moderation) for a person to decide. Recommended to begin with: talk and report, never act alone.
+2. **Saying what it is**: always shown as a bot, never passing for a person.
+3. **What it sees**: public chat and forums only; never private mail or private chat (they are end-to-end encrypted, so it couldn't anyway), and only what the sysop lets it read.
+4. **Learning the rules**: from the board's own documents (the house rules), given to the model with each question rather than training a model.
+5. **Keeping it in check**: everything it says and does in the activity log, a limit on how often it speaks, and an off switch in `thea-conf`.
+
 Side projects, separate from TheaBBS:
 
 - **Screen editor**: after M8 (D-22).

@@ -315,7 +315,7 @@ impl Session {
         for a in actions {
             match a {
                 Action::Callback(name) => self.addon_input(addon, Input::Callback(name)).await,
-                Action::Goto(name) => return self.goto(&name).await,
+                Action::Goto(name) => return self.addon_goto(addon, &name).await,
                 Action::Back => return self.back().await,
                 Action::Home => return self.home().await,
                 _ => {}
@@ -515,8 +515,13 @@ impl Session {
             .act(&self.board, addon, move |i| i.submit(&caller, &fields))
             .await;
         match r {
-            Some(Ok(Reply::Goto(screen))) => self.goto(&screen).await,
-            Some(Ok(Reply::Say(text))) => self.message(&text),
+            Some(Ok(Reply::Goto(screen))) => self.addon_goto(addon, &screen).await,
+            // Shown again first: what the add-on makes for it may have
+            // changed (a poll's results, say).
+            Some(Ok(Reply::Say(text))) => {
+                self.reshow().await;
+                self.message(&text);
+            }
             // A refusal is shown on the form, with what was typed kept.
             Some(Err(Error::Said(why))) => self.again(&why, &form).await,
             _ => self.message("That is not working just now. Please try again later."),

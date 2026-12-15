@@ -1892,7 +1892,7 @@ async fn the_settings_screen_turns_games_on_and_off() {
     assert_eq!(t.screen().await, "Welcome");
     assert_eq!(t.press("C").await, "Main menu");
     assert!(t.has_button("I"), "an approved member has Files");
-    assert!(!t.texts().iter().any(|s| s.starts_with("Games corner")));
+    assert!(!t.has_button("G"), "no games corner until it is on");
     assert_eq!(t.press("E").await, "Your settings");
     assert!(t.texts().contains(&"Games corner: off".to_string()));
     assert!(t.texts().contains(&"Two-step login is off".to_string()));
@@ -1904,7 +1904,9 @@ async fn the_settings_screen_turns_games_on_and_off() {
         t.texts()
     );
     assert_eq!(t.press("F2").await, "Main menu");
-    assert!(t.texts().iter().any(|s| s.starts_with("Games corner: open")));
+    assert!(t.has_button("G"), "the games corner button");
+    assert_eq!(t.press("G").await, "Games corner");
+    assert_eq!(t.press("F2").await, "Main menu");
     let store = &b.running.board.store;
     let u = store
         .user_by_handle("Night Owl")
@@ -6724,19 +6726,21 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
 
 /// Builds `addons/hello` once and installs it on `b`, granted and on.
 async fn install_hello(b: &TestBoard) {
-    install_addon(b, "hello").await;
+    install_addon(b, "hello", &[]).await;
 }
 
-/// Builds the test add-ons once (`addons/hello`, `addons/probe`), then
-/// installs `name` on the board, granted and on, and waits for it to run.
-async fn install_addon(b: &TestBoard, name: &str) {
+/// Builds the add-ons once (the test ones, `hello` and `probe`, and the
+/// samples), then installs `name` on the board with `settings`, granted
+/// and on, and waits for it to run.
+async fn install_addon(b: &TestBoard, name: &str, settings: &[(&str, &str)]) {
     use std::sync::OnceLock;
     static BUILT: OnceLock<std::path::PathBuf> = OnceLock::new();
     let root = BUILT.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let target = root.join("target/addons");
         let status = std::process::Command::new(env!("CARGO"))
-            .args(["build", "--release", "--quiet", "-p", "hello", "-p", "probe"])
+            .args(["build", "--release", "--quiet"])
+            .args(["-p", "hello", "-p", "probe", "-p", "trivia", "-p", "poll"])
             .arg("--target-dir")
             .arg(&target)
             .current_dir(root.join("addons"))
@@ -6764,6 +6768,11 @@ async fn install_addon(b: &TestBoard, name: &str) {
     thea_server::addons::grant(store, config, name)
         .await
         .expect("grant");
+    for (key, value) in settings {
+        thea_server::addons::set_setting(store, config, name, key, value)
+            .await
+            .expect("setting");
+    }
     store.set_addon_enabled(name, true).await.expect("on");
     let end = std::time::Instant::now() + Duration::from_secs(20);
     while !board.addons.running().iter().any(|r| r.name == name) {
@@ -6788,7 +6797,7 @@ impl Term {
                     title,
                 } => {
                     assert_eq!(kind, thea_proto::msg::SlotKind::AddOn);
-                    assert_eq!(title, "Hello");
+                    assert!(["Hello", "Trivia"].contains(&title.as_str()), "{title}");
                     channel = Some(c);
                 }
                 ToTerminal::ShowScreen { .. } if channel.is_some_and(|c| self.slots.contains_key(&c)) => {
@@ -7071,7 +7080,7 @@ async fn probe(
 #[tokio::test(flavor = "multi_thread")]
 async fn addons_reach_the_board_through_their_capabilities() {
     let b = board().await;
-    install_addon(&b, "probe").await;
+    install_addon(&b, "probe", &[]).await;
     let board = b.running.board.clone();
     let store = &board.store;
     let sam = store
@@ -7157,4 +7166,212 @@ async fn addons_reach_the_board_through_their_capabilities() {
     ] {
         assert!(log.iter().any(|l| l == line), "no {line:?} in {log:?}");
     }
+}
+
+/// The right answer to a trivia question, read from the add-on's own list
+/// (the first answer of each is the right one).
+fn trivia_answer(question: &str) -> String {
+    let source = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../addons/trivia/src/questions.rs"),
+    )
+    .expect("questions");
+    let at = source.find(&format!("{question:?}")).expect("the question") + question.len() + 2;
+    let rest = &source[at..];
+    let open = rest.find('[').expect("answers") + 1;
+    let first = rest[open..].find('"').expect("quote") + open + 1;
+    let end = rest[first..].find('"').expect("quote") + first;
+    rest[first..end].to_string()
+}
+
+impl Term {
+    /// The hot key of the button in a slot whose caption holds `words`.
+    fn key_in(&self, channel: u32, words: &str) -> String {
+        self.slots[&channel]
+            .1
+            .items
+            .iter()
+            .find_map(|i| match i {
+                RItem::Button {
+                    look,
+                    key: Some(RKey::Key(k)),
+                    ..
+                } if format!("{look:?}").contains(&format!("  {words}")) => Some(k.clone()),
+                _ => None,
+            })
+            .expect("a button with those words")
+    }
+
+    /// Reads until the slot shows a text starting with `start`; its texts.
+    async fn slot_until(&mut self, channel: u32, start: &str) -> Vec<String> {
+        let end = std::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            let texts = self.slot_texts(channel);
+            if texts.iter().any(|t| t.starts_with(start)) {
+                return texts;
+            }
+            assert!(std::time::Instant::now() < end, "no {start:?} in {texts:?}");
+            self.slot_redrawn(channel).await;
+        }
+    }
+}
+
+/// The sample game (M7 step 7.6): two players, one question, the quicker
+/// right answer wins the prize, and the board hears who won.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_members_play_a_game_of_trivia() {
+    let b = board().await;
+    let board = b.running.board.clone();
+    let store = &board.store;
+    let bob = store
+        .create_user("Bob", "a good password", false)
+        .await
+        .expect("bob");
+    let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Trivia"), actions: [Plugin(name: "trivia")]),
+    ])"#;
+    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    install_addon(
+        &b,
+        "trivia",
+        &[("questions", "1"), ("seconds", "60"), ("prize", "7")],
+    )
+    .await;
+
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.login("Night Owl", "correct horse battery", false).await;
+    owl.screen().await;
+    let (mut bo, _) = Term::dial(b.port, None, None).await;
+    bo.screen().await;
+    bo.login("Bob", "a good password", false).await;
+    bo.screen().await;
+
+    let at_owl = owl.open_addon("T").await;
+    assert!(owl.slot_texts(at_owl).contains(&"Playing: Night Owl".to_string()));
+    let at_bob = bo.open_addon("T").await;
+    let both = bo.slot_texts(at_bob);
+    assert!(
+        both.iter()
+            .any(|t| t.starts_with("Playing: ") && t.contains("Bob") && t.contains("Night Owl")),
+        "{both:?}"
+    );
+
+    // Owl's window was drawn again when Bob came: press on that one.
+    owl.slot_until(at_owl, "Playing: Night Owl, Bob").await;
+    owl.press_in(at_owl, "S").await;
+    let texts = owl.slot_until(at_owl, "Question 1 of 1").await;
+    let question = texts[2].clone();
+    let right = trivia_answer(&question);
+    bo.slot_until(at_bob, "Question 1 of 1").await;
+    let right_key = owl.key_in(at_owl, &right);
+    owl.press_in(at_owl, &right_key).await;
+    owl.slot_until(at_owl, "You answered").await;
+    // Bob's letters are shuffled the same way: any other is wrong.
+    let wrong = ["A", "B", "C", "D"]
+        .into_iter()
+        .find(|k| *k != right_key)
+        .expect("wrong");
+    bo.press_in(at_bob, wrong).await;
+
+    // Both answered: the answer, then (five seconds on) the result.
+    let shown = owl.slot_until(at_owl, "The answer: ").await;
+    assert!(
+        shown.iter().any(|t| t.starts_with("Right: Night Owl (+")),
+        "{shown:?}"
+    );
+    let over = owl.slot_until(at_owl, "Game over").await;
+    assert!(over.iter().any(|t| t.starts_with("1. Night Owl: ")), "{over:?}");
+    assert!(over.contains(&"2. Bob: 0 points".to_string()), "{over:?}");
+    assert!(over.contains(&"7 credits to Night Owl.".to_string()), "{over:?}");
+    let won = bo.notice(NoticeKind::Board).await;
+    assert!(won.starts_with("Night Owl won a game of trivia with "), "{won}");
+
+    let owl_id = store
+        .user_by_handle("Night Owl")
+        .await
+        .expect("read")
+        .expect("owl")
+        .id;
+    assert_eq!(store.balance(owl_id).await.expect("balance"), 7);
+    assert_eq!(store.balance(bob.id).await.expect("balance"), 0);
+    let value = async |member: i64, name: &'static str| {
+        let caller = thea_addon::Caller {
+            session: 0,
+            member: Some(thea_addon::Member {
+                id: member,
+                handle: String::new(),
+                sysop: false,
+            }),
+        };
+        board
+            .addons
+            .call(&board, "trivia", move |i| i.value(&caller, name).expect("value"))
+            .await
+            .expect("running")
+    };
+    assert_eq!(value(owl_id, "wins").await, Some(thea_addon::Value::Number(1)));
+    assert_eq!(value(bob.id, "wins").await, Some(thea_addon::Value::Number(0)));
+    assert_eq!(value(bob.id, "playing").await, Some(thea_addon::Value::Number(2)));
+}
+
+/// The sample form handler (M7 step 7.6): a member votes with the form
+/// the poll makes, then sees the results; the poll's values follow.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_votes_in_the_poll() {
+    let b = board().await;
+    let font = r#"font: Font(face: "sans", size: (0, 20)), color: "white""#;
+    let welcome = format!(
+        r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Text(rect: (0, 0, 900, 40), text: "{{poll.question}}|{{poll.votes}}|{{poll.leading}}", {font}),
+        If(when: "poll.voted", then: [Text(rect: (0, 50, 900, 40), text: "voted", {font})]),
+        Text(rect: (0, 100, 900, 40), text: "error={{form.error}}", {font}),
+        Generated(plugin: "poll", args: "0 300 900"),
+    ])"#
+    );
+    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    install_addon(
+        &b,
+        "poll",
+        &[
+            ("question", "Tea or coffee?"),
+            ("answers", "Tea | Coffee | Neither"),
+        ],
+    )
+    .await;
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    assert_eq!(t.screen().await, "Welcome");
+    let texts = t.texts();
+    assert!(texts.contains(&"Tea or coffee?|0|".to_string()), "{texts:?}");
+    assert!(!texts.contains(&"voted".to_string()), "{texts:?}");
+
+    // Nothing picked: refused on the form.
+    t.submit("V", vec![("Your answer", text(""))]).await;
+    t.screen().await;
+    assert!(
+        t.texts().contains(&"error=Pick an answer first.".to_string()),
+        "{:?}",
+        t.texts()
+    );
+
+    t.submit("V", vec![("Your answer", text("Coffee"))]).await;
+    let got = t.sync().await;
+    assert!(
+        got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s == "Thank you for voting.")),
+        "{got:?}"
+    );
+    let texts = t.texts();
+    assert!(
+        texts.contains(&"Tea or coffee?|1|Coffee".to_string()),
+        "{texts:?}"
+    );
+    assert!(texts.contains(&"voted".to_string()), "{texts:?}");
+    assert!(texts.contains(&"1 (100%)".to_string()), "{texts:?}");
+    assert!(
+        texts.contains(&"1 vote. Thank you for voting.".to_string()),
+        "{texts:?}"
+    );
+    assert!(!t.has_button("V"), "no form once voted");
 }

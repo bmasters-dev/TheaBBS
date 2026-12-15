@@ -102,6 +102,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "poll"
+version = "0.7.0-dev"
+dependencies = [
+ "thea-addon-sdk",
+]
+
+[[package]]
 name = "prettyplease"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -200,6 +207,13 @@ name = "thea-addon-sdk"
 version = "0.7.0-dev"
 dependencies = [
  "wit-bindgen",
+]
+
+[[package]]
+name = "trivia"
+version = "0.7.0-dev"
+dependencies = [
+ "thea-addon-sdk",
 ]
 
 [[package]]

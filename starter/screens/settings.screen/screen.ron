@@ -35,7 +35,7 @@ Screen(
         Line(points: [(161, 548), (918, 548), (918, 161)], pen: Pen(color: "gray", width: 2)),
         Rect(rect: (166, 166, 748, 48), fill: Gradient(Linear(from: (160, 0), to: (920, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (180, 172, 720, 40), text: "Games", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
-        Text(rect: (200, 230, 680, 90), text: "The games corner is for members who like a bit of play. Turn it on and the main menu says so; turn it off any time.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+        Text(rect: (200, 230, 680, 90), text: "The games corner is for members who like a bit of play. Turn it on and the main menu has a Games corner: trivia with the others on, and the board's poll. Turn it off any time.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
         // The flag example (accounts.md §3): games is a screen-settable flag (thea-admin flag list).
         If(when: "flag.games",
            then: [

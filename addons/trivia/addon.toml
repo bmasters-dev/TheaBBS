@@ -1,0 +1,33 @@
+name = "trivia"
+title = "Trivia"
+version = "1.0.0"
+author = "TheaBBS"
+about = "Trivia for everyone on at once: one question at a time to every player, a clock, points for being right and quick, and credits for the winner."
+capabilities = ["ui", "users.credits", "notify"]
+
+[settings.questions]
+kind = "number"
+default = "5"
+about = "Questions in a game, 1 to 20."
+
+[settings.seconds]
+kind = "number"
+default = "20"
+about = "Seconds to answer each question, 5 to 60."
+
+[settings.prize]
+kind = "number"
+default = "10"
+about = "Credits for the winner of a game with two players or more; 0 for none."
+
+[values.points]
+kind = "number"
+about = "The caller's points from every game played."
+
+[values.wins]
+kind = "number"
+about = "The games the caller has won."
+
+[values.playing]
+kind = "number"
+about = "How many have the game open now."

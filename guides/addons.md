@@ -1,0 +1,263 @@
+# Writing add-ons
+
+An add-on brings a board something TheaBBS doesn't have built in: a game,
+a poll, a form, values to show on screens, a nightly job. It runs on the
+board's computer, in a sandbox: a WebAssembly component that can do only
+what the sysop grants it, and never runs on a caller's computer.
+
+This guide is for people who write add-ons, in Rust. The sysop's side
+(installing, granting, settings) is in the sysop guide, section 18. The
+interface itself, with every function, is
+`crates/thea-addon/wit/addon.wit`; the design is `docs/addons.md`.
+
+Three add-ons come with TheaBBS to read alongside this guide:
+
+- `addons/hello`: the smallest, which uses every hook but needs only a
+  window.
+- `addons/trivia`: a game for everyone on at once, with shared state,
+  the clock, credits and notices.
+- `addons/poll`: a poll, with settings, values, generated items and a
+  form handler.
+
+## 1. Setting up
+
+You need Rust (the version in `rust-toolchain.toml`) and its
+WebAssembly target:
+
+```
+rustup target add wasm32-wasip2
+```
+
+For now, write your add-on inside a copy of the TheaBBS repository, in
+its own folder under `addons/`, and add it to `members` in
+`addons/Cargo.toml`. The add-ons there build in a workspace of their own
+and find the interface at `../../crates/thea-addon/wit`. Start from a
+copy of `addons/hello`.
+
+```
+cd addons
+cargo build --release -p myaddon --target-dir ../target/addons
+```
+
+The component is then
+`target/addons/wasm32-wasip2/release/myaddon.wasm`.
+
+## 2. The folder
+
+An add-on is a folder, or a `.theaaddon` file (the folder, zipped):
+
+```
+myaddon/
+  addon.toml
+  myaddon.wasm
+```
+
+The folder and the `.wasm` are named after the add-on. Its name is
+lower-case letters, digits and `_`, starting with a letter, and can't be
+one of the names screens use for themselves (`user`, `session`, `bbs`,
+`form` and so on), because screens use it in front of its values:
+`{myaddon.score}`.
+
+## 3. `addon.toml`
+
+```toml
+name = "trivia"
+title = "Trivia"
+version = "1.0.0"
+author = "Your name"
+about = "One or two sentences the sysop reads before installing it."
+capabilities = ["ui", "users.credits", "notify"]
+
+[settings.prize]
+kind = "number"            # text, number, yes-no, or choice (with choices = [...])
+default = "10"
+about = "Credits for the winner."
+
+[values.points]
+kind = "number"            # text, number or yes-no
+about = "The caller's points."
+
+[functions.rank]
+args = ["text"]
+returns = "number"
+about = "A member's place in the table."
+
+[jobs.tidy]
+title = "Tidy the scores"
+about = "Forgets scores older than a year."
+when = "weekly on Sunday at 04:00"
+```
+
+- **capabilities** lists what it asks to do (section 5). The board reads
+  the component's imports when it loads it and refuses it if they ask
+  for more than this list, so the list is always honest.
+- **settings** are the sysop's to change, with `thea-conf` or
+  `thea-admin addon set`. The add-on gets them in `init`, and is started
+  again when one changes.
+- **values** and **functions** are what screens may use. The board checks
+  screens against them, so a screen asking for a value you don't declare
+  is reported to the sysop. Declaring any means exporting `values`.
+- **jobs** run on the board's scheduler, beside its own, as
+  `trivia.tidy`. The sysop can turn them off, move them and run them now.
+  Declaring any means exporting `scheduled`.
+
+## 4. The code
+
+The add-on names, in a small WIT world of its own, the capabilities it
+imports and the hooks it exports; `wit_bindgen` makes the Rust for them:
+
+```rust
+thea_addon_sdk::wit_bindgen::generate!({
+    inline: "
+        package my:trivia;
+        world trivia {
+            include theabbs:addon/base@1.0.0;
+            import theabbs:addon/ui@1.0.0;
+            export theabbs:addon/window@1.0.0;
+        }
+    ",
+    path: "../../crates/thea-addon/wit",
+    world: "my:trivia/trivia",
+    runtime_path: "thea_addon_sdk::wit_bindgen::rt",
+    generate_all,
+});
+```
+
+`base` brings what every add-on has: the log, the clock, storage, and
+the `lifecycle` hook it must export (`init` with the settings, and
+`shutdown`). Then one `impl ... Guest for` your type per hook, and
+`export!(YourType);`.
+
+**One instance serves everybody.** The board loads the add-on once and
+calls it for every caller, one call at a time, so its state is plain
+Rust data (a `thread_local!` holding a `RefCell`, as the samples do). A
+game is one value that every player's window shows. What must outlast a
+restart goes in storage.
+
+### The hooks
+
+| Hook | Called | For |
+|---|---|---|
+| `lifecycle` | at start, with the settings; before it stops | every add-on |
+| `window` | `open` when a caller presses a `Plugin(name: "trivia")` button; `on-input` for clicks and keys; `close`; `tick` once a second while any window is open | games, anything with its own window |
+| `values` | `get` for `{trivia.points}` and conditions; `call` for `trivia.rank("Bob")` | screens |
+| `generator` | `generate` for `Generated(plugin: "poll", args: "...")` | items made for each caller |
+| `form-handler` | `submit` for `Submit(to: "poll")` | forms |
+| `events` | `happened` when members log in or off, join, post, upload, download, get mail, chat, or have a flag or credits changed | keeping track |
+| `scheduled` | `run` for each job when it is due | nightly work |
+
+A caller is a session number (their node on the board) and, unless they
+are a guest, a member: number, handle, and whether they are a sysop.
+
+Events never carry what a letter or chat line says, or who sent a
+letter. Only members' own actions make them, never another add-on's.
+
+## 5. Capabilities
+
+| Capability | What it lets the add-on do |
+|---|---|
+| `log`, `clock`, `storage` | Always granted: write to the server log and the activity log; read the time and the board's time zone; keep notes, for the board and for each member |
+| `ui` | Draw in its own windows |
+| `users.read` | Look members up by number or handle |
+| `users.flags` | Read, set and clear members' flags |
+| `users.credits` | Read balances; give or take credits, with a reason the member sees |
+| `mail.send` | Send board mail to a member, signed with the add-on's title |
+| `notify` | Show a notice to a caller, to a member, or to everyone on |
+| `screens.navigate` | Send a caller to a screen; `Goto`, `Back` and `Home` in its items |
+
+The sysop grants all of what an add-on asks for, or nothing. Ask for no
+more than you need: every capability is one more reason for a sysop to
+say no. What changes something (flags, credits, letters) is written to
+the board's activity log under your add-on's title.
+
+The board keeps limits whatever is granted: at most 1,000,000 credits at
+a time and never below zero; callers are sent only to screens that
+exist, never to the login screens or `out_of_time`, and only once
+logged in.
+
+## 6. Drawing
+
+`ui.show(session, screen)` shows a whole screen in that caller's window,
+written in the board's screen format (`docs/screen-format.md`) as RON
+text:
+
+```rust
+let screen = format!(
+    "Screen(format: 1, title: \"Trivia\", canvas: (800, 520), background: Solid(\"navy\"), items: [\
+     Text(rect: (30, 20, 740, 50), text: {line:?}, font: Font(face: \"sans\", size: (0, 40), style: []), color: \"gold\", wrap: true), \
+     Button(rect: (30, 240, 320, 60), style: Raised(caption: \"&Start\"), actions: [Callback(\"start\")])])"
+);
+ui::show(session, &screen)?;
+```
+
+Rust's `{:?}` writes a string the way RON reads it. The board resolves
+the screen for each caller, so placeholders such as `{user.handle}` and
+`If` work in it.
+
+**The item rule.** Buttons an add-on draws may only use `Callback(name)`,
+which hands the click back to `on-input`, and, with `screens.navigate`,
+`Goto`, `Back` and `Home`. Anything else could hand out flags or credits
+through a button. Windows have no menus, timers (use `tick`), includes,
+generated items, pictures or sounds yet. A screen is at most 256 KB.
+`ui.show` says why it refused one; log it, as the samples do.
+
+To show something to everyone, draw in every open window: that is how
+trivia shows a question to all its players at once.
+
+## 7. On the board's own screens
+
+- **Values**: `{trivia.points}` in text, `trivia.points > 100` in
+  conditions. A value you have no answer for (`None`) is blank.
+- **Functions**: `trivia.rank(user.handle)`.
+- **Generated items**: `Generated(plugin: "poll", args: "1030 270 780")`
+  puts the items `generate` returns (a RON list) on the screen. They
+  follow the item rule; each `Callback` comes back to your window hook's
+  `on-input`, and the screen is shown again after. They may also carry
+  `Submit(to: "<your add-on>")`, so an add-on can make its own form (the
+  poll does).
+- **Forms**: `Submit(to: "poll")` sends the form's fields to `submit`
+  (check boxes as `yes` or `no`, a choice as the words picked). Reply
+  `goto` to move the caller, `say` to show a message (the screen is shown
+  again first), or refuse with a reason, which the form shows as
+  `{form.error}`.
+
+A screen asks the add-ons at most 64 things; the board asks before it
+shows the screen, so the caller never waits on a slow add-on.
+
+## 8. Limits
+
+- Each call may use 64 MB of memory and a fixed budget of work. An
+  add-on that runs past either is stopped, the activity log says so, and
+  it starts again 30 seconds later; its windows close and their callers
+  are told.
+- No files, no network, no programs: only the board's functions.
+- A job's answer, and an activity log line, are kept short (300 and 500
+  characters).
+
+## 9. Trying it
+
+On a test board (never one people use):
+
+```
+thea-admin addon install addons/myaddon-folder
+thea-admin addon show myaddon
+thea-admin addon grant myaddon
+thea-admin addon on myaddon
+```
+
+A running board picks it up within a second, and a new version when you
+install it again (once nobody has its window open). `thea-admin addon
+list` says why one that is on isn't running. Put a button on a screen:
+
+```ron
+Button(rect: (300, 930, 260, 56), style: Flat(caption: "&My add-on"), actions: [Plugin(name: "myaddon")]),
+```
+
+The add-on host's tests (`crates/thea-addon/tests/`) load add-ons
+without a board, with a pretend board behind the capabilities; that is
+the quickest way to try a game's rules. `crates/thea-addon/tests/samples.rs`
+does it for trivia and the poll.
+
+To hand it to a sysop, zip the folder as `myaddon.theaaddon`. Add-ons
+aren't signed: the sandbox and the sysop's grant are the protection, so
+say plainly in `about` what yours does.

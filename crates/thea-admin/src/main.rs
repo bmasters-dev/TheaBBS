@@ -3348,6 +3348,26 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
             .await
             .map_err(|e| e.to_string())?;
     }
+    // The sample add-ons beside the starter screens (a release has them;
+    // in the source tree scripts/build-addons.sh makes them): installed,
+    // off until the sysop grants them.
+    let mut samples = Vec::new();
+    if let Some(dir) = from.parent().map(|p| p.join("addons"))
+        && let Ok(entries) = std::fs::read_dir(&dir)
+    {
+        let mut found: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        found.sort();
+        for addon in found {
+            match thea_server::addons::install(&store, &config, &addon).await {
+                Ok(i) => samples.push(i.manifest.name),
+                Err(e) => eprintln!("thea-admin: the add-on in {}: {e}", addon.display()),
+            }
+        }
+    }
     store.close().await;
     let cert = config.path(&config.paths.certificate);
     thea_net::tls::load_or_make(&cert, &config.path(&config.paths.key), &config.server.names)
@@ -3365,6 +3385,14 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
         dir.display(),
         toml.display()
     );
+    if !samples.is_empty() {
+        let _ = writeln!(
+            out,
+            "\nThe sample add-ons {} are installed but off: `thea-admin addon show <name>`\n\
+             says what each asks to do, and `addon grant` then `addon on` start one.",
+            samples.join(" and ")
+        );
+    }
     Ok(())
 }
 

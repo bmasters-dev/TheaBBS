@@ -3,6 +3,9 @@
 //! only hand clicks back to the add-on (`Callback`), or, with
 //! `screens.navigate`, go to a screen (`Goto`, `Back`, `Home`). Anything
 //! else could hand out flags, templates or credits through a button.
+//! Items generated for a board's screen may also send the screen's form
+//! to the add-on that made them (`Submit(to: "<itself>")`), so a poll can
+//! make its own voting form.
 
 use std::path::Path;
 use thea_screen::types::{Action, Item, Screen};
@@ -25,7 +28,7 @@ pub fn check(text: &str, navigate: bool) -> Result<Screen, String> {
         return Err("add-on windows have no timers: the add-on's tick does that".into());
     }
     let mut count = 0;
-    items(&screen.items, navigate, &mut count)?;
+    items(&screen.items, navigate, None, &mut count)?;
     Ok(screen)
 }
 
@@ -41,7 +44,7 @@ pub fn check_generated(text: &str, addon: &str, navigate: bool) -> Result<Vec<It
     let screen =
         thea_screen::package::parse(Path::new("generated items"), &wrapped).map_err(|e| e.to_string())?;
     let mut count = 0;
-    items(&screen.items, navigate, &mut count)?;
+    items(&screen.items, navigate, Some(addon), &mut count)?;
     let mut list = screen.items;
     tag(&mut list, addon);
     Ok(list)
@@ -67,7 +70,8 @@ fn tag(list: &mut [Item], addon: &str) {
     }
 }
 
-fn items(list: &[Item], navigate: bool, count: &mut usize) -> Result<(), String> {
+/// `own`: the add-on's name, for items generated on a board's screen.
+fn items(list: &[Item], navigate: bool, own: Option<&str>, count: &mut usize) -> Result<(), String> {
     for item in list {
         *count += 1;
         if *count > MAX_ITEMS {
@@ -76,12 +80,12 @@ fn items(list: &[Item], navigate: bool, count: &mut usize) -> Result<(), String>
         match item {
             Item::Button { actions, .. } => {
                 for a in actions {
-                    action(a, navigate)?;
+                    action(a, navigate, own)?;
                 }
             }
             Item::If { then, otherwise, .. } => {
-                items(then, navigate, count)?;
-                items(otherwise, navigate, count)?;
+                items(then, navigate, own, count)?;
+                items(otherwise, navigate, own, count)?;
             }
             Item::Include(_) => return Err("add-on windows cannot include other screens".into()),
             Item::Generated { .. } => return Err("add-on windows cannot hold generated items".into()),
@@ -94,8 +98,9 @@ fn items(list: &[Item], navigate: bool, count: &mut usize) -> Result<(), String>
     Ok(())
 }
 
-fn action(a: &Action, navigate: bool) -> Result<(), String> {
+fn action(a: &Action, navigate: bool, own: Option<&str>) -> Result<(), String> {
     match a {
+        Action::Submit { to } if Some(to.as_str()) == own => Ok(()),
         Action::Callback(name) if !name.is_empty() && name.len() <= 200 => Ok(()),
         Action::Callback(_) => Err("a Callback needs a name, at most 200 bytes".into()),
         Action::Goto(_) | Action::Back | Action::Home if navigate => Ok(()),
@@ -118,6 +123,11 @@ fn name_of(a: &Action) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A window's screen holding the items of a RON list.
+    fn screen_with(list: &str) -> String {
+        screen(list.trim_start_matches('[').trim_end_matches(']'))
+    }
 
     fn screen(items: &str) -> String {
         format!(
@@ -169,5 +179,18 @@ mod tests {
         assert_eq!(actions, &[Action::Callback("trivia/next".into())]);
         assert!(check_generated("[Include(\"x\")]", "trivia", true).is_err());
         assert!(check_generated("Text()", "trivia", true).is_err());
+
+        // A form may go to the add-on that made it, and to no other.
+        let submit = |to: &str| {
+            format!(
+                "[Button(rect: (0, 0, 9, 9), style: Raised(caption: \"x\"), actions: [Submit(to: {to:?})])]"
+            )
+        };
+        assert!(check_generated(&submit("poll"), "poll", false).is_ok());
+        assert!(check_generated(&submit("login"), "poll", false).is_err());
+        assert!(
+            check(&screen_with(&submit("poll")), false).is_err(),
+            "not in windows"
+        );
     }
 }

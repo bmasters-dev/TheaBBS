@@ -1,0 +1,49 @@
+// The games corner: the sample add-ons, trivia and the poll (M7 step 7.6). Members reach it from
+// the main menu once they turn the games corner on in their settings. Both add-ons come installed
+// but off: until the sysop grants and starts them, the trivia button says it is not working and
+// the poll shows nothing.
+Screen(
+    format: 1,
+    title: "Games corner",
+    background: Solid("#000820"),
+    margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
+    transition: Fade,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Trivia", actions: [Plugin(name: "trivia")]),
+            Separator,
+            Item(text: "&Log off", actions: [Goto("logoff")]),
+        ]),
+    ],
+    items: [
+        Rect(rect: (0, 0, 1920, 1080), fill: Gradient(Linear(from: (0, 0), to: (0, 1080), stops: [(0.0, "#000820"), (0.6, "#103060"), (1.0, "#204878")]))),
+        Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
+        Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
+        Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
+        Text(rect: (1000, 22, 880, 40), text: "Games corner", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
+
+        // Trivia, on the left.
+        Rect(rect: (88, 198, 760, 760), fill: Solid("#00000060")),
+        Rect(rect: (80, 190, 760, 760), pen: Some(Pen(color: "black")), fill: Solid("silver")),
+        Line(points: [(81, 948), (81, 191), (838, 191)], pen: Pen(color: "white", width: 2)),
+        Line(points: [(81, 948), (838, 948), (838, 191)], pen: Pen(color: "gray", width: 2)),
+        Rect(rect: (86, 196, 748, 48), fill: Gradient(Linear(from: (80, 0), to: (840, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (100, 202, 720, 40), text: "Trivia", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Text(rect: (120, 270, 680, 180), text: "Everyone with the game open plays together: the same question to all, a clock, and points for being right and quick. The winner of a game with two players or more wins credits.", font: Font(face: "sans", size: (0, 28), style: []), color: "black", wrap: true),
+        Text(rect: (120, 480, 680, 40), text: "Playing now: {trivia.playing}", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "navy"),
+        If(when: "not session.guest", then: [ Text(rect: (120, 530, 680, 40), text: "Your points: {trivia.points} · games won: {trivia.wins}", font: Font(face: "sans", size: (0, 28), style: []), color: "black") ]),
+        Button(rect: (200, 640, 520, 80), style: Raised(caption: "&Play trivia"), tip: "Opens the game in its own window", actions: [Plugin(name: "trivia")]),
+
+        // The poll, on the right: what it shows comes from the poll add-on.
+        Rect(rect: (1008, 198, 840, 760), fill: Solid("#00000060")),
+        Rect(rect: (1000, 190, 840, 760), pen: Some(Pen(color: "black")), fill: Solid("#203858")),
+        Rect(rect: (1006, 196, 828, 48), fill: Gradient(Linear(from: (1000, 0), to: (1840, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
+        Text(rect: (1020, 202, 800, 40), text: "The poll", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
+        Generated(plugin: "poll", args: "1030 270 780"),
+        Include("parts/footer"),
+    ],
+)

@@ -960,4 +960,13 @@ thea-admin addon remove <name>
   never hears what a letter or a chat line says, or who sent a letter.
   It doesn't hear what add-ons do, its own doings included.
 - **Jobs**: an add-on can bring scheduled jobs of its own (section 17).
+- **The samples**: a new board comes with two add-ons installed but
+  off. **trivia** is a game for everyone on at once (it asks for
+  `ui`, `users.credits` and `notify`; settings `questions`, `seconds`
+  and `prize`). **poll** is a poll you set with the settings `question`
+  and `answers` (two to eight, with `|` between them); it asks for
+  nothing. A new question starts a new poll. Grant and turn them on, and
+  members who have the games corner on find both on the main menu's
+  **Games corner** (the `games` screen).
+- Writing your own: `guides/addons.md`.
 - `thea-conf` has an **Add-ons** page with the same.

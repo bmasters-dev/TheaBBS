@@ -484,7 +484,13 @@ without posting anything from **Window → Try the editor**.
 **Settings** (bottom left of the main menu, key **E**) has four panels
 on the starter board:
 
-- **Games**: the games corner on or off.
+- **Games**: the games corner on or off. On, the main menu has a
+  **Games corner** button (key **G**): **Play trivia** opens the game in
+  a window of its own, where everyone with it open plays together
+  (anyone presses **Start a game**; answer with **A** to **D**), and the
+  board's poll is beside it: pick an answer and press **Vote**, and the
+  results show as bars. If the sysop hasn't switched them on, trivia
+  says it isn't working and the poll shows nothing.
 - **Two-step login** (section 3).
 - **About you**: **Where you are** (a town, a state or a country, at
   most 40 characters) and **A line about you** (at most 160). **Save**

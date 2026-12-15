@@ -212,6 +212,26 @@ Asked one at a time; the sysop took each recommendation (D-80).
 - The sample game (Q1) and the sample form handler (Q2), in `addons/`,
   installed on the starter board but off until granted.
 - A guide for add-on authors: `guides/addons.md`.
+- **Done** (2026-12-14): `addons/trivia` (a window shared by every
+  player, questions written for TheaBBS, `tick` for the clock, points
+  and wins kept for each member, credits to the winner of a game with
+  two players or more, a notice to everyone) and `addons/poll` (question
+  and answers in its settings, a form it generates, bars for results,
+  `poll.voted`). `scripts/build-addons.sh` builds them into
+  `starter/addons/` (not in git); `thea-admin init` installs what it
+  finds there, off; `scripts/release.sh` ships them. The starter's
+  games corner flag now shows a **Games corner** button on the main
+  menu, to a new `games` screen with both. `guides/addons.md` is the
+  authors' guide (on the wiki as Add-on-Guide). Host tests in
+  `crates/thea-addon/tests/samples.rs`; call tests
+  `two_members_play_a_game_of_trivia` and `a_member_votes_in_the_poll`.
+
+  **Changed on the way**: generated items may send a form to the add-on
+  that made them (the item rule had no way for the poll to make its own
+  form). A form handler's `goto` and a window's `Goto` button now go
+  through the same check as `screens.navigate` (7.5), and a form
+  handler's `say` shows the screen again first, so what the add-on made
+  for it is up to date.
 
 ## 7.7 The guides and the test session
 

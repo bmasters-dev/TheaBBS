@@ -20,6 +20,7 @@ die() { echo "release: $*" >&2; exit 1; }
 
 build() {
     echo "== building TheaBBS $VERSION for $ARCH"
+    scripts/build-addons.sh
     CARGO_TARGET_DIR="$DIST/build" cargo build --release --locked \
         $(printf -- '-p %s ' "${PROGRAMS[@]}")
     local out="$DIST/$NAME"

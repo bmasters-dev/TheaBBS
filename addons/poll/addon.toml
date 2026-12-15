@@ -1,0 +1,32 @@
+name = "poll"
+title = "Poll"
+version = "1.0.0"
+author = "TheaBBS"
+about = "A poll: you set the question and its answers, members vote with a form, and everyone sees the results as bars."
+capabilities = []
+
+[settings.question]
+kind = "text"
+default = "What should the board have more of?"
+about = "The question. A new question starts a new poll; the old votes are kept in case you change it back."
+
+[settings.answers]
+kind = "text"
+default = "Games | File libraries | Chat rooms | It is fine as it is"
+about = "Two to eight answers, with | between them."
+
+[values.question]
+kind = "text"
+about = "The question."
+
+[values.voted]
+kind = "yes-no"
+about = "Whether the caller has voted."
+
+[values.votes]
+kind = "number"
+about = "How many have voted."
+
+[values.leading]
+kind = "text"
+about = "The answer with the most votes (blank before any)."
