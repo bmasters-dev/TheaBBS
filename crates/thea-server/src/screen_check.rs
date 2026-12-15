@@ -1,7 +1,8 @@
 //! Screens checked against the board they run on (the guide test's A20):
 //! besides what [`thea_screen::check`] finds in a screen alone, the
-//! templates, chat rooms, documents, libraries, forums and profile
-//! fields it names must exist. thea-conf shows the result; the running
+//! templates, chat rooms, documents, libraries, forums, flags and
+//! profile fields it names must exist, and flags and templates a button
+//! changes must be ones screens may change. thea-conf shows the result; the running
 //! board writes it to its log when the screens change.
 
 use crate::config::Config;
@@ -17,6 +18,11 @@ use thea_store::Store;
 pub struct Known {
     /// Lower case: the board finds these whatever their case.
     templates: BTreeSet<String>,
+    /// Templates screens may apply.
+    screen_templates: BTreeSet<String>,
+    /// Flags defined, and those screens may set.
+    flags: BTreeSet<String>,
+    screen_flags: BTreeSet<String>,
     rooms: BTreeSet<String>,
     libraries: BTreeSet<String>,
     forums: BTreeSet<String>,
@@ -57,16 +63,23 @@ impl Known {
                 })
             })
             .collect();
+        let templates = store.templates().await.ok()?;
+        let flags = store.flag_definitions().await.ok()?;
         Some(Known {
-            templates: lower(
-                store
-                    .templates()
-                    .await
-                    .ok()?
-                    .into_iter()
-                    .map(|t| t.name)
+            screen_templates: lower(
+                templates
+                    .iter()
+                    .filter(|t| t.screen_applicable)
+                    .map(|t| t.name.clone())
                     .collect(),
             ),
+            templates: lower(templates.into_iter().map(|t| t.name).collect()),
+            screen_flags: flags
+                .iter()
+                .filter(|f| f.screen_settable)
+                .map(|f| f.name.clone())
+                .collect(),
+            flags: flags.into_iter().map(|f| f.name).collect(),
             rooms: lower(store.rooms().await.ok()?.into_iter().map(|r| r.name).collect()),
             libraries: lower(
                 store
@@ -131,6 +144,9 @@ impl Board for OnBoard<'_> {
             Named::Forum => k.forums.contains(&lower),
             Named::Field => k.fields.contains(name),
             Named::AddOn => k.addons.contains(name),
+            Named::Flag => k.flags.contains(name),
+            Named::ScreenFlag => k.screen_flags.contains(name),
+            Named::ScreenTemplate => k.screen_templates.contains(&lower),
             // A folder's name picks one of the documents in it.
             Named::Document => {
                 let folder = format!("{}/", name.trim_matches('/'));

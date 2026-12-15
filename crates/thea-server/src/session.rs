@@ -926,6 +926,8 @@ impl Session {
                     // What the screen shows of the add-on may have changed.
                     changed = true;
                 }
+                // The terminal plays no sounds yet: the steps after it run.
+                Action::PlaySound(src) => debug!(%src, "PlaySound: the terminal plays no sounds yet"),
                 other => {
                     debug!(action = ?other, "not on this board yet");
                     self.message(NOT_YET);
@@ -964,7 +966,7 @@ impl Session {
             Ok(Some(d)) if d.screen_settable => {}
             Ok(_) => {
                 warn!(%screen, %flag, "a screen tried to change a flag that is not screen-settable: \
-                    thea-admin flag define {flag} --screens");
+                    thea-admin flag define {flag} --screen-settable");
                 return false;
             }
             Err(e) => {

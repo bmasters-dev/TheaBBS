@@ -39,6 +39,12 @@ pub enum Named {
     Field,
     /// An installed add-on.
     AddOn,
+    /// A flag the admin defined.
+    Flag,
+    /// A flag screens may set and clear.
+    ScreenFlag,
+    /// A template screens may apply.
+    ScreenTemplate,
 }
 
 impl Named {
@@ -51,6 +57,8 @@ impl Named {
             Named::Forum => "conference",
             Named::Field => "profile field",
             Named::AddOn => "add-on",
+            Named::Flag | Named::ScreenFlag => "flag",
+            Named::ScreenTemplate => "template",
         }
     }
 }
@@ -817,6 +825,20 @@ impl Checker<'_> {
             Action::SetFlag(f) | Action::ClearFlag(f) | Action::ToggleFlag(f) => {
                 if f.is_empty() || !f.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
                     self.problem(at, format!("{f:?} is not a flag name (letters, digits and _)"));
+                } else if self.board.known(Named::Flag, f) == Some(false) {
+                    self.problem(
+                        at,
+                        format!(
+                            "flag {f:?} does not exist on this board (thea-admin flag define {f} --screen-settable makes one screens may set)"
+                        ),
+                    );
+                } else if self.board.known(Named::ScreenFlag, f) == Some(false) {
+                    self.problem(
+                        at,
+                        format!(
+                            "screens may not change the flag {f:?} (thea-admin flag define {f} --screen-settable lets them)"
+                        ),
+                    );
                 }
             }
             Action::OpenLibraries { forum, .. } | Action::OpenForums { forum, .. } => {
@@ -849,6 +871,16 @@ impl Checker<'_> {
             Action::ApplyTemplate { id, .. } => {
                 non_empty(self, "template", id);
                 self.named(at, Named::Template, id);
+                if self.board.known(Named::Template, id) == Some(true)
+                    && self.board.known(Named::ScreenTemplate, id) == Some(false)
+                {
+                    self.problem(
+                        at,
+                        format!(
+                            "screens may not apply the template {id:?} (thea-admin template screens {id} on lets them)"
+                        ),
+                    );
+                }
             }
             Action::PlaySound(src) => self.asset(at, src, Some("snd")),
             Action::Submit { to } => {

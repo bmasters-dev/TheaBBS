@@ -70,6 +70,10 @@ The newest is first. While a version is being made, its notes collect under **Un
   The starter main menu's tiles have words for screen readers, so it can be published from
   the builder; the screen reader check names each button by its tip, offers **Use its tip**,
   checks again as you work and follows the screen you open; hotspots have a faint outline.
+  The board's check (Publish, `screen check`, thea-conf) reports a button that sets a flag
+  that doesn't exist or that screens may not set, or applies a template screens may not apply;
+  the log's advice names `--screen-settable`. `PlaySound` no longer stops a button's other
+  steps (the terminal plays no sounds yet).
   **Delete the screen…** takes a screen off the board after asking, naming the screens that
   lead to it; the screens the board needs can't be deleted, and the published versions are
   kept, so a deleted screen can be put back.

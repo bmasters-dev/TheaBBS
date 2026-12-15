@@ -114,7 +114,7 @@ impl Session {
                     store.flag_definition(f).await,
                     Ok(Some(d)) if d.screen_settable
                 ))
-                .then(|| format!("thea-admin flag define {f} --screens")),
+                .then(|| format!("thea-admin flag define {f} --screen-settable")),
                 _ => None,
             };
             if let Some(fix) = problem {

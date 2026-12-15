@@ -100,6 +100,9 @@ impl Board for KnowingBoard {
             Named::Forum => name == "main",
             Named::Field => name == "town",
             Named::AddOn => name == "weather",
+            Named::Flag => name == "beta" || name == "vip_only",
+            Named::ScreenFlag => name == "beta",
+            Named::ScreenTemplate => false,
         })
     }
     fn schema(&self) -> &dyn thea_expr::Schema {
@@ -117,6 +120,7 @@ fn names_the_board_does_not_have_are_reported() {
             Upload("uploads"), OpenLibraries(conference: "main", title: "Main"),
             ApplyTemplate(id: "gold", mode: Absolute), Chat("attic"), Document(name: "nowhere", title: "Gone"),
             Upload("vault"), OpenForums(conference: "staff", title: "Staff"),
+            SetFlag("beta"), SetFlag("vip_only"), ToggleFlag("nosuchflag"),
         ]),
         If(when: "weather.rain(user.field.town) and weather.today == \"sun\"", then: []),
         If(when: "weather.snow", then: []),
@@ -145,7 +149,17 @@ fn names_the_board_does_not_have_are_reported() {
     ] {
         assert!(problems.iter().any(|p| p.contains(bad)), "{bad}: {problems:#?}");
     }
-    assert_eq!(problems.len(), 11, "{problems:#?}");
+    // A flag screens may not change, or one that doesn't exist; a template
+    // screens may not apply. A flag they may change is fine.
+    for bad in [
+        "screens may not change the flag \"vip_only\"",
+        "flag \"nosuchflag\" does not exist",
+        "screens may not apply the template \"vip\"",
+    ] {
+        assert!(problems.iter().any(|p| p.contains(bad)), "{bad}: {problems:#?}");
+    }
+    assert!(!problems.iter().any(|p| p.contains("\"beta\"")), "{problems:#?}");
+    assert_eq!(problems.len(), 14, "{problems:#?}");
 }
 
 #[test]

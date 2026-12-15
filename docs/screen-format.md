@@ -175,6 +175,8 @@ When the window's shape differs from the canvas, the canvas is scaled to fit and
 
 `Sound(src: "snd/welcome.ogg", repeat: false)`. Formats: Ogg Vorbis, WAV, MP3, FLAC. The file does not have to exist on the member's machine already: it is sent and cached like an image.
 
+**Not played yet:** the terminal doesn't play sounds so far. A screen's sounds travel with it, and `PlaySound` in a button is passed over (the steps after it run), until it does.
+
 ## 7. Buttons and forms
 
 ### 7.1 Buttons
@@ -333,7 +335,7 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `Upload(library)` | Open the upload dialog for a library |
 | `Callback(name)` | Hand the click back to the add-on that drew the item (add-on items only) |
 | `ApplyTemplate(id, Absolute \| Minimum)` | Apply a membership template; only templates the admin marked screen-applicable (**D-41**) |
-| `PlaySound(src)` | Play a sound |
+| `PlaySound(src)` | Play a sound (not played yet: §6.7) |
 | `Submit(to)` | Send the form's fields to a handler |
 | `Select(id, on)`, `SetText(id, text)`, `Repaint` | Change the shown screen |
 | `SignOut` | Asks, then ends the session |

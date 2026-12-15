@@ -849,7 +849,11 @@ are a good place to copy from (`starter/README.md` lists them).
   Both work while the board runs, and members see the change at once.
 - **Check them all** with `thea-admin screen check` (or one:
   `thea-admin screen check main`): each problem, with the screen's
-  name, against what the board has.
+  name, against what the board has: the screens, templates, chat
+  rooms, documents, libraries, forums, profile fields, add-ons and
+  flags it names. A button that sets a flag screens may not set, or
+  applies a template screens may not apply, is reported too, with the
+  command that allows it.
 
 - **Edit them while the board runs.** The board notices a change within
   a second, and members see the new version at once.
@@ -1015,7 +1019,7 @@ thea-admin file uploader <library> <name> <username | nobody>
   `Button(…, actions: [Purchase(item: "VIP", price: 50, then:
   [ApplyTemplate(id: "VIP", mode: Absolute), Message("You are VIP now.")]),
   …])`. The template needs `template screens VIP on`, and a flag that a
-  purchase sets needs `flag define <flag> --screens`; until they have it,
+  purchase sets needs `flag define <flag> --screen-settable`; until they have it,
   the member is told the purchase isn't ready and nothing is spent (the
   board's log says what to set). A purchase has no end of its own: a
   template has no last day, so to sell a month, give each buyer one with
