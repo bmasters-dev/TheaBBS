@@ -14,6 +14,11 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 step "tests"
 cargo test --workspace --all-features --locked
 
+step "add-ons: format, clippy (built for wasm32-wasip2)"
+cargo fmt --manifest-path addons/Cargo.toml --all --check
+cargo clippy --manifest-path addons/Cargo.toml --workspace --all-targets --locked \
+    --target-dir target/addons -- -D warnings
+
 step "security advisories"
 if command -v cargo-audit >/dev/null; then
     cargo audit --deny warnings
@@ -29,6 +34,8 @@ case "$version" in
 esac
 grep -qF "$heading" CHANGELOG.md || { echo "CHANGELOG.md needs a section $heading (version $version)"; exit 1; }
 echo "$version: CHANGELOG.md has $heading"
+addons=$(sed -n 's/^version = "\(.*\)"$/\1/p' addons/Cargo.toml | head -n 1)
+[ "$addons" = "$version" ] || { echo "addons/Cargo.toml says $addons, Cargo.toml $version: keep them the same"; exit 1; }
 
 step "forbidden names"
 scripts/check-names.sh --if-listed

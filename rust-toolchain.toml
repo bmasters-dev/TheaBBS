@@ -1,3 +1,5 @@
 [toolchain]
 channel = "1.99.0"
 components = ["rustfmt", "clippy"]
+# Add-ons are WebAssembly components (M7, addons.md).
+targets = ["wasm32-wasip2"]

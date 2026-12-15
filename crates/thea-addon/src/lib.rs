@@ -1,0 +1,12 @@
+//! Add-ons (M7, `docs/addons.md`): WebAssembly components the board runs in
+//! a sandbox, with only the capabilities the sysop granted.
+
+pub mod capability;
+pub mod host;
+pub mod manifest;
+
+pub use capability::{Capability, PACKAGE, WIT_VERSION};
+pub use host::{
+    Caller, Error, Event, Hook, Host, Input, Instance, Level, Loaded, Member, Out, Reply, Services, Value,
+};
+pub use manifest::Manifest;

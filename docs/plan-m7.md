@@ -64,6 +64,26 @@ Asked one at a time; the sysop took each recommendation (D-80).
   round trip: load, call, refuse an ungranted import, stop a loop.
 - **Done when**: the host's tests load `hello`, call it, and refuse it
   when a capability is not granted.
+- **Done** (2026-12-14): `crates/thea-addon` (Wasmtime 51) with the
+  interface in `wit/addon.wit`: the capabilities `log`, `clock`,
+  `storage`, `ui`, `users-read`, `users-flags`, `users-credits`,
+  `mail-send`, `notify`, `screens-navigate` and the hooks `lifecycle`,
+  `window`, `values`, `generator`, `form-handler`, `events`, `scheduled`,
+  each linked only when granted and found by its exports. The board's
+  side of the capabilities is a trait (`Services`); what an add-on asks
+  the board to do for callers comes back as `Out`. The add-ons workspace
+  is `addons/` (the SDK and `hello`), and `scripts/check.sh` formats and
+  lints it. The tests (`crates/thea-addon/tests/hello.rs`) cover drawing,
+  notes, settings, a refusal the add-on makes, an ungranted capability,
+  a manifest that hides one, a loop stopped by fuel and memory stopped
+  at 64 MB.
+
+  **Notes**: WASI is linked because Rust's standard library imports it,
+  but with no files, network, environment or arguments, and output going
+  nowhere. Names in the interface may not repeat a type's (`by-id`,
+  `on-input`, `happened`). Generated bindings use `unsafe`, so the
+  add-ons workspace does not forbid it: an add-on can reach nothing
+  outside its sandbox.
 
 ## 7.1 Installing, granting, reloading
 

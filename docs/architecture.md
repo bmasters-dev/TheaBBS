@@ -69,7 +69,7 @@ See `terminal.md`. In short: a desktop program with a main window for screens an
 - Paths: `/etc/theabbs/` (configuration, TLS keys), `/var/lib/theabbs/` (database, screens, assets, file libraries, add-ons), `/var/log` through the journal.
 - Packaging: `.deb` files built with `cargo-deb` (**D-05**).
 - Port: one TCP port for terminals, default **28800**, as in a 28.8k modem; unassigned at IANA and below Linux's temporary port range (**D-06**).
-- Backups: `thea-admin backup` (or `thea-conf`'s Backups page) makes a consistent snapshot (SQLite's `VACUUM INTO` plus the board folder, without the two-step key) into one zip file, while the board runs; a restore needs it stopped (sysop.md §2a). A scheduled job runs it nightly from M8.
+- Backups: `thea-admin backup` (or `thea-conf`'s Backups page) makes a consistent snapshot (SQLite's `VACUUM INTO` plus the board folder, without the two-step key) into one zip file, while the board runs; a restore needs it stopped (sysop.md §2a). The scheduled job `backup` runs it nightly (D-79).
 
 ## 6. Development
 
@@ -79,10 +79,11 @@ See `terminal.md`. In short: a desktop program with a main window for screens an
   - `crates/thea-proto`: protocol messages and framing.
   - `crates/thea-render`: the screen renderer (used by the terminal, and by tools that make preview images).
   - `crates/thea-server`, `crates/thea-term`, `crates/thea-admin`: the programs.
-  - `crates/theabbs-addon-api`: the add-on interface (`addons.md`).
+  - `crates/thea-addon`: the add-on host: Wasmtime, the interface `theabbs:addon` in `wit/`, manifests and capabilities (`addons.md`).
+- A second workspace in `addons/`, built for `wasm32-wasip2`: the Rust SDK for add-ons (`thea-addon-sdk`) and the add-ons that come with TheaBBS.
 - **Toolchain**: stable Rust through rustup, pinned in `rust-toolchain.toml` (**D-04**). Debian 13's packaged compiler (1.85) is older than the one installed here (1.99).
 - **Quality**: `cargo fmt`, `clippy` with warnings as errors, unit tests per crate, integration tests that start a server and drive it with a headless terminal client, `cargo audit` (already installed).
-- **Version control**: git in `TheaBBS/`, private (**D-07**).
+- **Version control**: git in `TheaBBS/`, public on GitHub since D-76.
 
 ## 7. Out of scope for the first version
 

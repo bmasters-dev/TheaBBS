@@ -1,0 +1,132 @@
+//! What an add-on may do: one capability per imported interface
+//! (`addons.md` §4, D-80).
+
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// The version of the interface this board offers.
+pub const WIT_VERSION: &str = "1.0.0";
+/// The interfaces' package.
+pub const PACKAGE: &str = "theabbs:addon";
+
+/// One thing an add-on may be allowed to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Capability {
+    Log,
+    Clock,
+    Storage,
+    Ui,
+    UsersRead,
+    UsersFlags,
+    UsersCredits,
+    MailSend,
+    Notify,
+    ScreensNavigate,
+}
+
+impl Capability {
+    pub const ALL: [Capability; 10] = [
+        Capability::Log,
+        Capability::Clock,
+        Capability::Storage,
+        Capability::Ui,
+        Capability::UsersRead,
+        Capability::UsersFlags,
+        Capability::UsersCredits,
+        Capability::MailSend,
+        Capability::Notify,
+        Capability::ScreensNavigate,
+    ];
+
+    /// As `addon.toml` and the sysop write it: "users.credits".
+    pub fn name(self) -> &'static str {
+        match self {
+            Capability::Log => "log",
+            Capability::Clock => "clock",
+            Capability::Storage => "storage",
+            Capability::Ui => "ui",
+            Capability::UsersRead => "users.read",
+            Capability::UsersFlags => "users.flags",
+            Capability::UsersCredits => "users.credits",
+            Capability::MailSend => "mail.send",
+            Capability::Notify => "notify",
+            Capability::ScreensNavigate => "screens.navigate",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Capability> {
+        Capability::ALL.into_iter().find(|c| c.name() == name.trim())
+    }
+
+    /// Its interface in the WIT package: "users-credits".
+    pub fn interface(self) -> &'static str {
+        match self {
+            Capability::Log => "log",
+            Capability::Clock => "clock",
+            Capability::Storage => "storage",
+            Capability::Ui => "ui",
+            Capability::UsersRead => "users-read",
+            Capability::UsersFlags => "users-flags",
+            Capability::UsersCredits => "users-credits",
+            Capability::MailSend => "mail-send",
+            Capability::Notify => "notify",
+            Capability::ScreensNavigate => "screens-navigate",
+        }
+    }
+
+    /// Every add-on has these, without asking.
+    pub fn always(self) -> bool {
+        matches!(self, Capability::Log | Capability::Clock | Capability::Storage)
+    }
+
+    /// What it lets an add-on do, for the sysop deciding whether to grant it.
+    pub fn words(self) -> &'static str {
+        match self {
+            Capability::Log => "write to the server log and the activity log",
+            Capability::Clock => "read the time",
+            Capability::Storage => "keep its own notes, for the board and for each member",
+            Capability::Ui => "draw in its own windows",
+            Capability::UsersRead => "look members up by name or number",
+            Capability::UsersFlags => "read, set and clear members' flags",
+            Capability::UsersCredits => "read members' credits, and give or take them",
+            Capability::MailSend => "send members mail",
+            Capability::Notify => "show notices to callers, to members and to everyone on",
+            Capability::ScreensNavigate => "send callers to other screens",
+        }
+    }
+
+    /// The capability a component import names, if it is one of ours
+    /// ("theabbs:addon/users-read@1.0.0").
+    pub fn of_import(import: &str) -> Option<Capability> {
+        let rest = import.strip_prefix(PACKAGE)?.strip_prefix('/')?;
+        let (iface, version) = rest.split_once('@').unwrap_or((rest, ""));
+        if !version.is_empty() && version != WIT_VERSION {
+            return None;
+        }
+        Capability::ALL.into_iter().find(|c| c.interface() == iface)
+    }
+}
+
+impl fmt::Display for Capability {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_and_imports() {
+        for c in Capability::ALL {
+            assert_eq!(Capability::parse(c.name()), Some(c));
+            let import = format!("{PACKAGE}/{}@{WIT_VERSION}", c.interface());
+            assert_eq!(Capability::of_import(&import), Some(c));
+        }
+        assert_eq!(Capability::parse("users.everything"), None);
+        assert_eq!(Capability::of_import("theabbs:addon/ui@2.0.0"), None);
+        assert_eq!(Capability::of_import("wasi:cli/environment@0.2.6"), None);
+        assert_eq!(Capability::of_import("theabbs:addon/types@1.0.0"), None);
+    }
+}

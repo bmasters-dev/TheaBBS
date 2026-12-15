@@ -1,0 +1,11 @@
+name = "hello"
+title = "Hello"
+version = "0.1.0"
+author = "TheaBBS"
+about = "Says hello in a window, and counts the clicks."
+capabilities = ["ui"]
+
+[settings.greeting]
+kind = "text"
+default = "Hello"
+about = "What it says first."

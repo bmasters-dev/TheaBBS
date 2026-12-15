@@ -1,0 +1,27 @@
+# Add-ons are WebAssembly components (docs/addons.md), built for
+# wasm32-wasip2 in a workspace of their own.
+[workspace]
+resolver = "3"
+members = ["sdk", "hello"]
+
+[workspace.package]
+version = "0.7.0-dev"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+wit-bindgen = "0.64"
+
+# No `unsafe_code` lint here: the generated bindings need `unsafe`, and an
+# add-on runs in the board's sandbox, where it can reach nothing anyway.
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

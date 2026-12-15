@@ -1,0 +1,230 @@
+/// The interface between a TheaBBS board and its add-ons (docs/addons.md).
+///
+/// An add-on imports one interface per capability it uses, and the board
+/// refuses to load it unless the sysop granted every one. It exports one
+/// interface per hook it implements, and `lifecycle`.
+package theabbs:addon@1.0.0;
+
+/// What the other interfaces share.
+interface types {
+    /// One call on the board: a caller with the add-on open, or about to
+    /// open it.
+    type session = u64;
+
+    /// A member, as add-ons see them.
+    record member {
+        id: s64,
+        handle: string,
+        /// Whether they hold the sysop's powers.
+        sysop: bool,
+    }
+
+    /// Who is asking.
+    record caller {
+        session: session,
+        /// Nobody for a guest.
+        member: option<member>,
+    }
+
+    /// A value in a screen's expressions and placeholders.
+    variant value {
+        text(string),
+        number(s64),
+        yes-no(bool),
+    }
+
+    /// What a caller did in an add-on's window.
+    variant input {
+        /// A button with `Callback(name)` was clicked.
+        callback(string),
+        /// A key, as screens name keys ("Enter", "Ctrl+N", "a").
+        key(string),
+    }
+}
+
+// ---- Capabilities: the board's side, imported by add-ons ----
+
+/// The server log and the board's activity log. Always granted.
+interface log {
+    /// A line in the server log.
+    info: func(text: string);
+    warn: func(text: string);
+    /// A line in the board's activity log, which the sysop reads.
+    activity: func(text: string);
+}
+
+/// The time. Always granted.
+interface clock {
+    /// Seconds since 1970, UTC.
+    now: func() -> s64;
+    /// The board's time zone, an IANA name such as "America/Denver".
+    zone: func() -> string;
+}
+
+/// The add-on's own storage: text under keys, for the board and for each
+/// member. Always granted.
+interface storage {
+    get: func(key: string) -> option<string>;
+    set: func(key: string, value: string);
+    delete: func(key: string);
+    /// The keys starting with `prefix`, in order.
+    keys: func(prefix: string) -> list<string>;
+    get-member: func(member: s64, key: string) -> option<string>;
+    set-member: func(member: s64, key: string, value: string);
+    delete-member: func(member: s64, key: string);
+}
+
+/// Drawing in the add-on's windows. Granted with a window.
+interface ui {
+    use types.{session};
+    /// Shows `items` (screen items as RON, a list: `[Text(...), ...]`)
+    /// in the caller's window, titled `title`. Items may carry only
+    /// `Callback` actions, and `Goto`, `Back` and `Home` with
+    /// `screens.navigate`. Says why when the items are refused.
+    show: func(session: session, title: string, items: string) -> result<_, string>;
+    /// Closes the caller's window.
+    close: func(session: session);
+}
+
+/// Looking members up. `users.read`.
+interface users-read {
+    use types.{member};
+    by-id: func(id: s64) -> option<member>;
+    by-handle: func(handle: string) -> option<member>;
+}
+
+/// Members' flags. `users.flags`.
+interface users-flags {
+    has: func(member: s64, flag: string) -> bool;
+    set: func(member: s64, flag: string) -> result<_, string>;
+    clear: func(member: s64, flag: string) -> result<_, string>;
+}
+
+/// Members' credits. `users.credits`.
+interface users-credits {
+    balance: func(member: s64) -> s64;
+    /// Adds `amount` (taken when below zero) with a reason the member and
+    /// the sysop see. Says the new balance, or why not.
+    give: func(member: s64, amount: s64, reason: string) -> result<s64, string>;
+}
+
+/// Mail from the add-on. `mail.send`.
+interface mail-send {
+    /// Board mail to a member, signed with the add-on's title.
+    send: func(member: s64, subject: string, body: string) -> result<_, string>;
+}
+
+/// Notices. `notify`.
+interface notify {
+    use types.{session};
+    /// A notice to one caller.
+    caller: func(session: session, text: string);
+    /// A notice to a member, if they are on.
+    member: func(member: s64, text: string);
+    /// A notice to everyone on.
+    everyone: func(text: string);
+}
+
+/// Sending callers to screens. `screens.navigate`.
+interface screens-navigate {
+    use types.{session};
+    goto: func(session: session, screen: string) -> result<_, string>;
+}
+
+// ---- Hooks: the add-on's side, exported ----
+
+/// Every add-on exports this.
+interface lifecycle {
+    /// Called once when the add-on is loaded, with its settings as the
+    /// sysop set them (each setting's default otherwise).
+    init: func(settings: list<tuple<string, string>>) -> result<_, string>;
+    /// Called before the add-on is unloaded or replaced.
+    shutdown: func();
+}
+
+/// A window, opened by `Plugin(name, args)` on a screen. One instance of the
+/// add-on serves every caller.
+interface window {
+    use types.{caller, session, input};
+    open: func(caller: caller, args: string) -> result<_, string>;
+    on-input: func(session: session, input: input);
+    /// The caller closed the window or left the board.
+    close: func(session: session);
+    /// Once a second while any window is open.
+    tick: func(now: s64);
+}
+
+/// Values and functions for screens: `{name.value}`, `name.f(x)`.
+interface values {
+    use types.{caller, value};
+    get: func(caller: caller, name: string) -> option<value>;
+    call: func(caller: caller, name: string, args: list<value>) -> result<value, string>;
+}
+
+/// Items made for one caller: `Generated(plugin, args)`.
+interface generator {
+    use types.{caller};
+    /// Screen items as RON, a list, under the same rule as `ui.show`.
+    generate: func(caller: caller, args: string) -> result<string, string>;
+}
+
+/// Forms sent with `Submit(to: "<add-on>")`.
+interface form-handler {
+    use types.{caller};
+    variant reply {
+        /// Go to the screen named.
+        goto(string),
+        /// Stay, saying this.
+        say(string),
+    }
+    submit: func(caller: caller, fields: list<tuple<string, string>>) -> result<reply, string>;
+}
+
+/// What happens on the board.
+interface events {
+    use types.{member};
+    variant event {
+        login(member),
+        logoff(member),
+        joined(member),
+        /// A member's flag was set (true) or cleared.
+        flag(tuple<member, string, bool>),
+        /// Credits given or taken, and the new balance.
+        credits(tuple<member, s64, s64>),
+    }
+    happened: func(event: event);
+}
+
+/// Jobs on a timetable, declared in `addon.toml`.
+interface scheduled {
+    /// Says what it did, for the job's last run and the activity log.
+    run: func(job: string) -> result<string, string>;
+}
+
+/// What every add-on has: the capabilities always granted, and
+/// `lifecycle`. An add-on's own world includes this one and adds what it
+/// imports and exports.
+world base {
+    import log;
+    import clock;
+    import storage;
+    export lifecycle;
+}
+
+/// Everything, for the board's side.
+world board {
+    include base;
+    import ui;
+    import users-read;
+    import users-flags;
+    import users-credits;
+    import mail-send;
+    import notify;
+    import screens-navigate;
+    export window;
+    export values;
+    export generator;
+    export form-handler;
+    export events;
+    export scheduled;
+}

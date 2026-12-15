@@ -1,0 +1,14 @@
+[package]
+name = "thea-addon-sdk"
+description = "For writing TheaBBS add-ons in Rust (docs/addons.md, guides/addons.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+wit-bindgen = { workspace = true }

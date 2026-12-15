@@ -1,0 +1,17 @@
+[package]
+name = "hello"
+description = "The smallest add-on: says hello in a window. The add-on host's tests use it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+thea-addon-sdk = { path = "../sdk" }
