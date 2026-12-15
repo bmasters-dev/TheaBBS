@@ -1,0 +1,155 @@
+# TheaBBS M10 work plan: the screen builder
+
+Status: **agreed** 2026-12-15, the roadmap's M10 questions answered by the admin (D-91 to
+D-97). Follows `roadmap.md` (M10) and builds on `thea-view` and the screen format
+(`screen-format.md`). Within D-89: the builder runs on the board's own computer, only while the
+admin has it open.
+
+**M10 is done when** an admin who has never seen RON makes a new screen in the builder, with
+pictures, text, buttons and a condition, lays it out with the grid and the alignment tools,
+checks it "as a visitor" and "as a member", fixes the labels it asks for, publishes it, sees it
+in a terminal at once, changes their mind and puts the previous version back: all without a
+text editor. And the guides say how.
+
+Not in M10: editing from the terminal or another computer (D-91, perhaps later); a first draft
+from a description (D-97, with the AI sysbot); themes shared between boards (later).
+
+## Answers
+
+1. **Where it lives** (D-91): a window of its own, `thea-build` ("TheaBBS Screen Builder"),
+   grown from `thea-view`, opened from `thea-conf`'s Documents and screens page, on the
+   board's computer, working on the board's screen folder.
+2. **How a screen is edited** (D-92): on the picture, like a form designer, with a properties
+   panel and the item tree beside it. Feature-packed: the full list is in D-92 and below.
+3. **Drafts and publishing** (D-93): drafts members never see; Publish in one step; the last
+   20 published versions of each screen kept; publishing at a set time as a job.
+4. **See it as** (D-94): a visitor, a member of each template, a real member, or the admin.
+5. **Accessibility** (D-95): labels required to publish; the Tab order shown and changed by
+   clicking in turn.
+6. **Packed** (D-96): the builder saves `.screen` zips; `screen pack` and `unpack` for
+   hand-editing.
+7. **First draft from a description** (D-97): later, with the sysbot.
+
+## What the code means for it (found 2026-12-15)
+
+- **Buttons have no label for screen readers**: `tip` is a tooltip, and hotspot and image
+  buttons have no caption at all. Fields have `label`. → format 1 gains `label` on buttons
+  (defaulting to the caption) and `alt` on pictures, both optional so every screen still
+  loads.
+- **No Tab order in the format**: Tab follows the item list. → an optional `tab: u32` on
+  buttons and fields; the terminal follows it, items without one coming after in list order.
+- **The builder writes RON fresh**, so comments in a hand-written `screen.ron` are lost on its
+  first save. `note:` on items survives (it's data). The builder says so once, when it opens a
+  screen with comments, and the original stays in the history (10.6).
+- **Items form a tree**: `If { when, then, else }` holds items; `Include` and `Generated`
+  stand for items from elsewhere. The item panel is a tree; included and generated items are
+  shown, but edited where they come from.
+- **Lines, polygons, Béziers and dots are points**, not boxes: they get a handle on each point
+  as well as the eight-handle box around them.
+- **Packed screens already load** (`thea-screen` `package.rs` reads and writes zips).
+- **What the builder alone needs** (locks, items hidden in the builder, the grid, guides) goes
+  in a `builder.ron` inside the package, which the board ignores.
+
+## 10.1 Foundations
+
+- The format additions above (`label`, `alt`, `tab`), in `screen-format.md`, the checker, the
+  server (sends them) and the terminal (Tab order; labels and alt text for the screen
+  reader).
+- Writing screens: `Screen` to pretty RON in a stable order, tested to read back identical
+  for every starter screen.
+- `thea-admin screen pack <folder>`, `screen unpack <file>`, `screen check <file or folder>`
+  (named in the spec, never built).
+- Live reload follows a packed file replaced (tested), so Publish shows at once.
+
+## 10.2 The builder window
+
+- `thea-build [board folder] [screen]`, GTK4, opened from `thea-conf` (an **Edit** button by
+  each screen and **New screen…**) and from the menu.
+- Layout: the toolbox on the left; the canvas in the middle with rulers; on the right the item
+  tree above the properties panel; a status bar with the pointer's position and the
+  selection's position and size.
+- A screen list to open another; **New screen** from a blank canvas, a copy of another
+  screen, or a starter screen.
+
+## 10.3 The canvas: selecting, moving, resizing
+
+- Click to select, Ctrl+click to add or take away, a rubber band for several; Tab and
+  Shift+Tab step through items; Esc clears.
+- **Eight grab handles** on the selection, the size shown as you drag; Shift keeps a picture's
+  proportions, Alt resizes from the center; point handles for lines, polygons and curves.
+- Drag to move; arrow keys nudge one unit, Shift+arrow by the grid.
+- **Grid**: shown or hidden, its size chosen (8, 10, 16, 20, 32… or typed), **snap to grid** on
+  or off (and held off while Ctrl is down).
+- **Smart guides**: snap to other items' edges and centers and to the canvas middle, with guide
+  lines as things line up, and the distances between items shown.
+- **Rulers**, and guide lines of your own dragged out of them.
+- **Zoom**: fit, 100 %, steps, Ctrl+wheel; pan with the middle button or space+drag. The
+  canvas edge and the margin the background fills shown.
+
+## 10.4 Making things
+
+- A **toolbox** of every item kind: picture, text, button (raised, flat, picture, hotspot),
+  field (text, password, check, choice, multi-line), card, shapes (line, rectangle, rounded,
+  ellipse, arc, pie, chord, polygon, curve, dots), sound, condition group, include.
+- Draw one by dragging out a box (or clicking points); it gets sensible defaults.
+- **Pictures dropped in** from the file manager are added to the screen's package and placed
+  where they're dropped.
+- **Text edited in place** by double-clicking it.
+- An **assets panel**: the package's pictures, sounds and fonts, what uses each, the ones
+  nothing uses, add, replace and remove.
+
+## 10.5 The panels and arranging
+
+- **Item tree**: the drawing order (top of the list drawn first, or as the admin prefers), drag
+  to reorder, condition groups folded and unfolded, an eye to hide an item in the builder only,
+  a lock to stop it moving.
+- **Properties**: every field of the selected item, edited in place, with color pickers, font
+  choosers, a picture picker from the package, the actions of a button as a list, and
+  conditions written with checking as you type (the expression checker); several items edited
+  together where they share a field.
+- **Arranging**: align left, right, top, bottom, centers; spread evenly across or down; same
+  width, height or size; center on the canvas; bring forward, send back, to front, to back;
+  group into a condition group.
+- **Editing**: cut, copy, paste (between screens too), duplicate, delete; **undo and redo** for
+  everything, with a history list you can step back through.
+- **Screen settings**: title, canvas size, background, margin, transition, menus and timers.
+
+## 10.6 Drafts, publishing and history
+
+- The builder saves to the screen's **draft** in `screen-drafts/` in the board folder (outside
+  the screen folder: never served, never watched); it saves by itself as you work, so nothing
+  is lost.
+- **Publish** checks the screen (problems and missing labels, 10.8), then puts it in the screen
+  folder in one step; live reload shows it to members at once. A draft can be thrown away.
+- **History**: each published version goes to `screen-history/<screen>/`, the last 20 kept;
+  the history list shows when and what changed, opens any one to look at, and puts one back
+  (as a draft, to publish).
+- **Publish at a set time**: a one-off scheduled job, run only while the board is open (D-89);
+  if the board was closed at that time, it publishes when next opened and says so.
+- In the activity log: published, put back, scheduled.
+
+## 10.7 See it as
+
+- A **See it as** menu: a visitor, a member of each of the board's templates, a real member
+  chosen by username, or the admin; the board's own templates, flags and settings, with
+  `thea-view`'s sample values for the rest.
+- Items hidden for that viewer are shown faded (or not at all, a switch), so they can still be
+  selected and edited.
+- **Try it**: a mode where buttons work as in the terminal (going to other screens, setting
+  flags), without the board.
+
+## 10.8 Accessibility
+
+- Every button and field needs a label (and every picture that isn't only decoration, its
+  alt text, or marked as decoration). The builder lists what's missing, jumps to each, and
+  **won't publish** until none is.
+- **Tab order mode**: the order shown as numbers on the canvas; click the items in turn to set
+  it.
+- Contrast: a warning when text is hard to read against what's under it.
+- The builder itself works from the keyboard, with labels for Orca.
+
+## 10.9 The guides and the test session
+
+- The admin guide gets a chapter on the builder (the screens chapter points to it); the
+  configuration guide its button; `screen-format.md` its new fields. A test session from the
+  guides (D-46).

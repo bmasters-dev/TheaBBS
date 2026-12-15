@@ -31,4 +31,5 @@ The files in the repository are the master copy. The wiki is published from them
 | `plan-m7.md` | Work plan for M7: add-ons (done, 0.7.0) |
 | `plan-m8.md` | Work plan for M8: ready to live with (agreed, D-86; D-89 replaced the service) |
 | `plan-m9.md` | Work plan for M9: easy to install, easy to keep up to date (agreed, D-87, D-90) |
+| `plan-m10.md` | Work plan for M10: the screen builder (agreed, D-91 to D-97) |
 | `tests/m4-guide-test.md` to `tests/m7-guide-test.md` | Walks through the guides, step by step, at the end of M4 to M7 |
