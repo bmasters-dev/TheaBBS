@@ -231,6 +231,10 @@ fn menu() -> gio::Menu {
     let group = gio::Menu::new();
     entry(&group, "Put in a condition…", "win.group", Some("<Control>g"));
     menu.append_section(None, &group);
+    let tab = gio::Menu::new();
+    tab.append(Some("Set the Tab order"), Some("win.tab-order"));
+    tab.append(Some("Clear the Tab order"), Some("win.tab-clear"));
+    menu.append_section(None, &tab);
     let list = gio::Menu::new();
     list.append(Some("List what's on top first"), Some("win.newest-first"));
     menu.append_section(None, &list);

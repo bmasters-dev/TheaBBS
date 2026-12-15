@@ -22,6 +22,7 @@ use thea_screen::samples::Samples;
 
 mod boxes;
 mod canvas;
+mod checking;
 mod icons;
 mod itemlist;
 mod look;
@@ -99,6 +100,10 @@ struct App {
     faded: bool,
     /// Try it: buttons work; the screens gone through, for Back.
     trying: Option<Vec<String>>,
+    /// The Tab order mode: how many items were clicked in turn so far.
+    tab_mode: Option<u32>,
+    /// The screen reader check's window, while open.
+    checker: Option<gtk::Window>,
 }
 
 impl std::fmt::Debug for App {
@@ -425,6 +430,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         board: thea_build::seeas::Board::default(),
         faded: look.faded,
         trying: None,
+        tab_mode: None,
+        checker: None,
     }));
 
     fill_screens(&app, &ui);
@@ -434,6 +441,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     seeing::load_board(&app);
     header_end.pack_end(&seeing::header(&app, &ui));
     seeing::connect(&app, &ui);
+    checking::install(&app, &ui);
+    checking::connect(&app, &ui);
     let menu = menus::install(&app, &ui);
     menus::arrange_button(&arrange, &menu);
     menus::context_menu(&app, &ui, &menu);
@@ -490,7 +499,33 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
             glib::Propagation::Proceed
         });
     }
+    ui.canvas.update_property(&[
+        gtk::accessible::Property::Label("The screen being built"),
+        gtk::accessible::Property::Description(
+            "Arrow keys move the selected items, Tab goes to the next item, Delete removes them",
+        ),
+    ]);
+    name_icon_buttons(window.upcast_ref());
     window.present();
+}
+
+/// Gives each button showing only an icon its tooltip as the name a screen
+/// reader says (Orca), under `root`.
+fn name_icon_buttons(root: &gtk::Widget) {
+    let mut child = root.first_child();
+    while let Some(w) = child {
+        let named = w
+            .downcast_ref::<gtk::Button>()
+            .map(|b| b.label().is_some())
+            .or_else(|| w.downcast_ref::<gtk::MenuButton>().map(|b| b.label().is_some()));
+        if named == Some(false)
+            && let Some(tip) = w.tooltip_text()
+        {
+            w.update_property(&[gtk::accessible::Property::Label(&tip)]);
+        }
+        name_icon_buttons(&w);
+        child = w.next_sibling();
+    }
 }
 
 /// A panel with a heading over `child`, scrolling.
@@ -934,6 +969,26 @@ fn save_draft(app: &Shared, ui: &Ui, quietly: bool) {
             Ok("Saved as a draft. Members still see the published screen.".into()),
         ),
         Err(e) => say(ui, Err(format!("Saving the draft: {e}"))),
+    }
+    // A draft set to be published goes as it is then: say so if a screen
+    // reader would miss something now.
+    let set_for = app.borrow().set_for;
+    let missing = checking::needs(app).len();
+    if let Some(at) = set_for
+        && missing > 0
+    {
+        say(
+            ui,
+            Err(format!(
+                "This draft is set to be published on {}, but {} for screen readers (Screen reader check…).",
+                publishing::when(at),
+                if missing == 1 {
+                    "1 thing needs words".to_string()
+                } else {
+                    format!("{missing} things need words")
+                }
+            )),
+        );
     }
     update_buttons(app, ui);
     fill_screens(app, ui);

@@ -116,7 +116,7 @@ fn selection_px(a: &super::App, ui: &Ui) -> Option<(f64, f64, f64, f64)> {
     Some(to_px(r, scale_now(a, ui)))
 }
 
-fn to_px(r: Rect, s: f64) -> (f64, f64, f64, f64) {
+pub fn to_px(r: Rect, s: f64) -> (f64, f64, f64, f64) {
     let r = geom::normal(r);
     (
         PAD + f64::from(r.0) * s,
@@ -365,6 +365,10 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
             let _ = cr.fill_preserve();
             cr.set_source_rgba(0.2, 0.6, 1.0, 0.9);
             let _ = cr.stroke();
+        }
+
+        if a.tab_mode.is_some() {
+            super::checking::draw_tab_order(&a, cr, s);
         }
 
         rulers(cr, s, (cw, ch), f64::from(w), f64::from(h), view_origin(&ui2));
@@ -1421,7 +1425,7 @@ fn select_all(app: &Shared, ui: &Ui) {
 }
 
 /// Runs one of the window's actions (menus.rs), if it can be used now.
-fn act(ui: &Ui, name: &str) {
+pub fn act(ui: &Ui, name: &str) {
     let (name, arg) = match name.split_once("::") {
         Some((n, a)) => (n, Some(a.to_variant())),
         None => (name, None),
@@ -1480,7 +1484,7 @@ pub fn keys(app: &Shared, ui: &Ui) {
             (gdk::Key::bracketright | gdk::Key::braceright, true, true) => act(&ui2, "stack::front"),
             (gdk::Key::bracketleft | gdk::Key::braceleft, true, true) => act(&ui2, "stack::back"),
             (gdk::Key::Escape, false, _) => {
-                if super::seeing::stop_trying(&ui2) {
+                if super::seeing::stop_trying(&ui2) || super::checking::stop_tab_order(&app, &ui2) {
                     return glib::Propagation::Stop;
                 }
                 if app.borrow().tool.is_some() {

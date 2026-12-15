@@ -53,6 +53,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   kind, **screen**, for these. **See it as** draws a screen as a visitor, a member of
   any template, a named member or the admin would see it, with what they don't see faded;
   **Try it** makes its buttons work (going to other screens and back, setting flags).
+  A **screen reader check** lists buttons and fields without words and pictures without alt
+  text (publishing waits until there are none) and text hard to read; the Tab order shows as
+  numbers on the canvas and is set by clicking the items in turn.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

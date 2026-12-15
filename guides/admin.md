@@ -980,6 +980,20 @@ are a good place to copy from (`starter/README.md` lists them).
     What only the board can do, such as opening mail, is described at
     the bottom of the window. Esc, or Try it again, goes back to
     building.
+  - **For screen readers.** Every button and field needs words a
+    screen reader can say: a button's caption does, and a picture
+    button, hotspot or icon-only button needs a **Label**; a field
+    needs a Label. Every picture needs **Alt text** saying what it
+    shows, or marking as **Decoration** if it shows nothing a member
+    needs. The builder won't publish a screen until it has them:
+    **Screen reader check…** (in the menu beside Publish) lists what's
+    missing, **Select** picks each one so you can fill it in, and a
+    picture has **Only decoration**. It also lists text that is hard
+    to read against what's under it, as a warning.
+  - **Tab order.** Arrange → **Set the Tab order** shows the order Tab
+    goes through the buttons and fields, as numbers. Click them in the
+    order you want; those you don't click come after, in list order.
+    Esc when done. **Clear the Tab order** goes back to list order.
 - **One file or a folder.** To edit a screen by hand, turn it into a
   folder with `thea-admin screen unpack main`, edit `screen.ron` in it,
   and turn it back into one file with `thea-admin screen pack main`.

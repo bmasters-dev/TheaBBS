@@ -240,6 +240,7 @@ fn trying(app: &Shared, ui: &Ui, on: bool) {
         ui.try_it.set_active(false);
         return say(ui, Err("Open a screen first.".into()));
     };
+    super::checking::stop_tab_order(app, ui);
     {
         let mut a = app.borrow_mut();
         a.trying = Some(vec![name]);

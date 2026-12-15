@@ -35,6 +35,7 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     when.append(Some("Cancel the set time"), Some("win.publish-cancel"));
     menu.append_section(None, &when);
     let other = gio::Menu::new();
+    other.append(Some("Screen reader check…"), Some("win.access-check"));
     other.append(Some("Versions published…"), Some("win.versions"));
     other.append(Some("Throw the draft away…"), Some("win.throw-away"));
     menu.append_section(None, &other);
@@ -128,6 +129,9 @@ fn publish(app: &Shared, ui: &Ui) {
         Ok(p) => p,
         Err(e) => return say(ui, Err(format!("Publishing {name}: {e}"))),
     };
+    if !readers_ok(app, ui, &name) {
+        return;
+    }
     let found = problems(app, &name, &pkg);
     if found.is_empty() {
         put_live(app, ui, &name, &pkg);
@@ -156,6 +160,29 @@ fn publish(app: &Shared, ui: &Ui) {
             move || put_live(&app, &ui, &name, &pkg)
         },
     );
+}
+
+/// Whether a screen reader can say everything on the screen (D-95: it
+/// isn't published until it can); if not, the check's window says what's
+/// missing.
+fn readers_ok(app: &Shared, ui: &Ui, name: &str) -> bool {
+    let n = super::checking::needs(app).len();
+    if n == 0 {
+        return true;
+    }
+    super::checking::show(app, ui);
+    say(
+        ui,
+        Err(format!(
+            "{name} isn't published yet: {} for screen readers first (listed in the window).",
+            if n == 1 {
+                "one thing needs words".to_string()
+            } else {
+                format!("{n} things need words")
+            }
+        )),
+    );
+    false
 }
 
 /// Publishes `pkg` as `name` now.
@@ -189,6 +216,9 @@ fn ask_time(app: &Shared, ui: &Ui) {
                 "Nothing to publish: {name} hasn't changed since it was published."
             )),
         );
+        return;
+    }
+    if !readers_ok(app, ui, &name) {
         return;
     }
     // The next whole hour, or the time already set.

@@ -324,6 +324,19 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   it.
 - Contrast: a warning when text is hard to read against what's under it.
 - The builder itself works from the keyboard, with labels for Orca.
+- **Done** (2026-12-15). `access.rs` in the library: `missing` (a button with neither label
+  nor caption words, a field without a label, a picture with no `alt`, in condition groups
+  too), `tab_order` (places first, then list order, as the terminal goes), `set_tab` and
+  `clear_tab_order`, and WCAG luminance and contrast ratio. In the window (`checking.rs`):
+  **Screen reader check…** in the Publish menu lists what's missing (Select; for a picture,
+  Only decoration) and text hard to read, measured against the screen drawn without its text
+  for the viewer chosen in As: (under 3 to 1 warns, never blocks). Publishing and setting a
+  time are refused while anything is missing, and the check opens; saving a draft that has a
+  time set says so if something went missing since. **Set the Tab order** (Arrange menu)
+  numbers the buttons and fields on the canvas (pink: a place of its own; gray: list order);
+  clicks give places 1, 2, 3… (the first click starts afresh; one undo step), Esc ends it;
+  **Clear the Tab order** goes back to list order. Icon-only buttons get their tooltip as the
+  name Orca says, and the canvas a name and a description.
 
 ## 10.10 The guides and the test session
 

@@ -140,7 +140,7 @@ pub fn fill(app: &Shared, ui: &Ui) {
                     label.add_css_class("dim-label");
                 }
                 if !tree::shows(&doc.screen, &row.path, &a.samples) {
-                    r.set_tooltip_text(Some("Not shown with the sample values now chosen"));
+                    r.set_tooltip_text(Some("Not shown to the viewer chosen in As:"));
                 }
                 drag_source(app, &r);
             }
@@ -152,6 +152,7 @@ pub fn fill(app: &Shared, ui: &Ui) {
         }
     }
     drop(a);
+    super::name_icon_buttons(ui.items.upcast_ref());
     ui.quiet.set(false);
 }
 
