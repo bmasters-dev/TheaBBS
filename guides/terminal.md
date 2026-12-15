@@ -132,6 +132,15 @@ the sysop to turn it off for you: you can't turn it off yourself.
   one to put it away.
 - Members the sysop has given sysop powers also have a **Sysop** menu
   at the top; the sysop guide describes it.
+- **Add-ons** are extras a board adds: games, polls, forms, and things
+  shown on its screens. They run on the board, never on your computer.
+  A button for one may open it in a **window of its own**, titled with
+  its name; on the starter board that is the **Games corner** (section
+  15). Several callers can have the same add-on open at once and see
+  each other's moves. Close its window like any other. If the sysop has
+  one switched off, or it stops working, it says "That is not working
+  just now" and any window it had open closes. Add-on windows need this
+  version of the terminal or later; an older one is told to update.
 
 **Time on the board.** A board can limit how long you are on: per call,
 day, week, month or ever. The bar at the bottom of the starter screens

@@ -698,6 +698,17 @@ from (`starter/README.md` lists them).
   `Button(rect: (150, 180, 160, 120), style: Hotspot, tip: "The tavern",
   actions: [Chat("lobby")])`. Tips can hold placeholders, such as
   `tip: "Ask {bbs.sysop} to chat"`. Menu bar entries take a `tip` too.
+- **Add-ons on screens** (section 18). A button with
+  `Plugin(name: "trivia")` opens the add-on's window. An add-on's values
+  go in text and conditions like the board's own: `{trivia.points}`,
+  `If(when: "poll.voted", ...)`, and its functions as
+  `hello.shout(user.handle)`; `thea-admin addon show <name>` lists them.
+  `Generated(plugin: "poll", args: "...")` puts items the add-on makes
+  for each caller on the screen, and `Submit(to: "poll")` sends a form
+  to it. The board's check (above) reports an add-on that isn't
+  installed, and a value it doesn't have. An add-on that is off leaves
+  its values blank and its generated items out; its buttons say it isn't
+  working. The starter's `games` screen is an example.
 - **Icons.** A button can carry a small picture beside or above its
   caption: `icon: Some(Icon(src: "img/icons/files.png", size: 32))`, with
   `place: Above` or `place: Right` to move it (left is the default).
