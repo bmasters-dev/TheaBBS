@@ -16,6 +16,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-79 | **Nightly backups** as a scheduled job, on from the start: daily at 04:00, keeping the newest 7 of its own; hand-made backups never deleted (brought forward from M8) | 2026-12-14 |
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
 | D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
+| D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows keeps its own terminal installer | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -634,4 +635,11 @@ These affect the first code. The rest can wait until their milestone.
 - **Asked** (the sysop: the pros and cons of a dedicated terminal against a web browser): could callers use a browser instead, as large web applications show is possible?
 - **Weighed**: a browser needs nothing installed, runs on every device, is always the board's own version, and takes links. Against it: the board would serve the code that does the encrypting, so a hostile or hacked board could read keys and letters, the reason D-11 keeps boards from sending programs; a browser needs a recognized certificate and a domain, where a terminal remembers a home board's own key; function keys, separate windows, sound and resumable downloads all fight the browser; and the GTK windows would be rebuilt for the web. Whether a community is closed is the board's choice (join modes), not the client's, and the protocol is documented and open, so neither way is a walled garden.
 - **Decision**: **both**. The dedicated terminal stays the main way in, for security and everything it does; a **web terminal** comes as one of the last milestones (**M10**, after M9), for convenience. The renderer and the protocol carry over (WebAssembly in a canvas, over a WebSocket); the windows are rebuilt for the web. A board turns it on if it wants it, and it tells callers plainly that private mail and private chat are safest in the terminal.
+- **Decided 2026-12-14 by the user.**
+
+### D-82 One package format: `.deb` (decided 2026-12-14)
+
+- **Asked** (the sysop): a `.deb`, but also a Flatpak, and AppImages if possible; which would be the official channel for automatic updates.
+- **Weighed**: a `.deb` from a signed APT repository suits the board side (a systemd service under its own user, updated through apt); a Flatpak suits only the desktop programs (it can't be a service that starts at boot) and would have made the terminal update with the desktop; an AppImage runs anywhere without installing but bundles GTK4 and GStreamer awkwardly and has no update channel of its own. Each format is more to build, sign and test.
+- **Decision**: **`.deb` for everything** on Linux: the board's programs and the terminal, from one signed package source, which is also the official channel for updates (M9's updater drives it with the sysop's approval). TheaBBS is written and tested for Debian (and so for Ubuntu, which shares its packages); other distributions, Flatpak and AppImage are not planned. Windows, which has no `.deb`, keeps its own terminal installer (M8).
 - **Decided 2026-12-14 by the user.**
