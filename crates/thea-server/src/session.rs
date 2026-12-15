@@ -1521,7 +1521,7 @@ impl Session {
             return self.message("You are already signed in.");
         }
         let store = self.board.store.clone();
-        let mode = join::join_mode(&store).await;
+        let mode = join::joining_now(&store).await;
         if mode == JoinMode::Closed {
             return self
                 .again(
@@ -1651,7 +1651,7 @@ impl Session {
             return self.message("You are already signed in.");
         }
         let store = &self.board.store;
-        if !join::guests(store).await {
+        if !join::guests_now(store).await {
             return self.message("This board does not take guests.");
         }
         let template = store.template(crate::starter::GUEST).await.ok().flatten();
@@ -2210,8 +2210,8 @@ impl Session {
             .flatten()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or(facts::DEFAULT_ADULT_AGE);
-        let join_mode = join::join_mode(store).await.word();
-        let guests = join::guests(store).await;
+        let join_mode = join::joining_now(store).await.word();
+        let guests = join::guests_now(store).await;
         let hide_locked = join::hide_locked(store).await;
         let visits_today = store.visits_since(facts::midnight(now, &tz)).await.unwrap_or(0);
         let (allowances, fields) = match &user {

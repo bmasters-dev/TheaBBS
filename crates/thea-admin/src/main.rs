@@ -275,11 +275,17 @@ usage:
       hidden altogether. Screens follow it with bbs.hide_locked.
   thea-admin [--config <file or board folder>] guests [on | off]
       Shows or sets whether members may visit as a guest.
+  thea-admin [--config <file or board folder>] walled-garden [on | off]
+      Shows or sets the walled garden: while it is on, only you make
+      accounts (no joining, invitation codes or guests, whatever `join`
+      and `guests` say) and the board never connects out to anything,
+      updates included. Turning it off brings joining and guests back as
+      they were.
   thea-admin [--config <file or board folder>] usernames [reserve <username> | allow <username>]
       Shows the usernames nobody may join with, or adds or removes one.
       `allow` also lets go of a removed member's username before its 90 days.
   thea-admin [--config <file or board folder>] access [local | internet]
-      Shows or sets who may call: only the local network (this machine and
+      Shows or sets who may connect: only the local network (this machine and
       private addresses such as 192.168.x.x), or the internet too. A
       running server picks the change up within a second.
   thea-admin [--config <file or board folder>] time-zone [<zone> | server]
@@ -839,6 +845,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             let m = join::join_mode(&store).await;
             println!("Join mode: {m}: {}.", m.explain());
+            walled_note(&store).await;
             Ok(())
         }
         ["join", mode] => {
@@ -848,6 +855,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             join::set_join_mode(&store, m).await.map_err(words_of)?;
             println!("Join mode: {m}: {}.", m.explain());
             note(&store, Kind::Setting, None, format!("join mode set to {m}")).await;
+            walled_note(&store).await;
             Ok(())
         }
         ["user", "expires", username, when] => {
@@ -1979,6 +1987,21 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["guests"] => {
             let store = open(config.as_deref()).await?;
             println!("{}", guests_line(join::guests(&store).await));
+            walled_note(&store).await;
+            Ok(())
+        }
+        ["walled-garden"] => {
+            let store = open(config.as_deref()).await?;
+            println!("{}", join::walled_garden_line(join::walled_garden(&store).await));
+            Ok(())
+        }
+        ["walled-garden", on @ ("on" | "off")] => {
+            let store = open(config.as_deref()).await?;
+            join::set_walled_garden(&store, *on == "on")
+                .await
+                .map_err(words_of)?;
+            note(&store, Kind::Setting, None, format!("walled garden {on}")).await;
+            println!("{}", join::walled_garden_line(*on == "on"));
             Ok(())
         }
         ["guests", on @ ("on" | "off")] => {
@@ -1986,6 +2009,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             join::set_guests(&store, *on == "on").await.map_err(words_of)?;
             note(&store, Kind::Setting, None, format!("guests {on}")).await;
             println!("{}", guests_line(*on == "on"));
+            walled_note(&store).await;
             Ok(())
         }
         ["usernames"] => {
@@ -3169,6 +3193,13 @@ fn locked_line(hide: bool) -> &'static str {
         "Locked things are hidden: members see only what they may use."
     } else {
         "Locked things are grayed out: members see what opens up later."
+    }
+}
+
+/// While the walled garden is on, joining and guests wait for it.
+async fn walled_note(store: &Store) {
+    if join::walled_garden(store).await {
+        println!("The walled garden is on, so nobody joins and no guests come in until you turn it off.");
     }
 }
 

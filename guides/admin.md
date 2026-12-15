@@ -157,12 +157,13 @@ stop_for_uploads = true     # the clock stops while a member uploads
   admin** sends a letter to everyone holding the `admin` flag, unless
   `admin` is set to a member's username.
 
-## 4. Who may call and join
+## 4. Who may connect and join
 
 ```
 thea-admin access [local | internet]
 thea-admin join [open | approval | invite | closed]
 thea-admin guests [on | off]
+thea-admin walled-garden [on | off]
 thea-admin two-step [none | admins | everyone]
 thea-admin locked [gray | hide]
 thea-admin usernames [reserve | allow <username>]
@@ -171,7 +172,7 @@ thea-admin usernames [reserve | allow <username>]
 Each command with no value after it shows the current setting.
 
 - **access**: `internet` (the default on a new board) lets anyone who can
-  reach the server call. `local` allows only this machine and private
+  reach the server connect. `local` allows only this machine and private
   addresses such as 192.168.x.x.
 - **join**: `approval` (the default): anyone may join, but new accounts
   are on the `restricted` template until you approve them. Until then
@@ -191,8 +192,16 @@ Each command with no value after it shows the current setting.
   Codes work in capitals or small letters.
 - **guests**: `on` lets members visit without an account on the `guest`
   template: read-only, with no mail, chat or chat requests. A guest's **F5 Chat
-  admin** leaves you a message. The template gives them 30 minutes a
-  call.
+  with admin** leaves you a message. The template gives them 30 minutes a
+  visit.
+- **walled-garden**: `on` makes the board private and self-contained
+  (D-84). Only you make accounts: nobody can join, invitation codes stop
+  working and guests can't come in, whatever `join` and `guests` say.
+  And the board never connects out to anything, updates included.
+  (Today it makes no outgoing connections anyway; every feature that
+  would, such as updates later on, checks the switch and stays off.)
+  `off` brings joining and guests back exactly as they were. The
+  activity log notes each change.
 - **two-step**: who must use two-step sign-in. `none` (the default) leaves
   it to each member; `admins` or `everyone` sends those people to set it
   up at their next sign-in. Requiring it for admins is wise.

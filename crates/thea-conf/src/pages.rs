@@ -68,7 +68,9 @@ impl Page {
     /// What it holds, in a line.
     pub fn about(self) -> &'static str {
         match self {
-            Page::Board => "The board's name, joining, guests, access, time zone, chat hours and settings.",
+            Page::Board => {
+                "The board's name, joining, guests, access, time zone, chat hours, the walled garden and settings."
+            }
             Page::Members => "Members: find, approve, passwords, templates, credits and end dates.",
             Page::Templates => "Templates, flags, permissions and the admin powers.",
             Page::Areas => "Forums, file libraries (scans, prices, pending uploads) and chat rooms.",
@@ -87,7 +89,7 @@ impl Page {
 pub fn page_for(command: &[&str]) -> Option<Page> {
     Some(match *command.first()? {
         "init" | "access" | "expired" | "guests" | "usernames" | "invite" | "join" | "locked"
-        | "chat-hours" | "time-zone" | "two-step" => Page::Board,
+        | "chat-hours" | "time-zone" | "two-step" | "walled-garden" => Page::Board,
         "user" | "credits" | "profile-field" | "report" => Page::Members,
         "template" | "flag" | "permission" => Page::Templates,
         "forum" | "library" | "file" | "room" => Page::Areas,

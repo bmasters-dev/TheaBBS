@@ -1,4 +1,4 @@
-//! Who may call: everyone, or only the local network (D-40).
+//! Who may connect: everyone, or only the local network (D-40).
 //!
 //! The choice lives in the database (`settings`, key [`LOCAL_ONLY`]), so the
 //! admin can change it while the server runs; the server reads it again

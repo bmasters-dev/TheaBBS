@@ -245,6 +245,22 @@ fn init_then_users() {
     assert!(ok && out.contains("No invitations"), "{out}");
     let (ok, out) = admin(&["--config", b, "guests", "on"], "");
     assert!(ok && out.contains("Guests are welcome"), "{out}");
+    let (ok, out) = admin(&["--config", b, "walled-garden"], "");
+    assert!(ok && out.contains("Walled garden: off"), "{out}");
+    let (ok, out) = admin(&["--config", b, "walled-garden", "on"], "");
+    assert!(
+        ok && out.contains("Walled garden: on") && out.contains("never connects out"),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "guests"], "");
+    assert!(
+        ok && out.contains("Guests are welcome") && out.contains("walled garden is on"),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "activity", "--kind", "setting"], "");
+    assert!(ok && out.contains("walled garden on"), "{out}");
+    let (ok, out) = admin(&["--config", b, "walled-garden", "off"], "");
+    assert!(ok && out.contains("Walled garden: off"), "{out}");
     let (ok, out) = admin(&["--config", b, "handles", "allow", "Admin"], "");
     assert!(ok && !out.contains("admin,") && out.contains("sysop"), "{out}");
     let (ok, out) = admin(&["--config", b, "handles", "reserve", "The Boss"], "");

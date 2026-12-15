@@ -14,6 +14,9 @@ pub const GUESTS: &str = "board.guests";
 pub const HIDE_LOCKED: &str = "board.hide_locked";
 /// Setting: handles nobody may join with (JSON list of strings).
 pub const RESERVED_USERNAMES: &str = "board.reserved_usernames";
+/// Setting: the walled garden (D-84), JSON `true`/`false`. While on, only
+/// the admin makes accounts and the board never connects out.
+pub const WALLED_GARDEN: &str = "board.walled_garden";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinMode {
@@ -82,6 +85,46 @@ pub async fn join_mode(store: &Store) -> JoinMode {
 
 pub async fn guests(store: &Store) -> bool {
     matches!(setting(store, GUESTS).await, Some(serde_json::Value::Bool(true)))
+}
+
+/// Whether the walled garden is on (D-84). Off unless set.
+pub async fn walled_garden(store: &Store) -> bool {
+    matches!(
+        setting(store, WALLED_GARDEN).await,
+        Some(serde_json::Value::Bool(true))
+    )
+}
+
+pub async fn set_walled_garden(store: &Store, on: bool) -> Result<(), thea_store::StoreError> {
+    store
+        .set_setting(WALLED_GARDEN, if on { "true" } else { "false" })
+        .await
+}
+
+/// How joining works right now: the join mode, or `Closed` while the
+/// walled garden is on (the join setting itself is kept as it was).
+pub async fn joining_now(store: &Store) -> JoinMode {
+    if walled_garden(store).await {
+        JoinMode::Closed
+    } else {
+        join_mode(store).await
+    }
+}
+
+/// Whether guests may come in right now: the guests setting, and never
+/// while the walled garden is on.
+pub async fn guests_now(store: &Store) -> bool {
+    !walled_garden(store).await && guests(store).await
+}
+
+/// What the walled garden means, for the admin.
+pub fn walled_garden_line(on: bool) -> &'static str {
+    if on {
+        "Walled garden: on. Only you make accounts (no joining, invitations or guests), \
+         and the board never connects out to anything, updates included."
+    } else {
+        "Walled garden: off. Joining and guests follow their own settings."
+    }
 }
 
 /// The reserved handles: the setting, or the built-in list.

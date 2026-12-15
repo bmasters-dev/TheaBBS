@@ -254,3 +254,5 @@ Asked one at a time; the sysop took each recommendation (D-80).
   as closed and guests as off; a switch in `thea-conf` and in `thea-admin`;
   the activity log; tests that a join attempt and a guest sign-in are
   refused while it is on and work again once it is off.
+  **Done** (#103, #104): the sweep in six layers, then the switch
+  (`thea_server::join::walled_garden`, `joining_now`, `guests_now`).

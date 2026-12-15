@@ -18,7 +18,15 @@ pub fn build(state: &Shared) -> gtk::Widget {
         return scroll.upcast();
     };
 
-    let join = ui::section(&content, "Joining and calling");
+    let join = ui::section(&content, "Joining and connecting");
+    switch_row(
+        state,
+        &join,
+        "Walled garden",
+        "On: only you make accounts (no joining, invitations or guests, whatever the settings below say), and the board never connects out to anything, updates included.",
+        cur.walled_garden,
+        bs::set_walled_garden,
+    );
     let modes: Vec<&str> = JoinMode::ALL.iter().map(|m| m.word()).collect();
     let pick = gtk::DropDown::from_strings(&modes);
     pick.set_selected(JoinMode::ALL.iter().position(|m| *m == cur.join).unwrap_or(0) as u32);
@@ -80,7 +88,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
     }
     ui::row(
         &join,
-        "Who may call",
+        "Who may connect",
         "Keep it local while you test the board at home.",
         &pick,
     );
@@ -118,10 +126,10 @@ pub fn build(state: &Shared) -> gtk::Widget {
         "Days, weeks and months of allowances start by it. A name such as America/Chicago; empty for the server's.",
         &zone,
     );
-    let chat_request = ui::entry(&cur.chat_request.to_string(), "always", 14);
+    let chat_hours = ui::entry(&cur.chat_hours.to_string(), "always", 14);
     {
         let state = state.clone();
-        ui::on_commit(&chat_request, move |e| {
+        ui::on_commit(&chat_hours, move |e| {
             let text = e.text().to_string();
             change(&state, |b| bs::set_chat_hours(b, &text));
         });
@@ -130,7 +138,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
         &time,
         "Chat hours",
         "When “Ask the admin to chat” reaches you: always, never, or 18:00-23:00.",
-        &chat_request,
+        &chat_hours,
     );
     let templates = state
         .borrow()

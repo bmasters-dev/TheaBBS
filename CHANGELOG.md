@@ -8,6 +8,12 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **The walled garden** (D-84): one switch, off by default (`thea-admin walled-garden on|off`,
+  or **Walled garden** on `thea-conf`'s Board page). While it is on, only the admin makes
+  accounts: joining, invitation codes and guests are off whatever their own settings say, and
+  the board never connects out to anything, updates included. Turning it off brings joining
+  and guests back as they were. Each change is in the activity log.
+
 - **Add-ons, the first steps** (M7): add-ons are installed from a folder or a `.theaaddon`
   file with `thea-conf`'s new Add-ons page or `thea-admin addon`, read out what they ask to
   do, and run only once granted, in a sandbox, on the board's computer. New versions are

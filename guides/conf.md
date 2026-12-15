@@ -33,12 +33,14 @@ itself.
 
 ## 2. Board
 
-How people join and call, the time, and the settings file.
+How people join and connect, the time, and the settings file.
 
-- **Joining and calling**: **How people join** (open, approval, invite,
-  closed), **Guests**, **Hide locked tiles** (gray or hide what members
+- **Joining and connecting**: **Walled garden** (on: only you make
+  accounts, no joining, invitations or guests, and the board never
+  connects out; see the admin guide), **How people join** (open,
+  approval, invite, closed), **Guests**, **Hide locked tiles** (gray or hide what members
   can't use yet), **Two-step sign-in** (up to each member, admins, or
-  everyone), **Who may call** (this computer and the local network, or the
+  everyone), **Who may connect** (this computer and the local network, or the
   internet too), **Reserved usernames**.
 - **Invitations**, for the invite way of joining: **Make an invitation**
   for so many joins and so many days (0: no end date) and **Make one**.

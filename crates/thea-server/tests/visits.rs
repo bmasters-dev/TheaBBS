@@ -1564,6 +1564,43 @@ async fn guests_when_the_board_takes_them() {
     assert!(matches!(t2.next_main().await, ToTerminal::SignedIn { ref user, .. } if user == "Guest"));
 }
 
+#[tokio::test]
+async fn the_walled_garden_closes_joining_and_guests_and_gives_them_back() {
+    use thea_server::join::{self, JoinMode};
+    let b = board().await;
+    let store = &b.running.board.store;
+    join::set_join_mode(store, JoinMode::Open).await.expect("mode");
+    join::set_guests(store, true).await.expect("guests");
+    join::set_walled_garden(store, true).await.expect("walled");
+
+    // While it is on: no guest button, and joining is refused.
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    assert!(!t.has_button("G"), "no guests in the walled garden");
+    t.press("N").await;
+    assert!(
+        t.texts()
+            .iter()
+            .any(|s| s.starts_with("This board is not taking new members")),
+        "{:?}",
+        t.texts()
+    );
+    assert!(store.user_by_username("Wes").await.expect("db").is_none());
+    // The settings themselves are untouched.
+    assert_eq!(join::join_mode(store).await, JoinMode::Open);
+    assert!(join::guests(store).await);
+    assert_eq!(join::joining_now(store).await, JoinMode::Closed);
+    assert!(!join::guests_now(store).await);
+
+    // Off again: joining and guests are back as they were.
+    join::set_walled_garden(store, false).await.expect("walled");
+    let (t, m) = try_join(&b, "Wes", None).await;
+    assert!(matches!(m, ToTerminal::SignedIn { .. }), "{m:?} {:?}", t.texts());
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    assert!(t.has_button("G"), "guests are back");
+}
+
 // ----- two-step sign-in (plan-m3.md §3.6) ---------------------------------
 
 use thea_server::twostep;
