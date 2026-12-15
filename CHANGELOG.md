@@ -67,6 +67,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   changed by hand and drafts the board published at their set time, asks before publishing
   over a screen changed by hand, keeps that one in the history, and offers the last good
   version of a screen that is damaged.
+  The starter main menu's tiles have words for screen readers, so it can be published from
+  the builder; the screen reader check names each button by its tip, offers **Use its tip**,
+  checks again as you work and follows the screen you open; hotspots have a faint outline.
   **Delete the screen…** takes a screen off the board after asking, naming the screens that
   lead to it; the screens the board needs can't be deleted, and the published versions are
   kept, so a deleted screen can be put back.

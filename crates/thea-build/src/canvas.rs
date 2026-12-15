@@ -255,6 +255,27 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
         let _ = cr.stroke();
         cr.set_dash(&[], 0.0);
 
+        // Hotspots can't be seen on the screen itself: a faint outline
+        // shows where they are (Try it leaves it out).
+        cr.set_line_width(1.0);
+        for path in tree::paths(&doc.screen) {
+            if let Some(thea_screen::types::Item::Button {
+                style: thea_screen::types::ButtonStyle::Hotspot,
+                rect,
+                ..
+            }) = tree::item(&doc.screen, &path)
+            {
+                let (x, y, w, h) = to_px(*rect, s);
+                for (shade, offset) in [(0.0, 0.0), (1.0, 3.0)] {
+                    cr.set_source_rgba(shade, shade, shade, 0.45);
+                    cr.set_dash(&[3.0, 3.0], offset);
+                    cr.rectangle(x.round() + 0.5, y.round() + 0.5, w.round(), h.round());
+                    let _ = cr.stroke();
+                }
+            }
+        }
+        cr.set_dash(&[], 0.0);
+
         super::boxes::draw(cr, &a, s);
 
         // The selection: a box round each item, the handles round them all.

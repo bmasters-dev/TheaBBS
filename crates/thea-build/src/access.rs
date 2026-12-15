@@ -15,6 +15,18 @@ pub struct Need {
     pub what: String,
     /// It's a picture: alt text, or marked as decoration, settles it.
     pub picture: bool,
+    /// Words it could take: a button's tip, without its key.
+    pub suggest: Option<String>,
+}
+
+/// A tip's words without the key it names: "Mail (key M)" is "Mail".
+pub fn tip_words(tip: &str) -> Option<String> {
+    let t = tip.trim();
+    let t = match t.rfind(" (key ") {
+        Some(i) if t.ends_with(')') => t[..i].trim(),
+        _ => t,
+    };
+    (!t.is_empty()).then(|| t.to_string())
 }
 
 /// A caption's words, without the `&` that marks its key.
@@ -32,8 +44,10 @@ pub fn missing(screen: &Screen) -> Vec<Need> {
             continue;
         };
         let name = tree::title(item);
-        let (what, picture) = match item {
-            Item::Button { label, style, .. } if label.trim().is_empty() => {
+        let (what, picture, suggest) = match item {
+            Item::Button {
+                label, style, tip, ..
+            } if label.trim().is_empty() => {
                 let caption = match style {
                     ButtonStyle::Raised { caption } | ButtonStyle::Flat { caption } => spoken(caption),
                     _ => String::new(),
@@ -41,20 +55,38 @@ pub fn missing(screen: &Screen) -> Vec<Need> {
                 if !caption.is_empty() {
                     continue;
                 }
-                (
-                    format!("{name} has nothing a screen reader can say: give it a label"),
-                    false,
-                )
+                let tip = tip_words(tip);
+                match &tip {
+                    Some(t) => (
+                        format!("{name} (\"{t}\") has only a tip: give it words for screen readers"),
+                        false,
+                        tip,
+                    ),
+                    None => (
+                        format!("{name} has nothing a screen reader can say: give it words"),
+                        false,
+                        None,
+                    ),
+                }
             }
-            Item::Field { label, id, .. } if label.trim().is_empty() => {
-                (format!("the field \"{id}\" has no label"), false)
-            }
-            Item::Image { alt: None, .. } => {
-                (format!("{name} needs alt text, or marking as decoration"), true)
-            }
+            Item::Field { label, id, .. } if label.trim().is_empty() => (
+                format!("the field \"{id}\" has no words for screen readers"),
+                false,
+                None,
+            ),
+            Item::Image { alt: None, .. } => (
+                format!("{name} needs words for screen readers, or marking as only decoration"),
+                true,
+                None,
+            ),
             _ => continue,
         };
-        out.push(Need { path, what, picture });
+        out.push(Need {
+            path,
+            what,
+            picture,
+            suggest,
+        });
     }
     out
 }
@@ -122,6 +154,20 @@ mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn every_starter_screen_passes_the_check() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../starter/screens");
+        let names = thea_screen::folder::Folder::new(&dir).screens();
+        assert!(names.len() > 10);
+        for name in names {
+            let pkg = thea_screen::package::Package::load(&dir.join(format!("{name}.screen"))).unwrap();
+            let needs: Vec<String> = missing(&pkg.screen).into_iter().map(|n| n.what).collect();
+            assert!(needs.is_empty(), "{name}: {needs:?}");
+        }
+        assert_eq!(tip_words("Private mail (key M)").as_deref(), Some("Private mail"));
+        assert_eq!(tip_words("  "), None);
+    }
 
     fn screen(items: &str) -> Screen {
         thea_screen::package::parse(

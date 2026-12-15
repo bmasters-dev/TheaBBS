@@ -1030,6 +1030,7 @@ fn save_draft(app: &Shared, ui: &Ui, quietly: bool) {
         );
     }
     update_buttons(app, ui);
+    set_subtitle(app, ui);
     fill_screens(app, ui);
 }
 
@@ -1058,25 +1059,29 @@ fn refresh(app: &Shared, ui: &Ui) {
     tools::fill_files(app, ui);
     show_selection(app, ui);
     update_buttons(app, ui);
+    set_subtitle(app, ui);
+    // Undo may have changed the canvas's size.
+    size_canvas(app, ui);
+    checking::follow(app, ui);
+}
+
+/// The line under the window's name: the screen and where it stands (the
+/// board's folder is in its tooltip, so a time set always fits).
+fn set_subtitle(app: &Shared, ui: &Ui) {
     let a = app.borrow();
+    ui.subtitle.set_tooltip_text(Some(&format!(
+        "Screens of the board in {}",
+        a.dirs.screens.display()
+    )));
     match &a.doc {
         Some(d) => {
             let mark = if d.dirty { " (changed)" } else { "" };
             let status = publishing::status(d.draft || d.dirty, a.set_for);
-            ui.subtitle.set_text(&format!(
-                "{}{mark}{status} — {}",
-                d.name,
-                a.dirs.screens.display()
-            ));
+            ui.subtitle.set_text(&format!("{}{mark}{status}", d.name));
             ui.window.set_title(Some(&format!("{} — {TITLE}", d.name)));
         }
-        None => ui
-            .subtitle
-            .set_text(&format!("No screen open — {}", a.dirs.screens.display())),
+        None => ui.subtitle.set_text("No screen open"),
     }
-    drop(a);
-    // Undo may have changed the canvas's size.
-    size_canvas(app, ui);
 }
 
 fn update_buttons(app: &Shared, ui: &Ui) {

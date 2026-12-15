@@ -880,6 +880,9 @@ are a good place to copy from (`starter/README.md` lists them).
   `Button(rect: (150, 180, 160, 120), style: Hotspot, tip: "The tavern",
   actions: [Chat("lobby")])`. Tips can hold placeholders, such as
   `tip: "Ask {bbs.admin} to chat"`. Menu bar entries take a `tip` too.
+  A tip is for the mouse; a screen reader needs `label: "The tavern"` as
+  well on a hotspot or a button without a caption (the builder won't
+  publish one without it, section 19).
 - **Add-ons on screens** (section 18). A button with
   `Plugin(name: "trivia")` opens the add-on's window. An add-on's values
   go in text and conditions like the board's own: `{trivia.points}`,
@@ -902,7 +905,7 @@ are a good place to copy from (`starter/README.md` lists them).
   and BMP work, Windows `.ico` files don't (save them as PNG). The size
   is in screen pixels (16, 32, 48, 64…) and scales with the screen. A
   button with an empty caption shows just the icon; give it a `tip` so
-  members know what it does. `thea-view` reports an `.ico` or an odd
+  members know what it does, and a `label` for screen readers. `thea-view` reports an `.ico` or an odd
   size.
 
 ## 13. Time zone
@@ -1423,14 +1426,18 @@ the builder offers its last version published, as a draft.
 
 - **For screen readers.** Every button and field needs words a
   screen reader can say: a button's caption does, and a picture
-  button, hotspot or icon-only button needs a **Label**; a field
-  needs a Label. Every picture needs **Alt text** saying what it
-  shows, or marking as **Decoration** if it shows nothing a member
-  needs. The builder won't publish a screen until it has them:
-  **Screen reader check…** (in the menu beside Publish) lists what's
-  missing, **Select** picks each one so you can fill it in, and a
-  picture has **Only decoration**. It also lists text that is hard
-  to read against what's under it, as a warning.
+  button, hotspot or icon-only button needs **Said by screen
+  readers** filled in (a tip isn't enough); so does a field. Every
+  picture needs **Said by screen readers** saying what it shows, or
+  the tick **Only decoration** if it shows nothing a member needs.
+  The builder won't publish a screen until it has them: **Screen
+  reader check…** (in the menu beside Publish) lists what's missing,
+  **Select** picks each one so you can fill it in, a picture has
+  **Only decoration**, and a button with a tip has **Use its tip**.
+  The window checks again as you change the screen, and follows the
+  screen you open. It also lists text that is hard to read against
+  what's under it, as a warning. Hotspots, which members can't see,
+  have a faint dashed outline in the builder.
 - **Tab order.** Arrange → **Set the Tab order** shows the order Tab
   goes through the buttons and fields, as numbers. Click them in the
   order you want; those you don't click come after, in list order.

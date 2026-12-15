@@ -304,14 +304,69 @@ fn jump(app: &Shared, ui: &Ui, path: &ItemPath) {
     ui.canvas.queue_draw();
 }
 
-/// The screen reader check window, for the open screen (again, if open).
+/// The screen reader check window, for the open screen.
 pub fn show(app: &Shared, ui: &Ui) {
-    let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+    if app.borrow().doc.is_none() {
         return say(ui, Err("Open a screen first.".into()));
-    };
-    if let Some(old) = app.borrow_mut().checker.take() {
-        old.close();
     }
+    let open = app.borrow().checker.clone();
+    let window = match open {
+        Some(w) => w,
+        None => {
+            let w = gtk::Window::builder()
+                .transient_for(&ui.window)
+                .default_width(600)
+                .default_height(440)
+                .build();
+            let app2 = app.clone();
+            w.connect_close_request(move |_| {
+                if let Ok(mut a) = app2.try_borrow_mut() {
+                    a.checker = None;
+                }
+                gtk::glib::Propagation::Proceed
+            });
+            app.borrow_mut().checker = Some(w.clone());
+            w
+        }
+    };
+    fill(app, ui, &window);
+    window.present();
+}
+
+/// Checks again, if the window is open: it follows the open screen and
+/// every change to it.
+pub fn follow(app: &Shared, ui: &Ui) {
+    let Some(window) = app.borrow().checker.clone() else {
+        return;
+    };
+    if app.borrow().doc.is_none() {
+        app.borrow_mut().checker = None;
+        window.close();
+        return;
+    }
+    fill(app, ui, &window);
+}
+
+/// The scrolled list in the window, found by its name.
+fn list_of(window: &gtk::Window) -> Option<gtk::ScrolledWindow> {
+    let body = window.child()?;
+    let mut c = body.first_child();
+    while let Some(w) = c {
+        if w.widget_name() == "checks" {
+            return w.downcast().ok();
+        }
+        c = w.next_sibling();
+    }
+    None
+}
+
+/// What the window shows, for the open screen as it is now.
+fn fill(app: &Shared, ui: &Ui, window: &gtk::Window) {
+    let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+        return;
+    };
+    // The place in the list stays where it was.
+    let was = list_of(window).map(|s| s.vadjustment().value());
     let needs = needs(app);
     let hard = hard_to_read(app);
     let heading = |t: &str| {
@@ -325,18 +380,13 @@ pub fn show(app: &Shared, ui: &Ui) {
     body.set_margin_end(16);
     body.set_margin_top(16);
     body.set_margin_bottom(16);
-    let window = gtk::Window::builder()
-        .title(format!("Screen reader check: {name}"))
-        .transient_for(&ui.window)
-        .default_width(560)
-        .default_height(420)
-        .build();
+    window.set_title(Some(&format!("Screen reader check: {name}")));
     let summary = if needs.is_empty() {
         "Nothing missing: a screen reader can say every button, field and picture. It can be published."
             .to_string()
     } else {
         format!(
-            "{} before it can be published. Click one to select it, then fill in its Label or Alt text in the Selected panel.",
+            "{} before it can be published. Select one, then fill in its Said by screen readers in the Selected panel (for a picture, that or Only decoration). The list checks again as you go.",
             match needs.len() {
                 1 => "One thing needs words".to_string(),
                 n => format!("{n} things need words"),
@@ -353,7 +403,7 @@ pub fn show(app: &Shared, ui: &Ui) {
         let b = gtk::ListBox::new();
         b.add_css_class("boxed-list");
         for need in &needs {
-            b.append(&row(app, ui, &need.path, &need.what, need.picture));
+            b.append(&row(app, ui, need, &need.what));
         }
         list.append(&b);
     }
@@ -362,7 +412,13 @@ pub fn show(app: &Shared, ui: &Ui) {
         let b = gtk::ListBox::new();
         b.add_css_class("boxed-list");
         for (path, what) in &hard {
-            b.append(&row(app, ui, path, what, false));
+            let need = Need {
+                path: path.clone(),
+                what: what.clone(),
+                picture: false,
+                suggest: None,
+            };
+            b.append(&row(app, ui, &need, what));
         }
         list.append(&b);
     }
@@ -371,29 +427,28 @@ pub fn show(app: &Shared, ui: &Ui) {
         .vexpand(true)
         .hscrollbar_policy(gtk::PolicyType::Never)
         .build();
+    scroll.set_widget_name("checks");
     body.append(&scroll);
-    let again = gtk::Button::with_label("Check again");
     let close = gtk::Button::with_label("Close");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
-    buttons.append(&again);
     buttons.append(&close);
     body.append(&buttons);
     window.set_child(Some(&body));
+    if let Some(v) = was {
+        let adj = scroll.vadjustment();
+        gtk::glib::idle_add_local_once(move || adj.set_value(v));
+    }
     {
         let w = window.clone();
         close.connect_clicked(move |_| w.close());
     }
-    {
-        let (app, ui) = (app.clone(), ui.clone());
-        again.connect_clicked(move |_| show(&app, &ui));
-    }
-    app.borrow_mut().checker = Some(window.clone());
-    window.present();
 }
 
-/// One finding: its words, Select, and for a picture, Only decoration.
-fn row(app: &Shared, ui: &Ui, path: &ItemPath, what: &str, picture: bool) -> gtk::Box {
+/// One finding: its words, Select; for a picture, Only decoration; for a
+/// button with a tip, Use its tip.
+fn row(app: &Shared, ui: &Ui, need: &Need, what: &str) -> gtk::Box {
+    let (path, picture) = (&need.path, need.picture);
     let mut words = what.to_string();
     if let Some(first) = words.get(..1) {
         words = first.to_uppercase() + &words[1..];
@@ -437,10 +492,28 @@ fn row(app: &Shared, ui: &Ui, path: &ItemPath, what: &str, picture: bool) -> gtk
                 a.generation += 1;
             }
             refresh(&app, &ui);
-            // The list again, without it.
-            show(&app, &ui);
         });
         b.append(&deco);
+    }
+    if let Some(words) = need.suggest.clone() {
+        let use_tip = gtk::Button::with_label("Use its tip");
+        use_tip.set_valign(gtk::Align::Center);
+        use_tip.set_tooltip_text(Some(&format!("Screen readers say \"{words}\"")));
+        let (app, ui, path) = (app.clone(), ui.clone(), path.clone());
+        use_tip.connect_clicked(move |_| {
+            {
+                let mut a = app.borrow_mut();
+                let Some(doc) = a.doc.as_mut() else { return };
+                doc.change("Words for screen readers", |s| {
+                    if let Some(it) = tree::item_mut(s, &path) {
+                        let _ = thea_build::props::set(it, "label", &words);
+                    }
+                });
+                a.generation += 1;
+            }
+            refresh(&app, &ui);
+        });
+        b.append(&use_tip);
     }
     b
 }
