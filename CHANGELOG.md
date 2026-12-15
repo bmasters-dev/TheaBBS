@@ -81,6 +81,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   screen…** makes names lower case and says so, and refuses one too long; the Condition tool
   checks the condition first; Ctrl+A and Tab take faded items; a line goes the way it's
   dragged.
+  The **Files** tab looks at a sound before taking it, refuses fonts (a screen's own fonts
+  aren't drawn yet), and puts a dropped picture on the grid and on the canvas; a tool placed by
+  a click near the edge stays on the canvas.
   **Delete the screen…** takes a screen off the board after asking, naming the screens that
   lead to it; the screens the board needs can't be deleted, and the published versions are
   kept, so a deleted screen can be put back.

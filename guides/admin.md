@@ -1255,9 +1255,13 @@ draft the board published at its set time.
   name and what it does.
 - **Pictures and sounds**: drop them on the canvas from the file
   manager, or use the **Files** tab beside **Items**, which lists the
-  screen's pictures, sounds and fonts, how often each is used, and
-  can add, put on screen, replace, and remove those nothing uses.
-  They travel inside the screen.
+  screen's pictures and sounds, how often each is used, and can add,
+  put on screen, replace, and remove those nothing uses. They travel
+  inside the screen, and land on the grid. Each is looked at first: a
+  file that isn't really a picture or a sound is refused. (A screen's
+  own fonts aren't drawn yet, so fonts are refused too; choose one of
+  the faces under **Typeface**. Sounds travel with the screen, but
+  the terminal doesn't play them yet.)
 
 ### Arranging and changing
 

@@ -258,6 +258,15 @@ pub fn fresh_id(screen: &Screen, stem: &str) -> String {
 /// The item `tool` makes in `rect` (made the right way round first).
 /// Pictures get their `src` from [`set_picture`]; `Sound`, `Include` and
 /// `Condition` are made by their own functions.
+/// Whether `bytes` begin as an Ogg, WAV, MP3 or FLAC file does.
+pub fn is_sound(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"OggS")
+        || bytes.starts_with(b"fLaC")
+        || bytes.starts_with(b"ID3")
+        || (bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WAVE")
+        || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
+}
+
 pub fn make(tool: Tool, rect: Rect, screen: &Screen) -> Option<Item> {
     let (x, y, w, h) = crate::geom::normal(rect);
     let (w, h) = (w.max(4), h.max(4));
@@ -537,6 +546,16 @@ pub fn on_top(screen: &Screen) -> ItemPath {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn sounds_are_known_by_their_start_and_things_keep_on_the_canvas() {
+        assert!(is_sound(b"OggS\0\x02") && is_sound(b"fLaC") && is_sound(b"ID3\x04"));
+        assert!(is_sound(b"RIFF\0\0\0\0WAVEfmt "));
+        assert!(!is_sound(b"this is junk") && !is_sound(b"RIFF\0\0\0\0AVI "));
+        assert_eq!(crate::edit::keep_on(1900, 200, 1920), 1720);
+        assert_eq!(crate::edit::keep_on(-5, 200, 1920), 0);
+        assert_eq!(crate::edit::keep_on(100, 3000, 1920), 0);
+    }
 
     fn blank() -> Screen {
         parse_screen(

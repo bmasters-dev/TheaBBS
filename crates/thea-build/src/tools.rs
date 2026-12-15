@@ -265,11 +265,20 @@ pub fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> 
         say(
             ui,
             Err(format!(
-                "{shown}: a screen holds pictures (PNG, JPEG, GIF, WebP, BMP), sounds (Ogg, WAV, MP3, FLAC) and fonts (TTF, OTF)."
+                "{shown}: a screen holds pictures (PNG, JPEG, GIF, WebP, BMP) and sounds (Ogg, WAV, MP3, FLAC)."
             )),
         );
         return None;
     };
+    if kind == FileKind::Font {
+        say(
+            ui,
+            Err(format!(
+                "{shown}: a screen's own fonts aren't drawn yet. Choose one of the faces under Typeface instead."
+            )),
+        );
+        return None;
+    }
     if want.is_some_and(|w| w != kind) {
         say(
             ui,
@@ -296,6 +305,15 @@ pub fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> 
             return None;
         }
     };
+    if kind == FileKind::Sound && !make::is_sound(&bytes) {
+        say(
+            ui,
+            Err(format!(
+                "{shown} isn't a sound file the board knows (Ogg, WAV, MP3, FLAC)."
+            )),
+        );
+        return None;
+    }
     if kind == FileKind::Picture && make::picture_size(&bytes).is_none() {
         say(ui, Err(format!("{shown} isn't a picture the board can show.")));
         return None;
@@ -410,8 +428,19 @@ fn place_picture(app: &Shared, ui: &Ui, name: &str, at: Option<(i32, i32)>) {
             .and_then(|b| make::picture_size(b))
             .unwrap_or((400, 300));
         let (w, h) = make::fit_inside(natural, (cw * 3 / 5, ch * 3 / 5));
-        let (x, y) = at.unwrap_or((cw as i32 / 2 - w / 2, ch as i32 / 2 - h / 2));
-        (x, y, w, h)
+        let (mut x, mut y) = at.unwrap_or((cw as i32 / 2 - w / 2, ch as i32 / 2 - h / 2));
+        // On the grid, as everything else lands, and on the canvas.
+        if doc.extras.grid.snap {
+            let g = doc.extras.grid.size;
+            x = thea_build::edit::to_grid(f64::from(x), g) as i32;
+            y = thea_build::edit::to_grid(f64::from(y), g) as i32;
+        }
+        (
+            thea_build::edit::keep_on(x, w, cw),
+            thea_build::edit::keep_on(y, h, ch),
+            w,
+            h,
+        )
     };
     let made = app
         .borrow()
@@ -783,6 +812,12 @@ pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
                 };
                 if kind == Some(FileKind::Picture) && make::picture_size(&bytes).is_none() {
                     return say(&ui3, Err("That isn't a picture the board can show.".into()));
+                }
+                if kind == Some(FileKind::Sound) && !make::is_sound(&bytes) {
+                    return say(
+                        &ui3,
+                        Err("That isn't a sound file the board knows (Ogg, WAV, MP3, FLAC).".into()),
+                    );
                 }
                 {
                     let mut a = app.borrow_mut();

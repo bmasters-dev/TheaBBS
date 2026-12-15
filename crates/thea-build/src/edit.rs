@@ -152,6 +152,13 @@ pub fn resize(r: Rect, handle: Handle, dx: f64, dy: f64, how: Resize) -> Rect {
 }
 
 /// `v` to the nearest multiple of `grid`.
+/// Where something `size` long starting at `at` keeps on a canvas
+/// `canvas` long (at its start if it is longer than the canvas).
+pub fn keep_on(at: i32, size: i32, canvas: u32) -> i32 {
+    let canvas = canvas as i32;
+    at.min(canvas - size).max(0)
+}
+
 pub fn to_grid(v: f64, grid: u32) -> f64 {
     if grid == 0 {
         return v;

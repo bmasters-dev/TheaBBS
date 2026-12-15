@@ -1223,7 +1223,18 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
             // Dragged out, or a click: the tool's usual size from there.
             let drawn = app.borrow_mut().band.take().filter(|b| b.2 >= 2 && b.3 >= 2);
             let (w, h) = tool.usual_size();
-            let rect = drawn.unwrap_or((from.0.round() as i32, from.1.round() as i32, w, h));
+            // Placed by a click: its usual size, kept on the canvas.
+            let (cw, ch) = app
+                .borrow()
+                .doc
+                .as_ref()
+                .map_or((1920, 1080), |d| d.screen.canvas());
+            let rect = drawn.unwrap_or((
+                edit::keep_on(from.0.round() as i32, w, cw),
+                edit::keep_on(from.1.round() as i32, h, ch),
+                w,
+                h,
+            ));
             // Which way it was dragged: a line goes the way the pointer went.
             let right = f64::from(rect.0) >= from.0 - 1.0;
             let down = f64::from(rect.1) >= from.1 - 1.0;
