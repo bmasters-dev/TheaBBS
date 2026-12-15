@@ -172,8 +172,8 @@ rooms**.
   including names this board doesn't have: a template, chat room,
   document, library, forum or profile field, or a placeholder
   TheaBBS doesn't know.
-  **Screen builder** opens the builder (see the admin guide's screens
-  chapter), and **Edit** beside a screen opens it there.
+  **Screen builder** opens the builder (the admin guide's section 19,
+  "The screen builder"), and **Edit** beside a screen opens it there.
   Beside each, **Make one file** or **Make a folder**: a screen is
   either one file (as the screen builder keeps it) or a folder you
   can edit by hand (`screen.ron` and its pictures); the button turns it

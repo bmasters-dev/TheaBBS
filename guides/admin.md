@@ -1,9 +1,10 @@
 # Running a TheaBBS board: the admin guide
 
 This guide is for the **admin**, the person who runs a board. It covers
-TheaBBS 0.7 as of milestone M7: forums, file libraries, search, mail
+TheaBBS as of milestone M10: forums, file libraries, search, mail
 with attachments, chat rooms, private chat, chat requests, documents, time
-limits, credits, members' profiles, add-ons, and the admin's own tools.
+limits, credits, members' profiles, add-ons, the screen builder, and the
+admin's own tools.
 
 You run the board three ways, and can mix them freely:
 
@@ -839,161 +840,9 @@ or a folder of the same name holding a `screen.ron` file and its
 pictures. The format is in `docs/screen-format.md`. The starter screens
 are a good place to copy from (`starter/README.md` lists them).
 
-- **The screen builder** (`thea-build`, **TheaBBS Screen Builder** in
-  the menu, or **Screen builder** in thea-conf) makes and changes
-  screens in a window, as members will see them. It is being built in
-  M10: so far it opens the board's screens and makes new ones, shows
-  each as members see it, lists its items (with condition groups
-  indented), and lets you arrange them on the picture:
-  - Click an item to select it; Ctrl+click or Shift+click adds or
-    takes away; drag on the background for a rubber band; Ctrl+A
-    selects all; Tab and Shift+Tab step through them; Esc clears.
-  - Drag to move, and the eight grab handles to resize (Shift keeps
-    the shape, Alt resizes round the middle). Things snap to the grid
-    and line up with other items, the middle of the canvas and your
-    guides, with a magenta line to show it; hold Ctrl to place freely.
-  - The arrow keys nudge by one, Shift+arrow by the grid. Delete
-    removes.
-  - Drag a guide out of a ruler; drag it back onto the ruler to
-    remove it. The **Grid** menu shows or hides the grid, sets its
-    size and what snaps.
-  - Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom, and the zoom
-    button shows how far; the middle button pans, or hold space and
-    drag. The rulers stay in view as you scroll.
-  - A line, polygon, curve or arc selected alone has round handles on
-    its points: drag one to move it. Double-click a point to take it
-    out, or the edge of a line or polygon to add one.
-  - While you move or resize, pink lines show how far it is from the
-    nearest thing on each side.
-  - **The toolbox** (under the screens) makes new things: text,
-    pictures, cards, buttons (raised, flat, picture, hotspot), fields
-    members fill in, and shapes. Choose a tool and drag out a box on
-    the canvas, click for its usual size, or drag the tool onto the
-    canvas. New text opens for typing at once; double-click any text
-    or button caption to change it (Enter keeps it, Esc doesn't).
-    **Sound**, **Include** (another screen's items, such as a footer)
-    and **Condition** (the selected items shown only when something is
-    true, such as `user.approved`) work at once.
-  - **Pictures and sounds**: drop them on the canvas from the file
-    manager, or use the **Files** tab beside **Items**, which lists the
-    screen's pictures, sounds and fonts, how often each is used, and
-    can add, put on screen, replace, and remove those nothing uses.
-    They travel inside the screen.
-  - The toolbox buttons are pictures; rest the pointer on one for its
-    name and what it does.
-  - **Arrange** (in the header, or right-click on the canvas) cuts,
-    copies, pastes and duplicates (Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D),
-    lines items up by an edge or the middle (one item lines up with
-    the canvas), spreads three or more evenly, makes them the same
-    size as the first one selected, centers them on the canvas, moves
-    them over or under others (Ctrl+] and Ctrl+[, with Shift for all
-    the way), and puts them in a condition (Ctrl+G). Copy on one
-    screen and paste on another: pictures and sounds come along.
-  - **Selected** (under Items) shows every setting of what you
-    selected, ready to change: place and size, words, colors (type a
-    name such as `gold` or `#ffcc00`, or pick from the swatch), fonts,
-    pictures and icons from the screen's files (or **Add…** a new
-    one), what a button does (one action a line, such as `Back` or
-    `Go("games")`), and conditions, checked as you type, with a short
-    note in red when something isn't right. Rest the pointer on a
-    name for what it means. Select several items to change what they
-    share at once; settings that differ say "(they differ)". **As
-    screen format** shows the item as written in the screen file, for
-    anything the fields don't cover (Ctrl+Enter or **Apply** keeps it).
-    Each change is one step for undo, however many times you clicked
-    the same arrows. Click the canvas, or the gray around it, to give
-    the keys back to the screen.
-  - **Items** lists everything in drawing order (lower in the list is
-    drawn on top). Drag a row to a new place, or onto a condition
-    group's **then** or **else**, to put it inside; select several and
-    drag one of them to move them all. The arrow on a group folds it
-    away. The eye hides an item on the builder's canvas so you can get
-    at what's under it, and the lock keeps clicks, dragging and the
-    arrow keys off it; members see both as usual, and the builder
-    remembers them. **List what's on top first** (in **Arrange**)
-    turns the list round.
-  - With nothing selected, **Selected** shows the screen's own
-    settings: its title, canvas size, background color or picture,
-    the margin color round a canvas of another shape, how members'
-    terminals keep it, the wipe it arrives with and how long that
-    takes, and its menu bar and timers as screen format.
-  - The **history** button (the clock beside undo and redo) lists
-    every change since you opened the screen; click one to go back
-    to it, or forward again.
-  - The docks resize: drag the bar between Screens and the toolbox up
-    or down, and the bars beside the canvas left or right for a bigger
-    canvas or wider docks (the same for Items over Selected). The
-    builder remembers them, and the window's size, for next time.
-  - **Snap boxes** (the dashed-square tool beside the pointer) are
-    orange boxes you draw on the canvas for things to drop into. A
-    button, picture or text dragged or drawn over one snaps into it,
-    filling the cell under it; split a box into columns and rows and
-    four buttons dropped one after another make a tidy column.
-    Double-click a box's tab for its settings: its name, what it holds
-    (anything, buttons, pictures or text), columns, rows, gap,
-    padding, and whether pictures keep their shape (and where they
-    sit) or fill the cell. Click the tab to choose the box: drag the
-    tab to move it with everything in it, drag its handles to resize
-    (what's in it follows), Delete removes the box but not what's in
-    it. Hold Ctrl while dragging to keep an item out of a box. Members
-    never see snap boxes.
-  - **Layouts**: **Save as layout…** keeps the screen (background,
-    boxes and everything on it) in `screen-layouts/` in the board
-    folder. **New screen…** can start from one of yours or from those
-    that come with TheaBBS (Menu, Gallery, Form, Welcome); then drop
-    your buttons and pictures into the boxes. Layouts are single
-    files, so you can copy them to another board.
-
-  Your changes go to a **draft** members don't see (in
-  `screen-drafts/` in the board folder), saved by themselves as you
-  work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
-  - **Publish** (top right, or Ctrl+Shift+P) checks the draft against
-    the board first. If it finds problems, such as a button going to a
-    screen that doesn't exist, it lists them: fix them, or choose
-    **Publish anyway**. Publishing puts the screen in place in one step,
-    and members see it at once.
-  - **Versions published…** (in the menu beside Publish) lists the
-    last 20 versions of the screen, each with when it was published and
-    what changed, and shows a picture of each. **Put it back as a
-    draft** opens an old one as your draft, to look over and publish
-    again. The versions are kept in `screen-history/` in the board
-    folder.
-  - **Publish at a set time…** publishes the draft at a time you pick
-    (in this computer's time), as the draft is then: you can go on
-    working on it till then. The board does it only while it's open; if
-    it's closed then, it publishes the screen when it next opens. The
-    title under the window's name shows the time set; **Cancel the set
-    time** keeps it a draft.
-  - **Throw the draft away…** goes back to the published screen (a
-    screen never published is deleted).
-  - The activity log (kind **screen**) records each publish, put back
-    and set time.
-  - **See it as** (the **As: …** button) draws the screen as someone
-    sees it: nobody in particular, a visitor, a member of each of your
-    templates, a member you name, or the admin. Their flags and the
-    board's settings decide the screen's conditions. What they don't
-    see is drawn faded, and you can still click it to change it (the
-    menu's **Show what they don't see, faded** leaves it out instead).
-  - **Try it** makes the buttons work as they would for that person:
-    they go to other screens (the builder opens them, your drafts
-    included), go back, and set flags, which change what shows.
-    What only the board can do, such as opening mail, is described at
-    the bottom of the window. Esc, or Try it again, goes back to
-    building.
-  - **For screen readers.** Every button and field needs words a
-    screen reader can say: a button's caption does, and a picture
-    button, hotspot or icon-only button needs a **Label**; a field
-    needs a Label. Every picture needs **Alt text** saying what it
-    shows, or marking as **Decoration** if it shows nothing a member
-    needs. The builder won't publish a screen until it has them:
-    **Screen reader check…** (in the menu beside Publish) lists what's
-    missing, **Select** picks each one so you can fill it in, and a
-    picture has **Only decoration**. It also lists text that is hard
-    to read against what's under it, as a warning.
-  - **Tab order.** Arrange → **Set the Tab order** shows the order Tab
-    goes through the buttons and fields, as numbers. Click them in the
-    order you want; those you don't click come after, in list order.
-    Esc when done. **Clear the Tab order** goes back to list order.
+- **The screen builder** (`thea-build`, or **Screen builder** in
+  thea-conf) makes and changes screens in a window, as members will see
+  them, and publishes them: section 19.
 - **One file or a folder.** To edit a screen by hand, turn it into a
   folder with `thea-admin screen unpack main`, edit `screen.ron` in it,
   and turn it back into one file with `thea-admin screen pack main`.
@@ -1338,3 +1187,187 @@ thea-admin addon remove <name>
   **Games corner** (the `games` screen).
 - Writing your own: `guides/addons.md`.
 - `thea-conf` has an **Add-ons** page with the same.
+
+## 19. The screen builder
+
+The screen builder (`thea-build`, **TheaBBS Screen Builder** in the
+menu, or **Screen builder** and **Edit** in thea-conf) makes and changes
+the board's screens in a window, on the picture itself, as members will
+see them. It opens the board thea-conf had last, or the one you name:
+`thea-build ~/myboard`, or `thea-build ~/myboard main` to start on one
+screen. On the left are the board's screens (a draft says so) and the
+toolbox; in the middle the screen; on the right its **Items** and
+**Files**, and **Selected** below them. The board can be running or
+stopped while you work.
+
+### Selecting, moving and sizing
+
+- Click an item to select it; Ctrl+click or Shift+click adds or
+  takes away; drag on the background for a rubber band; Ctrl+A
+  selects all; Tab and Shift+Tab step through them; Esc clears.
+- Drag to move, and the eight grab handles to resize (Shift keeps
+  the shape, Alt resizes round the middle). Things snap to the grid
+  and line up with other items, the middle of the canvas and your
+  guides, with a magenta line to show it; hold Ctrl to place freely.
+- The arrow keys nudge by one, Shift+arrow by the grid. Delete
+  removes.
+- Drag a guide out of a ruler; drag it back onto the ruler to
+  remove it. The **Grid** menu shows or hides the grid, sets its
+  size and what snaps.
+- Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom, and the zoom
+  button shows how far; the middle button pans, or hold space and
+  drag. The rulers stay in view as you scroll.
+- A line, polygon, curve or arc selected alone has round handles on
+  its points: drag one to move it. Double-click a point to take it
+  out, or the edge of a line or polygon to add one.
+- While you move or resize, pink lines show how far it is from the
+  nearest thing on each side.
+
+### Making things
+
+- **The toolbox** (under the screens) makes new things: text,
+  pictures, cards, buttons (raised, flat, picture, hotspot), fields
+  members fill in, and shapes. Choose a tool and drag out a box on
+  the canvas, click for its usual size, or drag the tool onto the
+  canvas. New text opens for typing at once; double-click any text
+  or button caption to change it (Enter keeps it, Esc doesn't).
+  **Sound**, **Include** (another screen's items, such as a footer)
+  and **Condition** (the selected items shown only when something is
+  true, such as `user.approved`) work at once.
+- The toolbox buttons are pictures; rest the pointer on one for its
+  name and what it does.
+- **Pictures and sounds**: drop them on the canvas from the file
+  manager, or use the **Files** tab beside **Items**, which lists the
+  screen's pictures, sounds and fonts, how often each is used, and
+  can add, put on screen, replace, and remove those nothing uses.
+  They travel inside the screen.
+
+### Arranging and changing
+
+- **Arrange** (in the header, or right-click on the canvas) cuts,
+  copies, pastes and duplicates (Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D),
+  lines items up by an edge or the middle (one item lines up with
+  the canvas), spreads three or more evenly, makes them the same
+  size as the first one selected, centers them on the canvas, moves
+  them over or under others (Ctrl+] and Ctrl+[, with Shift for all
+  the way), and puts them in a condition (Ctrl+G). Copy on one
+  screen and paste on another: pictures and sounds come along.
+- **Selected** (under Items) shows every setting of what you
+  selected, ready to change: place and size, words, colors (type a
+  name such as `gold` or `#ffcc00`, or pick from the swatch), fonts,
+  pictures and icons from the screen's files (or **Add…** a new
+  one), what a button does (one action a line, such as `Back` or
+  `Go("games")`), and conditions, checked as you type, with a short
+  note in red when something isn't right. Rest the pointer on a
+  name for what it means. Select several items to change what they
+  share at once; settings that differ say "(they differ)". **As
+  screen format** shows the item as written in the screen file, for
+  anything the fields don't cover (Ctrl+Enter or **Apply** keeps it).
+  Each change is one step for undo, however many times you clicked
+  the same arrows. Click the canvas, or the gray around it, to give
+  the keys back to the screen.
+- **Items** lists everything in drawing order (lower in the list is
+  drawn on top). Drag a row to a new place, or onto a condition
+  group's **then** or **else**, to put it inside; select several and
+  drag one of them to move them all. The arrow on a group folds it
+  away. The eye hides an item on the builder's canvas so you can get
+  at what's under it, and the lock keeps clicks, dragging and the
+  arrow keys off it; members see both as usual, and the builder
+  remembers them. **List what's on top first** (in **Arrange**)
+  turns the list round.
+- With nothing selected, **Selected** shows the screen's own
+  settings: its title, canvas size, background color or picture,
+  the margin color round a canvas of another shape, how members'
+  terminals keep it, the wipe it arrives with and how long that
+  takes, and its menu bar and timers as screen format.
+- The **history** button (the clock beside undo and redo) lists
+  every change since you opened the screen; click one to go back
+  to it, or forward again.
+- The docks resize: drag the bar between Screens and the toolbox up
+  or down, and the bars beside the canvas left or right for a bigger
+  canvas or wider docks (the same for Items over Selected). The
+  builder remembers them, and the window's size, for next time.
+
+### Snap boxes and layouts
+
+- **Snap boxes** (the dashed-square tool beside the pointer) are
+  orange boxes you draw on the canvas for things to drop into. A
+  button, picture or text dragged or drawn over one snaps into it,
+  filling the cell under it; split a box into columns and rows and
+  four buttons dropped one after another make a tidy column.
+  Double-click a box's tab for its settings: its name, what it holds
+  (anything, buttons, pictures or text), columns, rows, gap,
+  padding, and whether pictures keep their shape (and where they
+  sit) or fill the cell. Click the tab to choose the box: drag the
+  tab to move it with everything in it, drag its handles to resize
+  (what's in it follows), Delete removes the box but not what's in
+  it. Hold Ctrl while dragging to keep an item out of a box. Members
+  never see snap boxes.
+- **Layouts**: **Save as layout…** keeps the screen (background,
+  boxes and everything on it) in `screen-layouts/` in the board
+  folder. **New screen…** can start from one of yours or from those
+  that come with TheaBBS (Menu, Gallery, Form, Welcome); then drop
+  your buttons and pictures into the boxes. Layouts are single
+  files, so you can copy them to another board.
+
+### Drafts and publishing
+
+Your changes go to a **draft** members don't see (in
+`screen-drafts/` in the board folder), saved by themselves as you
+work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
+
+- **Publish** (top right, or Ctrl+Shift+P) checks the draft against
+  the board first. If it finds problems, such as a button going to a
+  screen that doesn't exist, it lists them: fix them, or choose
+  **Publish anyway**. A screen with buttons, fields or pictures a
+  screen reader can't speak isn't published at all until they have
+  words (below). Publishing puts the screen in place in one step, and
+  members see it at once.
+- **Versions published…** (in the menu beside Publish) lists the
+  last 20 versions of the screen, each with when it was published and
+  what changed, and shows a picture of each. **Put it back as a
+  draft** opens an old one as your draft, to look over and publish
+  again. The versions are kept in `screen-history/` in the board
+  folder.
+- **Publish at a set time…** publishes the draft at a time you pick
+  (in this computer's time), as the draft is then: you can go on
+  working on it till then. The board does it only while it's open; if
+  it's closed then, it publishes the screen when it next opens. The
+  title under the window's name shows the time set; **Cancel the set
+  time** keeps it a draft.
+- **Throw the draft away…** goes back to the published screen (a
+  screen never published is deleted).
+- The activity log (kind **screen**) records each publish, put back
+  and set time.
+
+### Seeing it as members will
+
+- **See it as** (the **As: …** button) draws the screen as someone
+  sees it: nobody in particular, a visitor, a member of each of your
+  templates, a member you name, or the admin. Their flags and the
+  board's settings decide the screen's conditions. What they don't
+  see is drawn faded, and you can still click it to change it (the
+  menu's **Show what they don't see, faded** leaves it out instead).
+- **Try it** makes the buttons work as they would for that person:
+  they go to other screens (the builder opens them, your drafts
+  included), go back, and set flags, which change what shows.
+  What only the board can do, such as opening mail, is described at
+  the bottom of the window. Esc, or Try it again, goes back to
+  building.
+
+### For screen readers and the keyboard
+
+- **For screen readers.** Every button and field needs words a
+  screen reader can say: a button's caption does, and a picture
+  button, hotspot or icon-only button needs a **Label**; a field
+  needs a Label. Every picture needs **Alt text** saying what it
+  shows, or marking as **Decoration** if it shows nothing a member
+  needs. The builder won't publish a screen until it has them:
+  **Screen reader check…** (in the menu beside Publish) lists what's
+  missing, **Select** picks each one so you can fill it in, and a
+  picture has **Only decoration**. It also lists text that is hard
+  to read against what's under it, as a warning.
+- **Tab order.** Arrange → **Set the Tab order** shows the order Tab
+  goes through the buttons and fields, as numbers. Click them in the
+  order you want; those you don't click come after, in list order.
+  Esc when done. **Clear the Tab order** goes back to list order.
