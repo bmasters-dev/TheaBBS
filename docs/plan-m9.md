@@ -40,6 +40,10 @@ Windows ("Whenever"); reaching a board without port forwarding (an idea in the r
   `thea-conf` (a board setting it reads), "TheaBBS 0.9.0 is installed: close the board and
   open it again to use it."
 - `thea-conf` shows that as a bar at the top of its window while the board is open.
+- **Done** (`crates/thea-server/src/update.rs`): tried with a running server whose file was
+  replaced the way dpkg does it; it noticed within the minute, said so in its log, and set
+  `board.update_waiting`. A test covers admins told once, members not, and an admin signing
+  in later. Still to see on the VM: a real `apt upgrade` under an open board, and the bar.
 
 ## 9.3 What's new
 

@@ -135,11 +135,23 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
     status.set_margin_top(6);
     status.set_margin_bottom(6);
 
+    // A newer TheaBBS installed while the board runs (M9 step 9.2).
+    let update_bar = gtk::Label::new(None);
+    update_bar.set_xalign(0.0);
+    update_bar.set_wrap(true);
+    update_bar.add_css_class("warning");
+    update_bar.set_margin_start(12);
+    update_bar.set_margin_end(12);
+    update_bar.set_margin_top(8);
+    update_bar.set_margin_bottom(8);
+    update_bar.set_visible(false);
+
     let body = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     body.append(&sidebar);
     body.append(&gtk::Separator::new(gtk::Orientation::Vertical));
     body.append(&stack);
     let all = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    all.append(&update_bar);
     all.append(&body);
     all.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     all.append(&status);
@@ -165,6 +177,17 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
         // open the board again, so changes go to the board as it is now.
         let state = state.clone();
         glib::timeout_add_seconds_local(2, move || {
+            let waiting = state
+                .try_borrow()
+                .ok()
+                .and_then(|s| s.board.as_ref().and_then(update_waiting));
+            match waiting {
+                Some(version) => {
+                    update_bar.set_text(&thea_server::update::message(&version));
+                    update_bar.set_visible(true);
+                }
+                None => update_bar.set_visible(false),
+            }
             let dir = state
                 .try_borrow()
                 .ok()
@@ -286,4 +309,18 @@ pub fn fill_pages(state: &Shared) {
     for page in Page::ALL {
         refill_page(state, page);
     }
+}
+
+/// The newer version installed while the board runs, as the running board
+/// noted it (M9 step 9.2); nothing while the board is stopped.
+fn update_waiting(board: &Board) -> Option<String> {
+    if !thea_server::lock::running(&board.dir) {
+        return None;
+    }
+    let json = board
+        .run(board.store.setting(thea_server::update::WAITING))
+        .ok()??;
+    // A JSON string ("0.9.0"), or null; versions need no escapes.
+    let version = json.trim().strip_prefix('"')?.strip_suffix('"')?;
+    (!version.is_empty()).then(|| version.to_string())
 }

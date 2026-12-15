@@ -32,6 +32,7 @@ pub mod shared_files;
 pub mod starter;
 pub mod stats;
 pub mod twostep;
+pub mod update;
 pub mod words;
 
 use board::Board;

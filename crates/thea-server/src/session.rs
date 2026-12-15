@@ -243,6 +243,8 @@ pub struct Session {
     clock: clock::Clock,
     /// This call's uploads waiting for the admin, to say when approved.
     waiting_uploads: Vec<i64>,
+    /// This admin was told a newer version is installed (M9 step 9.2).
+    told_update: bool,
     previous_visit: Option<i64>,
     hostile: u32,
     /// BLAKE3 of the current resume token.
@@ -319,6 +321,7 @@ impl Session {
             download: None,
             upload: None,
             waiting_uploads: Vec::new(),
+            told_update: false,
             previous_visit: None,
             hostile: 0,
             resume_hash: None,
@@ -1913,6 +1916,18 @@ impl Session {
         }
     }
 
+    /// Tells an admin, once, that a newer version is installed and the
+    /// board should be closed and opened again (M9 step 9.2).
+    pub(crate) fn tell_update(&mut self, admin: bool) {
+        if self.told_update || !admin {
+            return;
+        }
+        if let Some(version) = self.board.update_waiting() {
+            self.told_update = true;
+            self.notify(NoticeKind::Board, crate::update::message(&version));
+        }
+    }
+
     /// "Too many tries" if this address or handle must wait (D-16).
     fn too_many(&self, key: &str, now: u64) -> Option<String> {
         let secs = self.board.limiter().check(&self.visitor.address, key, now)?;
@@ -2084,6 +2099,7 @@ impl Session {
             return;
         };
         self.previous_visit = user.last_visit_at;
+        self.tell_update(user.admin && !self.guest);
         if !self.guest
             && let Err(e) = self.board.store.record_visit(user.id).await
         {

@@ -373,6 +373,8 @@ impl Session {
 
     /// The log grew: open Activity log windows get the new rows that match.
     pub async fn activity_grew(&mut self) {
+        let admin = self.user().is_some_and(|u| u.admin) && !self.guest;
+        self.tell_update(admin);
         // What was changed may close a chat room to this member.
         self.recheck_rooms().await;
         self.moderated().await;

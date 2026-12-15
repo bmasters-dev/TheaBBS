@@ -57,6 +57,8 @@ pub struct Board {
     minute_ms: AtomicU64,
     /// The add-ons running (M7).
     pub addons: crate::addons::Runtime,
+    /// A newer version installed while this one runs (M9 step 9.2).
+    update_waiting: Mutex<Option<String>>,
 }
 
 /// Re-exported so the server and tests name the same type.
@@ -303,7 +305,40 @@ impl Board {
             stopping: AtomicBool::new(false),
             minute_ms: AtomicU64::new(60_000),
             addons: crate::addons::Runtime::default(),
+            update_waiting: Mutex::new(None),
         }
+    }
+
+    /// The version installed over this running one, if any (M9 step 9.2).
+    pub fn update_waiting(&self) -> Option<String> {
+        self.update_waiting
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Notes a newer version installed, once: in the log (the board's
+    /// window), the activity log (which wakes admins' sessions), and the
+    /// setting `thea-conf` reads.
+    pub async fn note_update(&self, version: String) {
+        {
+            let mut waiting = self.update_waiting.lock().unwrap_or_else(|e| e.into_inner());
+            if waiting.as_ref() == Some(&version) {
+                return;
+            }
+            *waiting = Some(version.clone());
+        }
+        let text = crate::update::message(&version);
+        warn!("{text}");
+        let json = serde_json::to_string(&version).unwrap_or_default();
+        if let Err(e) = self.store.set_setting(crate::update::WAITING, &json).await {
+            warn!("noting the update: {e}");
+        }
+        crate::activity::log(
+            &self.store,
+            crate::activity::Entry::new(crate::activity::Kind::Setting, None, text),
+        )
+        .await;
     }
 
     /// How long a minute of members' time is (accounts.md §5).
@@ -650,8 +685,21 @@ impl Board {
         let mut last = fingerprint(&self).await.ok();
         self.clone().check_screens().await;
         let mut tick = tokio::time::interval(Duration::from_secs(1));
+        // A board that starts is the version installed: nothing waits.
+        if let Err(e) = self.store.set_setting(crate::update::WAITING, "null").await {
+            warn!("clearing the update notice: {e}");
+        }
+        let mut seconds: u64 = 0;
         loop {
             tick.tick().await;
+            seconds += 1;
+            // Once a minute: has an update replaced the program file?
+            if seconds.is_multiple_of(60)
+                && self.update_waiting().is_none()
+                && let Ok(Some(version)) = tokio::task::spawn_blocking(crate::update::waiting).await
+            {
+                self.note_update(version).await;
+            }
             self.sweep();
             self.refresh_access().await;
             self.deliver_broadcasts().await;

@@ -7593,3 +7593,69 @@ async fn a_member_votes_in_the_poll() {
     );
     assert!(!t.has_button("V"), "no form once voted");
 }
+
+/// A newer version installed while the board runs (M9 step 9.2): admins
+/// on are told once, an admin signing in later is told, members aren't,
+/// and `thea-conf` finds it in the board's settings.
+#[tokio::test]
+async fn admins_hear_of_an_update_waiting() {
+    let b = board().await;
+    member(&b, "Ann").await;
+    let notice = "TheaBBS 9.9.9 is installed: close the board and open it again to use it.";
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
+    owl.screen().await;
+    let (mut ann, _) = Term::dial(b.port, None, None).await;
+    ann.screen().await;
+    ann.sign_in("Ann", "correct horse battery", false).await;
+    ann.screen().await;
+
+    let board = &b.running.board;
+    board.note_update("9.9.9".into()).await;
+    board.note_update("9.9.9".into()).await;
+    let told = owl
+        .until(|m| match m {
+            ToTerminal::Notify(n) => Some(n.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(told, notice);
+    assert_eq!(
+        board
+            .store
+            .setting(thea_server::update::WAITING)
+            .await
+            .expect("db")
+            .as_deref(),
+        Some("\"9.9.9\"")
+    );
+    // The board looks at the activity log once a second.
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let later = owl.sync().await;
+    assert!(
+        !later
+            .iter()
+            .any(|m| matches!(m, ToTerminal::Notify(n) if n.text == notice)),
+        "told twice: {later:?}"
+    );
+    let heard = ann.sync().await;
+    assert!(
+        !heard
+            .iter()
+            .any(|m| matches!(m, ToTerminal::Notify(n) if n.text == notice)),
+        "a member was told: {heard:?}"
+    );
+
+    // An admin signing in now is told as they arrive.
+    let (mut again, _) = Term::dial(b.port, None, None).await;
+    again.screen().await;
+    again.sign_in("Night Owl", "correct horse battery", false).await;
+    let told = again
+        .until(|m| match m {
+            ToTerminal::Notify(n) => Some(n.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(told, notice);
+}
