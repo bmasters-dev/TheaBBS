@@ -1,0 +1,601 @@
+//! Publishing (plan-m10.md 10.7, D-93): the Publish button and its menu
+//! (publish at a set time, cancel it, throw the draft away, the versions
+//! published), and the activity log entries they make.
+
+use gtk::prelude::*;
+use gtk4 as gtk;
+use std::sync::Arc;
+
+use gtk::{gio, glib};
+use thea_build::changes;
+use thea_build::doc::{Dirs, Document};
+use thea_screen::package::Package;
+use thea_server::activity::{Entry, Kind};
+use thea_server::screen_check::{Known, check_draft};
+
+use super::{Shared, Ui, fill_screens, open, refresh, save_draft, say};
+
+/// The Publish button with its menu, its actions put on the window.
+pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
+    let plain = |name: &str, f: fn(&Shared, &Ui)| {
+        let a = gio::SimpleAction::new(name, None);
+        let (app, ui2) = (app.clone(), ui.clone());
+        a.connect_activate(move |_, _| f(&app, &ui2));
+        ui.window.add_action(&a);
+    };
+    plain("publish", publish);
+    plain("publish-at", ask_time);
+    plain("publish-cancel", cancel_time);
+    plain("throw-away", throw_away);
+    plain("versions", versions);
+
+    let menu = gio::Menu::new();
+    let when = gio::Menu::new();
+    when.append(Some("Publish at a set time…"), Some("win.publish-at"));
+    when.append(Some("Cancel the set time"), Some("win.publish-cancel"));
+    menu.append_section(None, &when);
+    let other = gio::Menu::new();
+    other.append(Some("Versions published…"), Some("win.versions"));
+    other.append(Some("Throw the draft away…"), Some("win.throw-away"));
+    menu.append_section(None, &other);
+
+    ui.publish.set_action_name(Some("win.publish"));
+    ui.publish.add_css_class("suggested-action");
+    ui.publish.set_tooltip_text(Some(
+        "Check the screen and put it where members see it (Ctrl+Shift+P)",
+    ));
+    let more = gtk::MenuButton::builder()
+        .menu_model(&menu)
+        .tooltip_text("Publish later, versions, throw the draft away")
+        .build();
+    more.add_css_class("suggested-action");
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    b.add_css_class("linked");
+    b.append(&ui.publish);
+    b.append(&more);
+    if let Some(gapp) = ui.window.application() {
+        gapp.set_accels_for_action("win.publish", &["<Ctrl><Shift>p"]);
+    }
+    b
+}
+
+/// A time, as the builder shows it: "Dec 16, 2026, 20:00".
+pub fn when(t: i64) -> String {
+    glib::DateTime::from_unix_local(t)
+        .ok()
+        .and_then(|d| d.format("%b %-d, %Y, %H:%M").ok())
+        .map_or_else(|| t.to_string(), |s| s.to_string())
+}
+
+fn now() -> i64 {
+    glib::DateTime::now_utc().map_or(0, |d| d.to_unix())
+}
+
+/// Writes `text` in the board's activity log, as the admin's doing.
+fn note(dirs: &Dirs, text: &str) {
+    if let Ok(board) = thea_conf::board::Board::open(&dirs.board) {
+        let e = Entry::new(
+            Kind::Screen,
+            None,
+            format!("{text} (by the admin, with thea-build)"),
+        );
+        // The log is the admin's record: a failure to write it changes nothing.
+        let _ = board.run(board.store.log_activity(&e));
+    }
+}
+
+/// What the board would say is wrong with `pkg` as screen `name`.
+fn problems(app: &Shared, name: &str, pkg: &Package) -> Vec<String> {
+    let a = app.borrow();
+    let board = thea_conf::board::Board::open(&a.dirs.board).ok();
+    let known = board.as_ref().and_then(|b| {
+        let config = b.settings.config().ok()?;
+        b.run(Known::read(&b.store, &config))
+    });
+    check_draft(&a.folder, name, pkg, known.as_ref())
+}
+
+/// The open screen's name, saved first if it changed; or a word on why not.
+fn saved_name(app: &Shared, ui: &Ui) -> Option<String> {
+    let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+        say(ui, Err("Open a screen first.".into()));
+        return None;
+    };
+    if app.borrow().doc.as_ref().is_some_and(|d| d.dirty) {
+        save_draft(app, ui, true);
+    }
+    Some(name)
+}
+
+fn publish(app: &Shared, ui: &Ui) {
+    let Some(name) = saved_name(app, ui) else { return };
+    let pkg = {
+        let a = app.borrow();
+        let Some(doc) = a.doc.as_ref() else { return };
+        if !doc.draft {
+            drop(a);
+            say(
+                ui,
+                Ok(format!(
+                    "Nothing to publish: {name} hasn't changed since it was published."
+                )),
+            );
+            return;
+        }
+        doc.package()
+    };
+    let pkg = match pkg {
+        Ok(p) => p,
+        Err(e) => return say(ui, Err(format!("Publishing {name}: {e}"))),
+    };
+    let found = problems(app, &name, &pkg);
+    if found.is_empty() {
+        put_live(app, ui, &name, &pkg);
+        return;
+    }
+    let list = found
+        .iter()
+        .map(|p| format!("• {p}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    confirm(
+        ui,
+        "Publish with problems?",
+        &match found.len() {
+            1 => format!(
+                "The board found a problem in {name}:\n\n{list}\n\nMembers would meet it. Fix it first, or publish anyway."
+            ),
+            n => format!(
+                "The board found {n} problems in {name}:\n\n{list}\n\nMembers would meet them. Fix them first, or publish anyway."
+            ),
+        },
+        "Publish anyway",
+        true,
+        {
+            let (app, ui, name) = (app.clone(), ui.clone(), name.clone());
+            move || put_live(&app, &ui, &name, &pkg)
+        },
+    );
+}
+
+/// Publishes `pkg` as `name` now.
+fn put_live(app: &Shared, ui: &Ui, name: &str, pkg: &Package) {
+    let dirs = app.borrow().dirs.clone();
+    match dirs.places().publish(name, pkg, now()) {
+        Ok(()) => {
+            {
+                let mut a = app.borrow_mut();
+                a.set_for = None;
+                if let Some(doc) = a.doc.as_mut().filter(|d| d.name == name) {
+                    doc.draft = false;
+                    doc.dirty = false;
+                }
+            }
+            note(&dirs, &format!("published the screen {name}"));
+            fill_screens(app, ui);
+            refresh(app, ui);
+            say(ui, Ok(format!("Published {name}: members see it now.")));
+        }
+        Err(e) => say(ui, Err(format!("Publishing {name}: {e}"))),
+    }
+}
+
+fn ask_time(app: &Shared, ui: &Ui) {
+    let Some(name) = saved_name(app, ui) else { return };
+    if !app.borrow().doc.as_ref().is_some_and(|d| d.draft) {
+        say(
+            ui,
+            Ok(format!(
+                "Nothing to publish: {name} hasn't changed since it was published."
+            )),
+        );
+        return;
+    }
+    // The next whole hour, or the time already set.
+    let start = app.borrow().set_for.unwrap_or_else(|| (now() / 3600 + 1) * 3600);
+    let start = glib::DateTime::from_unix_local(start).ok();
+    let calendar = gtk::Calendar::new();
+    if let Some(d) = &start {
+        calendar.select_day(d);
+    }
+    let spin = |max: f64, v: i32| {
+        let s = gtk::SpinButton::with_range(0.0, max, 1.0);
+        s.set_wrap(true);
+        s.set_value(f64::from(v));
+        // "07", like a clock.
+        s.connect_output(|s| {
+            s.set_text(&format!("{:02}", s.value() as i32));
+            glib::Propagation::Stop
+        });
+        s
+    };
+    let hour = spin(23.0, start.as_ref().map_or(0, glib::DateTime::hour));
+    let minute = spin(59.0, start.as_ref().map_or(0, glib::DateTime::minute));
+    let clock = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    clock.append(&gtk::Label::new(Some("At")));
+    clock.append(&hour);
+    clock.append(&gtk::Label::new(Some(":")));
+    clock.append(&minute);
+    let note_ = gtk::Label::new(Some(
+        "Your draft is published then, as it is at that time: you can keep working on it till then. The board does it while it's open; if it's closed then, it publishes when it next opens, and says so in the activity log. The time is this computer's.",
+    ));
+    note_.set_wrap(true);
+    note_.set_max_width_chars(48);
+    note_.set_xalign(0.0);
+    note_.add_css_class("dim-label");
+    let set = gtk::Button::with_label("Set the time");
+    set.add_css_class("suggested-action");
+    let cancel = gtk::Button::with_label("Cancel");
+    let dialog = dialog_with(ui, &format!("Publish {name} at…"), &set, &cancel, |body| {
+        body.append(&calendar);
+        body.append(&clock);
+        body.append(&note_);
+    });
+    {
+        let (app, ui, dialog) = (app.clone(), ui.clone(), dialog.clone());
+        set.connect_clicked(move |_| {
+            let d = calendar.date();
+            let at = glib::DateTime::from_local(
+                d.year(),
+                d.month(),
+                d.day_of_month(),
+                hour.value() as i32,
+                minute.value() as i32,
+                0.0,
+            )
+            .map_or(0, |t| t.to_unix());
+            if at <= now() {
+                note_.add_css_class("error");
+                note_.set_text("That time has passed: choose one to come, or use Publish.");
+                return;
+            }
+            let dirs = app.borrow().dirs.clone();
+            match dirs.places().schedule(&name, Some(at)) {
+                Ok(()) => {
+                    app.borrow_mut().set_for = Some(at);
+                    note(
+                        &dirs,
+                        &format!("set the screen {name} to be published on {}", when(at)),
+                    );
+                    refresh(&app, &ui);
+                    say(&ui, Ok(format!("{name} will be published on {}.", when(at))));
+                    dialog.close();
+                }
+                Err(e) => {
+                    note_.add_css_class("error");
+                    note_.set_text(&e);
+                }
+            }
+        });
+    }
+    dialog.present();
+}
+
+fn cancel_time(app: &Shared, ui: &Ui) {
+    let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+        return say(ui, Err("Open a screen first.".into()));
+    };
+    if app.borrow().set_for.is_none() {
+        return say(ui, Ok(format!("{name} has no time set to be published.")));
+    }
+    let dirs = app.borrow().dirs.clone();
+    match dirs.places().schedule(&name, None) {
+        Ok(()) => {
+            app.borrow_mut().set_for = None;
+            note(
+                &dirs,
+                &format!("canceled the set time to publish the screen {name}"),
+            );
+            refresh(app, ui);
+            say(
+                ui,
+                Ok(format!("{name} has no time set any more: it stays a draft.")),
+            );
+        }
+        Err(e) => say(ui, Err(e)),
+    }
+}
+
+fn throw_away(app: &Shared, ui: &Ui) {
+    let Some((name, draft, dirty)) = app
+        .borrow()
+        .doc
+        .as_ref()
+        .map(|d| (d.name.clone(), d.draft, d.dirty))
+    else {
+        return say(ui, Err("Open a screen first.".into()));
+    };
+    if !draft && !dirty {
+        return say(ui, Ok(format!("{name} has no draft: it is as published.")));
+    }
+    let published = app.borrow().dirs.published(&name).exists();
+    let text = if published {
+        format!(
+            "Your changes to {name} since it was last published are lost. Members go on seeing the published screen, which opens here again."
+        )
+    } else {
+        format!("{name} was never published, so this deletes it.")
+    };
+    confirm(ui, "Throw the draft away?", &text, "Throw it away", true, {
+        let (app, ui) = (app.clone(), ui.clone());
+        move || {
+            let dirs = app.borrow().dirs.clone();
+            {
+                let mut a = app.borrow_mut();
+                a.doc = None;
+                a.selection.clear();
+                a.set_for = None;
+                a.generation += 1;
+            }
+            let r = Document::discard_draft(&dirs, &name).and_then(|()| dirs.places().schedule(&name, None));
+            if published {
+                open(&app, &ui, &name);
+            } else {
+                fill_screens(&app, &ui);
+                refresh(&app, &ui);
+                ui.canvas.queue_draw();
+            }
+            say(
+                &ui,
+                r.map(|()| match published {
+                    true => format!("Threw the draft away: {name} is as published."),
+                    false => format!("Threw the draft away: {name} is gone."),
+                }),
+            );
+        }
+    });
+}
+
+/// The window listing the versions of the open screen published.
+fn versions(app: &Shared, ui: &Ui) {
+    let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+        return say(ui, Err("Open a screen first.".into()));
+    };
+    let dirs = app.borrow().dirs.clone();
+    let list: Vec<(i64, Package)> = dirs
+        .places()
+        .history(&name)
+        .into_iter()
+        .filter_map(|v| Some((v.at, Package::load(&v.path).ok()?)))
+        .collect();
+    if list.is_empty() {
+        return say(
+            ui,
+            Ok(format!(
+                "{name} has no versions kept yet: they are kept from its first publish here."
+            )),
+        );
+    }
+    let rows = gtk::ListBox::new();
+    rows.add_css_class("navigation-sidebar");
+    for (i, (at, pkg)) in list.iter().enumerate() {
+        let what = match list.get(i + 1) {
+            Some((_, older)) => changes::summary(older, pkg),
+            None => "the oldest kept".into(),
+        };
+        let top = gtk::Label::new(Some(&if i == 0 {
+            format!("{}  ·  what members see", when(*at))
+        } else {
+            when(*at)
+        }));
+        top.set_xalign(0.0);
+        let below = gtk::Label::new(Some(&what));
+        below.set_xalign(0.0);
+        below.set_wrap(true);
+        below.add_css_class("dim-label");
+        let b = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        b.set_margin_top(4);
+        b.set_margin_bottom(4);
+        b.append(&top);
+        b.append(&below);
+        rows.append(&b);
+    }
+    let list = Arc::new(list);
+    let preview = gtk::DrawingArea::new();
+    preview.set_content_width(480);
+    preview.set_content_height(360);
+    preview.set_hexpand(true);
+    preview.set_vexpand(true);
+    let shown: std::rc::Rc<std::cell::Cell<usize>> = std::rc::Rc::default();
+    {
+        let (app, list, shown, name) = (app.clone(), list.clone(), shown.clone(), name.clone());
+        preview.set_draw_func(move |_, cr, w, h| {
+            let Some((_, pkg)) = list.get(shown.get()) else {
+                return;
+            };
+            draw_preview(&app, &name, pkg, cr, w, h);
+        });
+    }
+    {
+        let (preview, shown) = (preview.clone(), shown.clone());
+        rows.connect_row_selected(move |_, row| {
+            if let Some(r) = row {
+                shown.set(r.index().max(0) as usize);
+                preview.queue_draw();
+            }
+        });
+    }
+    rows.select_row(rows.row_at_index(0).as_ref());
+    let back = gtk::Button::with_label("Put it back as a draft");
+    back.add_css_class("suggested-action");
+    back.set_tooltip_text(Some(
+        "Open this version as your draft of the screen, to look over and publish again",
+    ));
+    let close = gtk::Button::with_label("Close");
+    let side = gtk::ScrolledWindow::builder()
+        .child(&rows)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .min_content_width(300)
+        .vexpand(true)
+        .build();
+    let pane = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    pane.append(&side);
+    pane.append(&preview);
+    let dialog = dialog_with(
+        ui,
+        &format!("Versions of {name} published"),
+        &back,
+        &close,
+        |body| {
+            body.append(&pane);
+        },
+    );
+    dialog.set_default_size(900, 520);
+    {
+        let (app, ui, dialog) = (app.clone(), ui.clone(), dialog.clone());
+        back.connect_clicked(move |_| {
+            let i = shown.get();
+            let Some((at, pkg)) = list.get(i).cloned() else {
+                return;
+            };
+            let has_draft = app.borrow().doc.as_ref().is_some_and(|d| d.draft || d.dirty);
+            let go = {
+                let (app, ui, dialog, name) = (app.clone(), ui.clone(), dialog.clone(), name.clone());
+                move || {
+                    put_back(&app, &ui, &name, at, pkg.clone());
+                    dialog.close();
+                }
+            };
+            if has_draft {
+                confirm(
+                    &ui,
+                    "Replace your draft?",
+                    &format!("{name} has a draft not yet published. Putting this version back replaces it."),
+                    "Replace the draft",
+                    true,
+                    go,
+                );
+            } else {
+                go();
+            }
+        });
+    }
+    dialog.present();
+}
+
+/// Makes version `pkg` (published at `at`) the draft of `name`, open.
+fn put_back(app: &Shared, ui: &Ui, name: &str, at: i64, pkg: Package) {
+    let dirs = app.borrow().dirs.clone();
+    let mut doc = Document::from_package(name, pkg, true);
+    if let Err(e) = doc.save_draft(&dirs) {
+        return say(ui, Err(format!("Putting it back: {e}")));
+    }
+    {
+        let mut a = app.borrow_mut();
+        a.doc = Some(doc);
+        a.selection.clear();
+        a.picture = None;
+        a.generation += 1;
+    }
+    note(
+        &dirs,
+        &format!(
+            "put back the screen {name} as published on {}, as a draft",
+            when(at)
+        ),
+    );
+    fill_screens(app, ui);
+    refresh(app, ui);
+    say(
+        ui,
+        Ok(format!(
+            "Put back {name} as published on {}: it's your draft now; members still see the published screen until you publish.",
+            when(at)
+        )),
+    );
+}
+
+/// `pkg` drawn to fit `w`×`h`.
+fn draw_preview(app: &Shared, name: &str, pkg: &Package, cr: &gtk::cairo::Context, w: i32, h: i32) {
+    let (cw, ch) = pkg.screen.canvas();
+    let s = (f64::from(w) / f64::from(cw)).min(f64::from(h) / f64::from(ch));
+    let size = ((f64::from(cw) * s) as u32, (f64::from(ch) * s) as u32);
+    if size.0 == 0 || size.1 == 0 {
+        return;
+    }
+    let mut a = app.borrow_mut();
+    let shared = Arc::new(pkg.clone());
+    let resolution = thea_screen::resolve::resolve(name, &shared, &a.samples, &a.folder);
+    let a = &mut *a;
+    let Some(frame) = a.renderer.render(
+        &resolution.screen,
+        &resolution.assets,
+        size,
+        &thea_render::UiState::default(),
+    ) else {
+        return;
+    };
+    let Some(surface) = thea_canvas::gtk_view::surface_of(&frame.pixmap) else {
+        return;
+    };
+    let x = (f64::from(w) - f64::from(size.0)) / 2.0;
+    let y = (f64::from(h) - f64::from(size.1)) / 2.0;
+    if cr.set_source_surface(&surface, x, y).is_ok() {
+        let _ = cr.paint();
+    }
+}
+
+/// A small window over the builder: `fill` adds the body, then the two
+/// buttons go below, `yes` the default.
+fn dialog_with(
+    ui: &Ui,
+    title: &str,
+    yes: &gtk::Button,
+    no: &gtk::Button,
+    fill: impl FnOnce(&gtk::Box),
+) -> gtk::Window {
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.set_margin_start(16);
+    body.set_margin_end(16);
+    body.set_margin_top(16);
+    body.set_margin_bottom(16);
+    fill(&body);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
+    buttons.append(no);
+    buttons.append(yes);
+    body.append(&buttons);
+    let dialog = gtk::Window::builder()
+        .title(title)
+        .transient_for(&ui.window)
+        .modal(true)
+        .child(&body)
+        .build();
+    dialog.set_default_widget(Some(yes));
+    let d = dialog.clone();
+    no.connect_clicked(move |_| d.close());
+    dialog
+}
+
+/// Asks before `then`: `text`, with Cancel and `yes`.
+fn confirm(ui: &Ui, title: &str, text: &str, yes: &str, risky: bool, then: impl Fn() + 'static) {
+    let label = gtk::Label::new(Some(text));
+    label.set_wrap(true);
+    label.set_max_width_chars(60);
+    label.set_xalign(0.0);
+    let yes = gtk::Button::with_label(yes);
+    yes.add_css_class(if risky {
+        "destructive-action"
+    } else {
+        "suggested-action"
+    });
+    let no = gtk::Button::with_label("Cancel");
+    let dialog = dialog_with(ui, title, &yes, &no, |body| body.append(&label));
+    // Cancel is what Enter does.
+    dialog.set_default_widget(Some(&no));
+    let d = dialog.clone();
+    yes.connect_clicked(move |_| {
+        d.close();
+        then();
+    });
+    dialog.present();
+}
+
+/// What the subtitle adds after the screen's name.
+pub fn status(draft: bool, set_for: Option<i64>) -> String {
+    match (draft, set_for) {
+        (_, Some(at)) => format!(" · draft, to be published on {}", when(at)),
+        (true, None) => " · draft".into(),
+        (false, None) => String::new(),
+    }
+}

@@ -40,10 +40,12 @@ pub enum Kind {
     /// An add-on was installed, granted, started or stopped, or wrote to
     /// the log itself (M7).
     Addon,
+    /// A screen was published, put back or set to publish later (M10).
+    Screen,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 24] = [
+    pub const ALL: [Kind; 25] = [
         Kind::SignIn,
         Kind::SignOut,
         Kind::LostConnection,
@@ -68,6 +70,7 @@ impl Kind {
         Kind::Report,
         Kind::Picture,
         Kind::Addon,
+        Kind::Screen,
     ];
 
     pub fn name(self) -> &'static str {
@@ -96,6 +99,7 @@ impl Kind {
             Kind::Report => "report",
             Kind::Picture => "picture",
             Kind::Addon => "addon",
+            Kind::Screen => "screen",
         }
     }
 

@@ -19,7 +19,7 @@ pub const MAX_DAYS: u32 = 366;
 
 /// The kinds of activity-log entry, by their stored names, for the log's
 /// filter (the board's own list; a test keeps the two the same).
-pub const LOG_KINDS: [&str; 24] = [
+pub const LOG_KINDS: [&str; 25] = [
     "sign_in",
     "sign_out",
     "lost_connection",
@@ -44,6 +44,7 @@ pub const LOG_KINDS: [&str; 24] = [
     "report",
     "picture",
     "addon",
+    "screen",
 ];
 
 /// One of the Admin menu's windows.

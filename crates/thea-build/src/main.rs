@@ -26,6 +26,7 @@ mod itemlist;
 mod look;
 mod menus;
 mod panel;
+mod publishing;
 mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
@@ -85,6 +86,8 @@ struct App {
     /// When a double-click took a point out: the press under it is not a
     /// click on the canvas.
     took_point: Option<std::time::Instant>,
+    /// When the open screen's draft is set to be published, if it is.
+    set_for: Option<i64>,
 }
 
 impl std::fmt::Debug for App {
@@ -113,6 +116,7 @@ struct Ui {
     redo: gtk::Button,
     zoom: gtk::MenuButton,
     save: gtk::Button,
+    publish: gtk::Button,
     /// The Selected panel's fields.
     panel: panel::Panel,
     /// Set while the item list is filled or selected from code, so its
@@ -242,6 +246,9 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         }
         zoom.set_menu_model(Some(&menu));
     }
+    // The Publish button, rightmost, goes in once the app is made.
+    let publish_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    header.pack_end(&publish_slot);
     header.pack_end(&zoom);
     window.set_titlebar(Some(&header));
     let header_end = header.clone();
@@ -373,6 +380,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         redo,
         zoom: zoom.clone(),
         save,
+        publish: gtk::Button::with_label("Publish"),
         panel: props_panel,
         quiet: Rc::new(std::cell::Cell::new(false)),
     };
@@ -397,10 +405,12 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         space: false,
         newest_first: look.newest_first,
         took_point: None,
+        set_for: None,
     }));
 
     fill_screens(&app, &ui);
     connect(&app, &ui, &new);
+    publish_slot.append(&publishing::header(&app, &ui));
     header_end.pack_end(&grid_menu(&app, &ui));
     let menu = menus::install(&app, &ui);
     menus::arrange_button(&arrange, &menu);
@@ -631,6 +641,9 @@ fn open(app: &Shared, ui: &Ui, name: &str) {
     match r {
         Ok(doc) => {
             let note = match (doc.draft, doc.had_comments) {
+                (true, _) if !app.borrow().dirs.published(name).exists() => {
+                    format!("Opened your draft of {name}, not published yet: members don't see it.")
+                }
                 (true, _) => format!("Opened your draft of {name}. Members still see the published screen."),
                 (false, true) => format!(
                     "Opened {name}. Its screen.ron has comments, which saving here leaves out (notes on items stay); the published file keeps them until you publish."
@@ -639,6 +652,7 @@ fn open(app: &Shared, ui: &Ui, name: &str) {
             };
             {
                 let mut a = app.borrow_mut();
+                a.set_for = a.dirs.places().scheduled(name);
                 a.doc = Some(doc);
                 a.selection.clear();
                 a.picture = None;
@@ -931,8 +945,12 @@ fn refresh(app: &Shared, ui: &Ui) {
     match &a.doc {
         Some(d) => {
             let mark = if d.dirty { " (changed)" } else { "" };
-            ui.subtitle
-                .set_text(&format!("{}{mark} — {}", d.name, a.dirs.screens.display()));
+            let status = publishing::status(d.draft || d.dirty, a.set_for);
+            ui.subtitle.set_text(&format!(
+                "{}{mark}{status} — {}",
+                d.name,
+                a.dirs.screens.display()
+            ));
             ui.window.set_title(Some(&format!("{} — {TITLE}", d.name)));
         }
         None => ui
@@ -948,6 +966,7 @@ fn update_buttons(app: &Shared, ui: &Ui) {
     let a = app.borrow();
     let doc = a.doc.as_ref();
     ui.save.set_sensitive(doc.is_some_and(|d| d.dirty));
+    ui.publish.set_sensitive(doc.is_some());
     ui.undo.set_sensitive(doc.and_then(Document::undo_name).is_some());
     ui.redo.set_sensitive(doc.and_then(Document::redo_name).is_some());
     ui.undo

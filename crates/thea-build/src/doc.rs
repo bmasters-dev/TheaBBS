@@ -24,6 +24,10 @@ pub struct Dirs {
     pub drafts: PathBuf,
     /// Layouts new screens start from (10.5): `screen-layouts/menu.screen`.
     pub layouts: PathBuf,
+    /// Published versions (10.7): `screen-history/main/1765800000.screen`.
+    pub history: PathBuf,
+    /// The board's folder.
+    pub board: PathBuf,
 }
 
 impl Dirs {
@@ -41,7 +45,18 @@ impl Dirs {
             screens: config.path(&config.paths.screens),
             drafts: dir.join("screen-drafts"),
             layouts: dir.join("screen-layouts"),
+            history: dir.join("screen-history"),
+            board: dir,
         })
+    }
+
+    /// The same places, as the board's publishing sees them.
+    pub fn places(&self) -> thea_server::publish::Places {
+        thea_server::publish::Places {
+            screens: self.screens.clone(),
+            drafts: self.drafts.clone(),
+            history: self.history.clone(),
+        }
     }
 
     /// The published screen `name`, as one file or a folder.
@@ -498,6 +513,8 @@ mod tests {
         Dirs {
             screens: root.join("screens"),
             drafts: root.join("screen-drafts"),
+            history: root.join("screen-history"),
+            board: root.to_path_buf(),
             layouts: root.join("screen-layouts"),
         }
     }

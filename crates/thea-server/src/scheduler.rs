@@ -411,6 +411,7 @@ pub async fn run(board: Weak<Board>) {
         let now = thea_store::now();
         tick(&b.store, &b.config, now).await;
         addon_tick(&b, now).await;
+        crate::publish::publish_due(&b.store, &b.config, now).await;
     }
 }
 

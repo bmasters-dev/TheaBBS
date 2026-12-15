@@ -8,6 +8,7 @@ use crate::config::Config;
 use std::collections::BTreeSet;
 use thea_screen::check::{Board, Named, check};
 use thea_screen::folder::Folder;
+use thea_screen::package::Package;
 use thea_screen::types::Screen;
 use thea_store::Store;
 
@@ -163,6 +164,16 @@ pub fn check_one(folder: &Folder, name: &str, known: Option<&Known>) -> Checked 
         name: name.to_string(),
         problems,
     }
+}
+
+/// A screen not yet in `folder` (a draft about to be published), checked
+/// as if it were there as `name`.
+pub fn check_draft(folder: &Folder, name: &str, pkg: &Package, known: Option<&Known>) -> Vec<String> {
+    let found = match known {
+        Some(known) => check(name, pkg, &OnBoard { folder, known }),
+        None => check(name, pkg, folder),
+    };
+    found.into_iter().map(|p| p.to_string()).collect()
 }
 
 /// Every screen in `folder`, checked against the board; without `known`,

@@ -275,6 +275,21 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - **Publish at a set time**: a one-off scheduled job, run only while the board is open (D-89);
   if the board was closed at that time, it publishes when next opened and says so.
 - In the activity log: published, put back, scheduled.
+- **Done** (2026-12-15). The board side is `thea_server::publish`: `Places` (screens, drafts,
+  history), `publish` (writes the screen in the form it has, a packed file renamed into place
+  or a folder swapped in with `RENAME_EXCHANGE`; the version it replaces goes into the
+  history first, the first time; the history keeps 20; the draft and its set time go), the
+  history list, and set times kept as `screen-drafts/<screen>.publish-at`. `publish_due` runs
+  on each scheduler tick, the first as the board opens, so a time missed while it was closed
+  is published then and the log says so; a draft that can't be published loses its set time
+  and the log says why. `screen_check::check_draft` checks a screen not yet in the folder.
+  Activity kind `screen` (added to the end of the terminal's list). In the builder: a Publish
+  button (Ctrl+Shift+P) that checks first and lists problems with Publish anyway; its menu
+  has Publish at a set time… (calendar and clock, this computer's time), Cancel the set time,
+  Versions published… (each with when and what changed, `changes::summary`, and a picture;
+  Put it back as a draft, asking first if it replaces one) and Throw the draft away… (says
+  when that deletes a screen never published). The subtitle says draft, and the set time.
+  Missing labels block publishing in 10.9.
 
 ## 10.8 See it as
 

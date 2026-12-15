@@ -2,6 +2,7 @@
 //! no window, so tests can drive them. The window itself is `main.rs`.
 
 pub mod arrange;
+pub mod changes;
 pub mod doc;
 pub mod edit;
 pub mod geom;

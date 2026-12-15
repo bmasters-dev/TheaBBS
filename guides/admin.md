@@ -947,6 +947,27 @@ are a good place to copy from (`starter/README.md` lists them).
   Your changes go to a **draft** members don't see (in
   `screen-drafts/` in the board folder), saved by themselves as you
   work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
+  - **Publish** (top right, or Ctrl+Shift+P) checks the draft against
+    the board first. If it finds problems, such as a button going to a
+    screen that doesn't exist, it lists them: fix them, or choose
+    **Publish anyway**. Publishing puts the screen in place in one step,
+    and members see it at once.
+  - **Versions published…** (in the menu beside Publish) lists the
+    last 20 versions of the screen, each with when it was published and
+    what changed, and shows a picture of each. **Put it back as a
+    draft** opens an old one as your draft, to look over and publish
+    again. The versions are kept in `screen-history/` in the board
+    folder.
+  - **Publish at a set time…** publishes the draft at a time you pick
+    (in this computer's time), as the draft is then: you can go on
+    working on it till then. The board does it only while it's open; if
+    it's closed then, it publishes the screen when it next opens. The
+    title under the window's name shows the time set; **Cancel the set
+    time** keeps it a draft.
+  - **Throw the draft away…** goes back to the published screen (a
+    screen never published is deleted).
+  - The activity log (kind **screen**) records each publish, put back
+    and set time.
 - **One file or a folder.** To edit a screen by hand, turn it into a
   folder with `thea-admin screen unpack main`, edit `screen.ron` in it,
   and turn it back into one file with `thea-admin screen pack main`.
