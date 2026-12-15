@@ -84,6 +84,10 @@ pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Inst
         let loaded = host
             .load(&staging2, &Capability::ALL)
             .map_err(|e| format!("This add-on: {e}."))?;
+        for j in &loaded.manifest.jobs {
+            thea_store::jobs::Timetable::parse(&j.when)
+                .map_err(|e| format!("This add-on: its job {}: {e}", j.name))?;
+        }
         Ok(loaded.manifest)
     })
     .await
@@ -153,6 +157,10 @@ pub async fn grant(store: &Store, config: &Config, name: &str) -> Result<Vec<Cap
 pub async fn remove(store: &Store, config: &Config, name: &str) -> Result<(), String> {
     thea_addon::manifest::check_name(name)?;
     let known = store.remove_addon(name).await.map_err(|e| e.to_string())?;
+    store
+        .remove_jobs(&format!("{name}."))
+        .await
+        .map_err(|e| e.to_string())?;
     let dir = folder(config).join(name);
     let had = dir.exists();
     if had {
@@ -427,6 +435,17 @@ impl Runtime {
         name: &str,
         f: impl FnOnce(&mut Instance) -> R + Send + 'static,
     ) -> Option<R> {
+        let rx = self.send(name, f)?;
+        self.finish(board, name, rx).await
+    }
+
+    /// Queues `f` on the add-on's thread at once, so calls made one
+    /// after another run in that order.
+    fn send<R: Send + 'static>(
+        &self,
+        name: &str,
+        f: impl FnOnce(&mut Instance) -> R + Send + 'static,
+    ) -> Option<oneshot::Receiver<(R, Option<String>)>> {
         let worker = {
             let running = lock(&self.running);
             let r = running.get(name)?;
@@ -441,6 +460,17 @@ impl Runtime {
             let _ = tx.send((r, i.broken().map(str::to_string)));
         });
         worker.tx.send(job).ok()?;
+        Some(rx)
+    }
+
+    /// Waits for a call [`Runtime::send`] queued; notes it if the add-on
+    /// stopped working.
+    async fn finish<R>(
+        &self,
+        board: &Board,
+        name: &str,
+        rx: oneshot::Receiver<(R, Option<String>)>,
+    ) -> Option<R> {
         let (r, broken) = rx.await.ok()?;
         if let Some(why) = broken {
             let stopped = {
@@ -499,6 +529,54 @@ impl Runtime {
             .await?;
         dispatch(board, name, out);
         Some(r)
+    }
+
+    /// Tells every running add-on that listens what happened (M7 step
+    /// 7.4). Nobody waits: the calls are queued now, in order, and
+    /// finished in the background.
+    pub fn event(&self, board: &Arc<Board>, event: thea_addon::Event) {
+        let names: Vec<String> = lock(&self.running)
+            .iter()
+            .filter(|(_, r)| r.broken.is_none() && r.hooks.contains(&Hook::Events))
+            .map(|(n, _)| n.clone())
+            .collect();
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        for name in names {
+            let e = event.clone();
+            let Some(rx) = self.send(&name, move |i| {
+                let r = i.event(&e);
+                (r, i.take_out())
+            }) else {
+                continue;
+            };
+            let board = board.clone();
+            handle.spawn(async move {
+                if let Some((r, out)) = board.addons.finish(&board, &name, rx).await {
+                    if let Err(e) = r {
+                        warn!(addon = %name, "an event: {e}");
+                    }
+                    dispatch(&board, &name, out);
+                }
+            });
+        }
+    }
+
+    /// The jobs of the running add-ons that can run them: the add-on's
+    /// name and title, and the job.
+    pub fn jobs(&self) -> Vec<(String, String, thea_addon::JobDecl)> {
+        lock(&self.running)
+            .iter()
+            .filter(|(_, r)| r.broken.is_none() && r.hooks.contains(&Hook::Scheduled))
+            .flat_map(|(n, r)| {
+                r.manifest
+                    .jobs
+                    .iter()
+                    .map(|j| (n.clone(), r.title.clone(), j.clone()))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     /// What the running add-ons declare for screens (M7 step 7.3).

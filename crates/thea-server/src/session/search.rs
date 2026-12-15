@@ -332,8 +332,8 @@ impl Session {
             return Err(GONE);
         }
         let mut news = forums::opening(&store, &who, conference.id).await;
-        let mut note = None;
-        news.extend(forums::answer(&store, &who, ForumAsk::Topic { topic: topic.id }, &mut note).await);
+        let mut out = forums::Outcome::default();
+        news.extend(forums::answer(&store, &who, ForumAsk::Topic { topic: topic.id }, &mut out).await);
         for n in &mut news {
             if let ForumNews::Topic { at, .. } = n {
                 *at = Some(id);

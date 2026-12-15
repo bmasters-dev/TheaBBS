@@ -5,7 +5,7 @@
 use crate::board::Board;
 use thea_server::activity::Kind;
 use thea_server::config::Config;
-use thea_server::scheduler::{self, JOBS};
+use thea_server::scheduler::{self, Described};
 use thea_store::jobs::Timetable;
 
 fn words(e: thea_store::StoreError) -> String {
@@ -15,9 +15,11 @@ fn words(e: thea_store::StoreError) -> String {
 /// One job, ready to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
-    pub name: &'static str,
-    pub title: &'static str,
-    pub about: &'static str,
+    pub name: String,
+    pub title: String,
+    pub about: String,
+    /// An add-on's: only the running board runs it.
+    pub addon: bool,
     pub enabled: bool,
     pub timetable: Timetable,
     /// "2026-12-17 03:10 CST", or "off".
@@ -27,21 +29,25 @@ pub struct Listed {
     pub last_ok: bool,
 }
 
-/// Every job, in the scheduler's order.
+/// Every job: the board's own in the scheduler's order, then the
+/// add-ons'.
 pub fn list(board: &Board) -> Result<Vec<Listed>, String> {
+    let config = board.config()?;
     board.run(async {
         let store = &board.store;
         scheduler::ensure(store, thea_store::now()).await;
         let tz = scheduler::board_time_zone(store).await;
         let states = store.jobs().await.map_err(words)?;
-        Ok(JOBS
-            .iter()
+        Ok(scheduler::described(store, &config)
+            .await
+            .into_iter()
             .filter_map(|j| {
                 let s = states.iter().find(|s| s.name == j.name)?;
                 Some(Listed {
                     name: j.name,
                     title: j.title,
                     about: j.about,
+                    addon: j.addon,
                     enabled: s.enabled,
                     timetable: s.timetable,
                     next: if s.enabled {
@@ -60,14 +66,17 @@ pub fn list(board: &Board) -> Result<Vec<Listed>, String> {
     })
 }
 
-fn title(name: &str) -> Result<&'static str, String> {
-    scheduler::job(name)
-        .map(|j| j.title)
+fn find(board: &Board, name: &str) -> Result<Described, String> {
+    let config = board.config()?;
+    board
+        .run(scheduler::described(&board.store, &config))
+        .into_iter()
+        .find(|j| j.name == name)
         .ok_or_else(|| format!("there is no job called {name}"))
 }
 
 pub fn set_enabled(board: &Board, name: &str, on: bool) -> Result<String, String> {
-    let title = title(name)?;
+    let title = find(board, name)?.title;
     board
         .run(board.store.set_job_enabled(name, on, thea_store::now()))
         .map_err(words)?;
@@ -77,7 +86,7 @@ pub fn set_enabled(board: &Board, name: &str, on: bool) -> Result<String, String
 }
 
 pub fn set_timetable(board: &Board, name: &str, t: Timetable) -> Result<String, String> {
-    let title = title(name)?;
+    let title = find(board, name)?.title;
     if !t.valid() {
         return Err("That is not a time the scheduler can keep.".into());
     }
@@ -92,19 +101,19 @@ pub fn set_timetable(board: &Board, name: &str, t: Timetable) -> Result<String, 
 #[derive(Debug, Clone)]
 pub struct Run {
     pub config: Config,
-    pub name: &'static str,
+    pub job: Described,
 }
 
 impl Run {
     pub fn new(board: &Board, name: &str) -> Result<Run, String> {
-        let job = scheduler::job(name).ok_or_else(|| format!("there is no job called {name}"))?;
         Ok(Run {
             config: board.config()?,
-            name: job.name,
+            job: find(board, name)?,
         })
     }
 
     /// Runs it on its own connection to the database; says what it did.
+    /// An add-on's job only the running board can run: this asks it to.
     pub fn run(self) -> Result<String, String> {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -113,10 +122,14 @@ impl Run {
         rt.block_on(async {
             let db = self.config.path(&self.config.paths.database);
             let store = thea_store::Store::open(&db).await.map_err(|e| e.to_string())?;
-            let r = scheduler::run_job(&store, &self.config, self.name, thea_store::now()).await;
+            let (job, now) = (&self.job, thea_store::now());
+            let r = if job.addon {
+                scheduler::ask(&store, &job.name, now).await
+            } else {
+                scheduler::run_job(&store, &self.config, &job.name, now).await
+            };
             store.close().await;
-            let title = scheduler::job(self.name).map_or("", |j| j.title);
-            r.map(|text| format!("{title}: {text}"))
+            r.map(|text| format!("{}: {text}", job.title))
         })
     }
 }
@@ -135,7 +148,7 @@ mod tests {
         .expect("write");
         let b = Board::open(d.path()).expect("open");
         let jobs = list(&b).expect("list");
-        assert_eq!(jobs.len(), JOBS.len());
+        assert_eq!(jobs.len(), scheduler::JOBS.len());
         assert!(jobs.iter().all(|j| j.enabled && j.last == "not run yet"));
 
         set_enabled(&b, "records", false).expect("off");

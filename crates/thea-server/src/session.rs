@@ -961,6 +961,9 @@ impl Session {
                         None,
                     )
                     .await;
+                    if let Some(m) = self.me_member() {
+                        self.happened(thea_addon::Event::Flag(m, flag.to_ascii_lowercase(), on));
+                    }
                 }
                 changed
             }
@@ -1561,6 +1564,11 @@ impl Session {
                     activity::Entry::new(activity::Kind::NewUser, Some(user.id), text),
                 )
                 .await;
+                self.happened(thea_addon::Event::Joined(thea_addon::Member {
+                    id: user.id,
+                    handle: user.handle.clone(),
+                    sysop: false,
+                }));
                 if let Err(e) = store.set_real_name(user.id, Some(form.get("real_name"))).await {
                     debug!("real name not kept: {e}");
                 }
@@ -2087,6 +2095,9 @@ impl Session {
         self.send_powers().await;
         let from = format!("from {}", self.caller.address);
         self.log(activity::Kind::Login, from, None).await;
+        if let Some(m) = self.me_member() {
+            self.happened(thea_addon::Event::Login(m));
+        }
         self.deliver_mail().await;
         self.send_unread().await;
         self.start_clock().await;
@@ -2326,11 +2337,16 @@ impl Session {
             table: &table,
             edit_minutes: self.board.config.forums.edit_minutes,
         };
-        let mut note = None;
-        let news = forums::answer(&self.board.store, &who, ask, &mut note).await;
-        if let Some((user, text)) = note {
+        let mut out = forums::Outcome::default();
+        let news = forums::answer(&self.board.store, &who, ask, &mut out).await;
+        if let Some((user, text)) = out.note {
             let l = crate::board::Live::Notice(Notice::new(NoticeKind::Forum, text));
             self.board.post_user(Some(user), &l);
+        }
+        if let (Some((conference, topic)), Some(m)) = (out.posted, self.me_member()) {
+            let c = self.board.store.conference(conference).await.ok().flatten();
+            let title = c.map(|c| c.title).unwrap_or_default();
+            self.happened(thea_addon::Event::Post(m, title, topic));
         }
         self.send_forum(channel, news).await;
     }

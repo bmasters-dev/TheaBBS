@@ -208,3 +208,96 @@ async fn install_grant_run_reload_and_remove() {
     assert!(!addons::folder(config).join("hello").exists());
     assert!(addons::remove(store, config, "hello").await.is_err());
 }
+
+/// Events reach an add-on that hears them; its jobs get rows the sysop
+/// can see, run when due or when asked, and leave with it (M7 step 7.4).
+#[tokio::test(flavor = "multi_thread")]
+async fn events_and_jobs() {
+    use thea_server::scheduler;
+    let (_dir, running) = board().await;
+    let b: Arc<Board> = running.board.clone();
+    let (store, config) = (&b.store, &b.config);
+
+    let src = tempfile::tempdir().expect("dir");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../addons/hello");
+    std::fs::copy(root.join("addon.toml"), src.path().join("addon.toml")).expect("manifest");
+    std::fs::copy(built().join("hello.wasm"), src.path().join("hello.wasm")).expect("wasm");
+    addons::install(store, config, src.path()).await.expect("install");
+    addons::grant(store, config, "hello").await.expect("grant");
+    store.set_addon_enabled("hello", true).await.expect("on");
+    until("hello to start", async || version(&b).is_some()).await;
+
+    let bob = Member {
+        id: 2,
+        handle: "Bob".into(),
+        sysop: false,
+    };
+    b.addons.event(&b, thea_addon::Event::Login(bob.clone()));
+    b.addons.event(
+        &b,
+        thea_addon::Event::Post(bob.clone(), "General".into(), "Hi all".into()),
+    );
+    let caller = Caller {
+        session: 1,
+        member: Some(bob),
+    };
+    let ask = |name: &'static str| {
+        let caller = caller.clone();
+        let b = b.clone();
+        async move {
+            b.addons
+                .call(&b, "hello", move |i| i.value(&caller, name).expect("value"))
+                .await
+                .expect("running")
+        }
+    };
+    until("the post to be heard", async || {
+        ask("seen").await == Some(thea_addon::Value::Text("Bob wrote in General: Hi all".into()))
+    })
+    .await;
+    assert_eq!(ask("logins").await, Some(thea_addon::Value::Number(1)));
+
+    // The job gets its row on the next tick, and shows with the board's.
+    let now = thea_store::now();
+    scheduler::addon_tick(&b, now).await;
+    let all = scheduler::described(store, config).await;
+    let report = all.iter().find(|j| j.name == "hello.report").expect("listed");
+    assert!(report.addon);
+    assert_eq!(report.title, "Hello: Report");
+    assert!(all.iter().any(|j| j.name == "records" && !j.addon));
+    let row = |rows: Vec<thea_store::jobs::JobState>| {
+        rows.into_iter().find(|s| s.name == "hello.report").expect("row")
+    };
+    assert!(
+        row(store.jobs().await.expect("jobs")).last_run.is_none(),
+        "not due yet"
+    );
+
+    // Asked to run, it runs on the next tick, and says so in the log.
+    let said = scheduler::ask(store, "hello.report", now).await.expect("ask");
+    assert!(said.starts_with("Asked the board"), "{said}");
+    assert!(scheduler::ask(store, "hello.nothing", now).await.is_err());
+    scheduler::addon_tick(&b, now + 1).await;
+    let s = row(store.jobs().await.expect("jobs"));
+    assert_eq!((s.last_ok, s.last_text.as_str()), (true, "0 clicks, 1 logins."));
+    let log = store
+        .activity(&thea_store::activity::Filter::default())
+        .await
+        .expect("log");
+    assert!(
+        log.iter().any(|e| e.text == "Hello: Report: 0 clicks, 1 logins."),
+        "{:?}",
+        log.iter().map(|e| &e.text).collect::<Vec<_>>()
+    );
+
+    // Removed, its jobs go with it.
+    addons::remove(store, config, "hello").await.expect("remove");
+    assert!(
+        store
+            .jobs()
+            .await
+            .expect("jobs")
+            .iter()
+            .all(|s| !s.name.starts_with("hello."))
+    );
+}

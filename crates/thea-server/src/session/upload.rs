@@ -306,6 +306,14 @@ impl Session {
                 let waits = if manage { "" } else { ", waiting for approval" };
                 let text = format!("{} to {}{waits}", f.name, library.name);
                 self.log(Kind::Upload, text, Some(f.id)).await;
+                // Add-ons hear of files callers can see: waiting ones when approved.
+                if manage && let Some(m) = self.me_member() {
+                    self.happened(thea_addon::Event::Upload(
+                        m,
+                        library.title.clone(),
+                        f.name.clone(),
+                    ));
+                }
                 if files::describable(&f.name) {
                     // A video's frame can take a while: not on the caller's time.
                     let board = self.board.clone();

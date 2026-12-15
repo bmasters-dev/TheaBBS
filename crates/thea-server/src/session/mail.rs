@@ -295,7 +295,12 @@ impl Session {
                         self.log(Kind::MailSent, format!("to {}", to.join(", ")), None)
                             .await;
                         self.out.push((channel, ToTerminal::Mail(MailNews::Sent)));
-                        for (id, _) in &recipients {
+                        for (id, h) in &recipients {
+                            self.happened(thea_addon::Event::Mail(thea_addon::Member {
+                                id: *id,
+                                handle: h.clone(),
+                                sysop: false,
+                            }));
                             self.board
                                 .post_user(Some(*id), &Live::Mail { from: handle.clone() });
                         }

@@ -207,6 +207,9 @@ impl Session {
                     Ok(Some(r)) => r,
                     _ => return,
                 };
+                if let Some(m) = self.me_member() {
+                    self.happened(thea_addon::Event::Chat(m, r.title.clone()));
+                }
                 if r.keep_log {
                     let user = self.user().map(|u| u.id);
                     if let Err(e) = store

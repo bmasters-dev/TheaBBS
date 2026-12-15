@@ -440,6 +440,10 @@ impl Drop for Session {
         for r in rooms {
             self.leave_chat(r);
         }
+        // The caller has left the board.
+        if let Some(m) = self.me_member().filter(|_| self.node().is_some()) {
+            self.happened(thea_addon::Event::Logoff(m));
+        }
         let addons: Vec<String> = self.slots.values().filter_map(|s| s.addon.clone()).collect();
         for a in &addons {
             self.leave_addon(a);

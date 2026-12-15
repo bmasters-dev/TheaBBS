@@ -163,6 +163,28 @@ Asked one at a time; the sysop took each recommendation (D-80).
   change, chat, credit) for add-ons that ask for them.
 - Add-on jobs in the scheduler, on the Scheduled jobs page with the
   board's own.
+- **Done** (2026-12-14): the `events` variant gained upload, download,
+  post, mail and chat; the session tells the add-ons (`happened`) after
+  login, joining, a post, an upload in (or approved), a download, each
+  letter's recipient, a chat line, a flag change, credits spent, and
+  logoff. `Runtime::event` queues to every running add-on with the hook
+  and finishes off the session's task. `[jobs.<name>]` in `addon.toml`
+  (title, about, `when`); the scheduler (`addon_tick`, every 30 seconds)
+  makes their rows (`<add-on>.<job>`), runs them when due and logs them
+  as "<title>: <job>: <what it said>". Migration 0029 adds `jobs.asked`:
+  `thea-conf` and `thea-admin job run` ask the running board
+  (`scheduler::ask`); `scheduler::described` lists the board's jobs and
+  the add-ons' for both. `hello` hears events (`{hello.seen}`,
+  `{hello.logins}`) and has a `report` job. Tests: `events_and_jobs` in
+  `tests/addons.rs`; the login and logoff part of
+  `addon_values_generated_items_and_forms`.
+
+  **Notes**: an event comes only from a member's own action, never from
+  an add-on's (so add-ons can't set each other off), and says nothing of
+  what a letter or chat line holds. A dropped line is held for resuming,
+  so logoff comes when the caller is really gone. Events are not sent
+  in order across add-ons, and one that is slow to answer delays only
+  itself.
 
 ## 7.5 The capabilities
 

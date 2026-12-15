@@ -14,6 +14,14 @@ about = "What it says first."
 kind = "number"
 about = "How many times Again was clicked, ever."
 
+[values.logins]
+kind = "number"
+about = "How many times members have logged in since it was installed."
+
+[values.seen]
+kind = "text"
+about = "The last thing a member did that it heard of."
+
 [values.greeting]
 kind = "text"
 about = "The greeting setting."
@@ -22,3 +30,8 @@ about = "The greeting setting."
 args = ["text"]
 returns = "text"
 about = "The text in capitals, with a bang."
+
+[jobs.report]
+title = "Report"
+about = "Says how many clicks and logins there have been."
+when = "daily at 04:30"

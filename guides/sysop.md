@@ -901,6 +901,11 @@ thea-admin job run <job>
 - A job that was due while the board was stopped runs once when it
   starts. Every run is in the activity log.
 - `thea-conf` has a **Scheduled jobs** page with the same.
+- **Add-ons' jobs** are listed after these, named `<add-on>.<job>`
+  (`hello.report`), once the add-on has run. You can turn them off and
+  change their times like the board's own. `job run` on one asks the
+  running board to run it, which it does within a minute; the board
+  must be running. Removing the add-on removes its jobs.
 
 ## 18. Add-ons
 
@@ -944,4 +949,10 @@ thea-admin addon remove <name>
 - Everything an add-on does that you would want to know about (credits
   given, flags set, starting and stopping) is in the activity log, under
   `addon` or `credit`.
+- **Events**: an add-on can ask to hear what members do: log in and
+  off, join, upload, download, post (the conference and topic), get
+  mail, talk in a chat room, have a flag changed or credits given. It
+  never hears what a letter or a chat line says, or who sent a letter.
+  It doesn't hear what add-ons do, its own doings included.
+- **Jobs**: an add-on can bring scheduled jobs of its own (section 17).
 - `thea-conf` has an **Add-ons** page with the same.

@@ -4,6 +4,8 @@
 //! (`Generated(plugin: "hello")`) and send it a form with a `name` field.
 //! One instance serves every caller, so a click shows in every open
 //! window: "Clicked 3 times, last by Bob."
+//! It also hears what members do (`{hello.seen}` is the last thing), and
+//! has a job, `report`, that says how things stand.
 //! The add-on host's tests use it, so it also misbehaves on request: the
 //! arguments "spin" (a loop that never ends) and "grow" (memory without
 //! end).
@@ -21,6 +23,8 @@ thea_addon_sdk::wit_bindgen::generate!({
             export theabbs:addon/values@1.0.0;
             export theabbs:addon/generator@1.0.0;
             export theabbs:addon/form-handler@1.0.0;
+            export theabbs:addon/events@1.0.0;
+            export theabbs:addon/scheduled@1.0.0;
         }
     ",
     path: "../../crates/thea-addon/wit",
@@ -29,8 +33,9 @@ thea_addon_sdk::wit_bindgen::generate!({
     generate_all,
 });
 
+use exports::theabbs::addon::events::Event;
 use exports::theabbs::addon::form_handler::Reply;
-use exports::theabbs::addon::{form_handler, generator, lifecycle, values, window};
+use exports::theabbs::addon::{events, form_handler, generator, lifecycle, scheduled, values, window};
 use theabbs::addon::types::{Caller, Input, Value};
 use theabbs::addon::{log, storage, ui};
 
@@ -68,6 +73,8 @@ impl values::Guest for Hello {
         match name.as_str() {
             "clicks" => Some(Value::Number(clicks() as i64)),
             "greeting" => Some(Value::Text(GREETING.with(|g| g.borrow().clone()))),
+            "logins" => Some(Value::Number(logins() as i64)),
+            "seen" => Some(Value::Text(storage::get("seen").unwrap_or_default())),
             _ => None,
         }
     }
@@ -76,6 +83,44 @@ impl values::Guest for Hello {
         match (name.as_str(), args.as_slice()) {
             ("shout", [Value::Text(t)]) => Ok(Value::Text(format!("{}!", t.to_uppercase()))),
             _ => Err(format!("no function {name} for those values")),
+        }
+    }
+}
+
+fn logins() -> u64 {
+    storage::get("logins").and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+impl events::Guest for Hello {
+    fn happened(event: Event) {
+        let seen = match event {
+            Event::Login(m) => {
+                storage::set("logins", &(logins() + 1).to_string());
+                format!("{} came in", m.handle)
+            }
+            Event::Logoff(m) => format!("{} left", m.handle),
+            Event::Joined(m) => format!("{} joined", m.handle),
+            Event::Flag((m, flag, on)) => {
+                format!("{}'s {flag} was {}", m.handle, if on { "set" } else { "cleared" })
+            }
+            Event::Credits((m, by, left)) => format!("{} got {by} credits, {left} left", m.handle),
+            Event::Upload((m, library, file)) => format!("{} sent {file} to {library}", m.handle),
+            Event::Download((m, file)) => format!("{} fetched {file}", m.handle),
+            Event::Post((m, conference, topic)) => {
+                format!("{} wrote in {conference}: {topic}", m.handle)
+            }
+            Event::Mail(m) => format!("{} got mail", m.handle),
+            Event::Chat((m, room)) => format!("{} talked in {room}", m.handle),
+        };
+        storage::set("seen", &seen);
+    }
+}
+
+impl scheduled::Guest for Hello {
+    fn run(job: String) -> Result<String, String> {
+        match job.as_str() {
+            "report" => Ok(format!("{} clicks, {} logins.", clicks(), logins())),
+            _ => Err(format!("no job {job}")),
         }
     }
 }

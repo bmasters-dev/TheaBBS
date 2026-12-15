@@ -198,6 +198,11 @@ day, or monthly on a day from 1 to 28, at a time, in the board's time
 zone), **Next run**, **Last run** (when, and what it did), and **Run
 now**.
 
+Add-ons' own jobs follow, titled with the add-on's title ("Hello:
+Report"). They work the same, except **Run now**: only the running
+board runs an add-on, so it asks the board, which runs the job within a
+minute. **Last run** shows how it went once it has.
+
 ## 11. Backups
 
 - **Back up now** makes one file holding the whole board, into the

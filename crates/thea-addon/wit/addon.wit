@@ -194,6 +194,18 @@ interface events {
         flag(tuple<member, string, bool>),
         /// Credits given or taken, and the new balance.
         credits(tuple<member, s64, s64>),
+        /// A file sent to a library: the library and the file's name.
+        upload(tuple<member, string, string>),
+        /// A file fetched: its name.
+        download(tuple<member, string>),
+        /// A forum message: the conference and the topic.
+        post(tuple<member, string, string>),
+        /// A member got a letter. Who sent it and what it says are not
+        /// told: mail is private.
+        mail(member),
+        /// A member said something in a chat room: the room. What was
+        /// said is not told.
+        chat(tuple<member, string>),
     }
     happened: func(event: event);
 }

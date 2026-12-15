@@ -2723,6 +2723,12 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
                     f.about
                 );
             }
+            for j in &m.jobs {
+                println!(
+                    "  job {}.{} ({}), {}  {}",
+                    m.name, j.name, j.title, j.when, j.about
+                );
+            }
             if let Some(r) = row {
                 println!(
                     "{}; granted: {}",
@@ -2788,14 +2794,16 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
 
 /// `job ...`: the scheduler's jobs (M6 step 6.6).
 async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
-    use thea_server::scheduler::{self, JOBS};
+    use thea_server::scheduler;
     use thea_store::jobs::Timetable;
     let store = open(config).await?;
     let now = thea_store::now();
     scheduler::ensure(&store, now).await;
+    let board = thea_server::config::Config::load(&config_path(config))?;
+    let all = scheduler::described(&store, &board).await;
     let known = |name: &str| {
-        scheduler::job(name).ok_or_else(|| {
-            let names: Vec<&str> = JOBS.iter().map(|j| j.name).collect();
+        all.iter().find(|j| j.name == name).ok_or_else(|| {
+            let names: Vec<&str> = all.iter().map(|j| j.name.as_str()).collect();
             format!(
                 "there is no job called {name:?}: the jobs are {}",
                 names.join(", ")
@@ -2806,7 +2814,7 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
         ["list"] => {
             let tz = scheduler::board_time_zone(&store).await;
             let states = store.jobs().await.map_err(words_of)?;
-            for j in JOBS {
+            for j in &all {
                 let Some(s) = states.iter().find(|s| s.name == j.name) else {
                     continue;
                 };
@@ -2831,7 +2839,7 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
             let j = known(name)?;
             let on = *on == "on";
             store
-                .set_job_enabled(j.name, on, thea_store::now())
+                .set_job_enabled(&j.name, on, thea_store::now())
                 .await
                 .map_err(words_of)?;
             let said = format!("the job {} is {}", j.name, if on { "on" } else { "off" });
@@ -2843,7 +2851,7 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
             let j = known(name)?;
             let t = Timetable::parse(&timetable.join(" "))?;
             store
-                .set_job_timetable(j.name, t, thea_store::now())
+                .set_job_timetable(&j.name, t, thea_store::now())
                 .await
                 .map_err(words_of)?;
             let said = format!("the job {} runs {t}", j.name);
@@ -2853,8 +2861,11 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
         }
         ["run", name] => {
             let j = known(name)?;
-            let board = thea_server::config::Config::load(&config_path(config))?;
-            let r = scheduler::run_job(&store, &board, j.name, now).await;
+            let r = if j.addon {
+                scheduler::ask(&store, &j.name, now).await
+            } else {
+                scheduler::run_job(&store, &board, &j.name, now).await
+            };
             if let Ok(text) = &r {
                 println!("{}: {text}", j.title);
             }

@@ -32,8 +32,8 @@ pub fn build(state: &Shared) -> gtk::Widget {
 /// One job's rows; returns what brings its "next" and "last" lines up to
 /// date.
 fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
-    let rows = ui::section(content, j.title);
-    let about = gtk::Label::new(Some(j.about));
+    let rows = ui::section(content, &j.title);
+    let about = gtk::Label::new(Some(&j.about));
     about.set_xalign(0.0);
     about.set_wrap(true);
     about.set_max_width_chars(80);
@@ -43,7 +43,7 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
     about.set_margin_top(8);
     rows.append(&about);
 
-    let name = j.name;
+    let name: Rc<str> = j.name.into();
     let next = gtk::Label::new(None);
     let last = gtk::Label::new(None);
     for l in [&next, &last] {
@@ -52,12 +52,12 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
         l.set_max_width_chars(50);
     }
     let refresh: Rc<dyn Fn()> = {
-        let (state, next, last) = (state.clone(), next.clone(), last.clone());
+        let (state, next, last, name) = (state.clone(), next.clone(), last.clone(), name.clone());
         Rc::new(move || {
             let Some(now) = ui::read(&state, jobs::list) else {
                 return;
             };
-            if let Some(j) = now.into_iter().find(|j| j.name == name) {
+            if let Some(j) = now.into_iter().find(|j| *j.name == *name) {
                 next.set_text(&j.next);
                 last.set_text(&j.last);
                 if j.last_ok {
@@ -70,12 +70,12 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
     };
 
     let on = {
-        let refresh = refresh.clone();
+        let (refresh, name) = (refresh.clone(), name.clone());
         ui::saving_switch(
             state,
             j.enabled,
             move |b, on| {
-                let r = jobs::set_enabled(b, name, on);
+                let r = jobs::set_enabled(b, &name, on);
                 let refresh = refresh.clone();
                 gtk::glib::idle_add_local_once(move || refresh());
                 r
@@ -88,7 +88,7 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
         &rows,
         "When",
         "",
-        &timetable(state, name, j.timetable, refresh.clone()),
+        &timetable(state, name.clone(), j.timetable, refresh.clone()),
     );
     ui::row(&rows, "Next run", "", &next);
     ui::row(&rows, "Last run", "", &last);
@@ -96,12 +96,13 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
     let go = gtk::Button::with_label("Run now");
     {
         let (state, refresh) = (state.clone(), refresh.clone());
+        let ask = if j.addon { "Asking…" } else { "Running…" };
         go.connect_clicked(move |button| {
-            let Some(run) = ui::read(&state, |b| jobs::Run::new(b, name)) else {
+            let Some(run) = ui::read(&state, |b| jobs::Run::new(b, &name)) else {
                 return;
             };
             button.set_sensitive(false);
-            state.borrow().say(Ok("Running…".into()));
+            state.borrow().say(Ok(ask.into()));
             let (state, button, refresh) = (state.clone(), button.clone(), refresh.clone());
             gtk::glib::spawn_future_local(async move {
                 let r = gtk::gio::spawn_blocking(move || run.run())
@@ -113,13 +114,18 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
             });
         });
     }
-    ui::row(&rows, "Run it now", "Whether it is on or off.", &go);
+    let hint = if j.addon {
+        "Whether it is on or off. The running board does it within a minute."
+    } else {
+        "Whether it is on or off."
+    };
+    ui::row(&rows, "Run it now", hint, &go);
     refresh();
     refresh
 }
 
 /// How often, which day, and what time: saved as soon as it makes sense.
-fn timetable(state: &Shared, name: &'static str, t: Timetable, refresh: Rc<dyn Fn()>) -> gtk::Box {
+fn timetable(state: &Shared, name: Rc<str>, t: Timetable, refresh: Rc<dyn Fn()>) -> gtk::Box {
     let every = gtk::DropDown::from_strings(&["Hourly", "Daily", "Weekly", "Monthly"]);
     every.set_selected(match t.every {
         Every::Hour => 0,
@@ -177,7 +183,7 @@ fn timetable(state: &Shared, name: &'static str, t: Timetable, refresh: Rc<dyn F
             match Timetable::parse(&words) {
                 Ok(t) => {
                     time.remove_css_class("error");
-                    ui::change(&state, |b| jobs::set_timetable(b, name, t));
+                    ui::change(&state, |b| jobs::set_timetable(b, &name, t));
                     time.set_text(&time_text(t));
                 }
                 Err(e) => {

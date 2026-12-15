@@ -116,7 +116,14 @@ fn loads_draws_and_keeps_notes() {
     assert_eq!(loaded.uses, vec![Capability::Ui]);
     assert_eq!(
         loaded.hooks,
-        vec![Hook::Window, Hook::Values, Hook::Generator, Hook::FormHandler]
+        vec![
+            Hook::Window,
+            Hook::Values,
+            Hook::Generator,
+            Hook::FormHandler,
+            Hook::Events,
+            Hook::Scheduled
+        ]
     );
 
     let mut seen = Seen::default();
@@ -161,7 +168,22 @@ fn loads_draws_and_keeps_notes() {
 
     assert_eq!(i.open(&bob(), "refuse"), Err(Error::Said("not today".into())));
     assert!(i.broken().is_none(), "an add-on saying no is not broken");
-    assert_eq!(i.run_job("nightly"), Err(Error::NoHook("scheduled job")));
+    let ann = thea_addon::Member {
+        id: 3,
+        handle: "Ann".into(),
+        sysop: false,
+    };
+    i.event(&thea_addon::Event::Login(ann.clone())).expect("login");
+    i.event(&thea_addon::Event::Chat(ann, "Lobby".into()))
+        .expect("chat");
+    assert_eq!(
+        i.value(&bob(), "seen"),
+        Ok(Some(thea_addon::Value::Text("Ann talked in Lobby".into())))
+    );
+    assert_eq!(i.value(&bob(), "logins"), Ok(Some(thea_addon::Value::Number(1))));
+    let report = i.run_job("report").expect("report");
+    assert!(report.ends_with(" clicks, 1 logins."), "{report}");
+    assert_eq!(i.run_job("nightly"), Err(Error::Said("no job nightly".into())));
     i.shutdown().expect("shutdown");
     assert_eq!(
         seen.log.lock().expect("log").last().map(String::as_str),

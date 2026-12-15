@@ -311,6 +311,16 @@ fn failed(e: &StoreError) -> Vec<ForumNews> {
 /// A notice for a member a new message was addressed to: (user, text).
 pub type Addressed = Option<(i64, String)>;
 
+/// What a forum request did besides its answer.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    /// A member to tell of a message addressed to them.
+    pub note: Addressed,
+    /// A message was posted: its conference and topic (for add-ons'
+    /// events, M7 step 7.4).
+    pub posted: Option<(i64, String)>,
+}
+
 /// Who a new message was addressed to, and what to tell them.
 async fn addressed(store: &Store, who: &Who<'_>, to: Option<i64>, conference: i64, title: &str) -> Addressed {
     let to = to.filter(|t| *t != who.user)?;
@@ -326,7 +336,7 @@ async fn addressed(store: &Store, who: &Who<'_>, to: Option<i64>, conference: i6
 
 /// Answers one request. `note` is set when a new message was addressed
 /// to someone.
-pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, note: &mut Addressed) -> Vec<ForumNews> {
+pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outcome) -> Vec<ForumNews> {
     match ask {
         ForumAsk::Conferences => vec![conferences(store, who).await],
         ForumAsk::Topics { conference } => topics(store, who, conference).await,
@@ -379,7 +389,8 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, note: &mut Addr
                 Ok((t, m)) => {
                     info!(user = %who.handle, topic = t, "new topic");
                     log(store, who, Kind::Post, format!("new topic \"{title}\""), t).await;
-                    *note = addressed(store, who, to, conference, &title).await;
+                    out.note = addressed(store, who, to, conference, &title).await;
+                    out.posted = Some((conference, title.clone()));
                     after(store, who, conference, Some(t), Some(m)).await
                 }
                 Err(e) => failed(&e),
@@ -411,7 +422,8 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, note: &mut Addr
             match store.reply(t.id, parent, who.user, &body, to).await {
                 Ok(m) => {
                     log(store, who, Kind::Reply, format!("reply in \"{}\"", t.title), t.id).await;
-                    *note = addressed(store, who, to, t.conference_id, &t.title).await;
+                    out.note = addressed(store, who, to, t.conference_id, &t.title).await;
+                    out.posted = Some((t.conference_id, t.title.clone()));
                     after(store, who, t.conference_id, Some(t.id), Some(m)).await
                 }
                 Err(e) => failed(&e),

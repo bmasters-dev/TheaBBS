@@ -51,6 +51,7 @@ impl Known {
                     settings: Vec::new(),
                     values: Vec::new(),
                     functions: Vec::new(),
+                    jobs: Vec::new(),
                 })
             })
             .collect();

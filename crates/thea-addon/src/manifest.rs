@@ -46,6 +46,20 @@ pub struct Manifest {
     pub values: Vec<Declared>,
     /// Functions expressions may call: `trivia.rank(user.handle)`.
     pub functions: Vec<Function>,
+    /// Scheduled jobs, on the board's timetable (M7 step 7.4).
+    pub jobs: Vec<JobDecl>,
+}
+
+/// A scheduled job an add-on declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JobDecl {
+    /// The part after the add-on's name: `weekly` in `trivia.weekly`.
+    pub name: String,
+    pub title: String,
+    pub about: String,
+    /// Its first timetable, as the sysop writes one: "weekly on Sunday
+    /// at 04:00". The board checks it when the add-on is installed.
+    pub when: String,
 }
 
 /// The kind of a value an add-on gives screens.
@@ -162,6 +176,17 @@ struct Raw {
     values: BTreeMap<String, RawValue>,
     #[serde(default)]
     functions: BTreeMap<String, RawFunction>,
+    #[serde(default)]
+    jobs: BTreeMap<String, RawJob>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawJob {
+    title: Option<String>,
+    #[serde(default)]
+    about: String,
+    when: String,
 }
 
 #[derive(Deserialize)]
@@ -337,6 +362,22 @@ impl Manifest {
                 about: f.about,
             });
         }
+        if raw.jobs.len() > 20 {
+            return Err("at most 20 jobs".into());
+        }
+        let mut jobs = Vec::new();
+        for (name, j) in raw.jobs {
+            check_declared("job", &name)?;
+            if j.when.trim().is_empty() {
+                return Err(format!("job {name}: when is empty"));
+            }
+            jobs.push(JobDecl {
+                title: j.title.unwrap_or_else(|| name.clone()),
+                name,
+                about: j.about,
+                when: j.when,
+            });
+        }
         let wasm = raw.wasm.unwrap_or_else(|| format!("{}.wasm", raw.name));
         if wasm.contains('/') || wasm.contains('\\') || wasm.starts_with('.') {
             return Err(format!("wasm = {wasm:?}: name a file in the add-on's folder"));
@@ -352,6 +393,7 @@ impl Manifest {
             settings,
             values,
             functions,
+            jobs,
         })
     }
 

@@ -63,6 +63,9 @@ impl Session {
                 info!(user = %user.handle, item, price, left, "purchase");
                 let text = format!("bought {item} for {}", credits(price));
                 self.log(Kind::Credit, text, None).await;
+                if let Some(m) = self.me_member() {
+                    self.happened(thea_addon::Event::Credits(m, -price, left));
+                }
                 // Said, whatever the purchase does next (C2).
                 self.notify(
                     NoticeKind::Board,
@@ -174,6 +177,10 @@ impl Session {
                 info!(user = %user.handle, file = %f.name, price, "paid for a file");
                 let text = format!("paid {} for {}", credits(price), f.name);
                 self.log(Kind::Credit, text, Some(file)).await;
+                if let Some(m) = self.me_member() {
+                    let left = store.balance(user.id).await.unwrap_or(0);
+                    self.happened(thea_addon::Event::Credits(m, -price, left));
+                }
                 if let Some((_, cut)) = share {
                     let to = f.uploader.as_deref().unwrap_or("the uploader");
                     let text = format!("{to} earned {} for {}", credits(cut), f.name);

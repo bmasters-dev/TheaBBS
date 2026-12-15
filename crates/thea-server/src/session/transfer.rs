@@ -360,6 +360,9 @@ impl Session {
                 if !attachment {
                     self.log(Kind::Download, format!("{name} (free)"), Some(file))
                         .await;
+                    if let Some(m) = self.me_member() {
+                        self.happened(thea_addon::Event::Download(m, name.clone()));
+                    }
                 }
                 self.out
                     .push((channel, ToTerminal::Transfer(TransferNews::Done { file })));
@@ -395,6 +398,9 @@ impl Session {
                 Err(e) => warn!("upload credit: {e}"),
             }
             info!(file = %name, "downloaded");
+            if let Some(m) = self.me_member() {
+                self.happened(thea_addon::Event::Download(m, name.clone()));
+            }
             self.log(Kind::Download, name, Some(file)).await;
             self.out
                 .push((channel, ToTerminal::Transfer(TransferNews::Done { file })));

@@ -6968,6 +6968,13 @@ async fn addon_values_generated_items_and_forms() {
     // The generated button hands its click to hello; the screen shows it.
     assert!(t.has_button("A"), "no generated button");
     t.press("A").await;
+    // The screen written above may be reloaded late on a busy machine,
+    // showing Welcome once more before the click's answer: wait for it.
+    let end = std::time::Instant::now() + WAIT;
+    while !t.texts().iter().any(|s| s.starts_with("clicks=1")) {
+        assert!(std::time::Instant::now() < end, "{:?}", t.texts());
+        t.screen().await;
+    }
     let texts = t.texts();
     assert!(
         texts.contains(&"clicks=1 greeting=Hello".to_string()),
@@ -6995,4 +7002,32 @@ async fn addon_values_generated_items_and_forms() {
         got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s == "Hello, Ann.")),
         "{got:?}"
     );
+
+    // Hello heard the login (M7 step 7.4); saying goodbye, it hears that
+    // too. (A dropped line is held for a while in case they come back.)
+    let board = b.running.board.clone();
+    let seen = async || {
+        let caller = thea_addon::Caller {
+            session: 0,
+            member: None,
+        };
+        board
+            .addons
+            .call(&board, "hello", move |i| i.value(&caller, "seen").expect("value"))
+            .await
+            .expect("running")
+    };
+    assert_eq!(
+        seen().await,
+        Some(thea_addon::Value::Text("Night Owl came in".into()))
+    );
+    t.send(ToServer::Bye {
+        reason: "done".into(),
+    })
+    .await;
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    while seen().await != Some(thea_addon::Value::Text("Night Owl left".into())) {
+        assert!(std::time::Instant::now() < end, "never heard the logoff");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
 }

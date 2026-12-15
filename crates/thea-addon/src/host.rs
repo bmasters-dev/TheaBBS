@@ -105,6 +105,16 @@ pub enum Event {
     Flag(Member, String, bool),
     /// Credits given (or taken, below zero), and the new balance.
     Credits(Member, i64, i64),
+    /// A file uploaded: the library and the file's name.
+    Upload(Member, String, String),
+    /// A file downloaded: its name.
+    Download(Member, String),
+    /// A forum message: the conference and the topic.
+    Post(Member, String, String),
+    /// A member got a letter (nothing about it is told).
+    Mail(Member),
+    /// A member said something in a chat room (not what).
+    Chat(Member, String),
 }
 
 /// What an add-on asked the board to do for callers; the board does it
@@ -368,6 +378,11 @@ impl Host {
         if !hooks.contains(&Hook::Values) && !(manifest.values.is_empty() && manifest.functions.is_empty()) {
             return Err(Error::Manifest(
                 "it declares values or functions but does not give them (no values hook)".into(),
+            ));
+        }
+        if !hooks.contains(&Hook::Scheduled) && !manifest.jobs.is_empty() {
+            return Err(Error::Manifest(
+                "it declares jobs but cannot run them (no scheduled hook)".into(),
             ));
         }
         if hooks.contains(&Hook::Window) && !uses.contains(&Capability::Ui) {
@@ -659,6 +674,11 @@ impl Instance {
             Event::Joined(m) => ex::events::Event::Joined(to_member(m)),
             Event::Flag(m, f, on) => ex::events::Event::Flag((to_member(m), f.clone(), *on)),
             Event::Credits(m, n, b) => ex::events::Event::Credits((to_member(m), *n, *b)),
+            Event::Upload(m, l, f) => ex::events::Event::Upload((to_member(m), l.clone(), f.clone())),
+            Event::Download(m, f) => ex::events::Event::Download((to_member(m), f.clone())),
+            Event::Post(m, c, t) => ex::events::Event::Post((to_member(m), c.clone(), t.clone())),
+            Event::Mail(m) => ex::events::Event::Mail(to_member(m)),
+            Event::Chat(m, r) => ex::events::Event::Chat((to_member(m), r.clone())),
         };
         self.call(|ex, s| ex.events.as_ref().expect("events").call_happened(s, &e))
     }

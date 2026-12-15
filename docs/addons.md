@@ -111,6 +111,17 @@ about = "A member's place in the table."
 
 An add-on that declares any must export the `values` hook. Before a screen is resolved, the board asks the add-ons for every value and function answer it uses (its includes too, at most 64 asks a screen): placeholders and conditions see them like built-in names, and a value the add-on has no answer for is blank. `Generated(plugin, args)` items are asked for at the same time and checked by the item rule; each `Callback` in them is handed to the add-on's `window` hook as `on-input`, and the screen is shown again after. `Submit(to: "<add-on>")` sends the form's fields (check boxes as `yes` or `no`) to its `form-handler`: `goto` moves the caller, `say` shows a message, and a refusal shows on the form as `{form.error}`, with what was typed kept. The board's screen check knows the installed add-ons' names: a value, function, `Generated`, `Plugin` or `Submit` naming an add-on that is not installed, or a value it does not declare, is reported.
 
+Events and jobs (M7 step 7.4). An add-on that exports `events` hears what members do (log in and off, join, upload, download, post, get mail, talk in chat, a flag changed, credits): who, and the conference and topic, library and file, or room, but never what a letter or chat line says or who sent a letter. Only members' own actions make events, so add-ons can't set each other off. One that exports `scheduled` may declare jobs:
+
+```toml
+[jobs.tidy]
+title = "Tidy the scores"
+about = "Forgets scores older than a year."
+when = "weekly on Sunday at 04:00"
+```
+
+The board's scheduler runs them as `<add-on>.<job>` beside its own; the sysop sees them, turns them off, retimes them, and asks for a run now. The job's answer (`ok` or `err`, at most 300 characters) is its last run and goes in the activity log.
+
 ## 6. Built in, not add-ons
 
 Chat, who-is-on, paging, mail, forums, file libraries, the transfer manager, bulletins/documents, bookmarks and history, the scheduler, forms and search are part of TheaBBS.

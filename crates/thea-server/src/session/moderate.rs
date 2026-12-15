@@ -85,6 +85,22 @@ impl Session {
             Some(f.id),
         )
         .await;
+        // Add-ons hear of an upload once callers can see it.
+        if kind == Kind::FileApproved
+            && let Some(id) = f.uploaded_by
+            && let Ok(Some(u)) = store.user(id).await
+        {
+            let m = thea_addon::Member {
+                id: u.id,
+                handle: u.handle,
+                sysop: u.sysop,
+            };
+            self.happened(thea_addon::Event::Upload(
+                m,
+                library.title.clone(),
+                f.name.clone(),
+            ));
+        }
         if let Some(mib) = bonus {
             let to = f.uploader.as_deref().unwrap_or("a closed account");
             self.log(

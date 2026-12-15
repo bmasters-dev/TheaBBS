@@ -408,7 +408,125 @@ pub async fn run(board: Weak<Board>) {
             return;
         };
         let b: Arc<Board> = b;
-        tick(&b.store, &b.config, thea_store::now()).await;
+        let now = thea_store::now();
+        tick(&b.store, &b.config, now).await;
+        addon_tick(&b, now).await;
+    }
+}
+
+/// The longest an add-on job's own words are kept.
+const MAX_JOB_TEXT: usize = 300;
+
+/// Runs the add-ons' jobs that are due, and every job asked for from
+/// thea-conf or thea-admin (M7 step 7.4). Only the running board can run
+/// an add-on's job; one whose add-on is not running fails and says so.
+pub async fn addon_tick(board: &Arc<Board>, now: i64) {
+    let store = &board.store;
+    let jobs = board.addons.jobs();
+    for (addon, _, j) in &jobs {
+        let first = Timetable::parse(&j.when).unwrap_or(Timetable::daily(4, 0));
+        if let Err(e) = store.ensure_job(&format!("{addon}.{}", j.name), first, now).await {
+            warn!("scheduler: noting {addon}.{}: {e}", j.name);
+        }
+    }
+    let tz = board_time_zone(store).await;
+    let (Ok(states), Ok(asked)) = (store.jobs().await, store.asked_jobs().await) else {
+        return;
+    };
+    for (addon, title, j) in &jobs {
+        let name = format!("{addon}.{}", j.name);
+        let Some(s) = states.iter().find(|s| s.name == name) else {
+            continue;
+        };
+        if (s.enabled && next_of(s, &tz) <= now) || asked.contains(&name) {
+            run_addon_job(board, addon, title, j, now).await;
+        }
+    }
+    for name in asked {
+        if job(&name).is_some() {
+            let _ = run_job(store, &board.config, &name, now).await;
+        } else if !jobs.iter().any(|(a, _, j)| format!("{a}.{}", j.name) == name) {
+            let text = "Failed: its add-on is not running.";
+            let _ = store.record_job_run(&name, now, false, text).await;
+            activity::log(store, Entry::new(Kind::Job, None, format!("{name}: {text}"))).await;
+        }
+    }
+}
+
+async fn run_addon_job(board: &Arc<Board>, addon: &str, title: &str, j: &thea_addon::JobDecl, now: i64) {
+    let short = j.name.clone();
+    let r = match board.addons.act(board, addon, move |i| i.run_job(&short)).await {
+        Some(Ok(text)) => Ok(text.chars().take(MAX_JOB_TEXT).collect::<String>()),
+        Some(Err(e)) => Err(e.to_string()),
+        None => Err("its add-on stopped working".into()),
+    };
+    let (ok, text) = match r {
+        Ok(t) => (true, t),
+        Err(e) => (false, format!("Failed: {e}")),
+    };
+    let name = format!("{addon}.{}", j.name);
+    if let Err(e) = board.store.record_job_run(&name, now, ok, &text).await {
+        warn!("scheduler: writing down {name}: {e}");
+    }
+    if ok {
+        info!(job = %name, "{text}");
+    } else {
+        warn!(job = %name, "{text}");
+    }
+    let what = format!("{title}: {}: {text}", j.title);
+    activity::log(&board.store, Entry::new(Kind::Job, None, what)).await;
+}
+
+/// A job as the sysop sees it: the board's own, or an add-on's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Described {
+    pub name: String,
+    pub title: String,
+    pub about: String,
+    /// An add-on's: only the running board runs it.
+    pub addon: bool,
+}
+
+/// Every job: the board's own in order, then the add-ons' the board has
+/// met (their rows are made when the add-on runs), by name.
+pub async fn described(store: &Store, config: &Config) -> Vec<Described> {
+    let mut all: Vec<Described> = JOBS
+        .iter()
+        .map(|j| Described {
+            name: j.name.into(),
+            title: j.title.into(),
+            about: j.about.into(),
+            addon: false,
+        })
+        .collect();
+    for s in store.jobs().await.unwrap_or_default() {
+        let Some((addon, short)) = s.name.split_once('.') else {
+            continue;
+        };
+        let manifest = crate::addons::manifest(config, addon).ok();
+        let decl = manifest
+            .as_ref()
+            .and_then(|m| m.jobs.iter().find(|j| j.name == short));
+        all.push(Described {
+            title: match (&manifest, decl) {
+                (Some(m), Some(j)) => format!("{}: {}", m.title, j.title),
+                _ => s.name.clone(),
+            },
+            about: decl.map_or_else(|| "Its add-on is not installed now.".into(), |j| j.about.clone()),
+            name: s.name,
+            addon: true,
+        });
+    }
+    all
+}
+
+/// Asks the running board to run a job now: the only way for an add-on's
+/// job, whose add-on runs inside the board.
+pub async fn ask(store: &Store, name: &str, now: i64) -> Result<String, String> {
+    if store.ask_job_run(name, now).await.map_err(words)? {
+        Ok("Asked the board to run it; it does within a minute while it is running.".into())
+    } else {
+        Err(format!("There is no job called {name}."))
     }
 }
 

@@ -78,6 +78,20 @@ impl Session {
         })
     }
 
+    /// The caller as add-ons know members; none for a guest.
+    pub(super) fn me_member(&self) -> Option<Member> {
+        self.user().filter(|_| !self.guest).map(|u| Member {
+            id: u.id,
+            handle: u.handle.clone(),
+            sysop: u.sysop,
+        })
+    }
+
+    /// Tells the add-ons that listen (M7 step 7.4).
+    pub(super) fn happened(&self, e: thea_addon::Event) {
+        self.board.addons.event(&self.board, e);
+    }
+
     fn addon_caller(&self) -> Option<Caller> {
         let session = self.addon_session()?;
         let member = self.user().filter(|_| !self.guest).map(|u| Member {

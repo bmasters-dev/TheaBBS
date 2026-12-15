@@ -287,8 +287,38 @@ impl Store {
     }
 
     /// Writes down a run.
+    /// Asks the running board to run a job at once (an add-on's, which
+    /// only the board can run); false if there is no such job.
+    pub async fn ask_job_run(&self, name: &str, now: i64) -> Result<bool, StoreError> {
+        let r = sqlx::query("UPDATE jobs SET asked = ? WHERE name = ?")
+            .bind(now)
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
+    /// Jobs asked to run at once, oldest request first.
+    pub async fn asked_jobs(&self) -> Result<Vec<String>, StoreError> {
+        let rows = sqlx::query("SELECT name FROM jobs WHERE asked IS NOT NULL ORDER BY asked")
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.iter().map(|r| r.get("name")).collect())
+    }
+
+    /// Forgets the jobs whose names start with `prefix` (a removed
+    /// add-on's, `trivia.`).
+    pub async fn remove_jobs(&self, prefix: &str) -> Result<u64, StoreError> {
+        let pattern = format!("{}%", prefix.replace('%', "").replace('_', "\\_"));
+        let r = sqlx::query("DELETE FROM jobs WHERE name LIKE ? ESCAPE '\\'")
+            .bind(pattern)
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected())
+    }
+
     pub async fn record_job_run(&self, name: &str, at: i64, ok: bool, text: &str) -> Result<(), StoreError> {
-        sqlx::query("UPDATE jobs SET last_run = ?, last_ok = ?, last_text = ? WHERE name = ?")
+        sqlx::query("UPDATE jobs SET last_run = ?, last_ok = ?, last_text = ?, asked = NULL WHERE name = ?")
             .bind(at)
             .bind(ok)
             .bind(text)
