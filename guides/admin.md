@@ -873,6 +873,27 @@ are a good place to copy from (`starter/README.md` lists them).
     screen's pictures, sounds and fonts, how often each is used, and
     can add, put on screen, replace, and remove those nothing uses.
     They travel inside the screen.
+  - The toolbox buttons are pictures; rest the pointer on one for its
+    name and what it does.
+  - **Snap boxes** (the dashed-square tool beside the pointer) are
+    orange boxes you draw on the canvas for things to drop into. A
+    button, picture or text dragged or drawn over one snaps into it,
+    filling the cell under it; split a box into columns and rows and
+    four buttons dropped one after another make a tidy column.
+    Double-click a box's tab for its settings: its name, what it holds
+    (anything, buttons, pictures or text), columns, rows, gap,
+    padding, and whether pictures keep their shape (and where they
+    sit) or fill the cell. Click the tab to choose the box: drag the
+    tab to move it with everything in it, drag its handles to resize
+    (what's in it follows), Delete removes the box but not what's in
+    it. Hold Ctrl while dragging to keep an item out of a box. Members
+    never see snap boxes.
+  - **Layouts**: **Save as layout…** keeps the screen (background,
+    boxes and everything on it) in `screen-layouts/` in the board
+    folder. **New screen…** can start from one of yours or from those
+    that come with TheaBBS (Menu, Gallery, Form, Welcome); then drop
+    your buttons and pictures into the boxes. Layouts are single
+    files, so you can copy them to another board.
 
   Your changes go to a **draft** members don't see (in
   `screen-drafts/` in the board folder), saved by themselves as you

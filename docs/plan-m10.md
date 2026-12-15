@@ -168,6 +168,22 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   a welcome).
 - A screen keeps the snap boxes it started with, so its layout can still be adjusted later.
 
+- **Done** (2026-12-15): `snap` (snap boxes: name, rows and columns, gap, padding, what each
+  holds, pictures keeping their shape at one of nine anchors or filling the cell; which box and
+  cell an item lands in; reflowing members in reading order) and `layouts` (four built in:
+  Menu, Gallery, Form, Welcome) in the library; `boxes.rs` in the window. The **Snap box**
+  tool sits beside the pointer; boxes are drawn orange and dashed, with a name tab (name and
+  columns×rows) and empty cells tinted. An item dragged, drawn or put on screen over a box that
+  takes it snaps into the cell under it (or the first free one), with an orange outline showing
+  where while dragging; Ctrl places freely. Click a tab to choose a box: drag the tab to move it
+  with what's in it, its handles to resize (members reflow), Delete to remove it (members
+  stay); a double-click on the tab opens its settings, and changes re-place its members. Undo
+  covers boxes and items together. **Save as layout…** writes the screen to
+  `screen-layouts/<name>.screen`; **New screen** offers Blank, the board's layouts and the
+  built-in ones. The toolbox became square icon buttons (drawn, so they follow the theme), with
+  each tool's name and what it does in the tooltip and as its screen-reader label. Names typed
+  with spaces become `_`.
+
 ## 10.6 The panels and arranging
 
 - **Item tree**: the drawing order (top of the list drawn first, or as the admin prefers), drag

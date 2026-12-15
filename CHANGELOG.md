@@ -30,8 +30,12 @@ The newest is first. While a version is being made, its notes collect under **Un
   nudge, Delete, Tab through items, and the middle button to pan. A toolbox makes every kind of
   item (drag out a box, click, or drag the tool onto the canvas); text is typed in place and
   double-clicked to change; pictures and sounds dropped from the file manager join the screen;
-  a Files tab lists, adds, replaces and removes them. Changes save by themselves, with undo and
-  redo.
+  a Files tab lists, adds, replaces and removes them. The toolbox is square icon buttons with
+  each tool's name and use in its tooltip. **Snap boxes** (the admin's idea) are drawn on the
+  canvas, split into columns and rows, and say what they hold; buttons, pictures and text
+  dropped in snap into their cells, and move and resize with the box. Any screen can be saved as
+  a **layout** in `screen-layouts/`, and new screens start from one of the board's or from four
+  built in (Menu, Gallery, Form, Welcome). Changes save by themselves, with undo and redo.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

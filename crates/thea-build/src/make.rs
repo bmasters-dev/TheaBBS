@@ -36,6 +36,8 @@ pub enum Tool {
     Sound,
     Include,
     Condition,
+    /// A snap box (10.5): not an item, the builder's own.
+    SnapBox,
 }
 
 /// How a tool is used.
@@ -86,29 +88,31 @@ impl Tool {
 
     /// Every tool.
     pub fn all() -> impl Iterator<Item = Tool> {
-        Tool::GROUPS.iter().flat_map(|(_, t)| t.iter().copied())
+        Tool::GROUPS
+            .iter()
+            .flat_map(|(_, t)| t.iter().copied())
+            .chain(std::iter::once(Tool::SnapBox))
     }
 
-    /// Its name in the toolbox, short enough for its button (the group
-    /// says the rest).
+    /// Its name, shown over its toolbox button and read by screen readers.
     pub fn name(self) -> &'static str {
         match self {
             Tool::Text => "Text",
             Tool::Picture => "Picture",
-            Tool::Card => "Card",
-            Tool::Raised => "Raised",
-            Tool::Flat => "Flat",
-            Tool::PictureButton => "Picture",
+            Tool::Card => "Playing card",
+            Tool::Raised => "Raised button",
+            Tool::Flat => "Flat button",
+            Tool::PictureButton => "Picture button",
             Tool::Hotspot => "Hotspot",
-            Tool::TextField => "Line",
-            Tool::Password => "Password",
-            Tool::Number => "Number",
-            Tool::Check => "Check",
-            Tool::Choice => "Choice",
-            Tool::MultiLine => "Lines",
+            Tool::TextField => "One-line box",
+            Tool::Password => "Password box",
+            Tool::Number => "Number box",
+            Tool::Check => "Check box",
+            Tool::Choice => "Choice list",
+            Tool::MultiLine => "Box for several lines",
             Tool::Line => "Line",
             Tool::Rectangle => "Rectangle",
-            Tool::Rounded => "Rounded",
+            Tool::Rounded => "Rounded rectangle",
             Tool::Ellipse => "Ellipse",
             Tool::Arc => "Arc",
             Tool::Pie => "Pie",
@@ -117,8 +121,9 @@ impl Tool {
             Tool::Curve => "Curve",
             Tool::Dots => "Dots",
             Tool::Sound => "Sound",
-            Tool::Include => "Include",
+            Tool::Include => "Include a screen",
             Tool::Condition => "Condition",
+            Tool::SnapBox => "Snap box",
         }
     }
 
@@ -151,6 +156,7 @@ impl Tool {
             Tool::Sound => "a sound",
             Tool::Include => "an include",
             Tool::Condition => "a condition",
+            Tool::SnapBox => "a snap box",
         }
     }
 
@@ -182,6 +188,9 @@ impl Tool {
             Tool::Sound => "A sound played when the screen opens",
             Tool::Include => "Another screen's items, such as a footer, drawn here",
             Tool::Condition => "Show the selected items only when something is true",
+            Tool::SnapBox => {
+                "A box buttons, pictures and text snap into when dropped in it; members never see it"
+            }
         }
     }
 
@@ -302,7 +311,7 @@ pub fn make(tool: Tool, rect: Rect, screen: &Screen) -> Option<Item> {
                 .collect();
             format!(r#"Dots(points: [{}], color: "white")"#, pts.join(", "))
         }
-        Tool::Sound | Tool::Include | Tool::Condition => return None,
+        Tool::Sound | Tool::Include | Tool::Condition | Tool::SnapBox => return None,
     };
     parse_item(&text)
 }
@@ -519,7 +528,7 @@ mod tests {
     #[test]
     fn every_drawn_tool_makes_an_item_where_it_was_drawn() {
         let s = blank();
-        for tool in Tool::all().filter(|t| t.how() == How::Draw) {
+        for tool in Tool::all().filter(|t| t.how() == How::Draw && *t != Tool::SnapBox) {
             let item =
                 make(tool, (100, 50, 300, 200), &s).unwrap_or_else(|| panic!("{tool:?} makes nothing"));
             let b = crate::geom::bounds(&item).unwrap();

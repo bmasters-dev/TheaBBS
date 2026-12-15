@@ -2,6 +2,7 @@
 //! drawn or dropped on the canvas, picture and sound files added to the
 //! screen, words changed in place, and the Files tab.
 
+use super::icons::Icon;
 use super::{PAD, Shared, Ui, refresh, say, scale_now, screen_names};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -19,13 +20,34 @@ const POINTER: &str = "Pointer";
 
 /// Fills the toolbox: the pointer, then each group of tools.
 pub fn fill_toolbox(app: &Shared, ui: &Ui) {
-    let pointer = gtk::ToggleButton::with_label("Pointer");
+    let pointer = square(Icon::Pointer, "Pointer", "Select, move and resize (Esc)");
     pointer.set_widget_name(POINTER);
-    pointer.set_tooltip_text(Some("Select, move and resize (Esc)"));
     pointer.set_active(true);
-    pointer.set_margin_start(8);
-    pointer.set_margin_end(8);
-    ui.toolbox.append(&pointer);
+    let top = flow();
+    top.set_margin_top(4);
+    top.insert(&pointer, -1);
+    // The snap box sits by the pointer: it arranges rather than makes.
+    let snapbox = square(
+        Icon::Tool(Tool::SnapBox),
+        Tool::SnapBox.name(),
+        Tool::SnapBox.tip(),
+    );
+    snapbox.set_widget_name(&Tool::SnapBox.key());
+    snapbox.set_group(Some(&pointer));
+    top.insert(&snapbox, -1);
+    ui.toolbox.append(&top);
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        snapbox.connect_toggled(move |b| {
+            if b.is_active() {
+                app.borrow_mut().tool = Some(Tool::SnapBox);
+                say(
+                    &ui2,
+                    Ok("Drag out a snap box on the canvas; buttons, pictures and text dropped in it snap to it. Esc goes back to the pointer.".into()),
+                );
+            }
+        });
+    }
     {
         let (app, ui2) = (app.clone(), ui.clone());
         pointer.connect_toggled(move |b| {
@@ -42,23 +64,11 @@ pub fn fill_toolbox(app: &Shared, ui: &Ui) {
         h.set_margin_start(10);
         h.set_margin_top(8);
         ui.toolbox.append(&h);
-        let flow = gtk::FlowBox::new();
-        flow.set_selection_mode(gtk::SelectionMode::None);
-        flow.set_homogeneous(true);
-        flow.set_min_children_per_line(2);
-        flow.set_max_children_per_line(2);
-        flow.set_column_spacing(4);
-        flow.set_row_spacing(4);
-        flow.set_margin_start(8);
-        flow.set_margin_end(8);
+        let flow = flow();
         for tool in tools.iter().copied() {
-            let b = gtk::ToggleButton::with_label(tool.name());
+            let b = square(Icon::Tool(tool), tool.name(), tool.tip());
             b.set_widget_name(&tool.key());
-            b.set_tooltip_text(Some(tool.tip()));
             b.set_group(Some(&pointer));
-            if let Some(l) = b.child().and_downcast::<gtk::Label>() {
-                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            }
             flow.insert(&b, -1);
             let (app, ui2) = (app.clone(), ui.clone());
             b.connect_toggled(move |b| {
@@ -97,6 +107,37 @@ pub fn fill_toolbox(app: &Shared, ui: &Ui) {
         }
         ui.toolbox.append(&flow);
     }
+}
+
+/// A row of square toolbox buttons, four across.
+fn flow() -> gtk::FlowBox {
+    let flow = gtk::FlowBox::new();
+    flow.set_selection_mode(gtk::SelectionMode::None);
+    flow.set_homogeneous(true);
+    flow.set_min_children_per_line(4);
+    flow.set_max_children_per_line(4);
+    flow.set_column_spacing(2);
+    flow.set_row_spacing(2);
+    flow.set_margin_start(8);
+    flow.set_margin_end(8);
+    flow
+}
+
+/// A square toolbox button: its icon, its name and what it does in the
+/// tooltip, and its name for screen readers.
+fn square(icon: Icon, name: &str, tip: &str) -> gtk::ToggleButton {
+    let b = gtk::ToggleButton::new();
+    b.set_child(Some(&super::icons::face(icon)));
+    b.set_size_request(44, 44);
+    b.set_halign(gtk::Align::Center);
+    b.set_valign(gtk::Align::Center);
+    b.set_tooltip_markup(Some(&format!(
+        "<b>{}</b>\n{}",
+        glib::markup_escape_text(name),
+        glib::markup_escape_text(tip)
+    )));
+    b.update_property(&[gtk::accessible::Property::Label(name)]);
+    b
 }
 
 /// Chooses a tool (None: the pointer) and shows it pressed.
@@ -177,8 +218,17 @@ pub fn draw(app: &Shared, ui: &Ui, tool: Tool, rect: Rect) {
 fn add(app: &Shared, ui: &Ui, item: Item, what: &str) -> Option<ItemPath> {
     let path = {
         let mut a = app.borrow_mut();
-        let doc = a.doc.as_mut()?;
+        let super::App { doc, samples, .. } = &mut *a;
+        let doc = doc.as_mut()?;
         let path = make::on_top(&doc.screen);
+        // Made in a snap box: into its cell at once.
+        let mut item = item;
+        if let Some(now) = geom::bounds(&item)
+            && let Some(into) =
+                thea_build::snap::target(&doc.extras.boxes, &doc.screen, samples, &item, now, &[])
+        {
+            thea_build::edit::fit_item(&mut item, geom::normal(now), into);
+        }
         doc.change(what, |s| s.items.push(item));
         a.selection = vec![path.clone()];
         a.generation += 1;
@@ -472,7 +522,11 @@ pub fn edit_words(app: &Shared, ui: &Ui, path: &ItemPath) {
             }
             // Taken off the canvas once it has finished closing.
             let p = p.clone();
-            glib::idle_add_local_once(move || p.unparent());
+            let canvas = ui2.canvas.clone();
+            glib::idle_add_local_once(move || {
+                p.unparent();
+                canvas.grab_focus();
+            });
         });
     }
     pop.popup();

@@ -19,7 +19,9 @@ use thea_render::{Renderer, UiState};
 use thea_screen::folder::Folder;
 use thea_screen::samples::Samples;
 
+mod boxes;
 mod canvas;
+mod icons;
 mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
@@ -64,6 +66,10 @@ struct App {
     band: Option<thea_screen::types::Rect>,
     /// The toolbox's tool chosen, if not the pointer.
     tool: Option<thea_build::make::Tool>,
+    /// The snap box chosen by its tab, if any (not an item).
+    boxsel: Option<usize>,
+    /// Where an item being dragged would snap, shown while it lasts.
+    hint: Option<thea_screen::types::Rect>,
 }
 
 impl std::fmt::Debug for App {
@@ -174,6 +180,9 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     let subtitle = gtk::Label::new(Some("No screen open"));
     subtitle.add_css_class("subtitle");
     subtitle.add_css_class("dim-label");
+    // A long path shortens in the middle instead of widening the window.
+    subtitle.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    subtitle.set_max_width_chars(60);
     titles.append(&title);
     titles.append(&subtitle);
     header.set_title_widget(Some(&titles));
@@ -185,10 +194,15 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     ));
     let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
     let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
+    let as_layout = gtk::Button::with_label("Save as layout…");
+    as_layout.set_tooltip_text(Some(
+        "Keep this screen, with its snap boxes, as a layout new screens can start from",
+    ));
     header.pack_start(&new);
     header.pack_start(&save);
     header.pack_start(&undo);
     header.pack_start(&redo);
+    header.pack_start(&as_layout);
     let zoom = gtk::DropDown::from_strings(&ZOOMS.map(|(n, _)| n));
     zoom.set_tooltip_text(Some("Zoom (Ctrl+wheel)"));
     header.pack_end(&zoom);
@@ -310,11 +324,17 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         lines: (Vec::new(), Vec::new()),
         band: None,
         tool: None,
+        boxsel: None,
+        hint: None,
     }));
 
     fill_screens(&app, &ui);
     connect(&app, &ui, &new, &zoom);
     header_end.pack_end(&grid_menu(&app, &ui));
+    {
+        let (app, ui) = (app.clone(), ui.clone());
+        as_layout.connect_clicked(move |_| ask_layout(&app, &ui));
+    }
     tools::fill_toolbox(&app, &ui);
     tabs.append_page(
         &tools::files_panel(&app, &ui),
@@ -542,10 +562,119 @@ fn open(app: &Shared, ui: &Ui, name: &str) {
 }
 
 /// Asks for a new screen's name and opens it, blank.
+/// What a new screen starts from.
+#[derive(Debug, Clone)]
+enum Start {
+    Blank,
+    /// One of the board's layouts, by name.
+    Own(String),
+    /// One TheaBBS comes with, by its place in the list.
+    Builtin(usize),
+}
+
+/// Save as layout: the open screen kept in `screen-layouts/`.
+fn ask_layout(app: &Shared, ui: &Ui) {
+    let Some(current) = app.borrow().doc.as_ref().map(|d| d.name.replace('/', "-")) else {
+        say(ui, Err("Open a screen first.".into()));
+        return;
+    };
+    let entry = gtk::Entry::new();
+    entry.set_text(&current);
+    entry.set_activates_default(true);
+    let note = gtk::Label::new(Some(
+        "New screens can start from it (New screen…, Start from). Everything on this screen goes in: its background, items, pictures and snap boxes. Layouts are files in screen-layouts/ in the board folder, so they can be copied to other boards.",
+    ));
+    note.set_wrap(true);
+    note.set_xalign(0.0);
+    note.add_css_class("dim-label");
+    let keep = gtk::Button::with_label("Save the layout");
+    keep.add_css_class("suggested-action");
+    let cancel = gtk::Button::with_label("Cancel");
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
+    buttons.append(&cancel);
+    buttons.append(&keep);
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.set_margin_start(16);
+    body.set_margin_end(16);
+    body.set_margin_top(16);
+    body.set_margin_bottom(16);
+    body.append(
+        &gtk::Label::builder()
+            .label("The layout's name")
+            .xalign(0.0)
+            .build(),
+    );
+    body.append(&entry);
+    body.append(&note);
+    body.append(&buttons);
+    let dialog = gtk::Window::builder()
+        .title("Save as layout")
+        .transient_for(&ui.window)
+        .modal(true)
+        .default_width(460)
+        .child(&body)
+        .build();
+    dialog.set_default_widget(Some(&keep));
+    {
+        let dialog = dialog.clone();
+        cancel.connect_clicked(move |_| dialog.close());
+    }
+    {
+        let (app, ui, dialog, entry, note) = (
+            app.clone(),
+            ui.clone(),
+            dialog.clone(),
+            entry.clone(),
+            note.clone(),
+        );
+        keep.connect_clicked(move |_| {
+            // Spaces become _, as in change_password.
+            let name = entry.text().split_whitespace().collect::<Vec<_>>().join("_");
+            if !valid_name(&name) || name.contains('/') {
+                note.add_css_class("error");
+                note.set_text("Not a layout name: letters, digits, _ and -.");
+                return;
+            }
+            let r = {
+                let a = app.borrow();
+                a.doc.as_ref().map(|d| d.save_layout(&a.dirs, &name))
+            };
+            match r {
+                Some(Ok(path)) => {
+                    say(&ui, Ok(format!("Saved the layout {name} ({}).", path.display())));
+                    dialog.close();
+                }
+                Some(Err(e)) => {
+                    note.add_css_class("error");
+                    note.set_text(&e);
+                }
+                None => dialog.close(),
+            }
+        });
+    }
+    dialog.present();
+}
+
 fn ask_new(app: &Shared, ui: &Ui) {
     let entry = gtk::Entry::new();
     entry.set_placeholder_text(Some("e.g. games or menus/games"));
     entry.set_activates_default(true);
+    // Start from: blank, a layout of the board's, or one TheaBBS comes with.
+    let own = app.borrow().dirs.layout_names();
+    let mut starts: Vec<(String, Start)> = vec![("Blank".to_string(), Start::Blank)];
+    starts.extend(
+        own.into_iter()
+            .map(|n| (format!("{n} (your layout)"), Start::Own(n))),
+    );
+    starts.extend(
+        thea_build::layouts::BUILTIN
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (format!("{}: {}", b.name, b.about), Start::Builtin(i))),
+    );
+    let names: Vec<&str> = starts.iter().map(|(n, _)| n.as_str()).collect();
+    let from = gtk::DropDown::from_strings(&names);
     let note = gtk::Label::new(Some(
         "Letters, digits, _ and -, with / for a folder. It's a draft until you publish it.",
     ));
@@ -564,8 +693,18 @@ fn ask_new(app: &Shared, ui: &Ui) {
     body.set_margin_end(16);
     body.set_margin_top(16);
     body.set_margin_bottom(16);
-    body.append(&gtk::Label::new(Some("The new screen's name")));
+    body.append(
+        &gtk::Label::builder()
+            .label("The new screen's name")
+            .xalign(0.0)
+            .build(),
+    );
     body.append(&entry);
+    let from_label = gtk::Label::new(Some("Start from"));
+    from_label.set_xalign(0.0);
+    from_label.set_mnemonic_widget(Some(&from));
+    body.append(&from_label);
+    body.append(&from);
     body.append(&note);
     body.append(&buttons);
     let dialog = gtk::Window::builder()
@@ -581,15 +720,17 @@ fn ask_new(app: &Shared, ui: &Ui) {
         cancel.connect_clicked(move |_| dialog.close());
     }
     {
-        let (app, ui, dialog, entry, note) = (
+        let (app, ui, dialog, entry, note, from) = (
             app.clone(),
             ui.clone(),
             dialog.clone(),
             entry.clone(),
             note.clone(),
+            from.clone(),
         );
         make.connect_clicked(move |_| {
-            let name = entry.text().trim().to_string();
+            // Spaces become _, as in change_password.
+            let name = entry.text().split_whitespace().collect::<Vec<_>>().join("_");
             if !valid_name(&name) {
                 note.add_css_class("error");
                 note.set_text("Not a screen name: letters, digits, _ and -, with / for a folder.");
@@ -604,9 +745,29 @@ fn ask_new(app: &Shared, ui: &Ui) {
             if app.borrow().doc.as_ref().is_some_and(|d| d.dirty) {
                 save_draft(&app, &ui, true);
             }
+            let start = starts
+                .get(from.selected() as usize)
+                .map_or(Start::Blank, |(_, s)| s.clone());
+            let made = match &start {
+                Start::Blank => Ok(Document::blank(&name)),
+                Start::Own(l) => thea_screen::package::Package::load(&app.borrow().dirs.layout(l))
+                    .map(|p| Document::from_layout(&name, p))
+                    .map_err(|e| e.to_string()),
+                Start::Builtin(i) => thea_build::layouts::BUILTIN[*i]
+                    .package()
+                    .map(|p| Document::from_layout(&name, p)),
+            };
+            let doc = match made {
+                Ok(d) => d,
+                Err(e) => {
+                    note.add_css_class("error");
+                    note.set_text(&format!("That layout can't be read: {e}"));
+                    return;
+                }
+            };
             {
                 let mut a = app.borrow_mut();
-                a.doc = Some(Document::blank(&name));
+                a.doc = Some(doc);
                 a.selection.clear();
                 a.picture = None;
                 a.generation += 1;
@@ -617,7 +778,12 @@ fn ask_new(app: &Shared, ui: &Ui) {
             size_canvas(&app, &ui);
             say(
                 &ui,
-                Ok(format!("Made {name}, blank. It's a draft until you publish it.")),
+                Ok(match start {
+                    Start::Blank => format!("Made {name}, blank. It's a draft until you publish it."),
+                    _ => format!(
+                        "Made {name} from a layout: drop buttons, pictures and text into its orange snap boxes. It's a draft until you publish it."
+                    ),
+                }),
             );
             dialog.close();
         });
@@ -790,6 +956,10 @@ fn show_selection(app: &Shared, ui: &Ui) {
         ui.info.set_text("Open a screen on the left, or make a new one.");
         return;
     };
+    if let Some(text) = a.boxsel.and_then(|i| boxes::describe(&a, i)) {
+        ui.info.set_text(&text);
+        return;
+    }
     let text = match a.selection.as_slice() {
         [] => {
             let (w, h) = doc.screen.canvas();

@@ -3,6 +3,7 @@
 //! builder saves to a **draft** members never see (D-93); publishing is
 //! 10.7's.
 
+use crate::snap::SnapBox;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -20,6 +21,8 @@ pub struct Dirs {
     pub screens: PathBuf,
     /// Drafts, one packed file per screen: `screen-drafts/main.screen`.
     pub drafts: PathBuf,
+    /// Layouts new screens start from (10.5): `screen-layouts/menu.screen`.
+    pub layouts: PathBuf,
 }
 
 impl Dirs {
@@ -36,6 +39,7 @@ impl Dirs {
         Ok(Dirs {
             screens: config.path(&config.paths.screens),
             drafts: dir.join("screen-drafts"),
+            layouts: dir.join("screen-layouts"),
         })
     }
 
@@ -46,6 +50,28 @@ impl Dirs {
 
     pub fn draft(&self, name: &str) -> PathBuf {
         self.drafts.join(format!("{name}.screen"))
+    }
+
+    pub fn layout(&self, name: &str) -> PathBuf {
+        self.layouts.join(format!("{name}.screen"))
+    }
+
+    /// The board's own layouts, by name.
+    pub fn layout_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(&self.layouts)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                e.file_name()
+                    .to_str()?
+                    .strip_suffix(".screen")
+                    .filter(|n| valid_name(n))
+                    .map(str::to_string)
+            })
+            .collect();
+        names.sort();
+        names
     }
 }
 
@@ -76,6 +102,8 @@ pub struct Extras {
     /// each line across.
     pub guides_x: Vec<i32>,
     pub guides_y: Vec<i32>,
+    /// Snap boxes (10.5), drawn bottom first.
+    pub boxes: Vec<SnapBox>,
 }
 
 impl Default for Extras {
@@ -85,6 +113,7 @@ impl Default for Extras {
             snap_items: true,
             guides_x: Vec::new(),
             guides_y: Vec::new(),
+            boxes: Vec::new(),
         }
     }
 }
@@ -108,6 +137,15 @@ impl Default for Grid {
     }
 }
 
+/// One undo step: the screen and its snap boxes as they were, and what
+/// the change was called.
+#[derive(Debug, Clone)]
+struct Step {
+    screen: Screen,
+    boxes: Vec<SnapBox>,
+    what: String,
+}
+
 /// The screen on the builder's canvas.
 #[derive(Debug)]
 pub struct Document {
@@ -122,8 +160,8 @@ pub struct Document {
     /// Its `screen.ron` had comments, which writing it again loses (the
     /// builder says so once).
     pub had_comments: bool,
-    undo: Vec<(Screen, String)>,
-    redo: Vec<(Screen, String)>,
+    undo: Vec<Step>,
+    redo: Vec<Step>,
 }
 
 impl Document {
@@ -217,6 +255,30 @@ impl Document {
         Ok(path)
     }
 
+    /// Saves the screen, with its pictures and snap boxes, as the layout
+    /// `layout` that new screens can start from (10.5).
+    pub fn save_layout(&self, dirs: &Dirs, layout: &str) -> Result<PathBuf, String> {
+        if !valid_name(layout) {
+            return Err(format!("{layout:?} is not a name: letters, digits, _ and -"));
+        }
+        let path = dirs.layout(layout);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let part = path.with_extension("screen.part");
+        self.package()?.write_packed(&part).map_err(|e| e.to_string())?;
+        std::fs::rename(&part, &path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(path)
+    }
+
+    /// A new screen `name` made from a layout: everything in it, snap boxes
+    /// too, as a draft not yet saved.
+    pub fn from_layout(name: &str, layout: Package) -> Document {
+        let mut d = Document::from_package(name, layout, true);
+        d.dirty = true;
+        d
+    }
+
     /// Throws the draft away: the published screen is what's open again.
     pub fn discard_draft(dirs: &Dirs, name: &str) -> Result<(), String> {
         let path = dirs.draft(name);
@@ -232,12 +294,21 @@ impl Document {
     /// Changes the screen as one undo step named `what`; says whether
     /// anything changed (no step is kept when nothing did).
     pub fn change(&mut self, what: &str, f: impl FnOnce(&mut Screen)) -> bool {
-        let before = self.screen.clone();
-        f(&mut self.screen);
-        if self.screen == before {
+        self.change_all(what, |s, _| f(s))
+    }
+
+    /// Changes the screen and its snap boxes together, as one undo step.
+    pub fn change_all(&mut self, what: &str, f: impl FnOnce(&mut Screen, &mut Vec<SnapBox>)) -> bool {
+        let before = (self.screen.clone(), self.extras.boxes.clone());
+        f(&mut self.screen, &mut self.extras.boxes);
+        if self.screen == before.0 && self.extras.boxes == before.1 {
             return false;
         }
-        self.undo.push((before, what.to_string()));
+        self.undo.push(Step {
+            screen: before.0,
+            boxes: before.1,
+            what: what.to_string(),
+        });
         if self.undo.len() > UNDO_STEPS {
             self.undo.remove(0);
         }
@@ -249,43 +320,57 @@ impl Document {
     /// Changes the screen as part of the last step (a drag, as it goes):
     /// no new undo step.
     pub fn change_more(&mut self, f: impl FnOnce(&mut Screen)) {
-        let before = self.screen.clone();
-        f(&mut self.screen);
-        if self.screen != before {
+        self.change_all_more(|s, _| f(s));
+    }
+
+    pub fn change_all_more(&mut self, f: impl FnOnce(&mut Screen, &mut Vec<SnapBox>)) {
+        let before = (self.screen.clone(), self.extras.boxes.clone());
+        f(&mut self.screen, &mut self.extras.boxes);
+        if self.screen != before.0 || self.extras.boxes != before.1 {
             self.redo.clear();
             self.dirty = true;
         }
     }
 
+    fn swap(&mut self, step: Step) -> Step {
+        Step {
+            screen: std::mem::replace(&mut self.screen, step.screen),
+            boxes: std::mem::replace(&mut self.extras.boxes, step.boxes),
+            what: step.what,
+        }
+    }
+
     /// Takes the last change back; says what it was.
     pub fn undo(&mut self) -> Option<String> {
-        let (before, what) = self.undo.pop()?;
-        let now = std::mem::replace(&mut self.screen, before);
-        self.redo.push((now, what.clone()));
+        let step = self.undo.pop()?;
+        let now = self.swap(step);
+        let what = now.what.clone();
+        self.redo.push(now);
         self.dirty = true;
         Some(what)
     }
 
     pub fn redo(&mut self) -> Option<String> {
-        let (after, what) = self.redo.pop()?;
-        let now = std::mem::replace(&mut self.screen, after);
-        self.undo.push((now, what.clone()));
+        let step = self.redo.pop()?;
+        let now = self.swap(step);
+        let what = now.what.clone();
+        self.undo.push(now);
         self.dirty = true;
         Some(what)
     }
 
     /// What undo and redo would take back or do again.
     pub fn undo_name(&self) -> Option<&str> {
-        self.undo.last().map(|(_, w)| w.as_str())
+        self.undo.last().map(|s| s.what.as_str())
     }
 
     pub fn redo_name(&self) -> Option<&str> {
-        self.redo.last().map(|(_, w)| w.as_str())
+        self.redo.last().map(|s| s.what.as_str())
     }
 
     /// The undo history, oldest first, for the history list.
     pub fn history(&self) -> Vec<&str> {
-        self.undo.iter().map(|(_, w)| w.as_str()).collect()
+        self.undo.iter().map(|s| s.what.as_str()).collect()
     }
 }
 
@@ -298,6 +383,7 @@ mod tests {
         Dirs {
             screens: root.join("screens"),
             drafts: root.join("screen-drafts"),
+            layouts: root.join("screen-layouts"),
         }
     }
 

@@ -12,6 +12,7 @@ use gtk4 as gtk;
 use thea_build::edit::{self, Handle, Resize, Snapping, Targets};
 use thea_build::geom;
 use thea_build::make::Tool;
+use thea_build::snap::SnapBox;
 use thea_build::tree::{self, ItemPath};
 use thea_screen::types::{Item, Rect};
 
@@ -26,9 +27,26 @@ const SLOP: f64 = 3.0;
 #[derive(Debug, Clone)]
 pub enum Drag {
     /// Pressed on an item: moves the selection once the mouse moves.
+    /// `free` while Ctrl is held: no snapping, into boxes either.
     Move {
         orig: Vec<(ItemPath, Item)>,
         group: Rect,
+        started: bool,
+        free: bool,
+    },
+    /// A snap box by its tab, with what is in it.
+    BoxMove {
+        index: usize,
+        orig: SnapBox,
+        members: Vec<(ItemPath, Item)>,
+        started: bool,
+    },
+    /// A snap box by a handle: what is in it is put in its cells again.
+    BoxResize {
+        index: usize,
+        handle: Handle,
+        orig: SnapBox,
+        members: Vec<(ItemPath, Item)>,
         started: bool,
     },
     /// On a grab handle.
@@ -184,6 +202,8 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
         }
         let _ = cr.stroke();
         cr.set_dash(&[], 0.0);
+
+        super::boxes::draw(cr, &a, s);
 
         // The selection: a box round each item, the handles round them all.
         let boxes = geom::bounds_of(&doc.screen, &a.selection);
@@ -345,6 +365,12 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
             if n != 2 {
                 return;
             }
+            let tab = super::boxes::tab_at(&app.borrow(), &ui2, x, y);
+            if let Some(i) = tab {
+                let (app, ui3) = (app.clone(), ui2.clone());
+                glib::idle_add_local_once(move || super::boxes::settings(&app, &ui3, i));
+                return;
+            }
             let path = {
                 let a = app.borrow();
                 if a.tool.is_some() {
@@ -403,6 +429,10 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
             // The pointer says what a press would do.
             let cursor = if a.tool.is_some() {
                 Some("crosshair")
+            } else if let Some(h) = super::boxes::handle_at(&a, &ui2, x, y) {
+                Some(h.cursor())
+            } else if super::boxes::tab_at(&a, &ui2, x, y).is_some() {
+                Some("move")
             } else if let Some(h) = handle_at(&a, &ui2, x, y) {
                 Some(h.cursor())
             } else if let Some((across, _)) = guide_at(&a, &ui2, x, y) {
@@ -511,6 +541,42 @@ fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
         a.drag = Some(Drag::Draw { tool, from });
         return;
     }
+    // The chosen snap box's handles, then any box's tab.
+    if let Some(handle) = super::boxes::handle_at(&a, ui, x, y)
+        && let Some(index) = a.boxsel
+        && let Some(orig) = a.doc.as_ref().and_then(|d| d.extras.boxes.get(index)).cloned()
+    {
+        let members = super::boxes::members(&a, index)
+            .into_iter()
+            .filter(|(_, i)| orig.takes(i))
+            .collect();
+        a.drag = Some(Drag::BoxResize {
+            index,
+            handle,
+            orig,
+            members,
+            started: false,
+        });
+        return;
+    }
+    if let Some(index) = super::boxes::tab_at(&a, ui, x, y)
+        && let Some(orig) = a.doc.as_ref().and_then(|d| d.extras.boxes.get(index)).cloned()
+    {
+        let members = super::boxes::members(&a, index);
+        a.boxsel = Some(index);
+        a.selection.clear();
+        a.drag = Some(Drag::BoxMove {
+            index,
+            orig,
+            members,
+            started: false,
+        });
+        drop(a);
+        sync_item_list(app, ui);
+        show_selection(app, ui);
+        ui.canvas.queue_draw();
+        return;
+    }
     // A ruler: a new guide line.
     if y < PAD - 2.0 && x >= PAD {
         a.drag = Some(Drag::Guide {
@@ -547,6 +613,7 @@ fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
         });
         return;
     }
+    a.boxsel = None;
     let at = to_canvas(&a, ui, x, y);
     let picked = a
         .doc
@@ -587,6 +654,7 @@ fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
                 orig,
                 group,
                 started: false,
+                free: false,
             });
         }
         (None, None) => {
@@ -654,7 +722,9 @@ fn update(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64), mods: gdk::
         reach: REACH / s,
     };
     match drag {
-        Drag::Move { orig, group, started } => {
+        Drag::Move {
+            orig, group, started, ..
+        } => {
             if !started && !far_enough {
                 return;
             }
@@ -685,7 +755,99 @@ fn update(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64), mods: gdk::
                 doc.change(&what, put)
             };
             a.lines = (snapped.lines_x, snapped.lines_y);
-            a.drag = Some(Drag::Move { orig, group, started });
+            // Where the first of them would snap, shown in its box.
+            a.hint = None;
+            if !free
+                && let Some(doc) = a.doc.as_ref()
+                && let Some((p, _)) = orig.first()
+                && let Some(item) = tree::item(&doc.screen, p)
+                && let Some(now) = geom::bounds(item)
+            {
+                a.hint =
+                    thea_build::snap::target(&doc.extras.boxes, &doc.screen, &a.samples, item, now, &moving);
+            }
+            a.drag = Some(Drag::Move {
+                orig,
+                group,
+                started,
+                free,
+            });
+            a.generation += 1;
+        }
+        Drag::BoxMove {
+            index,
+            orig,
+            members,
+            started,
+        } => {
+            if !started && !far_enough {
+                return;
+            }
+            let mut to = (
+                (f64::from(orig.rect.0) + dx).round(),
+                (f64::from(orig.rect.1) + dy).round(),
+            );
+            if let Some(g) = snapping.grid {
+                to = (edit::to_grid(to.0, g), edit::to_grid(to.1, g));
+            }
+            let to = (to.0 as i32, to.1 as i32);
+            let Some(doc) = a.doc.as_mut() else { return };
+            let put = |screen: &mut thea_screen::types::Screen, boxes: &mut Vec<SnapBox>| {
+                super::boxes::put_moved(screen, boxes, index, &orig, &members, to);
+            };
+            let started = if started {
+                doc.change_all_more(put);
+                true
+            } else {
+                doc.change_all("Move a snap box", put)
+            };
+            a.drag = Some(Drag::BoxMove {
+                index,
+                orig,
+                members,
+                started,
+            });
+            a.generation += 1;
+        }
+        Drag::BoxResize {
+            index,
+            handle,
+            orig,
+            members,
+            started,
+        } => {
+            if !started && !far_enough {
+                return;
+            }
+            let mut r = edit::resize(orig.rect, handle, dx, dy, edit::Resize::default());
+            if let Some(g) = snapping.grid {
+                let x0 = edit::to_grid(f64::from(r.0), g) as i32;
+                let y0 = edit::to_grid(f64::from(r.1), g) as i32;
+                let x1 = edit::to_grid(f64::from(r.0 + r.2), g) as i32;
+                let y1 = edit::to_grid(f64::from(r.1 + r.3), g) as i32;
+                r = (x0, y0, (x1 - x0).max(g as i32), (y1 - y0).max(g as i32));
+            }
+            let to = SnapBox {
+                rect: geom::normal(r),
+                ..orig.clone()
+            };
+            let Some(doc) = a.doc.as_mut() else { return };
+            let put = |screen: &mut thea_screen::types::Screen, boxes: &mut Vec<SnapBox>| {
+                super::boxes::put_resized(screen, boxes, index, &members, to);
+            };
+            let started = if started {
+                doc.change_all_more(put);
+                true
+            } else {
+                doc.change_all("Resize a snap box", put)
+            };
+            a.drag = Some(Drag::BoxResize {
+                index,
+                handle,
+                orig,
+                members,
+                started,
+            });
             a.generation += 1;
         }
         Drag::Resize {
@@ -874,13 +1036,39 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
                 say(ui, Ok("Guide removed.".into()));
             }
         }
-        Some(Drag::Move { started: true, .. } | Drag::Resize { started: true, .. }) => changed = true,
+        Some(Drag::Move {
+            started: true,
+            free,
+            orig,
+            ..
+        }) => {
+            changed = true;
+            // Dropped in a snap box: into its cell.
+            if !free {
+                let mut a = app.borrow_mut();
+                let paths: Vec<ItemPath> = orig.into_iter().map(|(p, _)| p).collect();
+                let super::App { doc, samples, .. } = &mut *a;
+                if let Some(doc) = doc.as_mut() {
+                    let boxes = doc.extras.boxes.clone();
+                    doc.change_more(|screen| {
+                        super::boxes::snap_items(screen, &boxes, samples, &paths);
+                    });
+                }
+                a.generation += 1;
+            }
+        }
+        Some(
+            Drag::Resize { started: true, .. }
+            | Drag::BoxMove { started: true, .. }
+            | Drag::BoxResize { started: true, .. },
+        ) => changed = true,
         _ => {}
     }
     {
         let mut a = app.borrow_mut();
         a.lines = (Vec::new(), Vec::new());
         a.band = None;
+        a.hint = None;
     }
     if changed {
         refresh(app, ui);
@@ -889,8 +1077,13 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
         show_selection(app, ui);
         ui.canvas.queue_draw();
     }
-    if let Some((tool, rect)) = new {
-        super::tools::draw(app, ui, tool, rect);
+    match new {
+        Some((Tool::SnapBox, rect)) => {
+            super::tools::set_tool(app, ui, None);
+            super::boxes::add(app, ui, rect);
+        }
+        Some((tool, rect)) => super::tools::draw(app, ui, tool, rect),
+        None => {}
     }
 }
 
@@ -1017,9 +1210,10 @@ pub fn keys(app: &Shared, ui: &Ui) {
         let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
         let shift = mods.contains(gdk::ModifierType::SHIFT_MASK);
         // Typing in a box keeps its own keys.
-        if GtkWindowExt::focus(&ui2.window)
-            .is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::TextView>() || f.is::<gtk::SpinButton>())
-        {
+        if GtkWindowExt::focus(&ui2.window).is_some_and(|f| {
+            // A box left behind in a closed popover is not typing.
+            f.is_mapped() && (f.is::<gtk::Text>() || f.is::<gtk::TextView>() || f.is::<gtk::SpinButton>())
+        }) {
             return glib::Propagation::Proceed;
         }
         let on_canvas = ui2.canvas.has_focus();
@@ -1043,11 +1237,18 @@ pub fn keys(app: &Shared, ui: &Ui) {
                     return glib::Propagation::Stop;
                 }
                 app.borrow_mut().selection.clear();
+                app.borrow_mut().boxsel = None;
                 sync_item_list(&app, &ui2);
                 show_selection(&app, &ui2);
                 ui2.canvas.queue_draw();
             }
-            (gdk::Key::Delete | gdk::Key::BackSpace, false, _) if on_canvas => delete(&app, &ui2),
+            (gdk::Key::Delete | gdk::Key::BackSpace, false, _) if on_canvas => {
+                let chosen = app.borrow().boxsel;
+                match chosen {
+                    Some(i) => super::boxes::remove(&app, &ui2, i),
+                    None => delete(&app, &ui2),
+                }
+            }
             (gdk::Key::Left, false, _) if on_canvas => nudge(&app, &ui2, -by, 0),
             (gdk::Key::Right, false, _) if on_canvas => nudge(&app, &ui2, by, 0),
             (gdk::Key::Up, false, _) if on_canvas => nudge(&app, &ui2, 0, -by),

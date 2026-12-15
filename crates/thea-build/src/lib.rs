@@ -4,5 +4,7 @@
 pub mod doc;
 pub mod edit;
 pub mod geom;
+pub mod layouts;
 pub mod make;
+pub mod snap;
 pub mod tree;
