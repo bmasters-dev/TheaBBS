@@ -57,6 +57,16 @@ Asked for on 2026-12-14; a later to-do, not a milestone. **Nothing is on by defa
 
 What add-ons need for it, each its own capability the sysop grants: outgoing `http` to the hosts the manifest lists; opening a link in the caller's browser (the terminal shows the address and asks); settings kept secret (API keys); putting a member on a template until a date; recording a verified age. Questions, one at a time, when it starts: which providers first; what can be bought; which age providers; which legal parts.
 
+### Later: other languages, the way Leah does it
+
+Asked for on 2026-12-14; a to-do, not a milestone (issue #105). Modeled on the Leah app (`~/Leah_Dev`, `src/userlang.rs` and its spec's "The user's language"):
+
+- **The language comes from the desktop** for the programs people run there (`thea-term`, `thea-conf`): `LC_ALL`, `LC_MESSAGES`, then `LANG`, with `C` or nothing counting as `en-US`, and a setting to choose another.
+- **Translations as gettext files** (`.po`, one per language), so translators use the usual tools; English stays the text in the code, and a missing translation falls back to it.
+- **Numbers, dates, plurals, lists and sort order through ICU4X** (CLDR's data for every language), not written by hand.
+- **On the board:** each member picks a language in their profile, and the server sends its own messages in it; a screen can have a version per language (`welcome.de/`), falling back to the board's own; the starter screens come in English first.
+- Placeholders, flags, action names and screen names stay the same in every language: they are the language people program screens in, not text people read.
+
 ### Later: an AI sysbot
 
 Asked for on 2026-12-14. A way for a board to have an AI helper that knows the house rules and talks with members as a human moderator would. TheaBBS doesn't bundle a model: the sysop runs [llama.cpp](https://github.com/ggml-org/llama.cpp)'s server (or anything with the same HTTP interface) on a computer they choose, and the board connects to it. The natural shape is an add-on, once add-ons can reach the network (`http`, held back in M7, `plan-m7.md` Q3), limited to the one address the sysop gives. To settle when it starts:
