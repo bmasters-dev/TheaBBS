@@ -173,7 +173,7 @@ impl Store {
         text: &str,
     ) -> Result<(), StoreError> {
         sqlx::query(
-            "INSERT INTO chat_lines (room_id, at, user_id, handle, action, text) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO chat_lines (room_id, at, user_id, username, action, text) VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(room)
         .bind(now())
@@ -189,8 +189,8 @@ impl Store {
     /// The last `n` lines of a room's log, oldest first.
     pub async fn last_lines(&self, room: i64, n: i64) -> Result<Vec<LoggedLine>, StoreError> {
         let rows = sqlx::query(concat!(
-            "SELECT at, handle, action, text FROM",
-            " (SELECT id, at, handle, action, text FROM chat_lines WHERE room_id = ? ORDER BY id DESC LIMIT ?)",
+            "SELECT at, username, action, text FROM",
+            " (SELECT id, at, username, action, text FROM chat_lines WHERE room_id = ? ORDER BY id DESC LIMIT ?)",
             " ORDER BY id"
         ))
         .bind(room)
@@ -201,7 +201,7 @@ impl Store {
             .iter()
             .map(|r| LoggedLine {
                 at: r.get("at"),
-                handle: r.get("handle"),
+                handle: r.get("username"),
                 action: r.get::<i64, _>("action") != 0,
                 text: r.get("text"),
             })

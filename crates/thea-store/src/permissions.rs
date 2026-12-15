@@ -60,7 +60,7 @@ impl Scope {
     fn word(self) -> &'static str {
         match self {
             Scope::System => "system",
-            Scope::Conference(_) => "conference",
+            Scope::Conference(_) => "forum",
             Scope::Library { .. } => "library",
         }
     }
@@ -256,7 +256,7 @@ impl Store {
     pub async fn permissions(&self) -> Result<Vec<PermissionRow>, StoreError> {
         let rows = sqlx::query(
             "SELECT scope, scope_id, permission, expression FROM permissions
-             ORDER BY CASE scope WHEN 'system' THEN 0 WHEN 'conference' THEN 1 ELSE 2 END,
+             ORDER BY CASE scope WHEN 'system' THEN 0 WHEN 'forum' THEN 1 ELSE 2 END,
                       scope_id, permission",
         )
         .fetch_all(&self.pool)

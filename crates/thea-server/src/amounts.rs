@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn names_people_read() {
-        assert_eq!(name("minutes", "call"), "minutes per call");
+        assert_eq!(name("minutes", "visit"), "minutes per visit");
         assert_eq!(name("download_bytes", "ever"), "bytes downloaded in all");
         assert_eq!(name("ratio_free_bytes", "ever"), "free start (bytes)");
     }

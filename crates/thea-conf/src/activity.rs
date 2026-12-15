@@ -144,7 +144,7 @@ mod tests {
         let ann = b
             .run(b.store.create_user("Ann", "a good password", false))
             .expect("ann");
-        let login = thea_store::activity::Entry::new(Kind::Login, Some(ann.id), "signed in").node(Some(2));
+        let login = thea_store::activity::Entry::new(Kind::SignIn, Some(ann.id), "signed in").node(Some(2));
         b.run(b.store.log_activity(&login)).expect("log");
         b.note(Kind::Setting, None, "something changed");
 
@@ -157,8 +157,8 @@ mod tests {
         assert!(entries(&b, None, "nobody", 1, 0).is_err());
 
         assert_eq!(kept(&b).expect("kept").len(), Kind::ALL.len());
-        set_kept(&b, &[Kind::Login, Kind::Setting]).expect("set");
-        assert_eq!(kept(&b).expect("kept"), [Kind::Login, Kind::Setting]);
+        set_kept(&b, &[Kind::SignIn, Kind::Setting]).expect("set");
+        assert_eq!(kept(&b).expect("kept"), [Kind::SignIn, Kind::Setting]);
         b.run(
             b.store
                 .log_activity(&thea_store::activity::Entry::new(Kind::Download, None, "x")),

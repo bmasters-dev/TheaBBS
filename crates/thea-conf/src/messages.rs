@@ -37,7 +37,7 @@ pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> 
     };
     board.run(board.store.broadcast(text, user)).map_err(words)?;
     board.note(
-        thea_server::activity::Kind::PageUser,
+        thea_server::activity::Kind::ChatRequest,
         user,
         format!("sent a broadcast to {who}: {text}"),
     );

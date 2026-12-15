@@ -58,7 +58,7 @@ impl Store {
     /// as downloads of negative size) are left out.
     pub async fn file_use(&self, filter: UseFilter) -> Result<Vec<UseRow>, StoreError> {
         let rows: Vec<Raw> = sqlx::query_as(
-            "SELECT d.user_id, u.handle, d.file_id, f.name, l.name, d.at, 'download', d.bytes, d.whole
+            "SELECT d.user_id, u.username, d.file_id, f.name, l.name, d.at, 'download', d.bytes, d.whole
              FROM file_downloads d
              LEFT JOIN users u ON u.id = d.user_id
              LEFT JOIN files f ON f.id = d.file_id
@@ -66,7 +66,7 @@ impl Store {
              WHERE d.at >= ?1 AND d.bytes >= 0
                AND (?2 IS NULL OR d.user_id = ?2) AND (?3 IS NULL OR d.file_id = ?3)
              UNION ALL
-             SELECT m.user_id, u.handle, m.file_id, f.name, l.name, m.at, m.kind,
+             SELECT m.user_id, u.username, m.file_id, f.name, l.name, m.at, m.kind,
                     CASE WHEN m.kind = 'stream' THEN m.amount ELSE 0 END, 0
              FROM media_charges m
              LEFT JOIN users u ON u.id = m.user_id

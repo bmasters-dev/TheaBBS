@@ -161,7 +161,7 @@ impl Store {
     /// Everything reported or hidden, the most reported first.
     pub async fn reported(&self) -> Result<Vec<Reported>, StoreError> {
         let rows = sqlx::query(
-            "SELECT r.what, r.target, u.handle AS reporter, r.reason, r.at FROM reports r
+            "SELECT r.what, r.target, u.username AS reporter, r.reason, r.at FROM reports r
              JOIN users u ON u.id = r.reporter ORDER BY r.at",
         )
         .fetch_all(&self.pool)

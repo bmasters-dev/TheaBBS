@@ -13,9 +13,9 @@ async fn fresh() -> (tempfile::TempDir, Store) {
 async fn entries_are_written_read_filtered_and_pruned() {
     let (_dir, s) = fresh().await;
     let ann = s.create_user("Ann", "a good password", false).await.expect("ann");
-    let e = Entry::new(Kind::Login, Some(ann.id), "from 127.0.0.1").node(Some(3));
+    let e = Entry::new(Kind::SignIn, Some(ann.id), "from 127.0.0.1").node(Some(3));
     assert!(s.log_activity(&e).await.expect("log"));
-    s.log_activity(&Entry::new(Kind::BadLogin, None, "username \"Bob\""))
+    s.log_activity(&Entry::new(Kind::BadSignIn, None, "username \"Bob\""))
         .await
         .expect("log");
     s.log_activity(&Entry::new(Kind::Upload, Some(ann.id), "demo.zip").about(42))
@@ -24,7 +24,7 @@ async fn entries_are_written_read_filtered_and_pruned() {
 
     let all = s.activity(&Filter::default()).await.expect("read");
     let kinds: Vec<&str> = all.iter().map(|r| r.kind.as_str()).collect();
-    assert_eq!(kinds, ["login", "bad_login", "upload"]);
+    assert_eq!(kinds, ["sign_in", "bad_sign_in", "upload"]);
     assert_eq!(all[0].handle.as_deref(), Some("Ann"));
     assert_eq!(all[0].node, Some(3));
     assert_eq!(all[1].user, None);
@@ -55,7 +55,7 @@ async fn entries_are_written_read_filtered_and_pruned() {
         .expect("read");
     assert_eq!(
         newest.iter().map(|r| r.kind.as_str()).collect::<Vec<_>>(),
-        ["bad_login", "upload"]
+        ["bad_sign_in", "upload"]
     );
 
     assert_eq!(s.prune_activity(thea_store::now() + 1).await.expect("prune"), 3);
@@ -66,12 +66,12 @@ async fn entries_are_written_read_filtered_and_pruned() {
 async fn a_kind_switched_off_is_not_written() {
     let (_dir, s) = fresh().await;
     assert_eq!(s.activity_kinds().await.expect("kinds").len(), Kind::ALL.len());
-    s.set_activity_kinds(&[Kind::Login, Kind::Logout])
+    s.set_activity_kinds(&[Kind::SignIn, Kind::SignOut])
         .await
         .expect("set");
     assert_eq!(
         s.activity_kinds().await.expect("kinds"),
-        [Kind::Login, Kind::Logout]
+        [Kind::SignIn, Kind::SignOut]
     );
     assert!(
         !s.log_activity(&Entry::new(Kind::Download, None, "x"))
@@ -79,7 +79,7 @@ async fn a_kind_switched_off_is_not_written() {
             .expect("log")
     );
     assert!(
-        s.log_activity(&Entry::new(Kind::Logout, None, "x"))
+        s.log_activity(&Entry::new(Kind::SignOut, None, "x"))
             .await
             .expect("log")
     );

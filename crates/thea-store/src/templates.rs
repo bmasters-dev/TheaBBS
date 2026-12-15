@@ -20,7 +20,12 @@ pub const RESOURCES: [&str; 5] = [
     "stream_bytes",
     "view_files",
 ];
-pub const PERIODS: [&str; 5] = ["call", "day", "week", "month", "ever"];
+pub const PERIODS: [&str; 5] = ["visit", "day", "week", "month", "ever"];
+
+/// The period as stored: `call` is what a visit was called before D-83.
+pub fn modern_period(period: &str) -> &str {
+    if period == "call" { "visit" } else { period }
+}
 /// Download ratios (D-72), kept as allowances for the period `ever`: a
 /// member may download `ratio_bytes` bytes (and `ratio_files` files) for
 /// each one of their approved uploads, once past the free start of
@@ -428,6 +433,7 @@ impl Store {
         period: &str,
         amount: Option<i64>,
     ) -> Result<(), StoreError> {
+        let period = modern_period(period);
         check_allowance(resource, period)?;
         let mut tx = self.pool.begin().await?;
         sqlx::query(

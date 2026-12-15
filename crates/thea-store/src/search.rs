@@ -138,16 +138,16 @@ impl Store {
             return Ok(Vec::new());
         };
         let rows = sqlx::query(
-            "SELECT m.id, m.topic_id, t.title AS topic, t.conference_id, c.title AS conference,
-                    u.handle AS author, m.created_at,
+            "SELECT m.id, m.topic_id, t.title AS topic, t.forum_id, c.title AS conference,
+                    u.username AS author, m.created_at,
                     snippet(messages_fts, 1, '', '', '…', 16) AS snippet
              FROM messages_fts
              JOIN messages m ON m.id = messages_fts.rowid
              JOIN topics t ON t.id = m.topic_id
-             JOIN conferences c ON c.id = t.conference_id
+             JOIN forums c ON c.id = t.forum_id
              LEFT JOIN users u ON u.id = m.author_id
              WHERE messages_fts MATCH ?1 AND m.deleted = 0
-               AND t.conference_id IN (SELECT value FROM json_each(?2))
+               AND t.forum_id IN (SELECT value FROM json_each(?2))
              ORDER BY rank LIMIT ?3",
         )
         .bind(query)
@@ -161,7 +161,7 @@ impl Store {
                 id: r.get("id"),
                 topic_id: r.get("topic_id"),
                 topic: r.get("topic"),
-                conference_id: r.get("conference_id"),
+                conference_id: r.get("forum_id"),
                 conference: r.get("conference"),
                 author: r.get("author"),
                 at: r.get("created_at"),
@@ -186,7 +186,7 @@ impl Store {
             return Ok(Vec::new());
         };
         let rows = sqlx::query(
-            "SELECT f.*, u.handle AS uploader, l.title AS library_title,
+            "SELECT f.*, u.username AS uploader, l.title AS library_title,
                     snippet(files_fts, 2, '', '', '…', 16) AS snippet
              FROM files_fts
              JOIN files f ON f.id = files_fts.rowid
@@ -235,8 +235,8 @@ impl Store {
             return Ok(Vec::new());
         }
         let rows = sqlx::query(
-            "SELECT id, handle, location, about, created_at, last_call_at, calls FROM users
-             WHERE status = 'active' AND awaiting_approval = 0 ORDER BY handle_key",
+            "SELECT id, username, location, about, created_at, last_visit_at, visits FROM users
+             WHERE status = 'active' AND awaiting_approval = 0 ORDER BY username_key",
         )
         .fetch_all(&self.pool)
         .await?;
@@ -248,7 +248,7 @@ impl Store {
             let id: i64 = r.get("id");
             let mut m = MemberFound {
                 id,
-                handle: r.get("handle"),
+                handle: r.get("username"),
                 location: r.get::<Option<String>, _>("location").unwrap_or_default(),
                 about: r
                     .get::<Option<String>, _>("about")
@@ -258,8 +258,8 @@ impl Store {
                     .unwrap_or_default()
                     .to_string(),
                 since: r.get("created_at"),
-                last_call: r.get("last_call_at"),
-                calls: r.get("calls"),
+                last_call: r.get("last_visit_at"),
+                calls: r.get("visits"),
                 fields: {
                     fields
                         .iter()

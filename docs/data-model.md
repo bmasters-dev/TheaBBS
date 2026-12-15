@@ -45,8 +45,8 @@ activity_log, jobs               addons ──< addon_settings, addon_notes, add
 | Column | Notes |
 |---|---|
 | `id` | integer key |
-| `handle` | what everyone sees; ASCII letters, digits, space, `_`, `-` and `.` (**D-33**) |
-| `handle_key` | the handle folded to lower case with spaces collapsed; UNIQUE. Uniqueness and the reserved-name check use this column |
+| `username` | what everyone sees and signs in with; ASCII letters, digits, space, `_`, `-` and `.` (**D-33**) |
+| `username_key` | the handle folded to lower case with spaces collapsed; UNIQUE. Uniqueness and the reserved-name check use this column |
 | `real_name` | optional, one free-text field (**D-13**) |
 | `email` | optional, for password reset only if the sysop turns that on |
 | `password_hash` | Argon2id, never the password |
@@ -54,17 +54,17 @@ activity_log, jobs               addons ──< addon_settings, addon_notes, add
 | `totp_secret` | for two-step login; sealed (XChaCha20-Poly1305, bound to the account's id) with the key in the file `paths.secret_key` (`keys/secret.key` beside the settings, owner-only, made on the first start; `/etc/theabbs/` for the system board), so a stolen database alone does not reveal it |
 | `totp_last_step` | the 30-second step of the last code used, so each code works once |
 | `status` | `active`, `locked`, `deleted` |
-| `created_at`, `first_call_at`, `last_call_at`, `calls` | history |
+| `created_at`, `first_visit_at`, `last_visit_at`, `visits` | history |
 | `expires_at` | optional account expiry |
 | `template_id` | the user's membership template. It stays **linked**: allowances and flags the user does not override come from it, so changing a template changes everyone on it |
 | `language`, `time_zone` | presentation |
 | `birth_date` | optional; used for the adult check if the board wants one |
-| `location`, `about`, `sysop_note` | free text; `sysop_note` is only visible to sysops |
+| `location`, `about`, `admin_note` | free text; `admin_note` is only visible to sysops |
 | `uploads`, `upload_bytes`, `downloads`, `download_bytes` | lifetime counters |
 
 - There are no fixed extra profile fields (no title, company, address or phone numbers). A board that wants more defines them in `profile_fields(key, label, kind, choices, help, shown_to, position)` (0025): `kind` is `text`, `paragraph`, `number`, `date`, `yes_no` or `choice`, `choices` one per line, `shown_to` `members` or `sysop`. The answers are in `user_fields(user_id, key, value)`, checked and tidied by `thea_store::profile::check_value` (dates `YYYY-MM-DD`, yes/no as `yes` or `no`, a choice as the sysop wrote it); a field left empty has no row. `accounts.md` §2.
 - Pictures are in `user_pictures(user_id, picture, small, changed_at)` (0026): JPEGs the board drew, 256 and 96 pixels square. Reports are in `reports(what, target, reporter, reason, at)`, one per member and thing, and what they hid in `hidden(what, target, since)`; `what` is `profile` (the target a member's id) and will grow with other kinds (**D-75**). Removing a member removes the reports about their profile; their own reports go by cascade.
-- **Removing a user** (**D-74**, accounts.md §8) deletes the row; the foreign keys do the rest: what is theirs alone (flags, allowances, usage, mail copies, keys, credits, sessions) goes with it (`ON DELETE CASCADE`), and what others read (posts, uploads, chat lines, download and view records) stays with its link set to NULL, shown as by "a former member". Erasing also deletes their posts' words, uploads, chat lines, sysop messages, activity-log entries and login records, and puts "a former member" in place of the handle on letters others hold. `retired_handles(handle_key, until)` holds the handle for 90 days.
+- **Removing a user** (**D-74**, accounts.md §8) deletes the row; the foreign keys do the rest: what is theirs alone (flags, allowances, usage, mail copies, keys, credits, sessions) goes with it (`ON DELETE CASCADE`), and what others read (posts, uploads, chat lines, download and view records) stays with its link set to NULL, shown as by "a former member". Erasing also deletes their posts' words, uploads, chat lines, sysop messages, activity-log entries and login records, and puts "a former member" in place of the handle on letters others hold. `retired_usernames(username_key, until)` holds the handle for 90 days.
 
 `user_flags(user_id, flag)`: one row per flag held. `flag_definitions(name, description, granted_to_all, screen_settable)`: the sysop's list, used for pick lists and descriptions. A flag does not have to be defined to be held, but screens can change only flags defined as `screen_settable` (**D-41**). Flag names are stored in lower case.
 
@@ -102,8 +102,8 @@ Templates are used for new users (per listener or board setting), for guests, an
 
 ### 3.7 Conferences, libraries, files
 
-- `conferences(id, name, title, description, sort_order)`: `name` is the short name screens use (`OpenForums(forum: "main")`), `title` what callers see.
-- `libraries(id, conference_id, name, title, description, path, writable, sort_order, view, moderated)`: one directory on disk each (`files/<name>` in the board folder unless the sysop gives another). Read-only libraries (for example a mounted archive) are allowed. `view` is `details` or `thumbnails`, how the library shows at first (D-54). `moderated` (default 1) makes callers' uploads wait for a moderator (D-62). Built in M5 step 5.1 (migration 0011; `view` from 0013, `moderated` from 0018). Members with the flag `trusted_uploader` (defined by 0018) skip moderation everywhere.
+- `forums(id, name, title, description, sort_order)`: `name` is the short name screens use (`OpenForums(forum: "main")`), `title` what callers see.
+- `libraries(id, forum_id, name, title, description, path, writable, sort_order, view, moderated)`: one directory on disk each (`files/<name>` in the board folder unless the sysop gives another). Read-only libraries (for example a mounted archive) are allowed. `view` is `details` or `thumbnails`, how the library shows at first (D-54). `moderated` (default 1) makes callers' uploads wait for a moderator (D-62). Built in M5 step 5.1 (migration 0011; `view` from 0013, `moderated` from 0018). Members with the flag `trusted_uploader` (defined by 0018) skip moderation everywhere.
 - `files(id, library_id, name, title, description, size, hash, file_date, uploaded_at, uploaded_by, status, price, download_count, thumbnail, listing, missing)`. `status` is `pending` (waiting for sysop approval) or `approved`. `description` is a rich-text document in CBOR. `hash` is BLAKE3. `thumbnail` is the hash of a small image, made automatically for pictures and videos (`files/.media/<hash>`); `listing` an archive's contents (CBOR: entries of name, size, date and folder, at most 10,000, with the total and any problem in words). `missing` marks a file a scan no longer found in the folder. From migration 0013: `media` (`picture`, `video` or NULL), `preview` (the hash of a picture's large copy, up to 1600 px, made on first view) and `duration` (a video's seconds). From 0017: `look`, a 64-bit "looks like" fingerprint of the thumbnail, worked out when first needed, so moderators see look-alikes (D-61).
 - `upload_credits(file_id, downloader_id, at, bytes)` (0017): credit an uploader earned when another member downloaded their file, once per member and file, up to `[files] credit_cap`; the credit itself is a negative row in `file_downloads` (D-61).
 - `files_fts`: full-text search over each file's name, title and description (FTS5, rowid = file id), kept by the store.
@@ -114,7 +114,7 @@ Templates are used for new users (per listener or board setting), for guests, an
 
 ### 3.8 Forums
 
-- `topics(id, conference_id, title, created_by, created_at, last_post_at, sticky, locked)`.
+- `topics(id, forum_id, title, created_by, created_at, last_post_at, sticky, locked)`.
 - `messages(id, topic_id, parent_id, author_id, to_user_id, body, created_at, edited_at, deleted)`. `body` is a rich-text document in CBOR; a deleted message keeps its row (and its place in the reply tree) with an empty body. `parent_id` makes a reply tree. `to_user_id` is for a public message addressed to someone.
 - `topic_reads(user_id, topic_id, last_read_message_id)`: unread tracking in the database.
 - `messages_fts(title, body)`: full-text search over forum messages (FTS5, rowid = message id): the topic's title and the body as plain text. Kept by the store on posting, editing, deleting and renaming a topic; messages it lacks (a board from before M5 step 5.6) are added when the store opens.
@@ -123,8 +123,8 @@ Templates are used for new users (per listener or board setting), for guests, an
 
 Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores only what it needs to deliver it.
 
-- `mail(id, sender_id, sender_handle, sent_at, size, envelope BLOB, from_system BOOL)`: `envelope` holds the encrypted subject, body and attachment keys. `from_system` marks mail the server or an add-on wrote. `sender_handle` keeps the name after an account is gone. Built in M4 step 4.8 (migration 0010).
-- `mail_recipients(mail_id, user_id, handle)`: who a letter was addressed to.
+- `mail(id, sender_id, sender_username, sent_at, size, envelope BLOB, from_system BOOL)`: `envelope` holds the encrypted subject, body and attachment keys. `from_system` marks mail the server or an add-on wrote. `sender_username` keeps the name after an account is gone. Built in M4 step 4.8 (migration 0010).
+- `mail_recipients(mail_id, user_id, username)`: who a letter was addressed to.
 - `mail_boxes(id, mail_id, user_id, folder, read_at)`: each person's own copy, `sent` for the sender and `inbox` for each recipient, movable to `archive`. Deleting a copy removes its row; the letter goes with its last copy.
 - `mail_waiting(id, user_id, created_at, subject, body)`: mail the board wrote to someone without keys yet, sealed and sent when they make them. Only the board's own words ever wait here unsealed.
 - `mail_attachments(id, mail_id, size, hash)`: encrypted files kept in the attachment directory under their BLAKE3 hash; names and keys are inside the envelope. Built in M5 step 5.7 (migration 0015), with `attachment_uploads(user_id, hash, size, done, created_at)` for files uploaded but not yet sent with a letter. A file goes when no letter uses it.
@@ -136,26 +136,26 @@ Private mail is end-to-end encrypted (**D-36**, `e2e.md`); the server stores onl
 
 - `auth_tokens(id, user_id, hash, created_at, last_used_at, expires_at, trusted, label)`: "remember me" tokens, stored hashed; `trusted` if issued after a two-step login.
 - `invites(code_hash, created_by, created_at, used_by, used_at, template_id)`: invitation codes for the `invite` join mode.
-- `login_attempts(at, user_id, address, ok)`: for rate limiting and the sysop's view.
+- `sign_in_attempts(at, user_id, address, ok)`: for rate limiting and the sysop's view.
 
 ### 3.11 Activity log
 
-`activity_log(id, at, user_id, node, kind, related_id, text)`, indexed by time and by member; `user_id` becomes NULL when the account is deleted, and is NULL for guests (whose text begins "a guest") and for bad logins. `related_id` points at the file or topic an entry is about. The board writes it from one place, `thea_server::activity`, and a failed write is logged as a warning and never stops the caller.
+`activity_log(id, at, user_id, connection, kind, related_id, text)`, indexed by time and by member; `user_id` becomes NULL when the account is deleted, and is NULL for guests (whose text begins "a guest") and for bad logins. `related_id` points at the file or topic an entry is about. The board writes it from one place, `thea_server::activity`, and a failed write is logged as a warning and never stops the caller.
 
 | Kind | Written when | Text, for example |
 |---|---|---|
-| `login` | a caller logs in | `from 203.0.113.5` |
-| `logout` | a caller logs off | `logged off` |
+| `sign_in` | a caller logs in | `from 203.0.113.5` |
+| `sign_out` | a caller logs off | `logged off` |
 | `lost_connection` | a dropped line is not resumed within the minute | `the line dropped and they did not come back` |
-| `bad_login` | a wrong handle or password, or a closed account | `as "Pat" from 203.0.113.5: wrong handle or password` |
-| `new_user` | someone joins, or the sysop makes an account | `Ann joined from 203.0.113.5 (approval)` |
+| `bad_sign_in` | a wrong handle or password, or a closed account | `as "Pat" from 203.0.113.5: wrong handle or password` |
+| `new_member` | someone joins, or the sysop makes an account | `Ann joined from 203.0.113.5 (approval)` |
 | `approved` | the sysop approves a waiting member | `Cal approved, now on Member` |
 | `upload` | an upload finishes | `song.mp3 to uploads, waiting for approval` |
 | `file_approved`, `file_rejected` | a moderator decides on an upload | `good.bin in uploads: Approved good.bin.` |
 | `download` | a download finishes | `big.bin` (`(free)` when nothing was charged) |
 | `post`, `reply` | a new topic, a reply | `new topic "Welcome"` |
 | `mail_sent` | a letter is sent: who to, never its words | `to Ann, Eve` |
-| `page_user`, `page_sysop` | a page, or a message left for the sysop | `paged Ann` |
+| `chat_request`, `admin_chat_request` | a page, or a message left for the sysop | `paged Ann` |
 | `credit` | a bonus given with an approval | `a bonus of 2 MB to Pat, for good.bin` |
 | `setting` | a board setting changed with `thea-admin` | `paging hours set to 18:00-23:00` |
 | `out_of_time` | a caller's time ran out (6.2) | `ran out of time` |
@@ -177,7 +177,7 @@ Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kind
 
 ### 3.13 Chat
 
-`chat_rooms(id, name, title, topic, access, keep_log, sort_order)`: `name` is the short name screens use (`Chat("lobby")`), `access` an expression over the caller's facts (NULL: every member). Lines are stored only while the room keeps a log (`chat_lines(id, room_id, at, user_id, handle, action, text)`); turning the log off deletes them. Who is in a room is kept in the server's memory.
+`chat_rooms(id, name, title, topic, access, keep_log, sort_order)`: `name` is the short name screens use (`Chat("lobby")`), `access` an expression over the caller's facts (NULL: every member). Lines are stored only while the room keeps a log (`chat_lines(id, room_id, at, user_id, username, action, text)`); turning the log off deletes them. Who is in a room is kept in the server's memory.
 
 ### 3.14 Add-ons
 
@@ -191,8 +191,8 @@ Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kind
 ### 3.15 Live events
 
 - `broadcasts(id, text, to_user_id, created_at)`: written by `thea-admin broadcast`; the running server reads new rows every second and shows them to the callers who are on (`to_user_id` NULL: everyone). Rows from before the server started are not shown.
-- `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `thea-admin admin-messages` lists them.
-- Paging hours are the setting `paging.hours` (`"always"`, `"never"`, or `"18:00-23:00"` in the board's time zone; unset means always). Pages themselves and "do not disturb" live only in the server's memory, for the call.
+- `admin_messages(id, from_user_id, from_username, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `thea-admin admin-messages` lists them.
+- Paging hours are the setting `chat.hours` (`"always"`, `"never"`, or `"18:00-23:00"` in the board's time zone; unset means always). Pages themselves and "do not disturb" live only in the server's memory, for the call.
 
 ## 4. Migrations and backup
 

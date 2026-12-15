@@ -68,6 +68,13 @@ The newest is first. While a version is being made, its notes collect under **Un
   to chat", "Invite someone to chat"), who's online, announcements, forum and connection.
   The terminal's Sysop menu is the Admin menu. A new board's documents are `announcements`
   and `admin`; on its main menu, News is key N and Sign out key S.
+- The database uses the new words too (migration 0032): `users.username` and `visits`,
+  `forums` (was `conferences`), `admin_messages`, `sign_in_attempts`, the allowance period
+  `visit` (was `call`; `user.allow.minutes.call` still reads), the permission scope `forum`,
+  the activity kinds `sign_in`, `sign_out`, `bad_sign_in`, `new_member`, `chat_request` and
+  `admin_chat_request` (`--kind login` still works), the settings `chat.hours`,
+  `board.new_member_template` and `board.reserved_usernames`, and the starter template
+  "new member". Updating a board renames all of these.
 
 ## [0.6.0] - 2026-12-14
 

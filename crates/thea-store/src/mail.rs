@@ -89,7 +89,7 @@ impl Store {
         let t = now();
         let mut tx = self.pool.begin().await?;
         let id: i64 = sqlx::query_scalar(concat!(
-            "INSERT INTO mail (sender_id, sender_handle, sent_at, size, envelope, from_system)",
+            "INSERT INTO mail (sender_id, sender_username, sent_at, size, envelope, from_system)",
             " VALUES (?, ?, ?, ?, ?, ?) RETURNING id"
         ))
         .bind(sender)
@@ -111,7 +111,7 @@ impl Store {
             .await?;
         }
         for (user, handle) in recipients {
-            sqlx::query("INSERT INTO mail_recipients (mail_id, user_id, handle) VALUES (?, ?, ?)")
+            sqlx::query("INSERT INTO mail_recipients (mail_id, user_id, username) VALUES (?, ?, ?)")
                 .bind(id)
                 .bind(user)
                 .bind(handle)
@@ -242,7 +242,7 @@ impl Store {
     /// A folder, newest first, at most `limit` copies.
     pub async fn mail_folder(&self, user: i64, folder: Folder, limit: u32) -> Result<Vec<Copy>, StoreError> {
         let rows = sqlx::query(concat!(
-            "SELECT b.id, b.folder, b.read_at, m.id AS mail, m.sender_handle, m.from_system,",
+            "SELECT b.id, b.folder, b.read_at, m.id AS mail, m.sender_username, m.from_system,",
             " m.sent_at, m.size, m.envelope",
             " FROM mail_boxes b JOIN mail m ON m.id = b.mail_id",
             " WHERE b.user_id = ? AND b.folder = ? ORDER BY m.sent_at DESC, m.id DESC LIMIT ?"
@@ -256,14 +256,14 @@ impl Store {
         for r in rows {
             let mail: i64 = r.get("mail");
             let to =
-                sqlx::query_scalar("SELECT handle FROM mail_recipients WHERE mail_id = ? ORDER BY rowid")
+                sqlx::query_scalar("SELECT username FROM mail_recipients WHERE mail_id = ? ORDER BY rowid")
                     .bind(mail)
                     .fetch_all(&self.pool)
                     .await?;
             out.push(Copy {
                 id: r.get("id"),
                 folder: Folder::parse(r.get("folder")),
-                from: r.get("sender_handle"),
+                from: r.get("sender_username"),
                 from_system: r.get("from_system"),
                 to,
                 sent_at: r.get("sent_at"),
@@ -417,14 +417,17 @@ impl Store {
     /// template: (id, handle).
     pub async fn sysops(&self) -> Result<Vec<(i64, String)>, StoreError> {
         let rows = sqlx::query(concat!(
-            "SELECT id, handle FROM users WHERE id IN (",
+            "SELECT id, username FROM users WHERE id IN (",
             " SELECT user_id FROM user_flags WHERE flag = 'admin'",
             " UNION SELECT u.id FROM users u JOIN template_flags tf ON tf.template_id = u.template_id",
             " WHERE tf.flag = 'admin') ORDER BY id"
         ))
         .fetch_all(&self.pool)
         .await?;
-        Ok(rows.into_iter().map(|r| (r.get("id"), r.get("handle"))).collect())
+        Ok(rows
+            .into_iter()
+            .map(|r| (r.get("id"), r.get("username")))
+            .collect())
     }
 }
 

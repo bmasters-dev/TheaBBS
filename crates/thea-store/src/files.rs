@@ -13,7 +13,7 @@ use sqlx::sqlite::SqliteRow;
 macro_rules! file_select {
     ($rest:literal) => {
         concat!(
-            "SELECT f.*, u.handle AS uploader FROM files f LEFT JOIN users u ON u.id = f.uploaded_by ",
+            "SELECT f.*, u.username AS uploader FROM files f LEFT JOIN users u ON u.id = f.uploaded_by ",
             $rest
         )
     };
@@ -193,7 +193,7 @@ impl Store {
             .fetch_one(&self.pool)
             .await?;
         sqlx::query(
-            "INSERT INTO libraries (conference_id, name, title, path, writable, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO libraries (forum_id, name, title, path, writable, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(conference)
         .bind(name)
@@ -217,12 +217,11 @@ impl Store {
 
     /// Libraries in the sysop's order: all, or one conference's.
     pub async fn libraries(&self, conference: Option<i64>) -> Result<Vec<Library>, StoreError> {
-        let rows = sqlx::query(
-            "SELECT * FROM libraries WHERE ?1 IS NULL OR conference_id = ?1 ORDER BY sort_order, id",
-        )
-        .bind(conference)
-        .fetch_all(&self.pool)
-        .await?;
+        let rows =
+            sqlx::query("SELECT * FROM libraries WHERE ?1 IS NULL OR forum_id = ?1 ORDER BY sort_order, id")
+                .bind(conference)
+                .fetch_all(&self.pool)
+                .await?;
         Ok(rows.iter().map(library_row).collect())
     }
 
@@ -991,7 +990,7 @@ fn refused(s: impl Into<String>) -> StoreError {
 fn library_row(r: &SqliteRow) -> Library {
     Library {
         id: r.get("id"),
-        conference_id: r.get("conference_id"),
+        conference_id: r.get("forum_id"),
         name: r.get("name"),
         title: r.get("title"),
         description: r.get("description"),

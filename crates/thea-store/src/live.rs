@@ -66,7 +66,7 @@ impl Store {
         body: &str,
     ) -> Result<i64, StoreError> {
         let r = sqlx::query(
-            "INSERT INTO sysop_messages (from_user_id, from_handle, body, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO admin_messages (from_user_id, from_username, body, created_at) VALUES (?, ?, ?, ?)",
         )
         .bind(from_user_id)
         .bind(from_handle)
@@ -79,14 +79,14 @@ impl Store {
 
     /// Messages for the sysop, oldest first.
     pub async fn sysop_messages(&self) -> Result<Vec<SysopMessage>, StoreError> {
-        let rows = sqlx::query("SELECT id, from_handle, body, created_at FROM sysop_messages ORDER BY id")
+        let rows = sqlx::query("SELECT id, from_username, body, created_at FROM admin_messages ORDER BY id")
             .fetch_all(&self.pool)
             .await?;
         Ok(rows
             .iter()
             .map(|r| SysopMessage {
                 id: r.get("id"),
-                from_handle: r.get("from_handle"),
+                from_handle: r.get("from_username"),
                 body: r.get("body"),
                 created_at: r.get("created_at"),
             })
@@ -95,7 +95,7 @@ impl Store {
 
     /// Deletes one message for the sysop; whether it was there.
     pub async fn delete_sysop_message(&self, id: i64) -> Result<bool, StoreError> {
-        let r = sqlx::query("DELETE FROM sysop_messages WHERE id = ?")
+        let r = sqlx::query("DELETE FROM admin_messages WHERE id = ?")
             .bind(id)
             .execute(&self.pool)
             .await?;

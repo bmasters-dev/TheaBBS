@@ -8,7 +8,7 @@
 use std::fmt;
 
 /// Board setting: the sysop's paging hours.
-pub const PAGING_HOURS: &str = "paging.hours";
+pub const PAGING_HOURS: &str = "chat.hours";
 
 /// How long a page rings before the pager is told nobody answered.
 pub const PAGE_RINGS: std::time::Duration = std::time::Duration::from_secs(60);

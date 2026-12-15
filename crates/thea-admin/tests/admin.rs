@@ -131,7 +131,7 @@ fn init_then_users() {
     // Flags and templates; init made the starter ones.
     let (ok, out) = admin(&["--config", b, "template", "list"], "");
     assert!(
-        ok && out.contains("new user") && out.contains("restricted") && out.contains("guest"),
+        ok && out.contains("new member") && out.contains("restricted") && out.contains("guest"),
         "{out}"
     );
     let (ok, out) = admin(&["--config", b, "flag", "list"], "");
@@ -624,7 +624,7 @@ fn the_activity_log() {
     let (ok, out) = admin(&["--config", b, "activity"], "");
     assert!(ok, "{out}");
     assert!(
-        out.contains("new_user") && out.contains("Ann: Ann made (by the admin"),
+        out.contains("new_member") && out.contains("Ann: Ann made (by the admin"),
         "{out}"
     );
     assert!(
@@ -659,10 +659,10 @@ fn the_activity_log() {
     assert!(out.contains("Cal: Cal approved, now on"), "{out}");
 
     let (ok, out) = admin(&["--config", b, "activity", "keep", "login,setting"], "");
-    assert!(ok && out.contains("login, setting"), "{out}");
+    assert!(ok && out.contains("sign_in, setting"), "{out}");
     let (_, out) = admin(&["--config", b, "activity", "kinds"], "");
     assert!(
-        out.contains("kept    login") && out.contains("not kept new_user"),
+        out.contains("kept    sign_in") && out.contains("not kept new_member"),
         "{out}"
     );
     assert!(admin(&["--config", b, "user", "create", "Bob"], pw).0);

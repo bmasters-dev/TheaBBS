@@ -13,7 +13,7 @@ pub const GUESTS: &str = "board.guests";
 /// (false, the default) or nothing at all (true). JSON boolean.
 pub const HIDE_LOCKED: &str = "board.hide_locked";
 /// Setting: handles nobody may join with (JSON list of strings).
-pub const RESERVED_HANDLES: &str = "board.reserved_handles";
+pub const RESERVED_HANDLES: &str = "board.reserved_usernames";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinMode {

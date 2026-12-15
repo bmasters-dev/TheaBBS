@@ -490,7 +490,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map_err(words_of)?;
             println!("Made {}{}.", u.handle, if u.sysop { ", an admin" } else { "" });
             let what = format!("{} made{}", u.handle, if u.sysop { ", an admin" } else { "" });
-            note(&store, Kind::NewUser, Some(u.id), what).await;
+            note(&store, Kind::NewMember, Some(u.id), what).await;
             if u.sysop {
                 let board = thea_server::config::Config::load(&config_path(config.as_deref()))?
                     .board
@@ -2184,7 +2184,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 None => format!("broadcast: {text}"),
                 Some(_) => format!("sent {who} a message: {text}"),
             };
-            note(&store, Kind::PageUser, user, did).await;
+            note(&store, Kind::ChatRequest, user, did).await;
             println!(
                 "Sent to {who}. A running server shows it within a second; nobody who comes later sees it."
             );

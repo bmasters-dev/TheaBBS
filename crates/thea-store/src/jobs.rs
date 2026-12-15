@@ -370,8 +370,8 @@ impl Store {
         };
         let c = Cleared {
             tokens: run("DELETE FROM auth_tokens WHERE expires_at <= ?", now).await?,
-            attempts: run("DELETE FROM login_attempts WHERE at < ?", attempts_before).await?,
-            handles: run("DELETE FROM retired_handles WHERE until <= ?", now).await?,
+            attempts: run("DELETE FROM sign_in_attempts WHERE at < ?", attempts_before).await?,
+            handles: run("DELETE FROM retired_usernames WHERE until <= ?", now).await?,
             // The newest row stays, so the next invitation never takes
             // a number the sysop has already seen.
             invites: run(

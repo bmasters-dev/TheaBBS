@@ -20,11 +20,11 @@ pub const MAX_DAYS: u32 = 366;
 /// The kinds of activity-log entry, by their stored names, for the log's
 /// filter (the board's own list; a test keeps the two the same).
 pub const LOG_KINDS: [&str; 24] = [
-    "login",
-    "logout",
+    "sign_in",
+    "sign_out",
     "lost_connection",
-    "bad_login",
-    "new_user",
+    "bad_sign_in",
+    "new_member",
     "approved",
     "upload",
     "file_approved",
@@ -33,8 +33,8 @@ pub const LOG_KINDS: [&str; 24] = [
     "post",
     "reply",
     "mail_sent",
-    "page_user",
-    "page_sysop",
+    "chat_request",
+    "admin_chat_request",
     "kicked",
     "out_of_time",
     "credit",

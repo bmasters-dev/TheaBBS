@@ -526,7 +526,7 @@ fn blank_text(name: &str) -> &'static str {
 
 impl Values for Table {
     fn value(&self, name: &str, fmt: Option<&str>) -> Option<String> {
-        let name = thea_expr::modern(name);
+        let name = &*thea_expr::modern(name);
         if let Some(v) = self.values.get(name) {
             return self.show(name, v, fmt);
         }

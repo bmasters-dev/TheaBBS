@@ -225,7 +225,7 @@ impl Session {
                         },
                     );
                     info!(from = %handle, to = %c.handle, "page");
-                    self.log(Kind::PageUser, format!("paged {}", c.handle), None)
+                    self.log(Kind::ChatRequest, format!("paged {}", c.handle), None)
                         .await;
                     self.notify(NoticeKind::Page, format!("Asking {} to chat…", c.handle));
                     self.paging = Some(Paging {
@@ -361,7 +361,8 @@ impl Session {
             );
         }
         info!(from = %handle, sysops = admins.len(), "admin asked to chat");
-        self.log(Kind::PageSysop, "asked the admin to chat", None).await;
+        self.log(Kind::AdminChatRequest, "asked the admin to chat", None)
+            .await;
         self.notify(NoticeKind::Page, "Asking the admin to chat…");
         self.paging = Some(Paging {
             page,
@@ -386,7 +387,7 @@ impl Session {
         match self.board.store.leave_sysop_message(id, &handle, &body).await {
             Ok(_) => {
                 info!(from = %handle, "message left for the admin");
-                self.log(Kind::PageSysop, "left a message for the admin", None)
+                self.log(Kind::AdminChatRequest, "left a message for the admin", None)
                     .await;
                 // Also as mail to each sysop, sealed to them (or waiting
                 // for their keys).

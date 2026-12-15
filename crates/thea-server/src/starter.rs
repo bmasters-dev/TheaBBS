@@ -7,7 +7,7 @@
 use thea_store::{FlagDefinition, Store, StoreError};
 
 /// Templates every new board has.
-pub const NEW_USER: &str = "new user";
+pub const NEW_USER: &str = "new member";
 pub const RESTRICTED: &str = "restricted";
 pub const GUEST: &str = "guest";
 
@@ -57,7 +57,7 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
             )
             .await?;
         store
-            .set_template_allowance(t.id, "minutes", "call", Some(30))
+            .set_template_allowance(t.id, "minutes", "visit", Some(30))
             .await?;
         // Guests see lists only (D-57); the session holds them to that
         // whatever these say, and these show it in the template.

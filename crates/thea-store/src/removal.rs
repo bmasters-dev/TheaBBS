@@ -91,7 +91,7 @@ impl Store {
     pub async fn remove_user(&self, user: i64, how: How) -> Result<Removed, StoreError> {
         let mut tx = self.pool.begin().await?;
         let row: Option<(String, String)> =
-            sqlx::query_as("SELECT handle, handle_key FROM users WHERE id = ?")
+            sqlx::query_as("SELECT username, username_key FROM users WHERE id = ?")
                 .bind(user)
                 .fetch_optional(&mut *tx)
                 .await?;
@@ -181,9 +181,9 @@ impl Store {
                 .await?
                 .rows_affected();
             for sql in [
-                "DELETE FROM sysop_messages WHERE from_user_id = ?",
+                "DELETE FROM admin_messages WHERE from_user_id = ?",
                 "DELETE FROM activity_log WHERE user_id = ?",
-                "DELETE FROM login_attempts WHERE user_id = ?",
+                "DELETE FROM sign_in_attempts WHERE user_id = ?",
             ] {
                 sqlx::query(sql).bind(user).execute(&mut *tx).await?;
             }
@@ -219,9 +219,9 @@ impl Store {
                 }
             }
             for sql in [
-                "UPDATE mail SET sender_handle = ?1 WHERE sender_id = ?2",
-                "UPDATE mail_recipients SET handle = ?1 WHERE user_id = ?2",
-                "UPDATE sysop_messages SET from_handle = ?1 WHERE from_user_id = ?2",
+                "UPDATE mail SET sender_username = ?1 WHERE sender_id = ?2",
+                "UPDATE mail_recipients SET username = ?1 WHERE user_id = ?2",
+                "UPDATE admin_messages SET from_username = ?1 WHERE from_user_id = ?2",
             ] {
                 sqlx::query(sql)
                     .bind(FORMER_MEMBER)
@@ -237,13 +237,13 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         let now = now();
-        sqlx::query("DELETE FROM retired_handles WHERE until <= ?")
+        sqlx::query("DELETE FROM retired_usernames WHERE until <= ?")
             .bind(now)
             .execute(&mut *tx)
             .await?;
         sqlx::query(
-            "INSERT INTO retired_handles (handle_key, until) VALUES (?, ?)
-             ON CONFLICT (handle_key) DO UPDATE SET until = excluded.until",
+            "INSERT INTO retired_usernames (username_key, until) VALUES (?, ?)
+             ON CONFLICT (username_key) DO UPDATE SET until = excluded.until",
         )
         .bind(&key)
         .bind(now + HOLD_DAYS * 86_400)
@@ -284,7 +284,7 @@ impl Store {
     /// [`HOLD_DAYS`]: nobody may join with it yet.
     pub async fn handle_held(&self, handle: &str) -> Result<bool, StoreError> {
         Ok(sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM retired_handles WHERE handle_key = ? AND until > ?)",
+            "SELECT EXISTS (SELECT 1 FROM retired_usernames WHERE username_key = ? AND until > ?)",
         )
         .bind(handle::key(handle))
         .bind(now())
@@ -296,7 +296,7 @@ impl Store {
     /// first. Held handles are kept as their keys (lowercase).
     pub async fn held_handles(&self) -> Result<Vec<(String, i64)>, StoreError> {
         Ok(sqlx::query_as(
-            "SELECT handle_key, until FROM retired_handles WHERE until > ? ORDER BY until, handle_key",
+            "SELECT username_key, until FROM retired_usernames WHERE until > ? ORDER BY until, username_key",
         )
         .bind(now())
         .fetch_all(&self.pool)
@@ -305,12 +305,14 @@ impl Store {
 
     /// Lets `handle` be joined with again before its hold ends.
     pub async fn release_handle(&self, handle: &str) -> Result<bool, StoreError> {
-        Ok(sqlx::query("DELETE FROM retired_handles WHERE handle_key = ?")
-            .bind(handle::key(handle))
-            .execute(&self.pool)
-            .await?
-            .rows_affected()
-            > 0)
+        Ok(
+            sqlx::query("DELETE FROM retired_usernames WHERE username_key = ?")
+                .bind(handle::key(handle))
+                .execute(&self.pool)
+                .await?
+                .rows_affected()
+                > 0,
+        )
     }
 }
 

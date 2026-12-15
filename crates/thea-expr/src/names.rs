@@ -2,6 +2,8 @@
 //! names: screens, permissions and jobs written for an older board keep
 //! working, and read as the new names from then on.
 
+use std::borrow::Cow;
+
 /// Old built-in names and the names they now read as.
 pub const OLD_NAMES: [(&str, &str); 9] = [
     ("user.handle", "user.username"),
@@ -22,11 +24,17 @@ pub const ADMIN_FLAG: &str = "admin";
 pub const OLD_FLAGS: [(&str, &str); 1] = [("sysop", ADMIN_FLAG)];
 
 /// The name `name` reads as: itself, or its new name if it is an old one.
-pub fn modern(name: &str) -> &str {
-    OLD_NAMES
-        .iter()
-        .find(|(old, _)| *old == name)
-        .map_or(name, |(_, new)| new)
+/// Allowances per `call` are per `visit` now (`user.allow.minutes.call`).
+pub fn modern(name: &str) -> Cow<'_, str> {
+    if let Some((_, new)) = OLD_NAMES.iter().find(|(old, _)| *old == name) {
+        return Cow::Borrowed(new);
+    }
+    if (name.starts_with("user.allow.") || name.starts_with("user.left."))
+        && let Some(stem) = name.strip_suffix(".call")
+    {
+        return Cow::Owned(format!("{stem}.visit"));
+    }
+    Cow::Borrowed(name)
 }
 
 /// The flag `flag` reads as (case ignored for the old names).
@@ -46,6 +54,8 @@ mod tests {
         assert_eq!(modern("user.handle"), "user.username");
         assert_eq!(modern("user.username"), "user.username");
         assert_eq!(modern("trivia.playing"), "trivia.playing");
+        assert_eq!(modern("user.allow.minutes.call"), "user.allow.minutes.visit");
+        assert_eq!(modern("user.left.minutes.call"), "user.left.minutes.visit");
         assert_eq!(modern_flag("sysop"), "admin");
         assert_eq!(modern_flag("Sysop"), "admin");
         assert_eq!(modern_flag("vip"), "vip");

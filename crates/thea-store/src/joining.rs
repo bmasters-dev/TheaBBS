@@ -59,7 +59,7 @@ impl Store {
     /// Handles of the accounts waiting for approval, oldest first.
     pub async fn awaiting_approval(&self) -> Result<Vec<String>, StoreError> {
         Ok(sqlx::query_scalar(
-            "SELECT handle FROM users WHERE awaiting_approval = 1 AND status = 'active' ORDER BY created_at, id",
+            "SELECT username FROM users WHERE awaiting_approval = 1 AND status = 'active' ORDER BY created_at, id",
         )
         .fetch_all(&self.pool)
         .await?)
@@ -69,8 +69,8 @@ impl Store {
     /// sysop needs to judge them.
     pub async fn waiters(&self) -> Result<Vec<Waiter>, StoreError> {
         let rows = sqlx::query(
-            "SELECT handle, real_name, created_at, \
-             COALESCE((SELECT address FROM login_attempts a WHERE a.user_id = u.id AND a.ok = 1 \
+            "SELECT username, real_name, created_at, \
+             COALESCE((SELECT address FROM sign_in_attempts a WHERE a.user_id = u.id AND a.ok = 1 \
                        ORDER BY a.at DESC LIMIT 1), '') AS address \
              FROM users u WHERE awaiting_approval = 1 AND status = 'active' ORDER BY created_at, id",
         )
@@ -79,7 +79,7 @@ impl Store {
         Ok(rows
             .iter()
             .map(|r| Waiter {
-                handle: r.get("handle"),
+                handle: r.get("username"),
                 real_name: r.get("real_name"),
                 joined: r.get("created_at"),
                 address: r.get("address"),
@@ -155,7 +155,7 @@ impl Store {
     /// Invitations that can still be used.
     pub async fn invites(&self) -> Result<Vec<Invite>, StoreError> {
         let rows = sqlx::query(
-            "SELECT i.id, u.handle, i.created_at, i.expires_at, i.uses_left
+            "SELECT i.id, u.username, i.created_at, i.expires_at, i.uses_left
              FROM invites i LEFT JOIN users u ON u.id = i.created_by
              WHERE i.uses_left > 0 AND (i.expires_at IS NULL OR i.expires_at > ?)
              ORDER BY i.id",
@@ -167,7 +167,7 @@ impl Store {
             .iter()
             .map(|r| Invite {
                 id: r.get("id"),
-                created_by: r.get("handle"),
+                created_by: r.get("username"),
                 created_at: r.get("created_at"),
                 expires_at: r.get("expires_at"),
                 uses_left: r.get("uses_left"),

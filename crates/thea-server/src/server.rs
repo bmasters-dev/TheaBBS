@@ -167,7 +167,7 @@ where
             said = Instant::now();
         }
         if session.ended {
-            if let Some(e) = session.activity(activity::Kind::Logout, "signed out") {
+            if let Some(e) = session.activity(activity::Kind::SignOut, "signed out") {
                 activity::log(&board.store, e).await;
             }
             info!(

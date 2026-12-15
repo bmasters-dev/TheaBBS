@@ -274,7 +274,7 @@ impl Session {
             return Err(format!("Nobody is on connection {node} now."));
         }
         self.log(
-            Kind::PageUser,
+            Kind::ChatRequest,
             format!("sent {} on connection {node} a message: {text}", callee.handle),
             None,
         )
@@ -427,7 +427,7 @@ impl Session {
         }
         // Open Waiting for approval windows follow what they list (A21).
         let listed = [
-            Kind::NewUser,
+            Kind::NewMember,
             Kind::Approved,
             Kind::Upload,
             Kind::FileApproved,
@@ -691,7 +691,7 @@ impl Session {
         let r = crate::removal::remove(&store, &self.board.config, u.id, crate::removal::How::Remove).await?;
         let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
         self.log(
-            Kind::NewUser,
+            Kind::NewMember,
             format!("turned away {}, who was waiting ({by})", r.handle),
             None,
         )
@@ -714,7 +714,8 @@ impl Session {
             .broadcast(text, None)
             .await
             .map_err(|e| e.to_string())?;
-        self.log(Kind::PageUser, format!("broadcast: {text}"), None).await;
+        self.log(Kind::ChatRequest, format!("broadcast: {text}"), None)
+            .await;
         Ok(format!(
             "Sent to everyone on ({} now); it shows within a second.",
             self.board.online_count()

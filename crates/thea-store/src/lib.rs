@@ -254,7 +254,7 @@ impl Store {
         let hash = hash_password(password)?;
         let mut tx = self.pool.begin().await?;
         let id = sqlx::query(
-            "INSERT INTO users (handle, handle_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO users (username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
         )
         .bind(handle)
         .bind(handle::key(handle))
@@ -283,8 +283,8 @@ impl Store {
 
     pub async fn user(&self, id: i64) -> Result<Option<User>, StoreError> {
         let row = sqlx::query(
-            "SELECT u.id, u.handle, u.must_change_password, u.calls, u.created_at, u.first_call_at,
-                    u.last_call_at, u.expires_at, u.real_name, t.name AS template, u.language,
+            "SELECT u.id, u.username, u.must_change_password, u.visits, u.created_at, u.first_visit_at,
+                    u.last_visit_at, u.expires_at, u.real_name, t.name AS template, u.language,
                     u.time_zone, u.birth_date, u.uploads, u.upload_bytes, u.downloads, u.download_bytes,
                     u.awaiting_approval, u.totp_secret IS NOT NULL AS two_step
              FROM users u LEFT JOIN templates t ON t.id = u.template_id
@@ -297,13 +297,13 @@ impl Store {
         let flags = self.flags_of(id).await?;
         Ok(Some(User {
             id: r.get("id"),
-            handle: r.get("handle"),
+            handle: r.get("username"),
             sysop: flags.iter().any(|f| f == templates::ADMIN_FLAG),
             must_change_password: r.get::<i64, _>("must_change_password") != 0,
-            calls: r.get("calls"),
+            calls: r.get("visits"),
             created_at: r.get("created_at"),
-            first_call_at: r.get("first_call_at"),
-            last_call_at: r.get("last_call_at"),
+            first_call_at: r.get("first_visit_at"),
+            last_call_at: r.get("last_visit_at"),
             expires_at: r.get("expires_at"),
             real_name: r.get("real_name"),
             template: r.get("template"),
@@ -321,7 +321,7 @@ impl Store {
     }
 
     pub async fn user_by_handle(&self, handle: &str) -> Result<Option<User>, StoreError> {
-        let id: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE handle_key = ?")
+        let id: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE username_key = ?")
             .bind(handle::key(handle))
             .fetch_optional(&self.pool)
             .await?;
@@ -344,11 +344,11 @@ impl Store {
                 .replace('_', "\\_")
         );
         let rows = sqlx::query(
-            "SELECT u.id, u.handle, t.name AS template, u.awaiting_approval, u.calls, u.last_call_at
+            "SELECT u.id, u.username, t.name AS template, u.awaiting_approval, u.visits, u.last_visit_at
              FROM users u LEFT JOIN templates t ON t.id = u.template_id
              WHERE u.status = 'active'
-               AND (lower(u.handle) LIKE ?1 ESCAPE '\\' OR lower(ifnull(u.real_name, '')) LIKE ?1 ESCAPE '\\')
-             ORDER BY lower(u.handle)",
+               AND (lower(u.username) LIKE ?1 ESCAPE '\\' OR lower(ifnull(u.real_name, '')) LIKE ?1 ESCAPE '\\')
+             ORDER BY lower(u.username)",
         )
         .bind(like)
         .fetch_all(&self.pool)
@@ -357,11 +357,11 @@ impl Store {
             .iter()
             .map(|r| Member {
                 id: r.get("id"),
-                handle: r.get("handle"),
+                handle: r.get("username"),
                 template: r.get("template"),
                 approved: r.get::<i64, _>("awaiting_approval") == 0,
-                calls: r.get("calls"),
-                last_call_at: r.get("last_call_at"),
+                calls: r.get("visits"),
+                last_call_at: r.get("last_visit_at"),
             })
             .collect())
     }
@@ -377,7 +377,7 @@ impl Store {
     /// Checks a handle and password, and records the attempt. Rate limits
     /// are the caller's job ([`limiter::Limiter`]).
     pub async fn login(&self, handle: &str, password: &str, address: &str) -> Result<User, LoginErrorOr> {
-        let row = sqlx::query("SELECT id, password_hash, status FROM users WHERE handle_key = ?")
+        let row = sqlx::query("SELECT id, password_hash, status FROM users WHERE username_key = ?")
             .bind(handle::key(handle))
             .fetch_optional(&self.pool)
             .await
@@ -398,7 +398,7 @@ impl Store {
             }
         };
         let user_id = row.as_ref().map(|r| r.get::<i64, _>("id"));
-        sqlx::query("INSERT INTO login_attempts (at, user_id, address, ok) VALUES (?, ?, ?, ?)")
+        sqlx::query("INSERT INTO sign_in_attempts (at, user_id, address, ok) VALUES (?, ?, ?, ?)")
             .bind(now())
             .bind(user_id)
             .bind(address)
@@ -424,7 +424,7 @@ impl Store {
 
     /// Records a login that did not use a password (a remember-me token).
     pub async fn note_login(&self, user_id: i64, address: &str) -> Result<(), StoreError> {
-        sqlx::query("INSERT INTO login_attempts (at, user_id, address, ok) VALUES (?, ?, ?, 1)")
+        sqlx::query("INSERT INTO sign_in_attempts (at, user_id, address, ok) VALUES (?, ?, ?, 1)")
             .bind(now())
             .bind(user_id)
             .bind(address)
@@ -436,7 +436,7 @@ impl Store {
     /// Logins that worked since `t` (Unix seconds): `{bbs.visits_today}`.
     pub async fn calls_since(&self, t: i64) -> Result<i64, StoreError> {
         Ok(
-            sqlx::query_scalar("SELECT count(*) FROM login_attempts WHERE ok = 1 AND at >= ?")
+            sqlx::query_scalar("SELECT count(*) FROM sign_in_attempts WHERE ok = 1 AND at >= ?")
                 .bind(t)
                 .fetch_one(&self.pool)
                 .await?,
@@ -447,7 +447,7 @@ impl Store {
     pub async fn record_call(&self, user_id: i64) -> Result<(), StoreError> {
         let t = now();
         sqlx::query(
-            "UPDATE users SET calls = calls + 1, last_call_at = ?, first_call_at = coalesce(first_call_at, ?)
+            "UPDATE users SET visits = visits + 1, last_visit_at = ?, first_visit_at = coalesce(first_visit_at, ?)
              WHERE id = ?",
         )
         .bind(t)

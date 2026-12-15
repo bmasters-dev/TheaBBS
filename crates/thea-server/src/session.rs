@@ -47,7 +47,7 @@ pub const NOT_YET: &str = "That is not on this board yet.";
 pub const PROFILE_LOCATION: usize = 40;
 pub const PROFILE_ABOUT: usize = 160;
 /// Board setting: the template new accounts get (a JSON string).
-pub const NEW_USER_TEMPLATE: &str = "board.new_user_template";
+pub const NEW_USER_TEMPLATE: &str = "board.new_member_template";
 /// What happens to an account past its end date (accounts.md §5): a
 /// template's name (JSON text) to put it on, or `"refuse"`. Unset, the
 /// account carries on and screens see `session.expired`.
@@ -1489,7 +1489,7 @@ impl Session {
                 let text = format!("as \"{handle}\" from {}: {what}", self.caller.address);
                 activity::log(
                     &self.board.store,
-                    activity::Entry::new(activity::Kind::BadLogin, None, text),
+                    activity::Entry::new(activity::Kind::BadSignIn, None, text),
                 )
                 .await;
                 let msg = if why == LoginError::Locked {
@@ -1577,7 +1577,7 @@ impl Session {
                 let text = format!("{} joined from {} ({mode})", user.handle, self.caller.address);
                 activity::log(
                     &store,
-                    activity::Entry::new(activity::Kind::NewUser, Some(user.id), text),
+                    activity::Entry::new(activity::Kind::NewMember, Some(user.id), text),
                 )
                 .await;
                 self.happened(thea_addon::Event::Joined(thea_addon::Member {
@@ -2110,7 +2110,7 @@ impl Session {
         self.stage = Stage::In(user);
         self.send_powers().await;
         let from = format!("from {}", self.caller.address);
-        self.log(activity::Kind::Login, from, None).await;
+        self.log(activity::Kind::SignIn, from, None).await;
         if let Some(m) = self.me_member() {
             self.happened(thea_addon::Event::SignIn(m));
         }

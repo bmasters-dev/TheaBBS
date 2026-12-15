@@ -94,7 +94,7 @@ fn conference_row(r: &SqliteRow) -> Conference {
 fn topic_row(r: &SqliteRow) -> TopicRow {
     TopicRow {
         id: r.get("id"),
-        conference_id: r.get("conference_id"),
+        conference_id: r.get("forum_id"),
         title: r.get("title"),
         created_by: r.get("created_by"),
         created_at: r.get("created_at"),
@@ -128,9 +128,9 @@ macro_rules! topic_select {
     ($tail:literal) => {
         concat!(
             "
-    SELECT t.id, t.conference_id, t.title, t.created_at, t.last_post_at, t.sticky, t.locked,
-           (SELECT handle FROM users WHERE id = t.created_by) AS created_by,
-           (SELECT u.handle FROM messages m JOIN users u ON u.id = m.author_id
+    SELECT t.id, t.forum_id, t.title, t.created_at, t.last_post_at, t.sticky, t.locked,
+           (SELECT username FROM users WHERE id = t.created_by) AS created_by,
+           (SELECT u.username FROM messages m JOIN users u ON u.id = m.author_id
              WHERE m.topic_id = t.id AND m.deleted = 0 ORDER BY m.id DESC LIMIT 1) AS last_by,
            (SELECT count(*) FROM messages m WHERE m.topic_id = t.id AND m.deleted = 0) AS messages,
            (SELECT count(*) FROM messages m
@@ -149,8 +149,8 @@ macro_rules! message_select {
             "
     SELECT m.id, m.topic_id, m.parent_id, m.author_id, m.to_user_id, m.body, m.created_at,
            m.edited_at, m.deleted,
-           (SELECT handle FROM users WHERE id = m.author_id) AS author,
-           (SELECT handle FROM users WHERE id = m.to_user_id) AS to_handle
+           (SELECT username FROM users WHERE id = m.author_id) AS author,
+           (SELECT username FROM users WHERE id = m.to_user_id) AS to_handle
     FROM messages m ",
             $tail
         )
@@ -167,10 +167,10 @@ impl Store {
             )));
         }
         let title = check_title(title)?;
-        let order: i64 = sqlx::query_scalar("SELECT ifnull(max(sort_order), 0) + 10 FROM conferences")
+        let order: i64 = sqlx::query_scalar("SELECT ifnull(max(sort_order), 0) + 10 FROM forums")
             .fetch_one(&self.pool)
             .await?;
-        sqlx::query("INSERT INTO conferences (name, title, sort_order) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO forums (name, title, sort_order) VALUES (?, ?, ?)")
             .bind(name)
             .bind(&title)
             .bind(order)
@@ -189,14 +189,14 @@ impl Store {
 
     /// Every conference, in the sysop's order.
     pub async fn conferences(&self) -> Result<Vec<Conference>, StoreError> {
-        let rows = sqlx::query("SELECT * FROM conferences ORDER BY sort_order, id")
+        let rows = sqlx::query("SELECT * FROM forums ORDER BY sort_order, id")
             .fetch_all(&self.pool)
             .await?;
         Ok(rows.iter().map(conference_row).collect())
     }
 
     pub async fn conference(&self, id: i64) -> Result<Option<Conference>, StoreError> {
-        let row = sqlx::query("SELECT * FROM conferences WHERE id = ?")
+        let row = sqlx::query("SELECT * FROM forums WHERE id = ?")
             .bind(id)
             .fetch_optional(&self.pool)
             .await?;
@@ -204,7 +204,7 @@ impl Store {
     }
 
     pub async fn conference_by_name(&self, name: &str) -> Result<Option<Conference>, StoreError> {
-        let row = sqlx::query("SELECT * FROM conferences WHERE name = ?")
+        let row = sqlx::query("SELECT * FROM forums WHERE name = ?")
             .bind(name)
             .fetch_optional(&self.pool)
             .await?;
@@ -219,14 +219,13 @@ impl Store {
         description: Option<&str>,
     ) -> Result<(), StoreError> {
         let title = check_title(title)?;
-        let done = sqlx::query(
-            "UPDATE conferences SET title = ?, description = ifnull(?, description) WHERE name = ?",
-        )
-        .bind(&title)
-        .bind(description.map(str::trim))
-        .bind(name)
-        .execute(&self.pool)
-        .await?;
+        let done =
+            sqlx::query("UPDATE forums SET title = ?, description = ifnull(?, description) WHERE name = ?")
+                .bind(&title)
+                .bind(description.map(str::trim))
+                .bind(name)
+                .execute(&self.pool)
+                .await?;
         if done.rows_affected() == 0 {
             return Err(refused(format!("there is no forum called {name:?}")));
         }
@@ -238,7 +237,7 @@ impl Store {
     pub async fn order_conferences(&self, names: &[&str]) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
         for (i, name) in names.iter().enumerate() {
-            let done = sqlx::query("UPDATE conferences SET sort_order = ? WHERE name = ?")
+            let done = sqlx::query("UPDATE forums SET sort_order = ? WHERE name = ?")
                 .bind(i as i64 - names.len() as i64 - 1_000_000)
                 .bind(name)
                 .execute(&mut *tx)
@@ -248,11 +247,11 @@ impl Store {
             }
         }
         // Renumber in steps of ten.
-        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM conferences ORDER BY sort_order, id")
+        let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM forums ORDER BY sort_order, id")
             .fetch_all(&mut *tx)
             .await?;
         for (i, id) in ids.iter().enumerate() {
-            sqlx::query("UPDATE conferences SET sort_order = ? WHERE id = ?")
+            sqlx::query("UPDATE forums SET sort_order = ? WHERE id = ?")
                 .bind((i as i64 + 1) * 10)
                 .bind(id)
                 .execute(&mut *tx)
@@ -267,9 +266,8 @@ impl Store {
     /// A conference's topics for a caller: sticky ones first, then the
     /// latest posts.
     pub async fn topics(&self, conference: i64, user: i64) -> Result<Vec<TopicRow>, StoreError> {
-        let sql = topic_select!(
-            "WHERE t.conference_id = ?2 ORDER BY t.sticky DESC, t.last_post_at DESC, t.id DESC"
-        );
+        let sql =
+            topic_select!("WHERE t.forum_id = ?2 ORDER BY t.sticky DESC, t.last_post_at DESC, t.id DESC");
         let rows = sqlx::query(sql)
             .bind(user)
             .bind(conference)
@@ -301,7 +299,7 @@ impl Store {
         let t = now();
         let mut tx = self.pool.begin().await?;
         let topic = sqlx::query(
-            "INSERT INTO topics (conference_id, title, created_by, created_at, last_post_at)
+            "INSERT INTO topics (forum_id, title, created_by, created_at, last_post_at)
              VALUES (?, ?, ?, ?, ?)",
         )
         .bind(conference)
@@ -382,7 +380,7 @@ impl Store {
     }
 
     pub async fn move_topic(&self, topic: i64, conference: i64) -> Result<(), StoreError> {
-        sqlx::query("UPDATE topics SET conference_id = ? WHERE id = ?")
+        sqlx::query("UPDATE topics SET forum_id = ? WHERE id = ?")
             .bind(conference)
             .bind(topic)
             .execute(&self.pool)
@@ -501,7 +499,7 @@ impl Store {
         sqlx::query(
             "INSERT INTO topic_reads (user_id, topic_id, last_read_message_id)
              SELECT ?, t.id, (SELECT ifnull(max(id), 0) FROM messages WHERE topic_id = t.id)
-             FROM topics t WHERE t.conference_id = ?
+             FROM topics t WHERE t.forum_id = ?
              ON CONFLICT (user_id, topic_id) DO UPDATE
              SET last_read_message_id = max(last_read_message_id, excluded.last_read_message_id)",
         )

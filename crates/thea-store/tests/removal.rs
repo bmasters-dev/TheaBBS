@@ -53,7 +53,7 @@ async fn board() -> Board {
     s.log_line(room, Some(ann), "Ann", false, "hello")
         .await
         .expect("line");
-    s.log_activity(&Entry::new(Kind::Login, Some(ann), "Ann signed in"))
+    s.log_activity(&Entry::new(Kind::SignIn, Some(ann), "Ann signed in"))
         .await
         .expect("activity");
     Board {
@@ -71,7 +71,7 @@ async fn board() -> Board {
 async fn removing_keeps_what_they_wrote_for_others() {
     let b = board().await;
     let s = &b.s;
-    s.log_activity(&Entry::new(Kind::Login, Some(b.ann), "from 127.0.0.1"))
+    s.log_activity(&Entry::new(Kind::SignIn, Some(b.ann), "from 127.0.0.1"))
         .await
         .expect("log");
     s.log_activity(&Entry::new(Kind::Job, None, "the board's own"))

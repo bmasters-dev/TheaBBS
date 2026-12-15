@@ -10,11 +10,11 @@ pub const MAX_TEXT: usize = 1000;
 /// What an entry records. The names are stored, so they never change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
-    Login,
-    Logout,
+    SignIn,
+    SignOut,
     LostConnection,
-    BadLogin,
-    NewUser,
+    BadSignIn,
+    NewMember,
     Approved,
     Upload,
     FileApproved,
@@ -23,8 +23,8 @@ pub enum Kind {
     Post,
     Reply,
     MailSent,
-    PageUser,
-    PageSysop,
+    ChatRequest,
+    AdminChatRequest,
     Kicked,
     OutOfTime,
     Credit,
@@ -44,11 +44,11 @@ pub enum Kind {
 
 impl Kind {
     pub const ALL: [Kind; 24] = [
-        Kind::Login,
-        Kind::Logout,
+        Kind::SignIn,
+        Kind::SignOut,
         Kind::LostConnection,
-        Kind::BadLogin,
-        Kind::NewUser,
+        Kind::BadSignIn,
+        Kind::NewMember,
         Kind::Approved,
         Kind::Upload,
         Kind::FileApproved,
@@ -57,8 +57,8 @@ impl Kind {
         Kind::Post,
         Kind::Reply,
         Kind::MailSent,
-        Kind::PageUser,
-        Kind::PageSysop,
+        Kind::ChatRequest,
+        Kind::AdminChatRequest,
         Kind::Kicked,
         Kind::OutOfTime,
         Kind::Credit,
@@ -72,11 +72,11 @@ impl Kind {
 
     pub fn name(self) -> &'static str {
         match self {
-            Kind::Login => "login",
-            Kind::Logout => "logout",
+            Kind::SignIn => "sign_in",
+            Kind::SignOut => "sign_out",
             Kind::LostConnection => "lost_connection",
-            Kind::BadLogin => "bad_login",
-            Kind::NewUser => "new_user",
+            Kind::BadSignIn => "bad_sign_in",
+            Kind::NewMember => "new_member",
             Kind::Approved => "approved",
             Kind::Upload => "upload",
             Kind::FileApproved => "file_approved",
@@ -85,8 +85,8 @@ impl Kind {
             Kind::Post => "post",
             Kind::Reply => "reply",
             Kind::MailSent => "mail_sent",
-            Kind::PageUser => "page_user",
-            Kind::PageSysop => "page_sysop",
+            Kind::ChatRequest => "chat_request",
+            Kind::AdminChatRequest => "admin_chat_request",
             Kind::Kicked => "kicked",
             Kind::OutOfTime => "out_of_time",
             Kind::Credit => "credit",
@@ -99,7 +99,17 @@ impl Kind {
         }
     }
 
+    /// The kind by its name, or by its name before D-83 (`login`, `page_user`, ...).
     pub fn from_name(name: &str) -> Option<Kind> {
+        let name = match name {
+            "login" => "sign_in",
+            "logout" => "sign_out",
+            "bad_login" => "bad_sign_in",
+            "new_user" => "new_member",
+            "page_user" => "chat_request",
+            "page_sysop" => "admin_chat_request",
+            other => other,
+        };
         Kind::ALL.into_iter().find(|k| k.name() == name)
     }
 }
@@ -220,7 +230,7 @@ impl Store {
             return Ok(false);
         }
         sqlx::query(
-            "INSERT INTO activity_log (at, user_id, node, kind, related_id, text)
+            "INSERT INTO activity_log (at, user_id, connection, kind, related_id, text)
              VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(now())
@@ -250,8 +260,8 @@ impl Store {
         let rows: Vec<Raw> = sqlx::query_as(
             "SELECT * FROM (
                  SELECT a.id, a.at, a.user_id,
-                        COALESCE(u.handle, CASE WHEN a.former = 1 THEN 'a former member' END) AS handle,
-                        a.node, a.kind, a.related_id, a.text
+                        COALESCE(u.username, CASE WHEN a.former = 1 THEN 'a former member' END) AS username,
+                        a.connection, a.kind, a.related_id, a.text
                  FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
                  WHERE a.at >= ?1 AND (?2 IS NULL OR a.user_id = ?2) AND (?3 IS NULL OR a.kind = ?3)
                    AND a.id > ?5

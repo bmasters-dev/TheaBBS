@@ -445,9 +445,9 @@ async fn log_in_click_through_and_log_off() {
     assert_eq!(n.expect("user").calls, 1);
     // The activity log (M6 6.1): one login, one logoff, and the two
     // wrong tries, which name no member.
-    assert_eq!(logged(&b, "login", 1).await, ["Night Owl: from 127.0.0.1"]);
-    assert_eq!(logged(&b, "logout", 1).await, ["Night Owl: signed out"]);
-    let bad = logged(&b, "bad_login", 2).await;
+    assert_eq!(logged(&b, "sign_in", 1).await, ["Night Owl: from 127.0.0.1"]);
+    assert_eq!(logged(&b, "sign_out", 1).await, ["Night Owl: signed out"]);
+    let bad = logged(&b, "bad_sign_in", 2).await;
     assert_eq!(bad.len(), 2, "{bad:?}");
     assert!(bad.iter().all(|e| e.starts_with("-: as \"")), "{bad:?}");
 }
@@ -533,7 +533,7 @@ async fn a_dropped_line_resumes_within_the_minute() {
         ["Night Owl: the line dropped and they did not come back"]
     );
     assert_eq!(
-        logged(&b, "login", 1).await.len(),
+        logged(&b, "sign_in", 1).await.len(),
         1,
         "a resume is no new sign-in"
     );
@@ -596,7 +596,7 @@ async fn joining_checks_the_form() {
         "session.new_member holds"
     );
     assert_eq!(
-        logged(&b, "new_user", 1).await,
+        logged(&b, "new_member", 1).await,
         ["Ann: Ann joined from 127.0.0.1 (approval)"]
     );
 }
@@ -631,7 +631,7 @@ impl Term {
 async fn a_kind_switched_off_is_not_written() {
     use thea_store::activity::Kind;
     let b = board().await;
-    let keep: Vec<Kind> = Kind::ALL.into_iter().filter(|k| *k != Kind::BadLogin).collect();
+    let keep: Vec<Kind> = Kind::ALL.into_iter().filter(|k| *k != Kind::BadSignIn).collect();
     b.running
         .board
         .store
@@ -644,8 +644,8 @@ async fn a_kind_switched_off_is_not_written() {
     t.screen().await;
     t.login("Night Owl", "correct horse battery", false).await;
     t.screen().await;
-    assert_eq!(logged(&b, "login", 1).await, ["Night Owl: from 127.0.0.1"]);
-    assert!(logged(&b, "bad_login", 0).await.is_empty());
+    assert_eq!(logged(&b, "sign_in", 1).await, ["Night Owl: from 127.0.0.1"]);
+    assert!(logged(&b, "bad_sign_in", 0).await.is_empty());
 }
 
 #[tokio::test]
@@ -1404,7 +1404,7 @@ async fn each_join_mode() {
     let (_t, m) = try_join(&b, "Olive", None).await;
     assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
     let u = store.user_by_handle("Olive").await.expect("db").expect("Olive");
-    assert_eq!(u.template.as_deref(), Some("new user"));
+    assert_eq!(u.template.as_deref(), Some("new member"));
     assert!(u.approved);
 
     // Invite: no code, a wrong code, a good one, and the same one again.
@@ -1495,7 +1495,7 @@ async fn approval_opens_the_board_while_the_caller_is_on() {
 
     // What `thea-admin user approve` does.
     let u = store.user_by_handle("Pat").await.expect("db").expect("Pat");
-    let new_user = store.template("new user").await.expect("db").expect("template");
+    let new_user = store.template("new member").await.expect("db").expect("template");
     store
         .apply_template(u.id, new_user.id, thea_store::Apply::Absolute)
         .await
@@ -1986,7 +1986,7 @@ async fn new_members_see_the_restricted_menu_until_approved() {
     assert!(t.texts().contains(&"after approval".to_string()));
     let store = &b.running.board.store;
     let u = store.user_by_handle("Pat").await.expect("db").expect("Pat");
-    let new_user = store.template("new user").await.expect("db").expect("template");
+    let new_user = store.template("new member").await.expect("db").expect("template");
     store
         .apply_template(u.id, new_user.id, thea_store::Apply::Absolute)
         .await
@@ -2918,7 +2918,7 @@ async fn pages_are_accepted_refused_and_blocked_by_do_not_disturb() {
         })
         .await;
     assert_eq!(over, page);
-    assert_eq!(logged(&b, "page_user", 4).await, ["Pat: paged Ann"; 4]);
+    assert_eq!(logged(&b, "chat_request", 4).await, ["Pat: paged Ann"; 4]);
 }
 
 #[tokio::test]
@@ -2953,7 +2953,7 @@ async fn paging_the_sysop_follows_paging_hours() {
     let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
     let at = |h: i64| format!("{:02}:00", (i64::from(now.hour()) + h).rem_euclid(24));
     let hours = format!("\"{}-{}\"", at(-1), at(2));
-    store.set_setting("paging.hours", &hours).await.expect("hours");
+    store.set_setting("chat.hours", &hours).await.expect("hours");
     pat.page_sysop().await;
     assert_eq!(pat.notice(NoticeKind::Page).await, "Asking the admin to chat…");
     let (page, ..) = owl.paged().await;
@@ -2965,7 +2965,7 @@ async fn paging_the_sysop_follows_paging_hours() {
 
     // Outside the hours: an offer to leave a message, which is kept.
     let hours = format!("\"{}-{}\"", at(2), at(4));
-    store.set_setting("paging.hours", &hours).await.expect("hours");
+    store.set_setting("chat.hours", &hours).await.expect("hours");
     pat.page_sysop().await;
     let (id, kind) = pat.dialog().await;
     let thea_proto::msg::DialogKind::Ask { text, .. } = kind else {
@@ -2988,7 +2988,7 @@ async fn paging_the_sysop_follows_paging_hours() {
 
     // In hours, but the sysop does not want to be disturbed: nobody rings.
     store
-        .set_setting("paging.hours", "\"always\"")
+        .set_setting("chat.hours", "\"always\"")
         .await
         .expect("hours");
     owl.control(ToServer::DoNotDisturb(true)).await;
@@ -3006,7 +3006,7 @@ async fn paging_the_sysop_follows_paging_hours() {
     pat.sync().await;
     assert_eq!(store.sysop_messages().await.expect("messages").len(), 1);
     assert_eq!(
-        logged(&b, "page_sysop", 3).await,
+        logged(&b, "admin_chat_request", 3).await,
         [
             "Pat: asked the admin to chat",
             "Pat: asked the admin to chat",
@@ -3707,7 +3707,7 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
     b.running
         .board
         .store
-        .set_setting("paging.hours", "\"never\"")
+        .set_setting("chat.hours", "\"never\"")
         .await
         .expect("hours");
     pat.page_sysop().await;
@@ -6134,7 +6134,7 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
     };
     assert!(
         rows.iter()
-            .any(|r| r.kind == "new_user" && r.who.starts_with("Bob")),
+            .any(|r| r.kind == "new_member" && r.who.starts_with("Bob")),
         "{rows:?}"
     );
 
