@@ -883,6 +883,20 @@ are a good place to copy from (`starter/README.md` lists them).
     them over or under others (Ctrl+] and Ctrl+[, with Shift for all
     the way), and puts them in a condition (Ctrl+G). Copy on one
     screen and paste on another: pictures and sounds come along.
+  - **Selected** (under Items) shows every setting of what you
+    selected, ready to change: place and size, words, colors (type a
+    name such as `gold` or `#ffcc00`, or pick from the swatch), fonts,
+    pictures and icons from the screen's files (or **Add…** a new
+    one), what a button does (one action a line, such as `Back` or
+    `Go("games")`), and conditions, checked as you type, with a short
+    note in red when something isn't right. Rest the pointer on a
+    name for what it means. Select several items to change what they
+    share at once; settings that differ say "(they differ)". **As
+    screen format** shows the item as written in the screen file, for
+    anything the fields don't cover (Ctrl+Enter or **Apply** keeps it).
+    Each change is one step for undo, however many times you clicked
+    the same arrows. Click the canvas, or the gray around it, to give
+    the keys back to the screen.
   - The **history** button (the clock beside undo and redo) lists
     every change since you opened the screen; click one to go back
     to it, or forward again.

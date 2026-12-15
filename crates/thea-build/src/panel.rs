@@ -1,0 +1,656 @@
+//! The Properties part of the Selected panel (plan-m10.md 10.6): every
+//! field of the selected items with a control of its own (numbers, colors
+//! with a picker, choices, check boxes, the screen's files, conditions and
+//! actions checked as they are typed), and the whole item as screen-format
+//! text. Several items show the fields they all have; a change goes to all.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use gtk::prelude::*;
+use gtk::{gdk, glib};
+use gtk4 as gtk;
+use thea_build::arrange;
+use thea_build::make::FileKind;
+use thea_build::props::{self, Kind, Prop};
+use thea_build::tree;
+use thea_screen::types::Item;
+
+use super::{Shared, Ui, refresh, say};
+
+/// The panel's widgets and what it shows now.
+#[derive(Debug, Clone)]
+pub struct Panel {
+    pub root: gtk::Box,
+    fields: gtk::Grid,
+    text: gtk::TextView,
+    text_note: gtk::Label,
+    expander: gtk::Expander,
+    state: Rc<RefCell<State>>,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    /// What the fields were built for, so a refresh that changes nothing
+    /// leaves half-typed words alone.
+    shown: String,
+    /// The control of each field, to give the focus back after a change.
+    controls: BTreeMap<&'static str, gtk::Widget>,
+}
+
+impl Panel {
+    pub fn new(info: &gtk::Label) -> Panel {
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        root.append(info);
+        let fields = gtk::Grid::builder()
+            .row_spacing(4)
+            .column_spacing(8)
+            .margin_start(12)
+            .margin_end(12)
+            .margin_top(4)
+            .build();
+        root.append(&fields);
+        let text = gtk::TextView::builder()
+            .monospace(true)
+            .wrap_mode(gtk::WrapMode::WordChar)
+            .top_margin(4)
+            .bottom_margin(4)
+            .left_margin(4)
+            .build();
+        let frame = gtk::Frame::new(None);
+        frame.set_child(Some(&text));
+        frame.set_size_request(-1, 140);
+        let text_note = gtk::Label::builder()
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["dim-label"])
+            .label("Every field, as written in the screen file. Ctrl+Enter or Apply keeps a change.")
+            .build();
+        let apply = gtk::Button::with_label("Apply");
+        apply.set_halign(gtk::Align::End);
+        let inner = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        inner.set_margin_start(12);
+        inner.set_margin_end(12);
+        inner.append(&frame);
+        inner.append(&text_note);
+        inner.append(&apply);
+        let expander = gtk::Expander::builder()
+            .label("As screen format")
+            .child(&inner)
+            .margin_start(12)
+            .margin_end(12)
+            .margin_bottom(12)
+            .visible(false)
+            .build();
+        root.append(&expander);
+        Panel {
+            root,
+            fields,
+            text,
+            text_note,
+            expander,
+            state: Rc::new(RefCell::new(State::default())),
+        }
+    }
+}
+
+/// Connects the parts that need the app.
+pub fn connect(app: &Shared, ui: &Ui) {
+    let p = &ui.panel;
+    let apply_text = {
+        let (app, ui) = (app.clone(), ui.clone());
+        move || {
+            let b = ui.panel.text.buffer();
+            let text = b.text(&b.start_iter(), &b.end_iter(), false).to_string();
+            apply_whole(&app, &ui, &text);
+        }
+    };
+    if let Some(button) = p
+        .text
+        .ancestor(gtk::Box::static_type())
+        .and_then(|b| b.last_child())
+        .and_then(|w| w.downcast::<gtk::Button>().ok())
+    {
+        let f = apply_text.clone();
+        button.connect_clicked(move |_| f());
+    }
+    let keys = gtk::EventControllerKey::new();
+    keys.connect_key_pressed(move |_, key, _, mods| {
+        if matches!(key, gdk::Key::Return | gdk::Key::KP_Enter)
+            && mods.contains(gdk::ModifierType::CONTROL_MASK)
+        {
+            apply_text();
+            return glib::Propagation::Stop;
+        }
+        glib::Propagation::Proceed
+    });
+    p.text.add_controller(keys);
+}
+
+/// What is selected, if items.
+fn selected(app: &Shared) -> Vec<(tree::ItemPath, Item)> {
+    let a = app.borrow();
+    let Some(doc) = &a.doc else { return Vec::new() };
+    if a.boxsel.is_some() {
+        return Vec::new();
+    }
+    arrange::top_level(&a.selection)
+        .into_iter()
+        .filter_map(|p| tree::item(&doc.screen, &p).cloned().map(|i| (p, i)))
+        .collect()
+}
+
+/// Builds the fields for what is selected now (unless they show it already).
+pub fn show(app: &Shared, ui: &Ui) {
+    if app.borrow().drag.is_some() {
+        return;
+    }
+    let chosen = selected(app);
+    let items: Vec<&Item> = chosen.iter().map(|(_, i)| i).collect();
+    let fields = props::shared(&items);
+    let files: Vec<String> = app
+        .borrow()
+        .doc
+        .as_ref()
+        .map(|d| d.assets.keys().cloned().collect())
+        .unwrap_or_default();
+    let shown = format!(
+        "{:?}{fields:?}{files:?}",
+        chosen.iter().map(|(p, _)| p).collect::<Vec<_>>()
+    );
+    if ui.panel.state.borrow().shown == shown {
+        return;
+    }
+    let p = &ui.panel;
+    while let Some(c) = p.fields.first_child() {
+        p.fields.remove(&c);
+    }
+    let mut controls = BTreeMap::new();
+    let mut row = 0;
+    for (prop, value) in &fields {
+        let label = gtk::Label::builder()
+            .label(prop.label)
+            .xalign(0.0)
+            .valign(gtk::Align::Start)
+            .margin_top(6)
+            .build();
+        if !prop.tip.is_empty() {
+            label.set_tooltip_text(Some(prop.tip));
+        }
+        let note = gtk::Label::builder()
+            .xalign(0.0)
+            .wrap(true)
+            .visible(false)
+            .css_classes(["error"])
+            .build();
+        let control = control(app, ui, prop, value.as_deref(), &files, &note);
+        if !prop.tip.is_empty() {
+            control.set_tooltip_text(Some(prop.tip));
+        }
+        control.set_hexpand(true);
+        p.fields.attach(&label, 0, row, 1, 1);
+        p.fields.attach(&control, 1, row, 1, 1);
+        p.fields.attach(&note, 1, row + 1, 1, 1);
+        controls.insert(prop.key, control);
+        row += 2;
+    }
+    // The whole item as text, for one item.
+    match chosen.as_slice() {
+        [(_, one)] => {
+            p.expander.set_visible(true);
+            p.text.buffer().set_text(&props::as_text(one));
+            p.text_note.remove_css_class("error");
+            p.text_note
+                .set_text("Every field, as written in the screen file. Ctrl+Enter or Apply keeps a change.");
+        }
+        _ => p.expander.set_visible(false),
+    }
+    let mut st = p.state.borrow_mut();
+    st.shown = shown;
+    st.controls = controls;
+}
+
+/// The field whose control has the focus, if one has.
+fn focused(ui: &Ui) -> Option<&'static str> {
+    let f = gtk::prelude::GtkWindowExt::focus(&ui.window)?;
+    let st = ui.panel.state.borrow();
+    st.controls
+        .iter()
+        .find(|(_, w)| f == **w || f.is_ancestor(*w))
+        .map(|(k, _)| *k)
+}
+
+fn scroller(ui: &Ui) -> Option<gtk::ScrolledWindow> {
+    ui.panel
+        .root
+        .ancestor(gtk::ScrolledWindow::static_type())
+        .and_then(|w| w.downcast().ok())
+}
+
+/// Gives the focus back to a field after the panel was built again.
+fn focus(ui: &Ui, key: &str) {
+    let w = ui.panel.state.borrow().controls.get(key).cloned();
+    if let Some(w) = w {
+        // A control made of several parts: its first focusable one.
+        let mut target = Some(w.clone());
+        let mut next = Some(w);
+        while let Some(n) = next {
+            if n.is_focusable() && !n.is::<gtk::Box>() {
+                target = Some(n);
+                break;
+            }
+            next = n.first_child();
+        }
+        if let Some(t) = target {
+            t.grab_focus();
+        }
+    }
+}
+
+/// Tries `value` on a copy of each selected item: the first problem, if any.
+fn problem(app: &Shared, key: &str, value: &str) -> Option<String> {
+    selected(app)
+        .into_iter()
+        .find_map(|(_, mut item)| props::set(&mut item, key, value).err())
+}
+
+/// Sets `key` to `value` on every selected item, as one undo step (a run of
+/// changes to the same field joins it).
+fn apply(app: &Shared, ui: &Ui, prop: &Prop, value: &str) {
+    if let Some(e) = problem(app, prop.key, value) {
+        say(ui, Err(format!("{}: {e}", prop.label)));
+        return;
+    }
+    let changed = {
+        let mut a = app.borrow_mut();
+        let sel = arrange::top_level(&a.selection);
+        let Some(doc) = a.doc.as_mut() else { return };
+        let by = format!("{}{sel:?}", prop.key);
+        let what = format!("Change {}", prop.label.to_lowercase());
+        let changed = doc.change_joining(&what, &by, |s| {
+            for p in &sel {
+                if let Some(item) = tree::item_mut(s, p) {
+                    let _ = props::set(item, prop.key, value);
+                }
+            }
+        });
+        if changed {
+            a.generation += 1;
+        }
+        changed
+    };
+    if changed {
+        // Built again after this signal is over, the focus where it is
+        // then (Tab or a click may have moved it on), the panel scrolled
+        // as it was.
+        let (app, ui, key) = (app.clone(), ui.clone(), prop.key);
+        glib::idle_add_local_once(move || {
+            let to = focused(&ui).unwrap_or(key);
+            let adj = scroller(&ui).map(|s| s.vadjustment());
+            let at = adj.as_ref().map(|a| a.value());
+            refresh(&app, &ui);
+            focus(&ui, to);
+            if let (Some(adj), Some(at)) = (adj, at) {
+                glib::idle_add_local_once(move || adj.set_value(at));
+            }
+        });
+    }
+}
+
+/// Replaces the one selected item with what the text says.
+fn apply_whole(app: &Shared, ui: &Ui, text: &str) {
+    let item = match props::from_text(text) {
+        Ok(i) => i,
+        Err(e) => {
+            ui.panel.text_note.add_css_class("error");
+            ui.panel.text_note.set_text(&e);
+            return;
+        }
+    };
+    let changed = {
+        let mut a = app.borrow_mut();
+        let [path] = a.selection.as_slice() else { return };
+        let path = path.clone();
+        let Some(doc) = a.doc.as_mut() else { return };
+        let changed = doc.change("Change as screen format", |s| {
+            if let Some(it) = tree::item_mut(s, &path) {
+                *it = item;
+            }
+        });
+        if changed {
+            a.generation += 1;
+        }
+        changed
+    };
+    if changed {
+        let (app, ui) = (app.clone(), ui.clone());
+        glib::idle_add_local_once(move || {
+            refresh(&app, &ui);
+            say(&ui, Ok("Changed. Ctrl+Z takes it back.".into()));
+        });
+    }
+}
+
+/// Shows (or hides) what's wrong with what is being typed.
+fn check_live(app: &Shared, key: &str, value: &str, note: &gtk::Label, field: &impl IsA<gtk::Widget>) {
+    match problem(app, key, value) {
+        Some(e) => {
+            note.set_text(&e);
+            note.set_visible(true);
+            field.add_css_class("error");
+        }
+        None => {
+            note.set_visible(false);
+            field.remove_css_class("error");
+        }
+    }
+}
+
+/// Keeps a typed value when Enter is pressed or the focus leaves.
+fn on_commit(widget: &impl IsA<gtk::Widget>, f: impl Fn() + 'static) {
+    let f = Rc::new(f);
+    let leave = gtk::EventControllerFocus::new();
+    {
+        let f = f.clone();
+        leave.connect_leave(move |_| f());
+    }
+    widget.add_controller(leave);
+    if let Some(e) = widget.dynamic_cast_ref::<gtk::Entry>() {
+        e.connect_activate(move |_| f());
+    }
+}
+
+fn control(
+    app: &Shared,
+    ui: &Ui,
+    prop: &'static Prop,
+    value: Option<&str>,
+    files: &[String],
+    note: &gtk::Label,
+) -> gtk::Widget {
+    let mixed = value.is_none();
+    let now = value.unwrap_or_default().to_string();
+    let (app, ui) = (app.clone(), ui.clone());
+    match prop.kind {
+        // Numbers that differ: a box to type one in for all (a spin button
+        // can't be empty, and would show a number none of them has).
+        Kind::Int { .. } | Kind::Num { .. } if mixed => text_entry(app, ui, prop, &now, mixed, note),
+        Kind::Int { min, max } => {
+            let spin = gtk::SpinButton::with_range(min as f64, max as f64, 1.0);
+            spin.set_value(now.parse().unwrap_or(0.0));
+            if mixed {
+                spin.set_text("");
+            }
+            spin.connect_value_changed(move |s| {
+                apply(&app, &ui, prop, &(s.value() as i64).to_string());
+            });
+            spin.upcast()
+        }
+        Kind::Num { min, max, step } => {
+            let spin = gtk::SpinButton::with_range(min, max, step);
+            spin.set_digits(2);
+            spin.set_value(now.parse().unwrap_or(0.0));
+            if mixed {
+                spin.set_text("");
+            }
+            spin.connect_value_changed(move |s| {
+                apply(
+                    &app,
+                    &ui,
+                    prop,
+                    &format!("{}", (s.value() * 100.0).round() / 100.0),
+                );
+            });
+            spin.upcast()
+        }
+        Kind::Check => {
+            let check = gtk::CheckButton::new();
+            check.set_active(now == "true");
+            check.set_inconsistent(mixed);
+            check.connect_toggled(move |c| {
+                c.set_inconsistent(false);
+                apply(&app, &ui, prop, if c.is_active() { "true" } else { "false" });
+            });
+            check.upcast()
+        }
+        Kind::Choice(words) => choice(
+            &app,
+            &ui,
+            prop,
+            words.iter().map(|w| w.to_string()).collect(),
+            &now,
+            mixed,
+        ),
+        Kind::Face => {
+            let mut words: Vec<String> = props::FACES.iter().map(|w| w.to_string()).collect();
+            if !mixed && !words.contains(&now) {
+                words.push(now.clone());
+            }
+            choice(&app, &ui, prop, words, &now, mixed)
+        }
+        Kind::File { kind, optional } => file_control(&app, &ui, prop, kind, optional, files, &now, mixed),
+        Kind::Color { .. } | Kind::Fill => color_control(&app, &ui, prop, &now, mixed, note),
+        Kind::Long | Kind::Actions => {
+            let view = gtk::TextView::builder()
+                .wrap_mode(gtk::WrapMode::WordChar)
+                .monospace(prop.kind == Kind::Actions)
+                .top_margin(4)
+                .bottom_margin(4)
+                .left_margin(4)
+                .build();
+            view.buffer().set_text(&now);
+            let frame = gtk::Frame::new(None);
+            frame.set_child(Some(&view));
+            frame.set_size_request(-1, if prop.kind == Kind::Actions { 80 } else { 60 });
+            let text_of = |v: &gtk::TextView| {
+                let b = v.buffer();
+                b.text(&b.start_iter(), &b.end_iter(), false).to_string()
+            };
+            {
+                let (app, note, frame) = (app.clone(), note.clone(), frame.clone());
+                view.buffer().connect_changed(move |b| {
+                    let t = b.text(&b.start_iter(), &b.end_iter(), false).to_string();
+                    check_live(&app, prop.key, &t, &note, &frame);
+                });
+            }
+            let start = now.clone();
+            on_commit(&view, move || {
+                let v = ui.panel.state.borrow().controls.get(prop.key).cloned();
+                let Some(view) = v
+                    .and_then(|w| w.first_child())
+                    .and_then(|w| w.downcast::<gtk::TextView>().ok())
+                else {
+                    return;
+                };
+                let t = text_of(&view);
+                if t != start {
+                    apply(&app, &ui, prop, &t);
+                }
+            });
+            frame.upcast()
+        }
+        Kind::Text | Kind::Condition | Kind::Ron => text_entry(app, ui, prop, &now, mixed, note),
+    }
+}
+
+fn text_entry(
+    app: Shared,
+    ui: Ui,
+    prop: &'static Prop,
+    now: &str,
+    mixed: bool,
+    note: &gtk::Label,
+) -> gtk::Widget {
+    let entry = gtk::Entry::new();
+    entry.set_text(now);
+    if mixed {
+        entry.set_placeholder_text(Some("(they differ)"));
+    }
+    if matches!(prop.kind, Kind::Condition | Kind::Ron) {
+        entry.add_css_class("monospace");
+    }
+    {
+        let (app, note) = (app.clone(), note.clone());
+        entry.connect_changed(move |e| {
+            if !(mixed && e.text().is_empty()) {
+                check_live(&app, prop.key, &e.text(), &note, e);
+            }
+        });
+    }
+    let (e2, start) = (entry.clone(), now.to_string());
+    on_commit(&entry, move || {
+        let t = e2.text().to_string();
+        if t != start && !(mixed && t.is_empty()) {
+            apply(&app, &ui, prop, &t);
+        }
+    });
+    entry.upcast()
+}
+
+fn choice(
+    app: &Shared,
+    ui: &Ui,
+    prop: &'static Prop,
+    words: Vec<String>,
+    now: &str,
+    mixed: bool,
+) -> gtk::Widget {
+    let shown: Vec<&str> = words.iter().map(String::as_str).collect();
+    let drop = gtk::DropDown::from_strings(&shown);
+    match words.iter().position(|w| w == now) {
+        Some(i) if !mixed => drop.set_selected(i as u32),
+        _ => drop.set_selected(gtk::INVALID_LIST_POSITION),
+    }
+    let (app, ui) = (app.clone(), ui.clone());
+    drop.connect_selected_notify(move |d| {
+        if let Some(w) = words.get(d.selected() as usize) {
+            apply(&app, &ui, prop, w);
+        }
+    });
+    drop.upcast()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn file_control(
+    app: &Shared,
+    ui: &Ui,
+    prop: &'static Prop,
+    kind: FileKind,
+    optional: bool,
+    files: &[String],
+    now: &str,
+    mixed: bool,
+) -> gtk::Widget {
+    let mut words: Vec<String> = Vec::new();
+    if optional {
+        words.push(String::new());
+    }
+    words.extend(files.iter().filter(|f| FileKind::of(f) == Some(kind)).cloned());
+    if !mixed && !words.iter().any(|w| w == now) {
+        words.push(now.to_string());
+    }
+    let shown: Vec<String> = words
+        .iter()
+        .map(|w| {
+            if w.is_empty() {
+                "(none)".to_string()
+            } else {
+                w.clone()
+            }
+        })
+        .collect();
+    let shown_str: Vec<&str> = shown.iter().map(String::as_str).collect();
+    let drop = gtk::DropDown::from_strings(&shown_str);
+    drop.set_hexpand(true);
+    match words.iter().position(|w| w == now) {
+        Some(i) if !mixed => drop.set_selected(i as u32),
+        _ => drop.set_selected(gtk::INVALID_LIST_POSITION),
+    }
+    {
+        let (app, ui) = (app.clone(), ui.clone());
+        drop.connect_selected_notify(move |d| {
+            if let Some(w) = words.get(d.selected() as usize) {
+                apply(&app, &ui, prop, w);
+            }
+        });
+    }
+    let add = gtk::Button::with_label("Add…");
+    add.set_tooltip_text(Some(&format!("Add a {} from the computer", kind.word())));
+    {
+        let (app, ui) = (app.clone(), ui.clone());
+        add.connect_clicked(move |_| {
+            let (app2, ui2) = (app.clone(), ui.clone());
+            super::tools::choose_file(&ui, &format!("Add a {}", kind.word()), Some(kind), move |path| {
+                if let Some(name) = super::tools::take_file(&app2, &ui2, &path, Some(kind)) {
+                    apply(&app2, &ui2, prop, &name);
+                }
+            });
+        });
+    }
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    b.append(&drop);
+    b.append(&add);
+    b.upcast()
+}
+
+fn rgba_text(c: &gdk::RGBA) -> String {
+    let to = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let (r, g, b, a) = (to(c.red()), to(c.green()), to(c.blue()), to(c.alpha()));
+    if a == 255 {
+        format!("#{r:02x}{g:02x}{b:02x}")
+    } else {
+        format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
+    }
+}
+
+fn color_control(
+    app: &Shared,
+    ui: &Ui,
+    prop: &'static Prop,
+    now: &str,
+    mixed: bool,
+    note: &gtk::Label,
+) -> gtk::Widget {
+    let entry = gtk::Entry::new();
+    entry.set_text(now);
+    entry.set_hexpand(true);
+    if mixed {
+        entry.set_placeholder_text(Some("(they differ)"));
+    } else if now.is_empty() {
+        entry.set_placeholder_text(Some("(none)"));
+    }
+    let dialog = gtk::ColorDialog::builder().with_alpha(true).build();
+    let pick = gtk::ColorDialogButton::new(Some(dialog));
+    if let Some(c) = thea_screen::color::parse_color(now) {
+        let f = |v: u8| f32::from(v) / 255.0;
+        pick.set_rgba(&gdk::RGBA::new(f(c.0), f(c.1), f(c.2), f(c.3)));
+    }
+    {
+        let (app, note) = (app.clone(), note.clone());
+        entry.connect_changed(move |e| check_live(&app, prop.key, &e.text(), &note, e));
+    }
+    {
+        let (app, ui, e2, start) = (app.clone(), ui.clone(), entry.clone(), now.to_string());
+        on_commit(&entry, move || {
+            let t = e2.text().to_string();
+            if t != start && !(mixed && t.is_empty()) {
+                apply(&app, &ui, prop, &t);
+            }
+        });
+    }
+    {
+        let (app, ui, e2) = (app.clone(), ui.clone(), entry.clone());
+        pick.connect_rgba_notify(move |b| {
+            let t = rgba_text(&b.rgba());
+            if e2.text() != t {
+                e2.set_text(&t);
+                apply(&app, &ui, prop, &t);
+            }
+        });
+    }
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    b.append(&entry);
+    b.append(&pick);
+    b.upcast()
+}

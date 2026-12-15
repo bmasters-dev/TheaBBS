@@ -218,6 +218,20 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   opening, and the ones undone, dimmed; a click goes back or forward to any. The canvas's
   keys now ask whether it is the window's focus, not whether the window is active (after a
   dialog closed, an unmanaged window stayed inactive and the keys did nothing).
+- **Done, second part** (2026-12-15): `props` in the library: a table of every item field
+  (its key, label, kind and tooltip), reading one as text and setting it back with checks
+  (numbers in range, colors, the words a choice allows, files that exist, conditions through the
+  expression checker, actions one a line, a field's name never empty, a pattern's brackets
+  balanced, a picture button needing a picture), and an item read from and written back as
+  screen format, errors naming the line. `panel.rs` in the window: the Selected pane lists the
+  fields the selection shares, each with the right control (spin, check, drop-down, file with
+  **Add…**, color entry with a color button, multi-line box, checked entry); live notes in red
+  under a field; a change commits on Enter, focus leaving or a click, and repeated changes to
+  one field join into a single undo step (`Document::change_joining`); the panel keeps the
+  focused field and its scroll place when it redraws. Numbers that differ across the selection
+  show an empty box saying "(they differ)", not a made-up 0. **As screen format** (an expander)
+  edits the one selected item whole. A click in the gray round the canvas gives the keys back
+  to the canvas (Ctrl+Z had stayed with the field's own text undo).
 
 ## 10.7 Drafts, publishing and history
 

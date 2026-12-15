@@ -247,7 +247,7 @@ fn add(app: &Shared, ui: &Ui, item: Item, what: &str) -> Option<ItemPath> {
 }
 
 /// Reads a file from the computer into the screen; says its name there.
-fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> Option<String> {
+pub fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> Option<String> {
     let from = path.to_string_lossy();
     let shown = path
         .file_name()
@@ -305,7 +305,7 @@ fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> Opti
 }
 
 /// Opens the file chooser; `then` gets the file picked.
-fn choose_file(ui: &Ui, title: &str, kind: Option<FileKind>, then: impl FnOnce(PathBuf) + 'static) {
+pub fn choose_file(ui: &Ui, title: &str, kind: Option<FileKind>, then: impl FnOnce(PathBuf) + 'static) {
     let dialog = gtk::FileDialog::builder().title(title).modal(true).build();
     if let Some(kind) = kind {
         let filter = gtk::FileFilter::new();

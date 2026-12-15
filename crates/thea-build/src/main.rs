@@ -24,6 +24,7 @@ mod canvas;
 mod icons;
 mod look;
 mod menus;
+mod panel;
 mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
@@ -103,6 +104,8 @@ struct Ui {
     undo: gtk::Button,
     redo: gtk::Button,
     save: gtk::Button,
+    /// The Selected panel's fields.
+    panel: panel::Panel,
     /// Set while the item list is filled or selected from code, so its
     /// own selection signal doesn't answer.
     quiet: Rc<std::cell::Cell<bool>>,
@@ -245,6 +248,17 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         .hexpand(true)
         .vexpand(true)
         .build();
+    {
+        // A click in the gray around the screen takes the keys back from a
+        // panel's field, so Ctrl+Z and the arrows work on the screen again.
+        let click = gtk::GestureClick::new();
+        click.set_button(0);
+        let c = canvas.clone();
+        click.connect_pressed(move |_, _, _, _| {
+            c.grab_focus();
+        });
+        scroll.add_controller(click);
+    }
 
     // ----- right: the items and the selected one -----
     let items = gtk::ListBox::new();
@@ -271,7 +285,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     tabs.append_page(&items_scroll, Some(&gtk::Label::new(Some("Items"))));
     let right = gtk::Paned::new(gtk::Orientation::Vertical);
     right.set_start_child(Some(&tabs));
-    right.set_end_child(Some(&side("Selected", &info)));
+    let props_panel = panel::Panel::new(&info);
+    right.set_end_child(Some(&side("Selected", &props_panel.root)));
     right.set_position(look.items);
     right.set_wide_handle(true);
     right.set_width_request(300);
@@ -337,6 +352,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         undo,
         redo,
         save,
+        panel: props_panel,
         quiet: Rc::new(std::cell::Cell::new(false)),
     };
     let app = Rc::new(RefCell::new(App {
@@ -366,6 +382,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     menus::arrange_button(&arrange, &menu);
     menus::context_menu(&app, &ui, &menu);
     menus::history_button(&app, &ui, &history);
+    panel::connect(&app, &ui);
     {
         let (app, ui) = (app.clone(), ui.clone());
         as_layout.connect_clicked(move |_| ask_layout(&app, &ui));
@@ -1001,6 +1018,7 @@ fn scroll_to(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
 fn show_selection(app: &Shared, ui: &Ui) {
     show_info(app, ui);
     menus::update(app, ui);
+    panel::show(app, ui);
 }
 
 fn show_info(app: &Shared, ui: &Ui) {

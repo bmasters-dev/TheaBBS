@@ -7,5 +7,6 @@ pub mod edit;
 pub mod geom;
 pub mod layouts;
 pub mod make;
+pub mod props;
 pub mod snap;
 pub mod tree;

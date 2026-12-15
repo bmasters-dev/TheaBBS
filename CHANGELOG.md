@@ -38,7 +38,10 @@ The newest is first. While a version is being made, its notes collect under **Un
   built in (Menu, Gallery, Form, Welcome). The docks beside the canvas resize, and the builder
   remembers them and its window size. An Arrange menu (also on a right-click) cuts, copies,
   pastes and duplicates (pictures and sounds come along to another screen), lines up, spreads,
-  sizes, centers and orders items; a history list goes back or forward to any step. Changes save by themselves, with undo and redo.
+  sizes, centers and orders items; a history list goes back or forward to any step. The Selected panel changes every
+  setting of what's selected (several items at once where they share one), with color pickers,
+  the screen's pictures, button actions and conditions checked as you type, and the item as
+  screen format for the rest. Changes save by themselves, with undo and redo.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

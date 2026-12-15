@@ -162,6 +162,8 @@ pub struct Document {
     pub had_comments: bool,
     undo: Vec<Step>,
     redo: Vec<Step>,
+    /// What the last step was made by, when more of the same may join it.
+    joining: Option<String>,
 }
 
 impl Document {
@@ -180,6 +182,7 @@ impl Document {
             had_comments: false,
             undo: Vec::new(),
             redo: Vec::new(),
+            joining: None,
         }
     }
 
@@ -215,6 +218,7 @@ impl Document {
             draft,
             undo: Vec::new(),
             redo: Vec::new(),
+            joining: None,
         }
     }
 
@@ -299,6 +303,7 @@ impl Document {
 
     /// Changes the screen and its snap boxes together, as one undo step.
     pub fn change_all(&mut self, what: &str, f: impl FnOnce(&mut Screen, &mut Vec<SnapBox>)) -> bool {
+        self.joining = None;
         let before = (self.screen.clone(), self.extras.boxes.clone());
         f(&mut self.screen, &mut self.extras.boxes);
         if self.screen == before.0 && self.extras.boxes == before.1 {
@@ -340,8 +345,25 @@ impl Document {
         }
     }
 
+    /// Like [`Document::change`], but a change made with the same `by`
+    /// right after joins the last step (a number held down, a color
+    /// dragged round the wheel) instead of making a new one.
+    pub fn change_joining(&mut self, what: &str, by: &str, f: impl FnOnce(&mut Screen)) -> bool {
+        if self.joining.as_deref() == Some(by) && self.undo.last().is_some_and(|s| s.what == what) {
+            let before = self.screen.clone();
+            self.change_more(f);
+            return self.screen != before;
+        }
+        let changed = self.change(what, f);
+        if changed {
+            self.joining = Some(by.to_string());
+        }
+        changed
+    }
+
     /// Takes the last change back; says what it was.
     pub fn undo(&mut self) -> Option<String> {
+        self.joining = None;
         let step = self.undo.pop()?;
         let now = self.swap(step);
         let what = now.what.clone();
@@ -351,6 +373,7 @@ impl Document {
     }
 
     pub fn redo(&mut self) -> Option<String> {
+        self.joining = None;
         let step = self.redo.pop()?;
         let now = self.swap(step);
         let what = now.what.clone();
@@ -441,6 +464,21 @@ mod tests {
         d.undo();
         assert_eq!(d.screen.canvas, Some((800, 600)));
         assert_eq!(d.screen.title, "One");
+    }
+
+    #[test]
+    fn repeated_changes_to_one_field_are_one_step() {
+        let mut d = Document::blank("x");
+        let was = d.screen.title.clone();
+        for t in ["A", "AB", "ABC"] {
+            d.change_joining("Change title", "title", |s| s.title = t.into());
+        }
+        d.change_joining("Change name", "other", |s| s.title = "Z".into());
+        assert_eq!(d.undo().as_deref(), Some("Change name"));
+        assert_eq!(d.screen.title, "ABC");
+        assert_eq!(d.undo().as_deref(), Some("Change title"));
+        assert_eq!(d.screen.title, was);
+        assert!(d.undo().is_none());
     }
 
     #[test]
