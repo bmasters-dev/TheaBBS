@@ -158,6 +158,21 @@ impl Store {
     }
 
     /// Writes a note; a member's needs the member to be there.
+    /// How many bytes an add-on's notes take, keys and values, for the
+    /// board and for members.
+    pub async fn addon_notes_size(&self, name: &str) -> Result<i64, StoreError> {
+        let n: i64 = sqlx::query_scalar(
+            "SELECT (SELECT COALESCE(SUM(length(CAST(key AS BLOB)) + length(CAST(value AS BLOB))), 0)
+                     FROM addon_notes WHERE addon = ?1)
+                  + (SELECT COALESCE(SUM(length(CAST(key AS BLOB)) + length(CAST(value AS BLOB))), 0)
+                     FROM addon_member_notes WHERE addon = ?1)",
+        )
+        .bind(name)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(n)
+    }
+
     pub async fn set_addon_note(
         &self,
         name: &str,

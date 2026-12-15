@@ -28,7 +28,9 @@ const MAX_DEPTH: usize = 8;
 /// An add-on's value as expressions hold it.
 fn to_expr(v: thea_addon::Value) -> thea_expr::Value {
     match v {
-        thea_addon::Value::Text(t) => thea_expr::Value::Text(t),
+        // One line, no direction marks: an add-on's text can't spill over
+        // the items below it or turn the line around (A25).
+        thea_addon::Value::Text(t) => thea_expr::Value::Text(thea_addon::manifest::plain(&t, 2000)),
         thea_addon::Value::Number(n) => thea_expr::Value::Int(n),
         thea_addon::Value::YesNo(b) => thea_expr::Value::Bool(b),
     }

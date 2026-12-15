@@ -76,6 +76,8 @@ async fn main() -> std::process::ExitCode {
     // closes: nothing more is sent, and a moment is given for the answers.
     running.board.stop_sending();
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    // Add-ons save what they keep in their shutdown, before it closes.
+    running.board.addons.stop_all().await;
     running.board.store.close().await;
     std::process::ExitCode::SUCCESS
 }

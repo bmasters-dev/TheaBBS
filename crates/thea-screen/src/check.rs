@@ -621,6 +621,7 @@ impl Checker<'_> {
         let Ok(all) = ron::to_string(&self.pkg.screen) else {
             return;
         };
+        self.calls_in_text(&all);
         let mut seen = BTreeSet::new();
         for t in crate::placeholder::tokens(&all) {
             if let crate::placeholder::Token::Var { name, .. } = &t
@@ -641,6 +642,38 @@ impl Checker<'_> {
                      count(word) or count(word, plural)",
                 );
             }
+        }
+    }
+
+    /// `{trivia.rank(user.handle)}` in text: a function call, which text
+    /// can't hold (it is shown as written). Functions work in conditions
+    /// (the guide test's A19).
+    fn calls_in_text(&mut self, all: &str) {
+        let mut seen = BTreeSet::new();
+        let mut rest = all;
+        while let Some(i) = rest.find('{') {
+            let after = &rest[i + 1..];
+            if let Some(past) = after.strip_prefix('{') {
+                // `{{` is a written brace.
+                rest = past;
+                continue;
+            }
+            let name: String = after
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
+                .collect();
+            if name.contains('.')
+                && after[name.len()..].starts_with('(')
+                && after.contains('}')
+                && seen.insert(name.clone())
+            {
+                self.problem(
+                    &format!("{{{name}(…)}}"),
+                    "text can't call a function: it is shown as written. Use a value in \
+                     text, and functions in conditions",
+                );
+            }
+            rest = after;
         }
     }
 

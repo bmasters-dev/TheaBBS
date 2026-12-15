@@ -446,6 +446,8 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
         includes: vec![name.to_string()],
         items: Vec::new(),
         ticking: Vec::new(),
+        generating: 0,
+        late: Vec::new(),
     };
     let background = r
         .background(pkg, &s.background)
@@ -454,6 +456,9 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
     let mut menus = Vec::new();
     r.menu_bar(&s.menus, &mut menus);
     r.items(pkg, &s.items);
+    for (id, item) in std::mem::take(&mut r.late) {
+        r.push(id.as_deref(), item);
+    }
     let title = r.text(&s.title);
     let mut unknown = std::mem::take(&mut r.unknown);
     unknown.sort();
@@ -495,6 +500,11 @@ struct Resolver<'a> {
     includes: Vec<String>,
     items: Vec<RItem>,
     ticking: Vec<(usize, String)>,
+    /// Inside a `Generated` item: how deep.
+    generating: usize,
+    /// Buttons an add-on generated, put after the screen's own items so
+    /// the board's buttons win where they overlap (the guide test's A21).
+    late: Vec<(Option<String>, RItem)>,
 }
 
 impl Resolver<'_> {
@@ -602,6 +612,10 @@ impl Resolver<'_> {
     }
 
     fn push(&mut self, id: Option<&str>, item: RItem) {
+        if self.generating > 0 && matches!(item, RItem::Button { .. }) {
+            self.late.push((id.map(str::to_string), item));
+            return;
+        }
         if let Some(id) = id {
             self.ids.insert(id.to_string(), self.items.len());
         }
@@ -891,7 +905,9 @@ impl Resolver<'_> {
                 // Add-on items are checked by the server before they get here
                 // (only Callback and, with screens.navigate, Goto/Back/Home).
                 let generated = self.facts.generate(plugin, args);
+                self.generating += 1;
                 self.items(pkg, &generated);
+                self.generating -= 1;
                 return;
             }
         };

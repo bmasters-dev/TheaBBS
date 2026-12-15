@@ -64,11 +64,12 @@ impl Services for Seen {
             .get(&(member, key.to_string()))
             .cloned()
     }
-    fn set(&mut self, member: Option<i64>, key: &str, value: &str) {
+    fn set(&mut self, member: Option<i64>, key: &str, value: &str) -> Result<(), String> {
         self.notes
             .lock()
             .expect("notes")
             .insert((member, key.to_string()), value.to_string());
+        Ok(())
     }
     fn delete(&mut self, member: Option<i64>, key: &str) {
         self.notes
@@ -225,9 +226,11 @@ fn stops_a_loop_and_a_memory_hog() {
     );
 
     let mut i = Instance::start(&host, &loaded, Box::new(Seen::default()), &[]).expect("start");
-    match i.open(&bob(), "grow") {
-        Err(Error::Stopped(why)) => assert!(!why.is_empty()),
-        other => panic!("{other:?}"),
-    }
+    // Said plainly, not as a wasm backtrace (the guide test's A17).
+    assert_eq!(i.open(&bob(), "grow"), Err(Error::TooBig));
+    assert_eq!(
+        Error::TooBig.to_string(),
+        "it used more memory than add-ons may (64 MB) and was stopped"
+    );
     assert!(i.broken().is_some());
 }

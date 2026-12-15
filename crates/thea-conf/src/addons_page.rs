@@ -27,7 +27,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
     ui::row(
         &rows,
         "Folder or file",
-        "A newer version replaces the one installed. A new add-on starts off, with nothing granted.",
+        "A newer version by the same author replaces the one installed. A new add-on starts off, with nothing granted.",
         &line,
     );
 

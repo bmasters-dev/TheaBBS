@@ -263,8 +263,8 @@ impl form_handler::Guest for Plugin {
                 .or_else(|| said.parse::<usize>().ok().and_then(|n| n.checked_sub(1)))
                 .filter(|&i| i < p.answers.len())
                 .ok_or_else(|| "Pick an answer first.".to_string())?;
-            storage::set_member(member.id, &format!("voted:{}", p.id), &i.to_string());
-            storage::set(&format!("{}:{i}", p.id), &(p.count(i) + 1).to_string());
+            storage::set_member(member.id, &format!("voted:{}", p.id), &i.to_string())?;
+            storage::set(&format!("{}:{i}", p.id), &(p.count(i) + 1).to_string())?;
             Ok(Reply::Say("Thank you for voting.".into()))
         })
     }

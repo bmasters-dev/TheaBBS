@@ -364,11 +364,10 @@ async fn log_in_click_through_and_log_off() {
     );
     // The values come on the screen's channel, the Pong on the control
     // one: under load the Pong can come first.
-    for _ in 0..20 {
+    let end = std::time::Instant::now() + WAIT;
+    while t.values.is_empty() && std::time::Instant::now() < end {
         t.sync().await;
-        if !t.values.is_empty() {
-            break;
-        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let handle_field = t.field("Your handle");
     assert!(
@@ -6879,6 +6878,7 @@ async fn two_callers_share_an_addon_window() {
     let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
         Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Hello"), actions: [Plugin(name: "hello")]),
         Button(rect: (0, 200, 300, 60), style: Raised(caption: "&Nothing"), actions: [Plugin(name: "nothing")]),
+        Text(rect: (0, 300, 900, 40), text: "clicks=[{hello.clicks}]", font: Font(face: "sans", size: (0, 20)), color: "white"),
     ])"#;
     put_screen(&b, "welcome", welcome).await;
     install_hello(&b).await;
@@ -6960,6 +6960,34 @@ async fn two_callers_share_an_addon_window() {
         got.iter()
             .any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(t), .. } if t.contains("not running"))),
         "{got:?}"
+    );
+
+    // Switched off: the open window closes and its caller is told (A7);
+    // its values show blank, not as {braces} (A8).
+    b.running
+        .board
+        .store
+        .set_addon_enabled("hello", false)
+        .await
+        .expect("off");
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    let mut closed = false;
+    while !closed {
+        assert!(std::time::Instant::now() < end, "the window stayed open");
+        closed = owl
+            .sync()
+            .await
+            .iter()
+            .any(|m| matches!(m, ToTerminal::CloseSlot { channel } if *channel == at_owl));
+    }
+    let (mut ann, _) = Term::dial(b.port, None, None).await;
+    ann.screen().await;
+    ann.login("Bob", "a good password", false).await;
+    assert_eq!(ann.screen().await, "Welcome");
+    assert!(
+        ann.texts().contains(&"clicks=[]".to_string()),
+        "{:?}",
+        ann.texts()
     );
 }
 
@@ -7196,11 +7224,11 @@ async fn addons_reach_the_board_through_their_capabilities() {
 
     // notify: the caller, a member, everyone.
     assert_eq!(run("tell me just you").await, Ok("told".into()));
-    assert_eq!(t.notice(NoticeKind::Board).await, "just you");
+    assert_eq!(t.notice(NoticeKind::Board).await, "Probe: just you");
     assert_eq!(run(&format!("tell #{owl} you by name")).await, Ok("told".into()));
-    assert_eq!(t.notice(NoticeKind::Board).await, "you by name");
+    assert_eq!(t.notice(NoticeKind::Board).await, "Probe: you by name");
     assert_eq!(run("tell all everybody").await, Ok("told".into()));
-    assert_eq!(t.notice(NoticeKind::Board).await, "everybody");
+    assert_eq!(t.notice(NoticeKind::Board).await, "Probe: everybody");
 
     // screens.navigate: not to the screens of logging in or running out
     // of time, nor to one that is not there; elsewhere, yes.
@@ -7348,7 +7376,10 @@ async fn two_members_play_a_game_of_trivia() {
     assert!(over.contains(&"2. Bob: 0 points".to_string()), "{over:?}");
     assert!(over.contains(&"7 credits to Night Owl.".to_string()), "{over:?}");
     let won = bo.notice(NoticeKind::Board).await;
-    assert!(won.starts_with("Night Owl won a game of trivia with "), "{won}");
+    assert!(
+        won.starts_with("Trivia: Night Owl won a game of trivia with "),
+        "{won}"
+    );
 
     let owl_id = store
         .user_by_handle("Night Owl")

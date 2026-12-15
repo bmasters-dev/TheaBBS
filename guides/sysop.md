@@ -701,14 +701,18 @@ from (`starter/README.md` lists them).
 - **Add-ons on screens** (section 18). A button with
   `Plugin(name: "trivia")` opens the add-on's window. An add-on's values
   go in text and conditions like the board's own: `{trivia.points}`,
-  `If(when: "poll.voted", ...)`, and its functions as
-  `hello.shout(user.handle)`; `thea-admin addon show <name>` lists them.
+  `If(when: "poll.voted", ...)`, and its functions in conditions, as
+  `hello.shout(user.handle) == "HI"` (text can't call a function, and the
+  check says so); `thea-admin addon show <name>` lists them.
   `Generated(plugin: "poll", args: "...")` puts items the add-on makes
   for each caller on the screen, and `Submit(to: "poll")` sends a form
   to it. The board's check (above) reports an add-on that isn't
   installed, and a value it doesn't have. An add-on that is off leaves
   its values blank and its generated items out; its buttons say it isn't
-  working. The starter's `games` screen is an example.
+  running. A screen shows the values as they were when it was drawn: a
+  caller sees new ones when the screen is shown again. Buttons an add-on
+  generates come after the screen's own, so where they overlap the
+  screen's buttons (the footer's too) take the click. The starter's `games` screen is an example.
 - **Icons.** A button can carry a small picture beside or above its
   caption: `icon: Some(Icon(src: "img/icons/files.png", size: 32))`, with
   `place: Above` or `place: Right` to move it (left is the default).
@@ -954,8 +958,12 @@ thea-admin addon remove <name>
   starts it when nobody has the add-on's window open. If it asks for
   more than the old version did, it waits for `addon grant` again, and
   the old version keeps running meanwhile.
-- **Settings** are the add-on's own, listed by `addon show`. A changed
-  setting starts the add-on again with it.
+- **Settings** are the add-on's own, listed by `addon show` (with a
+  choice's choices). A changed setting, like a new version, starts the
+  add-on again once nobody has its window open; until then `addon list`
+  says it is waiting. A text setting is at most 2,000 characters.
+- **Switching it off** (or removing it) closes members' open windows of
+  it, and they are told.
 - An add-on that runs too long in one go, or uses more than 64 MB, is
   stopped and started again 30 seconds later; the activity log says
   so.

@@ -141,6 +141,9 @@ impl Setting {
     pub fn check(&self, value: &str) -> Result<String, String> {
         let v = value.trim();
         match &self.kind {
+            SettingKind::Text if value.chars().count() > 2000 => {
+                Err(format!("{}: at most 2,000 characters", self.key))
+            }
             SettingKind::Text => Ok(value.to_string()),
             SettingKind::Number => v
                 .parse::<i64>()

@@ -45,6 +45,8 @@ pub enum Error {
     NoHook(&'static str),
     #[error("it ran too long and was stopped")]
     TooLong,
+    #[error("it used more memory than add-ons may (64 MB) and was stopped")]
+    TooBig,
     #[error("it stopped: {0}")]
     Stopped(String),
     #[error("it stopped earlier ({0}) and waits to be started again")]
@@ -188,12 +190,17 @@ pub trait Services: Send {
     }
     /// The add-on's own notes: the board's (`member` none) or a member's.
     fn get(&mut self, member: Option<i64>, key: &str) -> Option<String>;
-    fn set(&mut self, member: Option<i64>, key: &str, value: &str);
+    /// Keeps a note; says why not (too big, or the add-on's notes full).
+    fn set(&mut self, member: Option<i64>, key: &str, value: &str) -> Result<(), String>;
     fn delete(&mut self, member: Option<i64>, key: &str);
     /// The board's keys starting with `prefix`, in order.
     fn keys(&mut self, prefix: &str) -> Vec<String>;
     fn member(&mut self, _id: i64) -> Option<Member> {
         None
+    }
+    /// Whether that caller has the add-on's window open.
+    fn window_open(&mut self, _session: u64) -> bool {
+        true
     }
     fn by_handle(&mut self, _handle: &str) -> Option<Member> {
         None
@@ -447,10 +454,22 @@ impl std::fmt::Debug for Instance {
 }
 
 fn why(e: &wasmtime::Error) -> Error {
-    match e.downcast_ref::<Trap>() {
-        Some(Trap::OutOfFuel) => Error::TooLong,
-        _ => Error::Stopped(format!("{e:#}").lines().next().unwrap_or("").to_string()),
+    if matches!(e.downcast_ref::<Trap>(), Some(Trap::OutOfFuel)) {
+        return Error::TooLong;
     }
+    // Growing past the limit traps (`trap_on_grow_failure`); say so, not
+    // the first line of a wasm backtrace (the guide test's A17).
+    let all = format!("{e:#}").to_ascii_lowercase();
+    if all.contains("memory") && (all.contains("grow") || all.contains("limit")) {
+        return Error::TooBig;
+    }
+    let root = e.root_cause().to_string();
+    let line = root
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("it failed");
+    Error::Stopped(crate::manifest::plain(line, 200))
 }
 
 fn failed(e: wasmtime::Error) -> Error {
@@ -755,18 +774,23 @@ impl ab::clock::Host for State {
 }
 
 /// Notes are kept small: a key of at most 200 bytes, a value of 64 KB.
-fn fits(key: &str, value: &str) -> bool {
-    key.len() <= 200 && value.len() <= 65_536
+fn fits(key: &str, value: &str) -> Result<(), String> {
+    if key.is_empty() || key.len() > 200 {
+        Err("a note's key is 1 to 200 bytes".into())
+    } else if value.len() > 65_536 {
+        Err("a note's value is at most 64 KB".into())
+    } else {
+        Ok(())
+    }
 }
 
 impl ab::storage::Host for State {
     fn get(&mut self, key: String) -> Option<String> {
         self.services.get(None, &key)
     }
-    fn set(&mut self, key: String, value: String) {
-        if fits(&key, &value) {
-            self.services.set(None, &key, &value);
-        }
+    fn set(&mut self, key: String, value: String) -> Result<(), String> {
+        fits(&key, &value)?;
+        self.services.set(None, &key, &value)
     }
     fn delete(&mut self, key: String) {
         self.services.delete(None, &key);
@@ -777,10 +801,9 @@ impl ab::storage::Host for State {
     fn get_member(&mut self, member: i64, key: String) -> Option<String> {
         self.services.get(Some(member), &key)
     }
-    fn set_member(&mut self, member: i64, key: String, value: String) {
-        if fits(&key, &value) {
-            self.services.set(Some(member), &key, &value);
-        }
+    fn set_member(&mut self, member: i64, key: String, value: String) -> Result<(), String> {
+        fits(&key, &value)?;
+        self.services.set(Some(member), &key, &value)
     }
     fn delete_member(&mut self, member: i64, key: String) {
         self.services.delete(Some(member), &key);
@@ -790,6 +813,9 @@ impl ab::storage::Host for State {
 impl ab::ui::Host for State {
     fn show(&mut self, session: u64, screen: String) -> Result<(), String> {
         crate::items::check(&screen, self.navigate)?;
+        if !self.services.window_open(session) {
+            return Err(format!("session {session} has no window of this add-on open"));
+        }
         self.out.push(Out::Show { session, screen });
         Ok(())
     }

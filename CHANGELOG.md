@@ -26,6 +26,12 @@ The newest is first. While a version is being made, its notes collect under **Un
   replaces an add-on only with a newer version by the same author, unless you say
   `--replace` (or **Install anyway** in `thea-conf`). Long text in the activity log, job
   results and add-on problems is shortened, so one huge line no longer locks up `thea-conf`.
+  Switching an add-on off closes members' windows of it, and tells them; its values show
+  blank, not as `{braces}`. A changed setting or new version that waits for windows to close
+  says so in `addon list` and `thea-conf`. Add-on notices start with the add-on's name, and
+  members hear of credits an add-on gives them. Add-ons keep at most 16 MB of notes, are told
+  when a note is refused, and are limited in letters, notices, log lines and credit changes
+  a minute. Buttons an add-on generates can't cover the screen's own.
 
 - **Two sample add-ons**: **Trivia**, a game for everyone on at once with credits for the
   winner, and a **Poll** the sysop sets up. A new board has both installed but off; once

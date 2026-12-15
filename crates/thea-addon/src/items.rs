@@ -27,6 +27,11 @@ pub fn check(text: &str, navigate: bool) -> Result<Screen, String> {
     if !screen.timers.is_empty() {
         return Err("add-on windows have no timers: the add-on's tick does that".into());
     }
+    if let Some((w, h)) = screen.canvas
+        && !((100..=4000).contains(&w) && (100..=4000).contains(&h))
+    {
+        return Err("a window's canvas is 100 to 4000 units each way".into());
+    }
     let mut count = 0;
     items(&screen.items, navigate, None, &mut count)?;
     Ok(screen)

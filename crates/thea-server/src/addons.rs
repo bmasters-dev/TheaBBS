@@ -284,6 +284,13 @@ pub async fn grant(store: &Store, config: &Config, name: &str) -> Result<Vec<Cap
     {
         return Err(format!("The board has no add-on called {name}."));
     }
+    // The board's note that it waited for a grant is out of date now;
+    // the board writes a new one if it still can't start (A12, A13).
+    if let Ok(Some(row)) = store.addon(name).await
+        && row.problem.contains("not granted")
+    {
+        let _ = store.set_addon_problem(name, "").await;
+    }
     Ok(m.capabilities)
 }
 
@@ -304,6 +311,16 @@ pub async fn remove(store: &Store, config: &Config, name: &str) -> Result<(), St
         return Err(format!("The board has no add-on called {name}."));
     }
     Ok(())
+}
+
+/// What happens after a setting changes, for an add-on that is on or off
+/// (the guide test's A9 and C15).
+pub fn when_set(on: bool) -> &'static str {
+    if on {
+        "It starts again with it once nobody has its window open, and the add-on list says so while it waits."
+    } else {
+        "It is off: it gets the setting when you switch it on."
+    }
 }
 
 /// Checks a setting's value against the add-on's manifest, and keeps it.
@@ -428,9 +445,11 @@ impl Worker {
         loaded: Loaded,
         services: Box<dyn Services>,
         settings: Vec<(String, String)>,
-    ) -> Result<Worker, String> {
+    ) -> Result<(Worker, std::sync::mpsc::Receiver<()>), String> {
         let (tx, rx) = std::sync::mpsc::channel::<Job>();
         let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
+        // Says the instance is gone, its `shutdown` done.
+        let (done_tx, done_rx) = std::sync::mpsc::sync_channel::<()>(1);
         std::thread::Builder::new()
             .name(format!("addon {name}"))
             .spawn(
@@ -443,6 +462,8 @@ impl Worker {
                         if i.broken().is_none() {
                             let _ = i.shutdown();
                         }
+                        drop(i);
+                        let _ = done_tx.send(());
                     }
                     Err(e) => {
                         let _ = ready_tx.send(Err(e.to_string()));
@@ -453,8 +474,17 @@ impl Worker {
         ready_rx
             .recv()
             .unwrap_or_else(|_| Err("it stopped while starting".into()))?;
-        Ok(Worker { tx })
+        Ok((Worker { tx }, done_rx))
     }
+}
+
+/// Stops a running add-on and waits (a few seconds at most) until its
+/// `shutdown` has run, so that it comes before a new version's `init`
+/// and before the database closes (the guide test's A14 and A16).
+async fn stop(r: Running) {
+    let Running { worker, done, .. } = r;
+    drop(worker);
+    let _ = tokio::task::spawn_blocking(move || done.recv_timeout(Duration::from_secs(5))).await;
 }
 
 /// What makes a running add-on out of date when it changes.
@@ -501,6 +531,8 @@ struct Running {
     ticking: Arc<AtomicBool>,
     /// When it stopped working, if it did.
     broken: Option<Instant>,
+    /// Hears when its instance is gone ([`stop`]).
+    done: std::sync::mpsc::Receiver<()>,
 }
 
 /// One running add-on, as the sysop sees it.
@@ -517,6 +549,11 @@ pub struct Runtime {
     running: Mutex<BTreeMap<String, Running>>,
     /// What could not start, so it is not tried again until it changes.
     failed: Mutex<BTreeMap<String, Stamp>>,
+    /// When each add-on last showed notices (the limit in [`LIMITS`]).
+    notices: Mutex<BTreeMap<String, BTreeMap<&'static str, std::collections::VecDeque<Instant>>>>,
+    /// Every installed add-on's manifest, running or not: screens know
+    /// an add-on's names while it is off, and show them blank (A8).
+    installed: Mutex<BTreeMap<String, Arc<Manifest>>>,
 }
 
 impl std::fmt::Debug for Runtime {
@@ -533,6 +570,8 @@ impl Default for Runtime {
             host: Host::new().map_err(|e| e.to_string()),
             running: Mutex::new(BTreeMap::new()),
             failed: Mutex::new(BTreeMap::new()),
+            installed: Mutex::new(BTreeMap::new()),
+            notices: Mutex::new(BTreeMap::new()),
         }
     }
 }
@@ -716,10 +755,18 @@ impl Runtime {
     /// What the running add-ons declare for screens (M7 step 7.3).
     pub fn declared(&self) -> thea_expr::Declared {
         let mut d = thea_expr::Declared::default();
+        for m in lock(&self.installed).values() {
+            m.declare(&mut d);
+        }
         for r in lock(&self.running).values().filter(|r| r.broken.is_none()) {
             r.manifest.declare(&mut d);
         }
         d
+    }
+
+    /// A running add-on's title.
+    pub fn title(&self, name: &str) -> Option<String> {
+        lock(&self.running).get(name).map(|r| r.title.clone())
     }
 
     /// The manifest of a running add-on that has `hook`.
@@ -766,6 +813,15 @@ impl Runtime {
         }
     }
 
+    /// Stops every add-on, each after its `shutdown`: when the board
+    /// stops, before the database closes.
+    pub async fn stop_all(&self) {
+        let all: Vec<Running> = std::mem::take(&mut *lock(&self.running)).into_values().collect();
+        for r in all {
+            stop(r).await;
+        }
+    }
+
     /// Makes what runs match the `addons` table and the add-ons' folders.
     pub async fn reconcile(&self, board: &Arc<Board>) {
         let store = &board.store;
@@ -773,23 +829,55 @@ impl Runtime {
             Ok(r) => r,
             Err(e) => return warn!("reading the add-ons: {e}"),
         };
+        {
+            let dir = folder(&board.config);
+            let mut installed = lock(&self.installed);
+            installed.retain(|n, _| rows.iter().any(|r| &r.name == n));
+            for r in &rows {
+                if let Ok(m) = Manifest::load(&dir.join(&r.name)) {
+                    if installed.get(&r.name).is_none_or(|old| **old != m) {
+                        installed.insert(r.name.clone(), Arc::new(m));
+                    }
+                } else {
+                    installed.remove(&r.name);
+                }
+            }
+        }
         // Stop what is switched off or gone.
-        let gone: Vec<(String, String)> = {
+        let gone: Vec<(String, Running)> = {
             let mut running = lock(&self.running);
             let names: Vec<String> = running.keys().cloned().collect();
             names
                 .into_iter()
                 .filter(|n| !rows.iter().any(|r| &r.name == n && r.enabled))
-                .filter_map(|n| running.remove(&n).map(|r| (n, r.title)))
+                .filter_map(|n| running.remove(&n).map(|r| (n, r)))
                 .collect()
         };
-        for (name, title) in gone {
+        for (name, r) in gone {
+            let title = r.title.clone();
+            // Its windows close, and their callers are told why (A7).
+            for &session in &r.windows {
+                let node = session as u32;
+                board.post(
+                    node,
+                    Live::AddOn {
+                        addon: name.clone(),
+                        out: Out::Close { session },
+                    },
+                );
+                let text = format!("{title} was switched off on this board.");
+                board.post(node, Live::Notice(Notice::new(NoticeKind::Board, text)));
+            }
+            stop(r).await;
             info!(addon = %name, "stopped");
             activity::log(store, Entry::new(Kind::Addon, None, format!("{title}: stopped."))).await;
         }
         let Ok(host) = &self.host else {
             return;
         };
+        // What waits for windows to close, said where the sysop looks
+        // (`addon list`, thea-conf), not left to look in force (A9, A13).
+        let mut waiting: Vec<(String, usize)> = Vec::new();
         for row in rows.iter().filter(|r| r.enabled) {
             let dir = folder(&board.config).join(&row.name);
             let settings = store.addon_settings(&row.name).await.unwrap_or_default();
@@ -804,7 +892,13 @@ impl Runtime {
                     None => (false, true),
                     Some(r) if r.broken.is_some_and(|t| t.elapsed() >= RESTART_AFTER) => (true, true),
                     // A changed add-on waits until nobody has it open.
-                    Some(r) if r.stamp != stamp && r.broken.is_none() => (true, r.windows.is_empty()),
+                    Some(r) if r.stamp != stamp && r.broken.is_none() => {
+                        let open = r.windows.len();
+                        if open > 0 {
+                            waiting.push((row.name.clone(), open));
+                        }
+                        (true, open == 0)
+                    }
                     Some(_) => (true, false),
                 }
             };
@@ -824,17 +918,27 @@ impl Runtime {
                 lock(&self.failed).insert(row.name.clone(), stamp);
                 continue;
             }
-            match self
-                .start(host, board, &row.name, &dir, &row.granted, &settings)
-                .await
-            {
-                Ok((manifest, hooks, worker)) => {
+            // Checked first, while the old version runs on; then the old
+            // one stops (its shutdown done) before the new one's init.
+            let mut stopped_old = false;
+            let started = match self.load(host, &dir, &row.granted).await {
+                Err(e) => Err(e),
+                Ok(loaded) => {
+                    let old = lock(&self.running).remove(&row.name);
+                    let windows = old.as_ref().map(|r| r.windows.clone()).unwrap_or_default();
+                    if let Some(old) = old {
+                        stopped_old = true;
+                        stop(old).await;
+                    }
+                    self.start(board, &row.name, loaded, &settings)
+                        .await
+                        .map(|(m, h, w, d)| (m, h, w, d, windows))
+                }
+            };
+            match started {
+                Ok((manifest, hooks, worker, done, windows)) => {
                     let (title, version) = (manifest.title.clone(), manifest.version.clone());
                     lock(&self.failed).remove(&row.name);
-                    let windows = lock(&self.running)
-                        .remove(&row.name)
-                        .map(|r| r.windows)
-                        .unwrap_or_default();
                     lock(&self.running).insert(
                         row.name.clone(),
                         Running {
@@ -847,6 +951,7 @@ impl Runtime {
                             windows,
                             ticking: Arc::new(AtomicBool::new(false)),
                             broken: None,
+                            done,
                         },
                     );
                     let _ = store.set_addon_problem(&row.name, "").await;
@@ -860,7 +965,7 @@ impl Runtime {
                 Err(e) => {
                     let text = sentence(&e);
                     lock(&self.failed).insert(row.name.clone(), stamp);
-                    let what = if now_runs && !broken {
+                    let what = if now_runs && !broken && !stopped_old {
                         format!("{text} The version that ran before keeps running.")
                     } else {
                         text.clone()
@@ -879,33 +984,45 @@ impl Runtime {
                 }
             }
         }
+        for (name, open) in waiting {
+            let text = format!(
+                "Changed: the change takes effect once nobody has its window open ({open} open now)."
+            );
+            let _ = store.set_addon_problem(&name, &text).await;
+        }
     }
 
+    /// Loads and checks an add-on's component, without starting it.
+    async fn load(&self, host: &Host, dir: &Path, granted: &[String]) -> Result<(Host, Loaded), String> {
+        let (host, dir, granted) = (host.clone(), dir.to_path_buf(), granted_of(granted));
+        tokio::task::spawn_blocking(move || {
+            let loaded = host.load(&dir, &granted).map_err(|e| e.to_string())?;
+            Ok((host, loaded))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+
+    /// Starts a loaded add-on: its instance, and its `init`.
+    #[allow(clippy::type_complexity)]
     async fn start(
         &self,
-        host: &Host,
         board: &Arc<Board>,
         name: &str,
-        dir: &Path,
-        granted: &[String],
+        (host, loaded): (Host, Loaded),
         settings: &BTreeMap<String, String>,
-    ) -> Result<(Manifest, Vec<Hook>, Worker), String> {
-        let (host, dir, granted, settings) = (
-            host.clone(),
-            dir.to_path_buf(),
-            granted_of(granted),
-            settings.clone(),
-        );
+    ) -> Result<(Manifest, Vec<Hook>, Worker, std::sync::mpsc::Receiver<()>), String> {
+        let settings = settings.clone();
         let services = BoardServices {
             name: name.to_string(),
             title: name.to_string(),
             flags: Vec::new(),
+            recent: BTreeMap::new(),
             board: Arc::downgrade(board),
             handle: tokio::runtime::Handle::current(),
         };
         let name = name.to_string();
         tokio::task::spawn_blocking(move || {
-            let loaded = host.load(&dir, &granted).map_err(|e| e.to_string())?;
             let (manifest, hooks) = (loaded.manifest.clone(), loaded.hooks.clone());
             let title = manifest.title.clone();
             let values = loaded.manifest.settings_with(&settings);
@@ -914,8 +1031,8 @@ impl Runtime {
                 flags: manifest.flags.clone(),
                 ..services
             };
-            let worker = Worker::start(&name, host, loaded, Box::new(services), values)?;
-            Ok((manifest, hooks, worker))
+            let (worker, done) = Worker::start(&name, host, loaded, Box::new(services), values)?;
+            Ok((manifest, hooks, worker, done))
         })
         .await
         .map_err(|e| e.to_string())?
@@ -941,11 +1058,23 @@ const MAX_NOTICE: usize = 500;
 /// Does what an add-on asked for callers: its windows' changes go to the
 /// callers' sessions, notices to whom they are for.
 fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
+    // Signed with the add-on's title, so a member can tell who speaks (C2).
+    let title = board.addons.title(name).unwrap_or_else(|| name.to_string());
     let notice = |text: &str| {
         let text: String = text.chars().take(MAX_NOTICE).collect();
-        Live::Notice(Notice::new(NoticeKind::Board, text))
+        Live::Notice(Notice::new(NoticeKind::Board, format!("{title}: {text}")))
     };
     for o in out {
+        if matches!(
+            o,
+            Out::NotifyCaller { .. } | Out::NotifyMember { .. } | Out::NotifyEveryone { .. }
+        ) {
+            let mut all = lock(&board.addons.notices);
+            if let Err(e) = within(all.entry(name.to_string()).or_default(), "notices") {
+                warn!(addon = name, "a notice not shown: {e}");
+                continue;
+            }
+        }
         match o {
             Out::Show { session, .. } | Out::Close { session } | Out::Goto { session, .. } => {
                 board.post(
@@ -969,6 +1098,9 @@ fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
     }
 }
 
+/// The most an add-on's notes may take, keys and values, in bytes.
+const MAX_NOTES: i64 = 16 * 1024 * 1024;
+
 /// The most credits an add-on gives or takes in one go.
 const MAX_CREDITS: i64 = 1_000_000;
 
@@ -979,8 +1111,45 @@ struct BoardServices {
     title: String,
     /// The flags its manifest lists: the only ones it may set or clear.
     flags: Vec<String>,
+    /// When it last did each limited thing ([`LIMITS`]).
+    recent: BTreeMap<&'static str, std::collections::VecDeque<Instant>>,
     board: Weak<Board>,
     handle: tokio::runtime::Handle,
+}
+
+/// How often an add-on may do each thing that reaches people or the
+/// logs, in a minute: so one cannot fill a mailbox or the activity log
+/// (the guide test's C10).
+const LIMITS: [(&str, usize); 5] = [
+    ("letters", 10),
+    ("activity lines", 30),
+    ("credit changes", 60),
+    ("flag changes", 60),
+    ("notices", 30),
+];
+
+/// Whether one more `what` fits in the last minute's `recent`; notes it.
+fn within(
+    recent: &mut BTreeMap<&'static str, std::collections::VecDeque<Instant>>,
+    what: &'static str,
+) -> Result<(), String> {
+    let most = LIMITS
+        .iter()
+        .find(|(w, _)| *w == what)
+        .map_or(usize::MAX, |(_, n)| *n);
+    let times = recent.entry(what).or_default();
+    let now = Instant::now();
+    while times
+        .front()
+        .is_some_and(|t| now.duration_since(*t) >= Duration::from_secs(60))
+    {
+        times.pop_front();
+    }
+    if times.len() >= most {
+        return Err(format!("at most {most} {what} a minute"));
+    }
+    times.push_back(now);
+    Ok(())
 }
 
 impl BoardServices {
@@ -1007,6 +1176,9 @@ impl Services for BoardServices {
     }
 
     fn activity(&mut self, text: &str) {
+        if let Err(e) = within(&mut self.recent, "activity lines") {
+            return warn!(addon = %self.name, "not written to the activity log: {e}");
+        }
         let line = format!("{}: {}", self.title, text.chars().take(500).collect::<String>());
         self.on(async |b| activity::log(&b.store, Entry::new(Kind::Addon, None, line)).await);
     }
@@ -1032,13 +1204,23 @@ impl Services for BoardServices {
             .flatten()
     }
 
-    fn set(&mut self, member: Option<i64>, key: &str, value: &str) {
+    fn set(&mut self, member: Option<i64>, key: &str, value: &str) -> Result<(), String> {
         let name = self.name.clone();
         self.on(async |b| {
-            if let Err(e) = b.store.set_addon_note(&name, member, key, value).await {
-                warn!(addon = %name, "keeping a note: {e}");
+            let used = b.store.addon_notes_size(&name).await.map_err(|e| e.to_string())?;
+            let adding = i64::try_from(key.len() + value.len()).unwrap_or(i64::MAX);
+            if used.saturating_add(adding) > MAX_NOTES {
+                return Err("its notes are full (16 MB): delete some first".to_string());
             }
-        });
+            b.store
+                .set_addon_note(&name, member, key, value)
+                .await
+                .map_err(|e| {
+                    warn!(addon = %name, "keeping a note: {e}");
+                    "the board could not keep the note".to_string()
+                })
+        })
+        .unwrap_or_else(|| Err("the board is stopping".into()))
     }
 
     fn delete(&mut self, member: Option<i64>, key: &str) {
@@ -1052,6 +1234,14 @@ impl Services for BoardServices {
         let name = self.name.clone();
         self.on(async |b| b.store.addon_note_keys(&name, prefix).await.unwrap_or_default())
             .unwrap_or_default()
+    }
+
+    fn window_open(&mut self, session: u64) -> bool {
+        self.board.upgrade().is_some_and(|b| {
+            lock(&b.addons.running)
+                .get(&self.name)
+                .is_some_and(|r| r.windows.contains(&session))
+        })
     }
 
     fn member(&mut self, id: i64) -> Option<Member> {
@@ -1085,6 +1275,7 @@ impl Services for BoardServices {
                 format!("it may set only the flags it lists: {}", self.flags.join(", "))
             });
         }
+        within(&mut self.recent, "flag changes")?;
         let flag = flag.as_str();
         let title = self.title.clone();
         self.on(async |b| {
@@ -1120,30 +1311,48 @@ impl Services for BoardServices {
         if amount.abs() > MAX_CREDITS {
             return Err(format!("at most {MAX_CREDITS} credits at a time"));
         }
+        within(&mut self.recent, "credit changes")?;
         let title = self.title.clone();
         let reason: String = reason.chars().take(200).collect();
         self.on(async |b| {
+            let before = b.store.balance(member).await.map_err(|e| e.to_string())?;
+            if amount == 0 {
+                return Ok(before);
+            }
             let why = format!("{title}: {reason}");
             let n = b
                 .store
                 .add_credits(member, amount, thea_store::credits::Source::Addon, &why)
                 .await
                 .map_err(|e| e.to_string())?;
-            activity::log(
-                &b.store,
-                Entry::new(
-                    Kind::Credit,
+            // What changed, not what was asked: a take stops at nothing (A18).
+            let changed = n - before;
+            if changed != 0 {
+                activity::log(
+                    &b.store,
+                    Entry::new(
+                        Kind::Credit,
+                        Some(member),
+                        format!("{changed:+} credits from {why}"),
+                    ),
+                )
+                .await;
+                // The member hears of it, with the reason (C12).
+                b.post_user(
                     Some(member),
-                    format!("{amount:+} credits from {why}"),
-                ),
-            )
-            .await;
+                    &Live::Notice(Notice::new(
+                        NoticeKind::Board,
+                        format!("{changed:+} credits from {why}"),
+                    )),
+                );
+            }
             Ok(n)
         })
         .unwrap_or_else(|| Err("the board is stopping".into()))
     }
 
     fn mail(&mut self, member: i64, subject: &str, body: &str) -> Result<(), String> {
+        within(&mut self.recent, "letters")?;
         let title = self.title.clone();
         self.on(async |b| {
             let u = b

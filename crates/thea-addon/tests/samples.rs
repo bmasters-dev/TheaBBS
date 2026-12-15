@@ -70,11 +70,12 @@ impl Services for Board {
             .get(&(member, key.to_string()))
             .cloned()
     }
-    fn set(&mut self, member: Option<i64>, key: &str, value: &str) {
+    fn set(&mut self, member: Option<i64>, key: &str, value: &str) -> Result<(), String> {
         self.notes
             .lock()
             .expect("notes")
             .insert((member, key.to_string()), value.to_string());
+        Ok(())
     }
     fn delete(&mut self, member: Option<i64>, key: &str) {
         self.notes

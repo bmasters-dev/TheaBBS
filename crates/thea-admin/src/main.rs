@@ -219,10 +219,12 @@ usage:
   thea-admin [--config <file or board folder>] addon list
       The add-ons the board has: version, on or off, what is granted, and
       why one is not running.
-  thea-admin [--config <file or board folder>] addon install <folder or .theaaddon file>
+  thea-admin [--config <file or board folder>] addon install <folder or .theaaddon file> [--replace]
       Checks an add-on and puts it in the board's addons folder (a newer
-      version replaces the older). Says what it asks to do; a new add-on
-      is off, and nothing runs until you grant it.
+      version by the same author replaces the older; anything else with
+      the same name needs --replace, and another author's then starts
+      with nothing granted). Says what it asks to do; a new add-on is
+      off, and nothing runs until you grant it.
   thea-admin [--config <file or board folder>] addon show <name>
   thea-admin [--config <file or board folder>] addon grant <name>
       Grants it everything it asks for. A new version asking for more
@@ -2215,7 +2217,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
         }
         ["job", rest @ ..] => job(config.as_deref(), rest).await,
-        ["addon", rest @ ..] => addon(config.as_deref(), rest).await,
+        ["addon", rest @ ..] => addon(config.as_deref(), rest, replace).await,
         ["profile-field", rest @ ..] => {
             profile_field(config.as_deref(), rest, choices.as_deref(), shown_to.as_deref()).await
         }
@@ -2618,7 +2620,7 @@ async fn profile_field(
 }
 
 /// `addon ...`: installing, granting and switching add-ons (M7, D-80).
-async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
+async fn addon(config: Option<&str>, rest: &[&str], replace: bool) -> Result<(), String> {
     use thea_server::addons;
     let (board, store) = open_board(config).await?;
     let r = match rest {
@@ -2642,8 +2644,7 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
             }
             Ok(())
         }
-        ["install", from] | ["install", from, "--replace"] | ["install", "--replace", from] => {
-            let replace = rest.contains(&"--replace");
+        ["install", from] => {
             let i = match addons::install(&store, &board, Path::new(from), replace).await {
                 Ok(i) => i,
                 Err(addons::Refused::Replace(why)) => {
@@ -2661,6 +2662,9 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
             };
             match &i.replaced {
                 None => println!("Installed {} {}{by}.", m.title, m.version),
+                Some((v, a)) if *a == m.author && *v == m.version => {
+                    println!("Installed {} {}{by} again.", m.title, m.version)
+                }
                 Some((v, a)) if *a == m.author => {
                     println!("Updated {} from {v} to {}{by}.", m.title, m.version)
                 }
@@ -2812,7 +2816,12 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
                 format!("the add-on {name}'s setting {key} is {v:?}"),
             )
             .await;
-            println!("{name}: {key} = {v:?}. A running add-on starts again with it.");
+            let on = store
+                .addon(name)
+                .await
+                .map_err(words_of)?
+                .is_some_and(|r| r.enabled);
+            println!("{name}: {key} = {v:?}. {}", addons::when_set(on));
             Ok(())
         }
         ["remove", name] => {

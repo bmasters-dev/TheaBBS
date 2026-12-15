@@ -197,7 +197,10 @@ let screen = format!(
 ui::show(session, &screen)?;
 ```
 
-Rust's `{:?}` writes a string the way RON reads it. The board resolves
+The `canvas` is the drawing's own size in units (100 to 4000 each way):
+the window opens at 720 × 480 points, or the size the member last gave
+it, and the drawing is scaled to fit, keeping its shape. Rust's `{:?}`
+writes a string the way RON reads it. The board resolves
 the screen for each caller, so placeholders such as `{user.handle}` and
 `If` work in it.
 
@@ -230,7 +233,13 @@ trivia shows a question to all its players at once.
   `{form.error}`.
 
 A screen asks the add-ons at most 64 things; the board asks before it
-shows the screen, so the caller never waits on a slow add-on.
+shows the screen, so the caller never waits on a slow add-on. Past 64,
+the rest go unasked: values show blank and conditions take their `else`.
+
+Functions work in conditions only; in text, give a value. Buttons you
+generate come after the screen's own buttons, so you can't cover the
+board's footer. When your add-on is off, its values are blank and its
+generated items are left out.
 
 ## 8. Limits
 
@@ -241,6 +250,18 @@ shows the screen, so the caller never waits on a slow add-on.
 - No files, no network, no programs: only the board's functions.
 - A job's answer, and an activity log line, are kept short (300 and 500
   characters).
+- Notes: a key of 1 to 200 bytes, a value of at most 64 KB, and all of
+  an add-on's notes together at most 16 MB. `storage::set` says why when
+  it refuses; check it, as the samples do.
+- In a minute, at most 10 letters, 30 notices, 30 activity lines, 60
+  credit changes and 60 flag changes; past that the call is refused (or,
+  for notices and log lines, dropped and logged).
+- `ui::show` refuses a caller who doesn't have your window open.
+- Text values are shown on one line: line breaks and direction marks are
+  taken out.
+- When the board stops, or a new version or a changed setting replaces
+  the running one, `shutdown` runs first: notes kept there are there for
+  the next `init`.
 
 ## 9. Trying it
 

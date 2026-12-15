@@ -121,6 +121,8 @@ async fn install_grant_run_reload_and_remove() {
         }),
     };
     let caller = bob.clone();
+    // As the board does: the window is noted open before the add-on draws.
+    b.addons.window("hello", 7, true);
     let out = b
         .addons
         .call(&b, "hello", move |i| {
@@ -147,7 +149,6 @@ async fn install_grant_run_reload_and_remove() {
     );
 
     // A new version waits while Bob has it open, then takes over.
-    b.addons.window("hello", 7, true);
     addons::install(store, config, hello("0.2.0", "\"ui\"").path(), false)
         .await
         .expect("again");

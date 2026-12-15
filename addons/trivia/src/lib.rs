@@ -395,8 +395,10 @@ fn get(member: i64, key: &str) -> i64 {
 }
 
 fn add(member: i64, key: &str, by: i64) {
-    if by != 0 {
-        storage::set_member(member, key, &(get(member, key) + by).to_string());
+    if by != 0
+        && let Err(e) = storage::set_member(member, key, &(get(member, key) + by).to_string())
+    {
+        log::warn(&format!("trivia could not keep {key}: {e}"));
     }
 }
 

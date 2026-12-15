@@ -109,6 +109,9 @@ pub fn install(board: &Board, typed: &str, replace: bool) -> Result<String, addo
     );
     let mut said = match &i.replaced {
         None => format!("Installed {} {}.", m.title, m.version),
+        Some((v, a)) if *a == m.author && *v == m.version => {
+            format!("Installed {} {} again.", m.title, m.version)
+        }
         Some((v, a)) if *a == m.author => format!("Updated {} from {v} to {}.", m.title, m.version),
         Some((v, _)) => format!("Replaced {} {v} with {} {}.", m.name, m.title, m.version),
     };
@@ -125,6 +128,9 @@ pub fn grant(board: &Board, name: &str) -> Result<String, String> {
     let config = board.config()?;
     let caps = board.run(addons::grant(&board.store, &config, name))?;
     let list: Vec<&str> = caps.iter().map(|c| c.name()).collect();
+    if list.is_empty() {
+        return Ok(format!("{name} needs nothing granted."));
+    }
     board.note(
         Kind::Addon,
         None,
@@ -149,15 +155,17 @@ pub fn set_enabled(board: &Board, name: &str, on: bool) -> Result<String, String
 
 pub fn set_setting(board: &Board, name: &str, key: &str, value: &str) -> Result<String, String> {
     let config = board.config()?;
+    let on = board
+        .run(board.store.addon(name))
+        .map_err(|e| e.to_string())?
+        .is_some_and(|r| r.enabled);
     let v = board.run(addons::set_setting(&board.store, &config, name, key, value))?;
     board.note(
         Kind::Addon,
         None,
         format!("the add-on {name}'s setting {key} is {v:?}"),
     );
-    Ok(format!(
-        "{name}: {key} is {v:?}. A running add-on starts again with it."
-    ))
+    Ok(format!("{name}: {key} is {v:?}. {}", addons::when_set(on)))
 }
 
 pub fn remove(board: &Board, name: &str) -> Result<String, String> {

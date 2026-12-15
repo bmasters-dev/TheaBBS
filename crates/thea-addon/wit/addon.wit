@@ -65,12 +65,14 @@ interface clock {
 /// member. Always granted.
 interface storage {
     get: func(key: string) -> option<string>;
-    set: func(key: string, value: string);
+    /// Keeps a note: a key of at most 200 bytes, a value of at most 64 KB,
+    /// and all of an add-on's notes together at most 16 MB. Says why not.
+    set: func(key: string, value: string) -> result<_, string>;
     delete: func(key: string);
     /// The keys starting with `prefix`, in order.
     keys: func(prefix: string) -> list<string>;
     get-member: func(member: s64, key: string) -> option<string>;
-    set-member: func(member: s64, key: string, value: string);
+    set-member: func(member: s64, key: string, value: string) -> result<_, string>;
     delete-member: func(member: s64, key: string);
 }
 

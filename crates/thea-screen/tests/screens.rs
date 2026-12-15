@@ -327,6 +327,20 @@ fn broken_screens_give_the_right_problems() {
 }
 
 #[test]
+fn a_function_call_in_text_is_reported() {
+    let board = TestBoard::default();
+    let src = r##"Screen(format: 1, background: Solid("black"), items: [
+        Text(rect: (0,0,1,1), text: "Rank: {hello.shout(user.handle)} and {{not.this(x)}}", font: Font(face: "sans", size: (0, 9)), color: "white"),
+    ])"##;
+    let got = messages(src, &[], &board);
+    assert_eq!(got.len(), 1, "{got:#?}");
+    assert!(
+        got[0].starts_with("{hello.shout(…)}: text can't call a function"),
+        "{got:#?}"
+    );
+}
+
+#[test]
 fn caption_hot_key_is_checked_too() {
     let board = TestBoard::default();
     let src = r##"Screen(format: 1, background: Solid("black"), items: [
@@ -513,6 +527,53 @@ impl Facts for Caller {
     fn language(&self) -> Option<&str> {
         self.lang
     }
+    fn generate(&self, plugin: &str, _args: &str) -> Vec<thea_screen::types::Item> {
+        if plugin != "cover" {
+            return Vec::new();
+        }
+        let text = r#"Screen(format: 1, background: Solid("black"), items: [
+            Button(rect: (0, 0, 1920, 1080), style: Hotspot, actions: [Callback("covered")]),
+            Text(rect: (0, 0, 100, 40), text: "made", font: Font(face: "sans", size: (0, 9)), color: "white"),
+        ])"#;
+        thea_screen::package::parse(std::path::Path::new("generated"), text)
+            .expect("parse")
+            .items
+    }
+}
+
+/// An add-on's generated button covering the whole screen comes after the
+/// screen's own buttons, so those still take their clicks (A21).
+#[test]
+fn generated_buttons_come_after_the_screens_own() {
+    let text = r#"Screen(format: 1, background: Solid("black"), items: [
+        Generated(plugin: "cover", args: ""),
+        Button(rect: (0, 1000, 300, 60), style: Raised(caption: "&Main"), actions: [Goto("main")]),
+    ])"#;
+    let p = Arc::new(Package {
+        screen: thea_screen::package::parse(std::path::Path::new("t"), text).expect("parse"),
+        source: text.into(),
+        assets: Default::default(),
+    });
+    let caller = Caller {
+        flags: BTreeSet::new(),
+        lang: None,
+    };
+    let r = resolve("t", &p, &caller, &NoLibrary);
+    let kinds: Vec<&str> = r
+        .screen
+        .items
+        .iter()
+        .map(|i| match i {
+            RItem::Text { .. } => "text",
+            RItem::Button {
+                look: RButtonLook::Hotspot,
+                ..
+            } => "hotspot",
+            RItem::Button { .. } => "main",
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(kinds, ["text", "main", "hotspot"]);
 }
 
 #[test]

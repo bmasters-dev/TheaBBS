@@ -62,9 +62,18 @@ fn clicks() -> u64 {
     storage::get("clicks").and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
+/// Keeps a note; a refusal (too big, or the notes full) goes to the log.
+fn keep(key: &str, value: &str) {
+    if let Err(e) = storage::set(key, value) {
+        log::warn(&format!("hello could not keep {key}: {e}"));
+    }
+}
+
 fn count() -> u64 {
     let n = clicks() + 1;
-    storage::set("clicks", &n.to_string());
+    if let Err(e) = storage::set("clicks", &n.to_string()) {
+        log::warn(&format!("hello could not keep the count: {e}"));
+    }
     n
 }
 
@@ -95,7 +104,7 @@ impl events::Guest for Hello {
     fn happened(event: Event) {
         let seen = match event {
             Event::Login(m) => {
-                storage::set("logins", &(logins() + 1).to_string());
+                keep("logins", &(logins() + 1).to_string());
                 format!("{} came in", m.handle)
             }
             Event::Logoff(m) => format!("{} left", m.handle),
@@ -112,7 +121,7 @@ impl events::Guest for Hello {
             Event::Mail(m) => format!("{} got mail", m.handle),
             Event::Chat((m, room)) => format!("{} talked in {room}", m.handle),
         };
-        storage::set("seen", &seen);
+        keep("seen", &seen);
     }
 }
 
