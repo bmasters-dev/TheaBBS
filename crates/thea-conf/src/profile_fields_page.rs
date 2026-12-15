@@ -158,7 +158,7 @@ fn form(
         &help,
     );
     let shown = gtk::DropDown::from_strings(&["Every member", "Only the sysop"]);
-    shown.set_selected(if f.shown_to == ShownTo::Sysop { 1 } else { 0 });
+    shown.set_selected(if f.shown_to == ShownTo::Admins { 1 } else { 0 });
     ui::row(
         &rows,
         "Who sees it",
@@ -195,7 +195,7 @@ fn form(
             choices: pf::choices_of(&choices.text()),
             help: help.text().trim().to_string(),
             shown_to: if shown.selected() == 1 {
-                ShownTo::Sysop
+                ShownTo::Admins
             } else {
                 ShownTo::Members
             },

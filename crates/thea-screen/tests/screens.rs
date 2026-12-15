@@ -150,14 +150,14 @@ fn names_the_board_does_not_have_are_reported() {
 
 #[test]
 fn appendix_a_loads_and_checks_clean() {
-    let board = TestBoard::with(&["main", "newuser", "sysop/console"]);
+    let board = TestBoard::with(&["main", "new_member", "sysop/console"]);
     let problems = messages(appendix_a(), &["img/castle.jpg"], &board);
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
 #[test]
 fn appendix_a_without_its_picture_is_reported() {
-    let board = TestBoard::with(&["main", "newuser", "sysop/console"]);
+    let board = TestBoard::with(&["main", "new_member", "sysop/console"]);
     let problems = messages(appendix_a(), &[], &board);
     assert_eq!(problems, ["background: \"img/castle.jpg\" is not in the package"]);
 }
@@ -811,4 +811,36 @@ Screen(format: 1, background: Solid("black"), items: [
         })
         .collect();
     assert_eq!(icons, [Some(32), Some(32), Some(512), Some(32)]);
+}
+
+#[test]
+fn a_board_from_before_the_new_names_keeps_working() {
+    // D-83: `login.screen` is the sign-in screen when there is no
+    // `sign_in.screen`, old action names still read, and an old Goto
+    // finds a screen kept under its new name.
+    let tmp = tempfile::tempdir().unwrap();
+    let screen = |actions: &str| {
+        format!(
+            r#"Screen(format: 1, title: "x", background: Solid("black"), items: [
+                Button(rect: (0, 0, 10, 10), style: Hotspot, actions: [{actions}]),
+            ])"#
+        )
+    };
+    write_folder(
+        &tmp.path().join("login.screen"),
+        &[(
+            "screen.ron",
+            screen(r#"Goto("whoison"), WhoIsOn, Page, PageUser, Logoff, Submit(to: "newuser")"#).as_bytes(),
+        )],
+    );
+    write_folder(
+        &tmp.path().join("whos_online.screen"),
+        &[("screen.ron", screen("Back").as_bytes())],
+    );
+    let f = thea_screen::folder::Folder::new(tmp.path());
+    assert_eq!(f.screens(), ["sign_in", "whos_online"]);
+    let p = f.load("sign_in").expect("found under its old name");
+    assert!(f.load("login").is_ok(), "and by its old name");
+    let problems = check("sign_in", &p, &f);
+    assert!(problems.is_empty(), "{problems:?}");
 }

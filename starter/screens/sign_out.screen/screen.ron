@@ -1,4 +1,4 @@
-// Saying goodbye. Logoff asks once more before it ends the session.
+// Saying goodbye. SignOut asks once more before it ends the session.
 Screen(
     format: 1,
     title: "Log off",
@@ -14,9 +14,9 @@ Screen(
             Item(text: "F&iles", actions: [Goto("files")]),
             Item(text: "Ma&il", actions: [Goto("mail")]),
             Item(text: "&Chat", actions: [Goto("chat")]),
-            Item(text: "&Who is on", actions: [Goto("whoison")]),
+            Item(text: "&Who is on", actions: [Goto("whos_online")]),
             Separator,
-            Item(text: "&Log off", actions: [Goto("logoff")]),
+            Item(text: "&Log off", actions: [Goto("sign_out")]),
         ]),
     ],
     items: [
@@ -28,7 +28,7 @@ Screen(
         Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
         Text(rect: (0, 260, 1920, 160), text: "Thanks for calling, {user.username}!", font: Font(face: "script", size: (0, 110), style: []), color: "gold", align: Center, shadow: Some(Shadow(depth: 4, color: "black"))),
         Text(rect: (0, 450, 1920, 50), text: "You were on for {session.minutes_on:count(minute)}. Come back soon.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center),
-        Button(rect: (560, 600, 380, 90), style: Raised(caption: "&Log off now"), actions: [Logoff]),
+        Button(rect: (560, 600, 380, 90), style: Raised(caption: "&Log off now"), actions: [SignOut]),
         Button(rect: (980, 600, 380, 90), style: Raised(caption: "&Stay a while"), actions: [Back]),
         Include("parts/footer"),
     ],

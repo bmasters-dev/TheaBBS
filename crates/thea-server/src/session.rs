@@ -32,8 +32,8 @@ use tracing::{debug, info, warn};
 
 /// Screens a caller may see before logging in.
 const OPEN: [&str; 7] = [
-    "login",
-    "newuser",
+    "sign_in",
+    "new_member",
     "totp",
     "totp_setup",
     "change_password",
@@ -375,7 +375,7 @@ impl Session {
                 }
                 Ok(Some((user, _))) => {
                     info!(user = %user.handle, "token login refused: a new password must be chosen first");
-                    self.restart("login").await;
+                    self.restart("sign_in").await;
                     return self.message("Please log in with your password: you need to choose a new one.");
                 }
                 Ok(None) => {
@@ -384,13 +384,13 @@ impl Session {
                     // caller hears why the board asks (the guide test's A25).
                     info!(address = %self.caller.address, "a remembered login is no longer valid");
                     self.out.push((CONTROL, ToTerminal::ForgetLogin));
-                    self.restart("login").await;
+                    self.restart("sign_in").await;
                     return self.message(FORGOTTEN);
                 }
                 Err(e) => warn!("checking a token: {e}"),
             }
         }
-        self.restart("login").await;
+        self.restart("sign_in").await;
     }
 
     /// This computer's remembered login ended elsewhere while the member is
@@ -806,7 +806,7 @@ impl Session {
                 Action::Back => return self.back().await,
                 Action::Forward => return self.forward().await,
                 Action::Home => return self.home().await,
-                Action::Logoff => {
+                Action::SignOut => {
                     // The board list says why the call ended (C20).
                     let why = if self.clock.out {
                         "Your time was up. Thanks for calling."
@@ -885,8 +885,8 @@ impl Session {
                     let item = fill(&item, &table, &mut Vec::new());
                     return self.purchase(item, price, then).await;
                 }
-                Action::WhoIsOn | Action::PageUser if self.user().is_some() => self.open_who(),
-                Action::Page if self.user().is_some() => return self.page_sysop().await,
+                Action::WhosOnline | Action::ChatWithMember if self.user().is_some() => self.open_who(),
+                Action::ChatWithAdmin if self.user().is_some() => return self.page_sysop().await,
                 Action::Chat(room) if self.user().is_some() => self.open_chat(&room).await,
                 Action::Mail if self.user().is_some() => self.open_mail().await,
                 Action::WriteMail(to) if self.user().is_some() => {
@@ -895,15 +895,15 @@ impl Session {
                     self.write_mail(to).await;
                 }
                 Action::Document { name, title } => self.open_document(&name, &title, &table).await,
-                Action::OpenForums { conference, title } if self.user().is_some() => {
-                    self.open_forums(&conference, &title).await;
+                Action::OpenForums { forum, title } if self.user().is_some() => {
+                    self.open_forums(&forum, &title).await;
                 }
                 Action::Transfers if self.user().is_some() => self.open_transfers(),
                 Action::Search if self.user().is_some() => self.open_search(),
                 Action::Profile if self.user().is_some() => self.open_profile().await,
                 Action::Upload(library) if self.user().is_some() => self.upload_here(&library).await,
-                Action::OpenLibraries { conference, title } if self.user().is_some() => {
-                    self.open_libraries(&conference, &title).await;
+                Action::OpenLibraries { forum, title } if self.user().is_some() => {
+                    self.open_libraries(&forum, &title).await;
                 }
                 Action::Plugin { name, args } if self.user().is_some() => self.open_addon(&name, &args).await,
                 // A click on items an add-on generated: `trivia/next`.
@@ -1390,7 +1390,7 @@ impl Session {
             ));
         };
         let Some(to) = actions.iter().find_map(|a| match a {
-            Action::Submit { to } => Some(to.clone()),
+            Action::Submit { to } => Some(thea_screen::names::modern_handler(to).to_string()),
             _ => None,
         }) else {
             return self.hostile(&format!("form sent by control {control}, which has no Submit"));
@@ -1416,7 +1416,7 @@ impl Session {
                 }
                 // A new member keeps the passwords typed twice when the
                 // problem is elsewhere (#58).
-                self.keep_secrets = to == "newuser";
+                self.keep_secrets = to == "new_member";
                 self.again(&why, &f).await;
             }
         }
@@ -1432,8 +1432,8 @@ impl Session {
     /// A built-in form handler.
     async fn handle(&mut self, to: &str, form: Form) {
         match to {
-            "login" => self.login(form).await,
-            "newuser" => self.join(form).await,
+            "sign_in" => self.login(form).await,
+            "new_member" => self.join(form).await,
             "guest" => self.guest().await,
             "change_password" => self.change_password(form).await,
             "profile" => self.profile(form).await,
@@ -1674,7 +1674,7 @@ impl Session {
                 trusted,
             } => (user.clone(), Some((*remember, *trusted))),
             Stage::In(user) if !self.guest => (user.clone(), None),
-            _ => return self.restart("login").await,
+            _ => return self.restart("sign_in").await,
         };
         // Changing one's own password asks for the one in use, so a call
         // left open is not enough to take the account.
@@ -1911,7 +1911,7 @@ impl Session {
     /// The `totp` handler: the code after the password.
     async fn totp(&mut self, form: Form) {
         let Stage::Code { user, remember } = &self.stage else {
-            return self.restart("login").await;
+            return self.restart("sign_in").await;
         };
         let (user, remember) = (user.clone(), *remember);
         let key = handle::key(&user.handle);
@@ -1979,7 +1979,7 @@ impl Session {
         let (user, remember) = match &self.stage {
             Stage::Setup { user, remember } => (user.clone(), Some(*remember)),
             Stage::In(user) if !self.guest => (user.clone(), None),
-            _ => return self.restart("login").await,
+            _ => return self.restart("sign_in").await,
         };
         let Some(secret) = self.setting_up.as_ref().map(|s| s.secret) else {
             return self.reshow().await;
@@ -2128,12 +2128,14 @@ impl Session {
 
     /// Starts the history afresh (after login, and at the start).
     async fn restart(&mut self, name: &str) {
+        let name = thea_screen::names::modern_screen(name);
         self.history = vec![name.to_string()];
         self.pos = 0;
         self.show(name).await;
     }
 
     async fn goto(&mut self, name: &str) {
+        let name = thea_screen::names::modern_screen(name);
         if !self.allowed(name) {
             return self.hostile(&format!("Goto({name:?}) before logging in"));
         }
@@ -2167,7 +2169,7 @@ impl Session {
             let home = self.board.config.server.home.clone();
             self.goto(&home).await;
         } else {
-            self.restart("login").await;
+            self.restart("sign_in").await;
         }
     }
 
@@ -2251,7 +2253,7 @@ impl Session {
             now,
             tz,
             board_name: &b.config.board.name,
-            board_sysop: &b.config.board.sysop,
+            board_sysop: &b.config.board.admin,
             join_mode,
             guests,
             hide_locked,

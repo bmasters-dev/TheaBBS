@@ -85,7 +85,7 @@ mod tests {
         assert_eq!(pick(Shared::Fonts, Some(&other), Some(&exe)), other.join("fonts"));
         assert!(
             pick(Shared::Starter, None, None)
-                .join("screens/login.screen")
+                .join("screens/sign_in.screen")
                 .exists()
         );
         std::fs::remove_dir_all(&dir).expect("clean up");

@@ -264,7 +264,7 @@ mod tests {
         set_join(&b, JoinMode::Open).expect("join");
         set_guests(&b, true).expect("guests");
         set_hide_locked(&b, true).expect("locked");
-        set_two_step(&b, Required::Sysops).expect("two-step");
+        set_two_step(&b, Required::Admins).expect("two-step");
         set_local_only(&b, true).expect("access");
         set_time_zone(&b, "America/Chicago").expect("zone");
         assert!(set_time_zone(&b, "Mars/Olympus").is_err());
@@ -276,7 +276,7 @@ mod tests {
         let c = current(&b);
         assert_eq!(c.join, JoinMode::Open);
         assert!(c.guests && c.hide_locked && c.local_only);
-        assert_eq!(c.two_step, Required::Sysops);
+        assert_eq!(c.two_step, Required::Admins);
         assert_eq!(c.time_zone.as_deref(), Some("America/Chicago"));
         assert_eq!(c.paging.to_string(), "18:00-23:00");
         assert_eq!(c.expired, Expired::Refuse);

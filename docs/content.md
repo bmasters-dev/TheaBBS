@@ -68,7 +68,7 @@ A document is a list of **blocks**, and each block holds **runs** of text with a
 
 - **Chat rooms**: named rooms, each with an access expression, a topic, and optional logging (a room with a log shows latecomers its last 30 lines). Actions (`/me`), mentions (`@handle` sends that caller a notice wherever they are on the board), join and leave notices, and a flood limit (`[chat]` in `thea-server.toml`, 5 lines in 10 seconds by default). The line being typed is spell-checked (§1.2, D-42), with fixes on a right click. Guests can't chat (D-47).
 - **Private chat** between two users, started by a page, end-to-end encrypted (`e2e.md` §5).
-- **Paging**: page a user who is online, from the who-is-on window, with an optional note; they can accept, refuse, or set "do not disturb". **Page the sysop** rings every caller holding `admin.chat` inside the board's paging hours (`thea-admin paging-hours`), and otherwise offers to leave a message. Screens can test `bbs.sysop_available` (in paging hours, and a sysop is on and not busy). Guests may page the sysop but not other callers.
+- **Paging**: page a user who is online, from the who-is-on window, with an optional note; they can accept, refuse, or set "do not disturb". **Page the sysop** rings every caller holding `admin.chat` inside the board's paging hours (`thea-admin chat-hours`), and otherwise offers to leave a message. Screens can test `bbs.sysop_available` (in paging hours, and a sysop is on and not busy). Guests may page the sysop but not other callers.
 - **Who is on**: list of callers with node, handle, what they are doing (the slot kinds, not the details), and time on.
 - **Sysop broadcast**: a message to every caller, or one caller, shown as a notification.
 

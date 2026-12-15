@@ -14,9 +14,9 @@ Screen(
             Item(text: "F&iles", actions: [Goto("files")]),
             Item(text: "Ma&il", actions: [Goto("mail")]),
             Item(text: "&Chat", actions: [Goto("chat")]),
-            Item(text: "&Who is on", actions: [Goto("whoison")]),
+            Item(text: "&Who is on", actions: [Goto("whos_online")]),
             Separator,
-            Item(text: "&Log off", actions: [Goto("logoff")]),
+            Item(text: "&Log off", actions: [Goto("sign_out")]),
         ]),
     ],
     items: [

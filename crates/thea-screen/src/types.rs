@@ -688,19 +688,25 @@ pub enum Action {
     ClearFlag(String),
     ToggleFlag(String),
     OpenLibraries {
-        conference: String,
+        #[serde(alias = "conference")]
+        forum: String,
         title: String,
     },
     OpenForums {
-        conference: String,
+        #[serde(alias = "conference")]
+        forum: String,
         title: String,
     },
     Mail,
     /// Opens mail with a new letter to these handles (comma separated;
     /// placeholders such as `{bbs.admin}` are filled in).
     WriteMail(String),
-    WhoIsOn,
-    Page,
+    /// Who's online (`WhoIsOn` before D-83).
+    #[serde(alias = "WhoIsOn")]
+    WhosOnline,
+    /// Asks the admin to chat (`Page` before D-83).
+    #[serde(alias = "Page")]
+    ChatWithAdmin,
     Download(String),
     Preview(String),
     Plugin {
@@ -714,7 +720,9 @@ pub enum Action {
         then: Vec<Action>,
     },
     Chat(String),
-    PageUser,
+    /// Picks a member to ask to chat (`PageUser` before D-83).
+    #[serde(alias = "PageUser")]
+    ChatWithMember,
     Search,
     /// The About you window: profile fields (accounts.md §2a).
     Profile,
@@ -738,7 +746,9 @@ pub enum Action {
         text: String,
     },
     Repaint,
-    Logoff,
+    /// Signs out (`Logoff` before D-83).
+    #[serde(alias = "Logoff")]
+    SignOut,
     If {
         when: String,
         then: Vec<Action>,

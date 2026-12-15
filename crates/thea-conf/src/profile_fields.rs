@@ -25,7 +25,7 @@ pub fn summary(f: &ProfileField) -> String {
     }
     s.push_str(match f.shown_to {
         ShownTo::Members => "; every member sees it",
-        ShownTo::Sysop => "; only the sysop sees it",
+        ShownTo::Admins => "; only the sysop sees it",
     });
     s
 }
@@ -108,7 +108,7 @@ pub fn answers(board: &Board, user: i64) -> Result<Vec<(String, String, bool)>, 
             .find(|(k, _)| *k == f.key)
             .map(|(_, v)| v.clone())
             .unwrap_or_default();
-        out.push((f.label, v, f.shown_to == ShownTo::Sysop));
+        out.push((f.label, v, f.shown_to == ShownTo::Admins));
     }
     Ok(out)
 }
@@ -145,7 +145,7 @@ mod tests {
             kind: Kind::Date,
             choices: Vec::new(),
             help: "Only the year if you like".into(),
-            shown_to: ShownTo::Sysop,
+            shown_to: ShownTo::Admins,
         };
         add(&b, &birthday).expect("add");
         assert!(add(&b, &birthday).is_err(), "twice");

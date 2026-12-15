@@ -58,7 +58,7 @@ impl Session {
                 label: f.label.clone(),
                 kind: kind(f),
                 help: f.help.clone(),
-                sysop_only: f.shown_to == ShownTo::Sysop,
+                sysop_only: f.shown_to == ShownTo::Admins,
                 value: values
                     .iter()
                     .find(|(k, _)| *k == f.key)
@@ -263,7 +263,7 @@ impl Session {
             .into_iter()
             .filter(|f| sysop || f.shown_to == ShownTo::Members)
             .map(|f| {
-                let label = if f.shown_to == ShownTo::Sysop {
+                let label = if f.shown_to == ShownTo::Admins {
                     format!("{} (sysop only)", f.label)
                 } else {
                     f.label

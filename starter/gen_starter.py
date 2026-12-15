@@ -128,9 +128,9 @@ def screen(name, title, items, comment, transition="Fade", timers=None, menus=Tr
         lines.append('            Item(text: "F&iles", actions: [Goto("files")]),')
         lines.append('            Item(text: "Ma&il", actions: [Goto("mail")]),')
         lines.append('            Item(text: "&Chat", actions: [Goto("chat")]),')
-        lines.append('            Item(text: "&Who is on", actions: [Goto("whoison")]),')
+        lines.append('            Item(text: "&Who is on", actions: [Goto("whos_online")]),')
         lines.append("            Separator,")
-        lines.append('            Item(text: "&Log off", actions: [Goto("logoff")]),')
+        lines.append('            Item(text: "&Log off", actions: [Goto("sign_out")]),')
         lines.append("        ]),")
         lines.append("    ],")
     lines.append("    items: [")
@@ -178,13 +178,13 @@ parts_footer = [
     button(20, 1012, 220, 56, "Back", ["Back"], key="Backspace", tip="The screen before this one"),
     button(260, 1012, 260, 56, "F2 Main menu", ['Goto("main")'], key="F2"),
     button(540, 1012, 220, 56, "F3 Mail", ['Goto("mail")'], key="F3"),
-    button(780, 1012, 260, 56, "F4 Who is on", ['Goto("whoison")'], key="F4"),
+    button(780, 1012, 260, 56, "F4 Who is on", ['Goto("whos_online")'], key="F4"),
     button(1060, 1012, 260, 56, "F5 Page sysop", ["Page"], key="F5",
            tip="Ask {bbs.admin} to chat"),
     text(1340, 1008, 340, 32, "{user.username} · on for {session.minutes_on} min", size=22, color="black",
          align="Right"),
     text(1340, 1040, 340, 32, "{session.time_left}", size=22, color="black", align="Right"),
-    button(1700, 1012, 200, 56, "F10 Log off", ['Goto("logoff")'], key="F10"),
+    button(1700, 1012, 200, 56, "F10 Log off", ['Goto("sign_out")'], key="F10"),
 ]
 d = os.path.join(OUT, "parts", "footer.screen")
 os.makedirs(d, exist_ok=True)
@@ -215,8 +215,8 @@ screen("login", "Log in", [
     field("password", 650, 660, 620, "Password", "Your password", required=True),
     field("remember", 650, 730, 620, "Check", "Remember this computer", h=44),
     error_line(650, 780, 620),
-    button(650, 820, 290, 56, "&Log in", ['Submit(to: "login")'], tip="Log in with your handle and password"),
-    button(980, 820, 290, 56, "&New user", ['Goto("newuser")'], tip="Join this board"),
+    button(650, 820, 290, 56, "&Log in", ['Submit(to: "sign_in")'], tip="Log in with your handle and password"),
+    button(980, 820, 290, 56, "&New user", ['Goto("new_member")'], tip="Join this board"),
     text(0, 960, 1920, 40, "{bbs.users} members · {bbs.online} online now · {bbs.visits_today} calls today",
          size=28, color="#c0d8ff", align="Center"),
 ], "First screen of every session (screen-format.md §1). Its form goes to the built-in login handler.",
@@ -242,8 +242,8 @@ screen("newuser", "Join", [
     field("agree", 500, 705, 580, "Check", "I have read and agree to the house rules", required=True, h=44),
     button(1100, 700, 320, 52, "Read the &rules", ['Document(name: "rules", title: "House rules")']),
     error_line(500, 770, 920),
-    button(500, 860, 440, 64, "&Join", ['Submit(to: "newuser")']),
-    button(980, 860, 440, 64, "&Back to log in", ['Goto("login")']),
+    button(500, 860, 440, 64, "&Join", ['Submit(to: "new_member")']),
+    button(980, 860, 440, 64, "&Back to log in", ['Goto("sign_in")']),
 ], "Joining (accounts.md §1). The handler applies the board's join mode (D-17).", menus=False)
 
 screen("totp", "Two-step login", [
@@ -255,7 +255,7 @@ screen("totp", "Two-step login", [
     field("code", 810, 480, 300, "Text(max: 6)", "123456", required=True, h=64),
     error_line(650, 560, 620),
     button(650, 620, 290, 60, "&Check", ['Submit(to: "totp")']),
-    button(980, 620, 290, 60, "&Cancel", ['Goto("login")']),
+    button(980, 620, 290, 60, "&Cancel", ['Goto("sign_in")']),
 ], "Two-step login (accounts.md §2, D-18). The handler is the built-in totp.", menus=False)
 
 screen("totp_setup", "Set up two-step login", [
@@ -273,7 +273,7 @@ screen("totp_setup", "Set up two-step login", [
     field("code", 810, 830, 300, "Text(max: 6)", "123456", required=True, h=60),
     error_line(1130, 840, 400),
     button(560, 900, 380, 56, "&Turn it on", ['Submit(to: "totp_setup")']),
-    button(980, 900, 380, 56, "&Log out", ["Logoff"]),
+    button(980, 900, 380, 56, "&Log out", ["SignOut"]),
 ], "Shown after the password when the board requires two-step login and the caller has not set it up.",
     menus=False)
 
@@ -289,7 +289,7 @@ screen("change_password", "New password", [
     field("password2", 650, 580, 620, "Password", "The same again", required=True),
     error_line(650, 650, 620),
     button(650, 720, 290, 60, "&Save", ['Submit(to: "change_password")']),
-    button(980, 720, 290, 60, "&Log out", ["Logoff"]),
+    button(980, 720, 290, 60, "&Log out", ["SignOut"]),
 ], "Login step after a sysop set a temporary password (protocol.md §5).", menus=False)
 
 # ------------------------------------------------------------------ the board
@@ -325,10 +325,10 @@ grid = [
     ("🖫", "Files", ['Goto("files")'], "Download and upload files", "I"),
     ("✍", "Mail", ['Goto("mail")'], "Private mail, end-to-end encrypted", "M"),
     ("☎", "Chat", ['Goto("chat")'], "Chat rooms and paging", "C"),
-    ("☺", "Who is on", ['Goto("whoison")'], "Who else is here right now", "W"),
+    ("☺", "Who is on", ['Goto("whos_online")'], "Who else is here right now", "W"),
     ("✎", "House rules", ['Document(name: "rules", title: "House rules")'], "Read the rules", "R"),
     ("⚑", "Bulletins", ['Document(name: "bulletins", title: "Bulletins")'], "News from the sysop", "B"),
-    ("☾", "Log off", ['Goto("logoff")'], "Leave the board", "L"),
+    ("☾", "Log off", ['Goto("sign_out")'], "Leave the board", "L"),
 ]
 for i, (icon, cap, acts, tip, key) in enumerate(grid):
     col, row = i % 4, i // 4
@@ -360,14 +360,14 @@ def area(name, title, subtitle, intro, buttons, comment):
 area("forums", "Forums", "Forums",
      "{user.new.messages} new messages since your last call. Forums are open to every member; "
      "be kind, stay on topic.",
-     [("&General discussion", ['OpenForums(conference: "main", title: "General")'], "The main conference"),
+     [("&General discussion", ['OpenForums(forum: "main", title: "General")'], "The main conference"),
       ("&Search the forums", ["Search"], "Find a message"),
       ("&Main menu", ['Goto("main")'], None)],
      "Forums (content.md §3). The forum windows open beside the screen.")
 
 area("files", "File libraries", "Files",
      "{bbs.files} files in the libraries. You can download {user.left.download_files} more files today.",
-     [("&Browse the libraries", ['OpenLibraries(conference: "main", title: "Main libraries")'], None),
+     [("&Browse the libraries", ['OpenLibraries(forum: "main", title: "Main libraries")'], None),
       ("&Upload a file", ['Upload("uploads")'], "Files are checked by the sysop before others see them"),
       ("&Search for a file", ["Search"], None),
       ("&Transfers", ["Transfers"], "Your download and upload queue"),
@@ -386,7 +386,7 @@ area("chat", "Chat", "Chat",
      "{bbs.online} callers online. Rooms are open to everyone; private chats are end-to-end encrypted.",
      [("The &lobby", ['Chat("lobby")'], "The main chat room"),
       ("The &games room", ['Chat("games")'], None),
-      ("&Page someone", ["PageUser"], "Invite another caller to a private chat"),
+      ("&Page someone", ["ChatWithMember"], "Invite another caller to a private chat"),
       ("Page the s&ysop", ["Page"], "{bbs.admin} answers when available"),
       ("&Main menu", ['Goto("main")'], None)],
      "Chat rooms and paging (content.md §5).")
@@ -394,8 +394,8 @@ area("chat", "Chat", "Chat",
 area("whoison", "Who is on", "Who is on",
      "{bbs.online} callers are on {bbs.name} right now. The list shows each caller's handle, where they are "
      "and how long they have been on.",
-     [("&Show the list", ["WhoIsOn"], None),
-      ("&Page someone", ["PageUser"], None),
+     [("&Show the list", ["WhosOnline"], None),
+      ("&Page someone", ["ChatWithMember"], None),
       ("&Main menu", ['Goto("main")'], None)],
      "Who is on (content.md §6).")
 
@@ -406,10 +406,10 @@ screen("logoff", "Log off", [
          align="Center", shadow=(4, "black")),
     text(0, 450, 1920, 50, "You were on for {session.minutes_on} minutes. Come back soon.", size=34,
          color="white", align="Center"),
-    button(560, 600, 380, 90, "&Log off now", ["Logoff"]),
+    button(560, 600, 380, 90, "&Log off now", ["SignOut"]),
     button(980, 600, 380, 90, "&Stay a while", ["Back"]),
     *footer(),
-], "Saying goodbye. Logoff asks once more before it ends the session.", transition="ToBlack")
+], "Saying goodbye. SignOut asks once more before it ends the session.", transition="ToBlack")
 
 screen("out_of_time", "Out of time", [
     sky(),
@@ -417,10 +417,10 @@ screen("out_of_time", "Out of time", [
     *window(560, 300, 800, 420, "Time is up"),
     text(600, 380, 720, 160, "You have used all your time for now. Your time comes back at the start of "
          "the next period; the sysop can tell you more.", size=30, wrap=True),
-    button(600, 600, 340, 70, "&Log off", ["Logoff"]),
+    button(600, 600, 340, 70, "&Log off", ["SignOut"]),
     button(980, 600, 340, 70, "&Page the sysop", ["Page"]),
 ], "Shown when session.out_of_time becomes true. Logs off by itself after a minute.",
-    timers=["Timer(after: 60, actions: [Logoff])"], menus=False)
+    timers=["Timer(after: 60, actions: [SignOut])"], menus=False)
 
 screen("missing", "Screen missing", [
     sky(),

@@ -74,22 +74,23 @@ impl Kind {
 pub enum ShownTo {
     /// Every member: shown with them in Search, and searched.
     Members,
-    /// The sysop only (members holding `admin.users`).
-    Sysop,
+    /// The admins only (members holding `admin.users`).
+    Admins,
 }
 
 impl ShownTo {
     pub fn name(self) -> &'static str {
         match self {
             ShownTo::Members => "members",
-            ShownTo::Sysop => "sysop",
+            ShownTo::Admins => "admins",
         }
     }
 
     pub fn from_name(n: &str) -> Option<ShownTo> {
         match n.trim().to_ascii_lowercase().as_str() {
             "members" => Some(ShownTo::Members),
-            "sysop" | "sysops" => Some(ShownTo::Sysop),
+            // `sysop` is the word before D-83.
+            "admins" | "admin" | "sysop" | "sysops" => Some(ShownTo::Admins),
             _ => None,
         }
     }
@@ -253,7 +254,7 @@ fn field(r: &sqlx::sqlite::SqliteRow) -> ProfileField {
             .map(str::to_string)
             .collect(),
         help: r.get("help"),
-        shown_to: ShownTo::from_name(&r.get::<String, _>("shown_to")).unwrap_or(ShownTo::Sysop),
+        shown_to: ShownTo::from_name(&r.get::<String, _>("shown_to")).unwrap_or(ShownTo::Admins),
     }
 }
 

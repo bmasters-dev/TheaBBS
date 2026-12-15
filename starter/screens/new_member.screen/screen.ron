@@ -20,7 +20,7 @@ Screen(
         Text(rect: (480, 192, 960, 40), text: "New user", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
         If(when: "bbs.join_mode == \"closed\"", then: [
             Text(rect: (500, 270, 920, 300), text: "This board is not taking new members just now. If you know the sysop, ask them to make you an account.", font: Font(face: "sans", size: (0, 32), style: []), color: "black", wrap: true),
-            Button(rect: (740, 860, 440, 64), style: Raised(caption: "&Back to log in"), actions: [Goto("login")]),
+            Button(rect: (740, 860, 440, 64), style: Raised(caption: "&Back to log in"), actions: [Goto("sign_in")]),
         ], else: [
             Text(rect: (500, 255, 920, 80), text: "Pick a handle: 2 to 24 letters, digits, spaces, _ - or ., starting with a letter. Only your handle is required.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
             Text(rect: (500, 345, 440, 36), text: "Handle", font: Font(face: "sans", size: (0, 28), style: []), color: "black"),
@@ -40,8 +40,8 @@ Screen(
             ]),
             Field(id: "agree", rect: (500, 705, 920, 44), kind: Check, label: "I agree to the house rules (on the right)", required: true),
             If(when: "form.error != blank", then: [ Text(rect: (500, 758, 920, 90), text: "{form.error}", font: Font(face: "sans", size: (0, 24), style: [Bold]), color: "maroon", wrap: true) ]),
-            Button(rect: (500, 860, 440, 64), style: Raised(caption: "&Join"), actions: [Submit(to: "newuser")]),
-            Button(rect: (980, 860, 440, 64), style: Raised(caption: "&Back to log in"), actions: [Goto("login")]),
+            Button(rect: (500, 860, 440, 64), style: Raised(caption: "&Join"), actions: [Submit(to: "new_member")]),
+            Button(rect: (980, 860, 440, 64), style: Raised(caption: "&Back to log in"), actions: [Goto("sign_in")]),
         ]),
         // The house rules, on the screen itself (documents come with M4).
         Rect(rect: (1500, 180, 380, 780), pen: Some(Pen(color: "black")), fill: Solid("#f0e8d0")),

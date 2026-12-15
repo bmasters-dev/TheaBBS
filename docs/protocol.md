@@ -54,11 +54,11 @@ server   → Welcome   { protocol: (1, 1), board: "Castle BBS", min_terminal: "0
 Then one of:
 
 1. **Token login.** If `token` is valid, the session is logged in. If the account has two-step login on and the token was not issued after a two-step login, the server shows the `totp` screen first.
-2. **Login screen.** Otherwise the server opens the main window (`OpenSlot { channel: 1, kind: Screen }`) and shows the `login` screen. Its form goes to the built-in `login` handler: handle and password, checked against an Argon2id hash. Then, as needed:
+2. **Login screen.** Otherwise the server opens the main window (`OpenSlot { channel: 1, kind: Screen }`) and shows the `sign_in` screen. Its form goes to the built-in `sign_in` handler: handle and password, checked against an Argon2id hash. Then, as needed:
    - the `totp` screen (a six-digit code, handler `totp`), if two-step login is on;
    - the `change_password` screen (handler `change_password`), if the sysop set a temporary password.
    - the `totp_setup` screen (handler `totp_setup`), if the board requires two-step login for this user (`require_two_step`) and it is not set up yet.
-3. **New user.** The login screen links to `newuser` (handler `newuser`, `accounts.md` §1).
+3. **New user.** The login screen links to `new_member` (handler `new_member`, `accounts.md` §1).
 
 **When a handler says no** (wrong password, handle taken, wrong code), the server shows the same screen again with `form.error` set to a short message and the form's non-password fields filled in as they were sent (a `PatchScreen` with one `Value { control, value }` per field, right after the screen, so the screen's hash does not depend on what was typed). Screens show the message with `If(when: "form.error != blank", then: [ Text(text: "{form.error}", ...) ])`. The message never says which of handle or password was wrong.
 
@@ -89,7 +89,7 @@ A slot is one activity in the session. It has a channel number and a window on t
 | `Forums` | Topic list and message reader | Structured data: topics, messages |
 | `Libraries` | Library list, file list, file details | Structured data |
 | `Mail` | Mailbox and composer | Structured data; private mail as end-to-end encrypted envelopes (`e2e.md` §7) |
-| `WhoIsOn` | List | Structured data, live updates |
+| `WhosOnline` | List | Structured data, live updates |
 | `Chat` | Chat window (one per room) | Lines, joins and leaves, live |
 | `Private` | Private chat with one other caller | Sealed bytes, relayed (`e2e.md` §5) |
 | `Search` | Search window | Queries and results |
@@ -101,7 +101,7 @@ A slot is one activity in the session. It has a channel number and a window on t
 | `Sysop` | The sysop windows: monitor, activity log, approval queues, user editor, screen errors, preview-as-user, broadcast | Structured data per window; only for callers with the matching admin power |
 
 - At most **64 slots** per session by default, configurable.
-- Single-instance slots (`Transfers`, `Mail`, `WhoIsOn`, `Search`) are reused: a second "open" brings the existing window to the front (`FocusSlot { channel }`).
+- Single-instance slots (`Transfers`, `Mail`, `WhosOnline`, `Search`) are reused: a second "open" brings the existing window to the front (`FocusSlot { channel }`).
 - The server opens a slot with `OpenSlot { channel, kind, title }` on channel 0, then sends the slot's data on its own channel; either side closes it with `CloseSlot { channel }` on channel 0. Channels are never reused within a session. On resume the server sends `OpenSlot` again for every open slot, with its data.
 - `Document` gets `DocumentText { cbor }`: the rich-text document (`content.md` §1) in its CBOR form with placeholders already filled, sent once (and again on resume), with `pictures`: the name and asset hash of each board picture it shows (from the board's `documents/pictures/` folder). The terminal fetches those with `GetAsset` like screen assets. The terminal checks the document with the same rules as the server before showing it; one that fails shows the reason instead.
 - `Forums` windows talk on their channel with `Forum(ForumAsk)` (conferences, topics, a topic, next unread, mark all read, new topic, reply, edit, delete, moderate) and get `Forum(ForumNews)` back (the lists, a topic's messages with what the caller may do, or a plain-words refusal). A topic's board pictures come with it, fetched with `GetAsset`. A forum request on any other channel is ignored and counted against the caller.
@@ -117,7 +117,7 @@ A slot is one activity in the session. It has a channel number and a window on t
 - `Search` results' members open a new letter: `Open(Found::Member(handle))` → the Mail window with `Mail(Write { to })` (#77).
 - **`ForgetLogin`** (channel 0): the member asked the board to forget this computer too; the terminal drops its stored remember-me token for this board.
 - `AddOn` windows (protocol 1.1, M7 step 7.2) open from the screen action `Plugin(name, args)`, one per add-on per caller (opening it again sends `FocusSlot`); the title is the add-on's. What the add-on draws comes as `ShowScreen { hash, screen }` on the window's channel: a resolved screen, never cached, sent again only when it changed and on resume. The terminal answers on the same channel with `Pressed { hash, control }` and `Key { hash, key }` (a key no button has, when the screen has an `AnyKey` button). Its buttons carry only what the add-on item rule allows (`addons.md` §4): `Callback` goes to the add-on; `Goto`, `Back` and `Home` move the main window. A press on another channel's screen, or one not on the window's screen, is ignored and counted against the caller. The add-on may close the window (`CloseSlot`); when it stops working, its windows close and the caller gets a notice.
-- `WhoIsOn` gets `OnlineList { callers }` whole, on opening and on every change: each caller's node, handle, the kinds of window they have open (never what is in them) and minutes on. Node numbers are the lowest free, from 1. A caller whose line dropped stays in the list for the minute their session waits (D-12).
+- `WhosOnline` gets `OnlineList { callers }` whole, on opening and on every change: each caller's node, handle, the kinds of window they have open (never what is in them) and minutes on. Node numbers are the lowest free, from 1. A caller whose line dropped stays in the list for the minute their session waits (D-12).
 - The terminal draws the structured windows itself from typed data.
 - Either side may close a slot. Closing channel 1 ends the session.
 
@@ -172,10 +172,10 @@ The server pushes changes to open windows: new chat lines, who-is-on changes, "y
 All of these travel on channel 0 (types in `thea-proto/src/live.rs`):
 
 - **`Notify(Notice { kind, text })`**: a toast, then a line in the status bar. `kind` is `Broadcast`, `Page`, `Forum` (a message addressed to the caller), `Mail` or `Board`.
-- **Paging another caller**: the terminal sends `Page { node, note }` (the node from the who-is-on list; a note of up to 200 characters). The paged caller's terminal gets `Paged { page, from, note, sysop: false }` and answers `PageAnswer { page, answer }` with `Accept`, `Refuse` or `DoNotDisturb`. The pager hears how it went as a `Page` notice. A page rings for a minute; `PageOver { page }` closes the question when the page ended some other way (answered by another sysop, the pager left, or the minute ran out).
-- **Page the sysop** (the screen action `Page`): inside paging hours, `Paged { sysop: true }` goes to every caller holding `admin.chat` who is not busy; the first to accept takes it, and the others get `PageOver`. When nobody can be paged, the board asks with the dialog `Ask { text, max }`; the terminal answers `Reply { dialog, text }`, or `Answer { yes: false }` to cancel.
+- **Paging another caller**: the terminal sends `Page { node, note }` (the node from the who-is-on list; a note of up to 200 characters). The paged caller's terminal gets `Paged { page, from, note, sysop: false }` and answers `PageAnswer { page, answer }` with `Accept`, `Refuse` or `DoNotDisturb`. The pager hears how it went as a `ChatWithAdmin` notice. A page rings for a minute; `PageOver { page }` closes the question when the page ended some other way (answered by another sysop, the pager left, or the minute ran out).
+- **Page the sysop** (the screen action `ChatWithAdmin`): inside paging hours, `Paged { sysop: true }` goes to every caller holding `admin.chat` who is not busy; the first to accept takes it, and the others get `PageOver`. When nobody can be paged, the board asks with the dialog `Ask { text, max }`; the terminal answers `Reply { dialog, text }`, or `Answer { yes: false }` to cancel.
 - **Do not disturb**: `DoNotDisturb(bool)` from the terminal turns it on or off for the call; the board confirms with `DoNotDisturb(bool)`, also when the caller picked "Do not disturb" in answer to a page. While it is on, pages are refused at once and who-is-on shows it (`OnlineCaller.busy`).
-- Accepting a page opens a `Private` slot on both sides (section 6); the pager also gets a `Page` notice ("Pat accepted your page.").
+- Accepting a page opens a `Private` slot on both sides (section 6); the pager also gets a `ChatWithAdmin` notice ("Pat accepted your page.").
 
 ## 10. Keepalive, disconnects, resume
 

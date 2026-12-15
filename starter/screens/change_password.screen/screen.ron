@@ -25,6 +25,6 @@ Screen(
         Field(id: "password2", rect: (650, 580, 620, 52), kind: Password, label: "The same again", required: true),
         If(when: "form.error != blank", then: [ Text(rect: (650, 640, 620, 72), text: "{form.error}", font: Font(face: "sans", size: (0, 22), style: [Bold]), color: "maroon", wrap: true) ]),
         Button(rect: (650, 720, 290, 60), style: Raised(caption: "&Save"), actions: [Submit(to: "change_password")]),
-        Button(rect: (980, 720, 290, 60), style: Raised(caption: "&Log out"), actions: [Logoff]),
+        Button(rect: (980, 720, 290, 60), style: Raised(caption: "&Log out"), actions: [SignOut]),
     ],
 )

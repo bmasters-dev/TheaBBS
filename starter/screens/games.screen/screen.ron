@@ -15,7 +15,7 @@ Screen(
             Separator,
             Item(text: "&Trivia", actions: [Plugin(name: "trivia")]),
             Separator,
-            Item(text: "&Log off", actions: [Goto("logoff")]),
+            Item(text: "&Log off", actions: [Goto("sign_out")]),
         ]),
     ],
     items: [

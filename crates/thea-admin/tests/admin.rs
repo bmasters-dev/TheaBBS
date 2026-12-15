@@ -81,7 +81,7 @@ fn init_then_users() {
         "board.db",
         "tls/cert.pem",
         "tls/key.pem",
-        "screens/login.screen/screen.ron",
+        "screens/sign_in.screen/screen.ron",
     ] {
         assert!(board.join(f).exists(), "{f} missing");
     }
@@ -255,13 +255,13 @@ fn init_then_users() {
     assert!(ok && out.contains("already approved"), "{out}");
     let (ok, out) = admin(&["--config", b, "two-step"], "");
     assert!(
-        ok && out.contains("Two-step login: none: two-step login is up to each member"),
+        ok && out.contains("Two-step login: none: two-step sign-in is up to each member"),
         "{out}"
     );
     let (ok, out) = admin(&["--config", b, "two-step", "sysops"], "");
-    assert!(ok && out.contains("sysops must use two-step login"), "{out}");
+    assert!(ok && out.contains("admins must use two-step sign-in"), "{out}");
     let (ok, out) = admin(&["--config", b, "two-step", "sometimes"], "");
-    assert!(!ok && out.contains("not none, sysops or everyone"), "{out}");
+    assert!(!ok && out.contains("not none, admins or everyone"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "show", "Ann"], "");
     assert!(ok && out.contains("two-step: off"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "two-step", "Ann", "off"], "");

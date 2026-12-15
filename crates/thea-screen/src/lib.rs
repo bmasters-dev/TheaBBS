@@ -11,6 +11,7 @@
 pub mod check;
 pub mod color;
 pub mod folder;
+pub mod names;
 pub mod package;
 pub mod placeholder;
 pub mod resolve;

@@ -12,10 +12,12 @@ pub const MANIFEST: &str = "addon.toml";
 /// keywords, the built-in functions, and the built-in form handlers and
 /// generators (`Submit(to: ...)` and `Generated(plugin: ...)` share the
 /// add-ons' names).
-const RESERVED: [&str; 12] = [
+const RESERVED: [&str; 14] = [
     "len",
+    "sign_in",
     "login",
     "guest",
+    "new_member",
     "newuser",
     "totp_setup",
     "totp_qr",

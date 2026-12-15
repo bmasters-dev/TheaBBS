@@ -55,7 +55,7 @@ impl Session {
         let mut names: Vec<String> = Vec::new();
         for name in to.split(',').map(str::trim).filter(|n| !n.is_empty()) {
             let member = matches!(store.user_by_handle(name).await, Ok(Some(_)));
-            if !member && name.eq_ignore_ascii_case(self.board.config.board.sysop.trim()) {
+            if !member && name.eq_ignore_ascii_case(self.board.config.board.admin.trim()) {
                 for (_, h) in store.sysops().await.unwrap_or_default() {
                     if !names.iter().any(|n| n.eq_ignore_ascii_case(&h)) {
                         names.push(h);

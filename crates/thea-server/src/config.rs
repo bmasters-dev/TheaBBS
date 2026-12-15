@@ -35,9 +35,10 @@ pub struct Config {
 pub struct BoardSection {
     /// `{bbs.name}`.
     pub name: String,
-    /// `{bbs.admin}`: the name callers know the sysop by.
-    #[serde(default)]
-    pub sysop: String,
+    /// `{bbs.admin}`: the name members know the admin by (`sysop` in
+    /// settings files made before D-83).
+    #[serde(default, alias = "sysop")]
+    pub admin: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -310,7 +311,7 @@ pub fn template(board: &str) -> String {
 
 [board]
 name = {board:?}
-sysop = "Sysop"
+admin = "Admin"
 
 [server]
 listen = ["0.0.0.0:28800"]
@@ -413,6 +414,9 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let with = |extra: &str| Config::parse(&format!("[board]\nname = \"x\"\n{extra}"), d.path());
         assert!(with("").is_ok());
+        // The admin's name, under its key from before D-83 too.
+        assert_eq!(with("admin = \"Sam\"").unwrap().board.admin, "Sam");
+        assert_eq!(with("sysop = \"Sam\"").unwrap().board.admin, "Sam");
         assert!(with("[files]\ncredit_share_percent = 100\n").is_ok());
         assert!(
             with("[files]\ncredit_share_percent = 150\n")

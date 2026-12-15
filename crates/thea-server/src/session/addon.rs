@@ -209,6 +209,7 @@ impl Session {
     /// a screen whose add-on sends the caller to it again cannot trap
     /// them. Refused, it is only logged.
     async fn addon_goto(&mut self, addon: &str, screen: &str) {
+        let screen = thea_screen::names::modern_screen(screen);
         let refused = if self.addon_hops >= MAX_HOPS {
             Some("an add-on has moved the caller too often without the caller doing anything")
         } else if self.user().is_none() {

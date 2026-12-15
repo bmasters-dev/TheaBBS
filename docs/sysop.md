@@ -10,7 +10,7 @@ sudo -u theabbs thea-admin init              # board name, sysop account, join m
 sudo systemctl enable --now thea-server
 ```
 
-`init` asks for the **join mode** (open, sysop approval, invitation code or closed; Enter picks approval, **D-17**), which can be changed later in the settings. It then installs a **starter board**: a working set of screens (login, new user, welcome, main menu, files, forums, mail, chat, who is on, log off), templates (new user, member, guest, sysop), one conference with a library and a forum, and the documents they point to. It is the board you edit into your own. When `thea-admin user create <handle> --sysop` makes the board's first sysop, it also posts a welcome topic in General, signed by that sysop, for the first callers to answer.
+`init` asks for the **join mode** (open, sysop approval, invitation code or closed; Enter picks approval, **D-17**), which can be changed later in the settings. It then installs a **starter board**: a working set of screens (login, new user, welcome, main menu, files, forums, mail, chat, who is on, log off), templates (new user, member, guest, sysop), one conference with a library and a forum, and the documents they point to. It is the board you edit into your own. When `thea-admin user create <handle> --admin` makes the board's first sysop, it also posts a welcome topic in General, signed by that sysop, for the first callers to answer.
 
 ## 2. Two places to work
 

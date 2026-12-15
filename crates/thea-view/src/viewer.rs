@@ -16,9 +16,9 @@ use thea_screen::types::{Action, Item, MenuBarEntry, MenuEntry, Screen};
 /// Built-in form handlers of the login steps (protocol.md §5). The viewer
 /// treats each as a success and goes on to `welcome`.
 const LOGIN_STEPS: [&str; 6] = [
-    "login",
+    "sign_in",
     "guest",
-    "newuser",
+    "new_member",
     "totp",
     "totp_setup",
     "change_password",
@@ -212,6 +212,7 @@ impl Viewer {
 
     /// Goes to a screen, adding it to the history.
     pub fn goto(&mut self, name: &str) {
+        let name = thea_screen::names::modern_screen(name);
         self.history.truncate(self.pos + 1);
         self.history.push(name.to_string());
         self.pos = self.history.len() - 1;
@@ -357,10 +358,11 @@ impl Viewer {
                         self.generation += 1;
                     }
                 }
-                Action::Submit { to } if LOGIN_STEPS.contains(&to.as_str()) => {
+                Action::Submit { to } if LOGIN_STEPS.contains(&thea_screen::names::modern_handler(to)) => {
+                    let to = thea_screen::names::modern_handler(to);
                     // Stand in for the built-in handler: the step succeeds.
                     self.note(format!("would send the form to {to}: the viewer logs you in"));
-                    if to == "newuser" {
+                    if to == "new_member" {
                         self.samples.ticks.insert("session.new_member".into(), true);
                     }
                     if to == "guest" {
@@ -510,8 +512,8 @@ pub fn describe(a: &Action) -> String {
         Action::Document { title, .. } => format!("would show the document: {title}"),
         Action::Mail => "would open mail".into(),
         Action::WriteMail(to) => format!("would start a letter to {to}"),
-        Action::WhoIsOn => "would show who is on".into(),
-        Action::Page | Action::PageUser => "would page".into(),
+        Action::WhosOnline => "would show who's online".into(),
+        Action::ChatWithAdmin | Action::ChatWithMember => "would send a chat request".into(),
         Action::Chat(room) => format!("would join chat room {room}"),
         Action::Download(f) => format!("would download {f}"),
         Action::Preview(f) => format!("would preview {f}"),
@@ -523,7 +525,7 @@ pub fn describe(a: &Action) -> String {
         Action::PlaySound(s) => format!("would play {s}"),
         Action::Submit { to } => format!("would send the form to {to}"),
         Action::Callback(name) => format!("would call back the add-on: {name}"),
-        Action::Logoff => "would log off".into(),
+        Action::SignOut => "would sign out".into(),
         Action::Repaint => "would repaint".into(),
         other => format!("would run {other:?}"),
     }
@@ -755,8 +757,8 @@ mod starter {
     use thea_render::fonts::Fonts;
 
     const REQUIRED: [&str; 8] = [
-        "login",
-        "newuser",
+        "sign_in",
+        "new_member",
         "totp",
         "totp_setup",
         "change_password",
@@ -813,9 +815,9 @@ mod login_steps {
     use std::path::Path;
 
     #[test]
-    fn the_starter_board_clicks_through_from_login_to_logoff() {
+    fn the_starter_board_clicks_through_from_sign_in_to_sign_out() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../starter/screens");
-        let mut v = Viewer::new(Folder::new(&root), "login");
+        let mut v = Viewer::new(Folder::new(&root), "sign_in");
         let press = |v: &mut Viewer, key: &str| {
             let c = v
                 .key_target(key)
@@ -823,7 +825,7 @@ mod login_steps {
             v.press(c);
         };
         press(&mut v, "N");
-        assert_eq!(v.name(), "newuser");
+        assert_eq!(v.name(), "new_member");
         press(&mut v, "J");
         assert_eq!(v.name(), "welcome");
         assert!(v.samples.ticks["session.new_member"]);
@@ -837,7 +839,7 @@ mod login_steps {
             ("I", "files"),
             ("M", "mail"),
             ("C", "chat"),
-            ("W", "whoison"),
+            ("W", "whos_online"),
         ] {
             press(&mut v, key);
             assert_eq!(v.name(), screen);
@@ -845,8 +847,8 @@ mod login_steps {
             assert_eq!(v.name(), "main");
         }
         press(&mut v, "F10");
-        assert_eq!(v.name(), "logoff");
+        assert_eq!(v.name(), "sign_out");
         press(&mut v, "L");
-        assert_eq!(v.notes.last().unwrap(), "would log off");
+        assert_eq!(v.notes.last().unwrap(), "would sign out");
     }
 }

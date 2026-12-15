@@ -1002,7 +1002,7 @@ impl Resolver<'_> {
 /// Whether any branch of these actions logs off.
 fn may_log_off(actions: &[Action]) -> bool {
     actions.iter().any(|a| match a {
-        Action::Logoff => true,
+        Action::SignOut => true,
         Action::If { then, otherwise, .. } => may_log_off(then) || may_log_off(otherwise),
         _ => false,
     })

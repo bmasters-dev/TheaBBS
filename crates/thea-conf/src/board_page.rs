@@ -52,7 +52,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
         cur.hide_locked,
         bs::set_hide_locked,
     );
-    let steps = [Required::None, Required::Sysops, Required::Everyone];
+    let steps = [Required::None, Required::Admins, Required::Everyone];
     let pick = gtk::DropDown::from_strings(&["up to each member", "sysops must", "everyone must"]);
     pick.set_selected(steps.iter().position(|r| *r == cur.two_step).unwrap_or(0) as u32);
     {

@@ -6494,7 +6494,7 @@ async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
     };
     for f in [
         field("computer", "Computer", Kind::Choice, ShownTo::Members),
-        field("birthday", "Birthday", Kind::Date, ShownTo::Sysop),
+        field("birthday", "Birthday", Kind::Date, ShownTo::Admins),
         field("bio", "Bio", Kind::Paragraph, ShownTo::Members),
     ] {
         store.add_profile_field(&f).await.expect("field");

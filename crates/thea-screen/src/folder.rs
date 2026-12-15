@@ -37,25 +37,45 @@ impl Folder {
         &self.root
     }
 
-    /// The package path for a screen name, if the name is a safe relative path.
+    /// The package path for a screen name, if the name is a safe relative
+    /// path. A built-in screen renamed by D-83 is found under its old name
+    /// too (`login.screen` for `sign_in`) when there is none of the new.
     fn path(&self, name: &str) -> Option<PathBuf> {
         let rel = Path::new(name);
         let safe = !name.is_empty()
             && !name.contains('\\')
             && rel.components().all(|c| matches!(c, Component::Normal(_)));
-        safe.then(|| self.root.join(format!("{name}.screen")))
+        if !safe {
+            return None;
+        }
+        let name = crate::names::modern_screen(name);
+        let p = self.root.join(format!("{name}.screen"));
+        if !p.exists()
+            && let Some(old) = crate::names::old_screen(name)
+        {
+            let o = self.root.join(format!("{old}.screen"));
+            if o.exists() {
+                return Some(o);
+            }
+        }
+        Some(p)
     }
 
     /// Every screen in the folder, sorted by name.
     pub fn screens(&self) -> Vec<String> {
         let mut out = Vec::new();
         walk(&self.root, "", 0, &mut out);
+        for n in &mut out {
+            *n = crate::names::modern_screen(n).to_string();
+        }
         out.sort();
+        out.dedup();
         out
     }
 
     /// Loads a screen, from the cache if it was loaded since the last [`Folder::forget`].
     pub fn load(&self, name: &str) -> Result<Arc<Package>, String> {
+        let name = crate::names::modern_screen(name);
         if let Some(hit) = self.cache().get(name) {
             return hit.clone();
         }

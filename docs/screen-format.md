@@ -32,7 +32,7 @@ Not covered here: the wire protocol, the client's look, and the plugin interface
 - A screen is referred to by its **name**: the file name without extension, relative to the screen directory. `main` means `screens/main.screen`; `games/chess` means `screens/games/chess.screen`. Names are lower case: letters, digits, `-`, `_` and `/`.
 - Every file starts with `format: 1`. A loader rejects any version it does not know.
 - Any field shown with a default in this document can be left out. `Option` fields default to `None`, lists to empty.
-- Required screens: `login` (first screen of a session, configurable per listener), `newuser` (joining), `totp`, `totp_setup` and `change_password` (login steps, `protocol.md` §5), `out_of_time`, `missing` (shown when a named screen does not exist) and `error`. The starter board supplies them all.
+- Required screens: `sign_in` (first screen of a session, configurable per listener), `new_member` (joining), `totp`, `totp_setup` and `change_password` (login steps, `protocol.md` §5), `out_of_time`, `missing` (shown when a named screen does not exist) and `error`. The starter board supplies them all.
 
 ## 4. Top-level structure
 
@@ -187,7 +187,7 @@ Button(
     icon: Some(Icon(src: "img/icons/files.png", size: 32)),   // optional, see below
     on_hover: Some(Glow),                  // optional effect while the mouse is over it
     on_press: Some(Darken),                // optional effect while pressed; on_hover if not given
-    actions: [ OpenLibraries(conference: "main", title: "Main file libraries") ],
+    actions: [ OpenLibraries(forum: "main", title: "Main file libraries") ],
 ),
 ```
 
@@ -206,7 +206,7 @@ Button(rect: (150, 180, 160, 120), style: Hotspot, tip: "The tavern",
 
 ```ron
 Button(rect: (40, 960, 240, 80), style: Raised(caption: "&Files"),
-       icon: Some(Icon(src: "img/icons/files.png", size: 32)), actions: [OpenLibraries(conference: "main")]),
+       icon: Some(Icon(src: "img/icons/files.png", size: 32)), actions: [OpenLibraries(forum: "main")]),
 Button(rect: (300, 940, 140, 120), style: Flat(caption: "Chat"),
        icon: Some(Icon(src: "img/icons/chat.png", size: 48, place: Above)), actions: [Chat("lobby")]),
 Button(rect: (460, 960, 64, 64), style: Raised(caption: ""), tip: "Mail",
@@ -230,7 +230,7 @@ Field(id: "agree", rect: (...), kind: Check, label: "I agree to the rules"),
 Field(id: "color", rect: (...), kind: Choice(["Red", "Green", "Blue"])),
 ```
 
-Kinds: `Text(max)`, `Password`, `Number(min, max)`, `Check`, `Choice([...])`, `MultiLine(max)`. A field may open with something in it: `value: "{user.location}"` (placeholders filled; never for `Password` fields). A button submits the form with `Submit(to: "<handler>")`. The handler is a server add-on, or one of the built-in handlers `login`, `guest` (a guest call, if the board takes guests; the form may be empty), `newuser`, `totp`, `totp_setup`, `change_password` (after a temporary password; for a member already in, the field `current` must hold the password in use), `profile` (fields `location` and `about`, at most 40 and 160 characters), `forget_computers` (every computer that remembers the member but this one) and `forget_this_computer` (all of them; the terminal drops its token too). Field values are visible to conditions and placeholders of the next screen as `form.<id>` (section 10), **except `Password` fields**, which are passed only to the handler and are never shown, stored in `form.*` or logged.
+Kinds: `Text(max)`, `Password`, `Number(min, max)`, `Check`, `Choice([...])`, `MultiLine(max)`. A field may open with something in it: `value: "{user.location}"` (placeholders filled; never for `Password` fields). A button submits the form with `Submit(to: "<handler>")`. The handler is a server add-on, or one of the built-in handlers `sign_in`, `guest` (a guest call, if the board takes guests; the form may be empty), `new_member`, `totp`, `totp_setup`, `change_password` (after a temporary password; for a member already in, the field `current` must hold the password in use), `profile` (fields `location` and `about`, at most 40 and 160 characters), `forget_computers` (every computer that remembers the member but this one) and `forget_this_computer` (all of them; the terminal drops its token too). Field values are visible to conditions and placeholders of the next screen as `form.<id>` (section 10), **except `Password` fields**, which are passed only to the handler and are never shown, stored in `form.*` or logged.
 
 ## 8. Menus
 
@@ -312,13 +312,13 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `OpenForums(conference, title)` | Open a conference's message topics |
 | `Mail` | Open the mail window |
 | `WriteMail(to)` | Open the mail window with a new letter to `to` (handles separated by commas; placeholders such as `{bbs.admin}` are filled in) |
-| `WhoIsOn` | Open the who-is-on list |
-| `Page` | Page the sysop |
+| `WhosOnline` | Open the who-is-on list |
+| `ChatWithAdmin` | Page the sysop |
 | `Download(file)`, `Preview(file)` | Queue a file, or preview it |
 | `Plugin(name, args)` | Start a server plugin in its own window or slot |
 | `Purchase(item, price, then: [...])` | Spend `price` credits (points) after a confirmation, then run the `then` actions (for example `ApplyTemplate`) |
 | `Chat(room)` | Open a chat room window |
-| `PageUser` | Ask for a handle and page that user |
+| `ChatWithMember` | Ask for a handle and page that user |
 | `Search` | Open the search window |
 | `Profile` | Open the About you window, where a member fills in the board's profile fields (`accounts.md` §2) |
 | `Transfers` | Open the transfer queue |
@@ -328,7 +328,9 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `PlaySound(src)` | Play a sound |
 | `Submit(to)` | Send the form's fields to a handler |
 | `Select(id, on)`, `SetText(id, text)`, `Repaint` | Change the shown screen |
-| `Logoff` | Asks, then ends the session |
+| `SignOut` | Asks, then ends the session |
+
+**Old names.** Screens written before 0.7 keep working (D-83): the actions `WhoIsOn`, `Page`, `PageUser` and `Logoff` read as `WhosOnline`, `ChatWithAdmin`, `ChatWithMember` and `SignOut`; `OpenForums` and `OpenLibraries` take `conference:` as well as `forum:`; the screens `login`, `logoff`, `newuser` and `whoison` are `sign_in`, `sign_out`, `new_member` and `whos_online`, and a board whose folder still has `login.screen` uses it as its sign-in screen; `Submit(to: "login")` and `Submit(to: "newuser")` go to `sign_in` and `new_member`. Names in conditions and placeholders are in `expressions.md` §3.6.
 
 ## 12. Open questions
 
@@ -367,7 +369,7 @@ Screen(
             ),
         ]),
         If(when: "session.new_member", then: [
-            Button(rect: (760, 640, 400, 90), style: Raised(caption: "&New here? Start"), actions: [ Goto("newuser") ]),
+            Button(rect: (760, 640, 400, 90), style: Raised(caption: "&New here? Start"), actions: [ Goto("new_member") ]),
         ], else: [
             Button(rect: (760, 640, 400, 90), style: Raised(caption: "&Continue"), actions: [ Goto("main") ]),
         ]),

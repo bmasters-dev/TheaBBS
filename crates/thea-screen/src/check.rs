@@ -71,9 +71,9 @@ impl fmt::Display for Problem {
 
 /// Built-in form handlers (docs/screen-format.md §7.3).
 pub const BUILTIN_HANDLERS: [&str; 9] = [
-    "login",
+    "sign_in",
     "guest",
-    "newuser",
+    "new_member",
     "totp",
     "totp_setup",
     "change_password",
@@ -819,9 +819,9 @@ impl Checker<'_> {
                     self.problem(at, format!("{f:?} is not a flag name (letters, digits and _)"));
                 }
             }
-            Action::OpenLibraries { conference, .. } | Action::OpenForums { conference, .. } => {
-                non_empty(self, "conference", conference);
-                self.named(at, Named::Conference, conference);
+            Action::OpenLibraries { forum, .. } | Action::OpenForums { forum, .. } => {
+                non_empty(self, "forum", forum);
+                self.named(at, Named::Conference, forum);
             }
             Action::Download(f) | Action::Preview(f) => non_empty(self, "file", f),
             Action::Plugin { name, .. } => {
@@ -852,12 +852,13 @@ impl Checker<'_> {
             }
             Action::PlaySound(src) => self.asset(at, src, Some("snd")),
             Action::Submit { to } => {
-                if !BUILTIN_HANDLERS.contains(&to.as_str()) && !valid_addon_name(to) {
+                let to = crate::names::modern_handler(to);
+                if !BUILTIN_HANDLERS.contains(&to) && !valid_addon_name(to) {
                     self.problem(
                         at,
                         format!("{to:?} is neither a built-in handler nor an add-on name"),
                     );
-                } else if !BUILTIN_HANDLERS.contains(&to.as_str()) {
+                } else if !BUILTIN_HANDLERS.contains(&to) {
                     self.named(at, Named::AddOn, to);
                 }
             }
@@ -880,14 +881,14 @@ impl Checker<'_> {
             | Action::Bookmarks
             | Action::Jump
             | Action::Mail
-            | Action::WhoIsOn
-            | Action::Page
-            | Action::PageUser
+            | Action::WhosOnline
+            | Action::ChatWithAdmin
+            | Action::ChatWithMember
             | Action::Search
             | Action::Profile
             | Action::Transfers
             | Action::Repaint
-            | Action::Logoff => {}
+            | Action::SignOut => {}
         }
     }
 

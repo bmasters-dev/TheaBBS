@@ -102,7 +102,7 @@ Templates are used for new users (per listener or board setting), for guests, an
 
 ### 3.7 Conferences, libraries, files
 
-- `conferences(id, name, title, description, sort_order)`: `name` is the short name screens use (`OpenForums(conference: "main")`), `title` what callers see.
+- `conferences(id, name, title, description, sort_order)`: `name` is the short name screens use (`OpenForums(forum: "main")`), `title` what callers see.
 - `libraries(id, conference_id, name, title, description, path, writable, sort_order, view, moderated)`: one directory on disk each (`files/<name>` in the board folder unless the sysop gives another). Read-only libraries (for example a mounted archive) are allowed. `view` is `details` or `thumbnails`, how the library shows at first (D-54). `moderated` (default 1) makes callers' uploads wait for a moderator (D-62). Built in M5 step 5.1 (migration 0011; `view` from 0013, `moderated` from 0018). Members with the flag `trusted_uploader` (defined by 0018) skip moderation everywhere.
 - `files(id, library_id, name, title, description, size, hash, file_date, uploaded_at, uploaded_by, status, price, download_count, thumbnail, listing, missing)`. `status` is `pending` (waiting for sysop approval) or `approved`. `description` is a rich-text document in CBOR. `hash` is BLAKE3. `thumbnail` is the hash of a small image, made automatically for pictures and videos (`files/.media/<hash>`); `listing` an archive's contents (CBOR: entries of name, size, date and folder, at most 10,000, with the total and any problem in words). `missing` marks a file a scan no longer found in the folder. From migration 0013: `media` (`picture`, `video` or NULL), `preview` (the hash of a picture's large copy, up to 1600 px, made on first view) and `duration` (a video's seconds). From 0017: `look`, a 64-bit "looks like" fingerprint of the thumbnail, worked out when first needed, so moderators see look-alikes (D-61).
 - `upload_credits(file_id, downloader_id, at, bytes)` (0017): credit an uploader earned when another member downloaded their file, once per member and file, up to `[files] credit_cap`; the credit itself is a negative row in `file_downloads` (D-61).
@@ -191,7 +191,7 @@ Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kind
 ### 3.15 Live events
 
 - `broadcasts(id, text, to_user_id, created_at)`: written by `thea-admin broadcast`; the running server reads new rows every second and shows them to the callers who are on (`to_user_id` NULL: everyone). Rows from before the server started are not shown.
-- `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `thea-admin sysop-messages` lists them.
+- `sysop_messages(id, from_user_id, from_handle, body, created_at)`: left when "Page the sysop" finds nobody (outside paging hours, or no sysop on and free). They become system mail with mail (M4 step 4.8); until then `thea-admin admin-messages` lists them.
 - Paging hours are the setting `paging.hours` (`"always"`, `"never"`, or `"18:00-23:00"` in the board's time zone; unset means always). Pages themselves and "do not disturb" live only in the server's memory, for the call.
 
 ## 4. Migrations and backup

@@ -28,7 +28,7 @@ Screen(
         If(when: "form.error != blank", then: [ Text(rect: (1130, 822, 410, 74), text: "{form.error}", font: Font(face: "sans", size: (0, 20), style: [Bold]), color: "maroon", wrap: true) ]),
         Button(rect: (560, 900, 380, 56), style: Raised(caption: "&Turn it on"), actions: [Submit(to: "totp_setup")]),
         If(when: "user.username == blank",
-           then: [ Button(rect: (980, 900, 380, 56), style: Raised(caption: "&Log out"), actions: [Logoff]) ],
+           then: [ Button(rect: (980, 900, 380, 56), style: Raised(caption: "&Log out"), actions: [SignOut]) ],
            else: [ Button(rect: (980, 900, 380, 56), style: Raised(caption: "&Not now"), actions: [Back]) ]),
     ],
 )

@@ -22,11 +22,11 @@ const SEALED_V1: u8 = 1;
 const NONCE_LEN: usize = 24;
 const KEY_LEN: usize = 32;
 
-/// Who must use two-step login (`require_two_step`, D-18).
+/// Who must use two-step sign-in (`require_two_step`, D-18).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Required {
     None,
-    Sysops,
+    Admins,
     Everyone,
 }
 
@@ -36,7 +36,7 @@ impl Required {
     pub fn word(self) -> &'static str {
         match self {
             Required::None => "none",
-            Required::Sysops => "sysops",
+            Required::Admins => "admins",
             Required::Everyone => "everyone",
         }
     }
@@ -44,7 +44,8 @@ impl Required {
     pub fn parse(s: &str) -> Option<Required> {
         match s.trim().to_ascii_lowercase().as_str() {
             "none" | "off" => Some(Required::None),
-            "sysops" => Some(Required::Sysops),
+            // `sysops` is the word before D-83.
+            "admins" | "sysops" => Some(Required::Admins),
             "everyone" | "all" => Some(Required::Everyone),
             _ => None,
         }
@@ -52,9 +53,9 @@ impl Required {
 
     pub fn explain(self) -> &'static str {
         match self {
-            Required::None => "two-step login is up to each member",
-            Required::Sysops => "sysops must use two-step login",
-            Required::Everyone => "every member must use two-step login",
+            Required::None => "two-step sign-in is up to each member",
+            Required::Admins => "admins must use two-step sign-in",
+            Required::Everyone => "every member must use two-step sign-in",
         }
     }
 
@@ -62,7 +63,7 @@ impl Required {
     pub fn applies(self, user: &User) -> bool {
         match self {
             Required::None => false,
-            Required::Sysops => user.flags.iter().any(|f| f == thea_store::templates::ADMIN_FLAG),
+            Required::Admins => user.flags.iter().any(|f| f == thea_store::templates::ADMIN_FLAG),
             Required::Everyone => true,
         }
     }

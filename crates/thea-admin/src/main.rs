@@ -26,7 +26,7 @@ usage:
   thea-admin init <folder> [--name <board name>] [--screens <folder>]
       Makes a board in <folder>: settings, database, certificate, and
       the starter screens and documents.
-  thea-admin [--config <file or board folder>] user create <handle> [--sysop]
+  thea-admin [--config <file or board folder>] user create <handle> [--admin]
   thea-admin [--config <file or board folder>] user password <handle>
       Asks for the password twice (never on the command line). `password`
       sets a temporary one: the user picks a new one at the next login.
@@ -117,7 +117,7 @@ usage:
       go and asks you to type the handle (a script gives --yes instead).
       Either way nobody may join with the handle for 90 days (`handles
       allow` lets it go sooner).
-  thea-admin [--config <file or board folder>] two-step [none | sysops | everyone]
+  thea-admin [--config <file or board folder>] two-step [none | admins | everyone]
       Shows or sets who must use two-step login: nobody (each member
       chooses; the default), sysops, or everyone. Those who must are
       taken to set it up at their next login.
@@ -136,21 +136,21 @@ usage:
       admin.monitor) default to `sysop`; the area permissions are open,
       except replace and delete_any. Conferences and libraries get their
       own with forums and files.
-  thea-admin [--config <file or board folder>] permission ... --conference <name>
+  thea-admin [--config <file or board folder>] permission ... --forum <name>
       The same for one conference: read, write, add_topic, delete_own and
       delete_any. A caller who may not read a conference never sees it.
   thea-admin [--config <file or board folder>] permission ... --library <name>
       The same for one library: view, download, view_new, download_new,
       upload and replace. Unset ones follow the library's conference,
       then the whole board.
-  thea-admin [--config <file or board folder>] conference [list]
-  thea-admin [--config <file or board folder>] conference create <name> <title> [--description <text>]
-  thea-admin [--config <file or board folder>] conference rename <name> <title> [--description <text>]
-  thea-admin [--config <file or board folder>] conference order <name> <name> ...
+  thea-admin [--config <file or board folder>] forum [list]
+  thea-admin [--config <file or board folder>] forum create <name> <title> [--description <text>]
+  thea-admin [--config <file or board folder>] forum rename <name> <title> [--description <text>]
+  thea-admin [--config <file or board folder>] forum order <name> <name> ...
       Forum conferences. <name> is the short name screens use
       (OpenForums(conference: \"main\", ...)); the title is what callers see.
   thea-admin [--config <file or board folder>] library [list]
-  thea-admin [--config <file or board folder>] library create <name> <title> [--conference <name>]
+  thea-admin [--config <file or board folder>] library create <name> <title> [--forum <name>]
       [--folder <path>] [--description <text>] [--writable yes|no] [--moderated yes|no]
       [--view details|thumbnails]
   thea-admin [--config <file or board folder>] library show <name>
@@ -160,7 +160,7 @@ usage:
   thea-admin [--config <file or board folder>] library scan [<name> ...]
       File libraries. Each is a folder: files/<name> in the board folder
       unless --folder says otherwise (a relative path is under the board
-      folder). The conference is \"main\" unless --conference says
+      folder). The conference is \"main\" unless --forum says
       otherwise; --writable yes lets callers upload; --moderated no lets
       their uploads in without a moderator's approval (libraries start
       moderated; members with the flag trusted_uploader skip it
@@ -275,7 +275,7 @@ usage:
       hidden altogether. Screens follow it with bbs.hide_locked.
   thea-admin [--config <file or board folder>] guests [on | off]
       Shows or sets whether callers may visit as a guest.
-  thea-admin [--config <file or board folder>] handles [reserve <handle> | allow <handle>]
+  thea-admin [--config <file or board folder>] usernames [reserve <handle> | allow <handle>]
       Shows the handles nobody may join with, or adds or removes one.
       `allow` also lets go of a removed member's handle before its 90 days.
   thea-admin [--config <file or board folder>] access [local | internet]
@@ -296,12 +296,12 @@ usage:
   thea-admin [--config <file or board folder>] broadcast <text> [--to <handle>]
       Shows <text> to everyone who is on (or to one member), at once on
       a running server. Callers who come later do not see it.
-  thea-admin [--config <file or board folder>] paging-hours [always | never | <from>-<to>]
+  thea-admin [--config <file or board folder>] chat-hours [always | never | <from>-<to>]
       Shows or sets when \"Page the sysop\" rings: at any hour (the
       default), never, or between two times such as 18:00-23:00 in the
       board's time zone. It rings every caller holding admin.chat; when
       nobody is there, callers may leave a message instead.
-  thea-admin [--config <file or board folder>] sysop-messages [delete <number>]
+  thea-admin [--config <file or board folder>] admin-messages [delete <number>]
       The messages callers left for the sysop.
   thea-admin [--config <file or board folder>] doc import <file.md> <name> [--replace]
       Turns a Markdown file into the document <name> (<name>.rtext in the
@@ -368,6 +368,21 @@ fn option(args: &mut Vec<String>, flag: &str) -> Result<Option<String>, String> 
 }
 
 /// Takes `--flag` out of `args`.
+/// Commands renamed by D-83, still accepted by their old names.
+const OLD_COMMANDS: [(&str, &str); 4] = [
+    ("conference", "forum"),
+    ("handles", "usernames"),
+    ("paging-hours", "chat-hours"),
+    ("sysop-messages", "admin-messages"),
+];
+
+fn modern_command(word: &str) -> &str {
+    OLD_COMMANDS
+        .iter()
+        .find(|(old, _)| *old == word)
+        .map_or(word, |(_, new)| new)
+}
+
 fn switch(args: &mut Vec<String>, flag: &str) -> bool {
     let before = args.len();
     args.retain(|a| a != flag);
@@ -422,12 +437,16 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         })
         .transpose()?;
     let top = option(&mut args, "--top")?;
-    let sysop = switch(&mut args, "--sysop");
+    // `--sysop` and `--conference` are the words before D-83.
+    let sysop = switch(&mut args, "--admin") | switch(&mut args, "--sysop");
     let minimum = switch(&mut args, "--minimum");
     let settable = switch(&mut args, "--screen-settable");
     let everyone = switch(&mut args, "--everyone");
     let replace = switch(&mut args, "--replace");
-    let conference = option(&mut args, "--conference")?;
+    let conference = match option(&mut args, "--forum")? {
+        Some(f) => Some(f),
+        None => option(&mut args, "--conference")?,
+    };
     let to = option(&mut args, "--to")?;
     let topic = option(&mut args, "--topic")?;
     let library = option(&mut args, "--library")?;
@@ -448,7 +467,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
     if let Some(a) = args.iter().find(|a| a.starts_with("--")) {
         return Err(format!("unknown option {a}\n\n{USAGE}"));
     }
-    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
+    if let Some(first) = words.first_mut() {
+        *first = modern_command(first);
+    }
     match words.as_slice() {
         ["init", folder] => {
             init(
@@ -1049,7 +1071,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["two-step", word] => {
             let r =
-                Required::parse(word).ok_or_else(|| format!("{word:?} is not none, sysops or everyone"))?;
+                Required::parse(word).ok_or_else(|| format!("{word:?} is not none, admins or everyone"))?;
             let store = open(config.as_deref()).await?;
             twostep::set_required(&store, r).await.map_err(words_of)?;
             println!("Two-step login: {r}: {}.", r.explain());
@@ -1122,7 +1144,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["conference"] | ["conference", "list"] => {
+        ["forum"] | ["forum", "list"] => {
             let store = open(config.as_deref()).await?;
             let list = store.conferences().await.map_err(words_of)?;
             if list.is_empty() {
@@ -1142,7 +1164,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["conference", "create", name, title] => {
+        ["forum", "create", name, title] => {
             let store = open(config.as_deref()).await?;
             let c = store.create_conference(name, title).await.map_err(words_of)?;
             if let Some(d) = &description {
@@ -1164,7 +1186,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             .await;
             Ok(())
         }
-        ["conference", "rename", name, title] => {
+        ["forum", "rename", name, title] => {
             let store = open(config.as_deref()).await?;
             store
                 .rename_conference(name, title, description.as_deref())
@@ -1178,7 +1200,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
-        ["conference", "order", names @ ..] if !names.is_empty() => {
+        ["forum", "order", names @ ..] if !names.is_empty() => {
             let store = open(config.as_deref()).await?;
             store.order_conferences(names).await.map_err(words_of)?;
             let list: Vec<String> = store
@@ -1968,7 +1990,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("{}", guests_line(*on == "on"));
             Ok(())
         }
-        ["handles"] => {
+        ["usernames"] => {
             let store = open(config.as_deref()).await?;
             println!("Nobody may join as: {}.", join::reserved(&store).await.join(", "));
             let held = store.held_handles().await.map_err(words_of)?;
@@ -1984,7 +2006,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["handles", verb @ ("reserve" | "allow"), handle] => {
+        ["usernames", verb @ ("reserve" | "allow"), handle] => {
             let store = open(config.as_deref()).await?;
             let mut list = join::reserved(&store).await;
             let key = thea_store::handle::key(handle);
@@ -2164,13 +2186,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             );
             Ok(())
         }
-        ["paging-hours"] => {
+        ["chat-hours"] => {
             let store = open(config.as_deref()).await?;
             let v = store.setting(PAGING_HOURS).await.map_err(words_of)?;
             println!("{}", paging_line(PagingHours::from_setting(v.as_deref())));
             Ok(())
         }
-        ["paging-hours", hours] => {
+        ["chat-hours", hours] => {
             let Some(h) = PagingHours::parse(hours) else {
                 return Err(format!(
                     "{hours:?} is not paging hours: use always, never, or a range such as 18:00-23:00"
@@ -2185,7 +2207,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note(&store, Kind::Setting, None, format!("paging hours set to {h}")).await;
             Ok(())
         }
-        ["sysop-messages"] => {
+        ["admin-messages"] => {
             let store = open(config.as_deref()).await?;
             let list = store.sysop_messages().await.map_err(words_of)?;
             if list.is_empty() {
@@ -2206,7 +2228,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["sysop-messages", "delete", n] => {
+        ["admin-messages", "delete", n] => {
             let n: i64 = n.parse().map_err(|_| format!("{n:?} is not a message number"))?;
             let store = open(config.as_deref()).await?;
             if store.delete_sysop_message(n).await.map_err(words_of)? {
@@ -2544,7 +2566,7 @@ async fn profile_field(
                 }
                 line.push_str(match f.shown_to {
                     ShownTo::Members => "; members see it)",
-                    ShownTo::Sysop => "; only the sysop sees it)",
+                    ShownTo::Admins => "; only the sysop sees it)",
                 });
                 println!("{line}");
                 if !f.help.is_empty() {
@@ -3357,7 +3379,7 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
         return Err(format!("{} is not empty", dir.display()));
     }
     let from = screens.map(Path::to_path_buf).unwrap_or_else(starter_screens);
-    if !from.join("login.screen").exists() {
+    if !from.join("sign_in.screen").exists() && !from.join("login.screen").exists() {
         return Err(format!(
             "no starter screens in {} (give --screens <folder>)",
             from.display()
@@ -3424,7 +3446,7 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
         "Made the board {name:?} in {}.\n\
          Its key is {pin}\n\
          (callers see this the first time they connect).\n\n\
-         Next:\n  thea-admin --config {} user create <your handle> --sysop\n  thea-server {}",
+         Next:\n  thea-admin --config {} user create <your handle> --admin\n  thea-server {}",
         dir.display(),
         dir.display(),
         toml.display()
@@ -3440,7 +3462,7 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
     Ok(())
 }
 
-/// System scope, a conference's with --conference, or a library's with
+/// System scope, a conference's with --forum, or a library's with
 /// --library.
 async fn permission_scope(
     store: &Store,
@@ -3449,7 +3471,7 @@ async fn permission_scope(
 ) -> Result<Scope, String> {
     if let Some(name) = library {
         if conference.is_some() {
-            return Err("give --conference or --library, not both".into());
+            return Err("give --forum or --library, not both".into());
         }
         let l = find_library(store, name).await?;
         return Ok(Scope::Library {

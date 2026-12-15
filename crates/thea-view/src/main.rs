@@ -83,7 +83,7 @@ fn where_to_start(path: &Path, start: Option<&str>) -> (PathBuf, String) {
     let folder = Folder::new(path);
     let start = start.map(str::to_string).unwrap_or_else(|| {
         let all = folder.screens();
-        ["login", "welcome", "main"]
+        ["sign_in", "welcome", "main"]
             .iter()
             .find(|n| all.iter().any(|s| s == *n))
             .map(|n| n.to_string())

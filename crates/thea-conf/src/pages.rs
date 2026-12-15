@@ -86,12 +86,12 @@ impl Page {
 /// The page for a `thea-admin` command, by its first words.
 pub fn page_for(command: &[&str]) -> Option<Page> {
     Some(match *command.first()? {
-        "init" | "access" | "expired" | "guests" | "handles" | "invite" | "join" | "locked"
-        | "paging-hours" | "time-zone" | "two-step" => Page::Board,
+        "init" | "access" | "expired" | "guests" | "usernames" | "invite" | "join" | "locked"
+        | "chat-hours" | "time-zone" | "two-step" => Page::Board,
         "user" | "credits" | "profile-field" | "report" => Page::Members,
         "template" | "flag" | "permission" => Page::Templates,
-        "conference" | "library" | "file" | "room" => Page::Areas,
-        "broadcast" | "sysop-messages" => Page::Messages,
+        "forum" | "library" | "file" | "room" => Page::Areas,
+        "broadcast" | "admin-messages" => Page::Messages,
         "doc" => Page::Documents,
         "stats" => Page::Statistics,
         "activity" => Page::Activity,

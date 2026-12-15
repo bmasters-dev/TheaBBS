@@ -22,6 +22,6 @@ Screen(
         Field(id: "code", rect: (810, 480, 300, 64), kind: Text(max: 6), label: "123456", required: true),
         If(when: "form.error != blank", then: [ Text(rect: (650, 550, 620, 64), text: "{form.error}", font: Font(face: "sans", size: (0, 22), style: [Bold]), color: "maroon", wrap: true) ]),
         Button(rect: (650, 620, 290, 60), style: Raised(caption: "&Check"), actions: [Submit(to: "totp")]),
-        Button(rect: (980, 620, 290, 60), style: Raised(caption: "Ca&ncel"), actions: [Goto("login")]),
+        Button(rect: (980, 620, 290, 60), style: Raised(caption: "Ca&ncel"), actions: [Goto("sign_in")]),
     ],
 )
