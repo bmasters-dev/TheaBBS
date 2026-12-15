@@ -829,9 +829,10 @@ impl Runtime {
             Ok(r) => r,
             Err(e) => return warn!("reading the add-ons: {e}"),
         };
-        {
+        let changed = {
             let dir = folder(&board.config);
             let mut installed = lock(&self.installed);
+            let before: Vec<String> = installed.keys().cloned().collect();
             installed.retain(|n, _| rows.iter().any(|r| &r.name == n));
             for r in &rows {
                 if let Ok(m) = Manifest::load(&dir.join(&r.name)) {
@@ -842,6 +843,12 @@ impl Runtime {
                     installed.remove(&r.name);
                 }
             }
+            !installed.keys().eq(before.iter())
+        };
+        // Screens naming an add-on that came or went are checked again,
+        // so the problems show at once (the guide test's C11).
+        if changed {
+            board.clone().check_screens().await;
         }
         // Stop what is switched off or gone.
         let gone: Vec<(String, Running)> = {

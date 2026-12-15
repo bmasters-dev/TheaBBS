@@ -124,6 +124,9 @@ pub struct Function {
 pub struct Setting {
     pub key: String,
     pub kind: SettingKind,
+    /// For a number: the least and the most it may be.
+    pub min: Option<i64>,
+    pub max: Option<i64>,
     pub default: String,
     pub about: String,
 }
@@ -145,10 +148,16 @@ impl Setting {
                 Err(format!("{}: at most 2,000 characters", self.key))
             }
             SettingKind::Text => Ok(value.to_string()),
-            SettingKind::Number => v
-                .parse::<i64>()
-                .map(|n| n.to_string())
-                .map_err(|_| format!("{}: {v:?} is not a whole number", self.key)),
+            SettingKind::Number => {
+                let n = v
+                    .parse::<i64>()
+                    .map_err(|_| format!("{}: {v:?} is not a whole number", self.key))?;
+                match (self.min, self.max) {
+                    (Some(lo), _) if n < lo => Err(format!("{}: at least {lo}", self.key)),
+                    (_, Some(hi)) if n > hi => Err(format!("{}: at most {hi}", self.key)),
+                    _ => Ok(n.to_string()),
+                }
+            }
             SettingKind::YesNo => match v.to_ascii_lowercase().as_str() {
                 "yes" | "true" | "on" => Ok("yes".into()),
                 "no" | "false" | "off" => Ok("no".into()),
@@ -246,6 +255,8 @@ struct RawSetting {
     about: String,
     #[serde(default)]
     choices: Vec<String>,
+    min: Option<i64>,
+    max: Option<i64>,
 }
 
 /// The flag no add-on may set or clear: it holds every sysop power.
@@ -408,9 +419,19 @@ impl Manifest {
                     ));
                 }
             };
+            if (s.min.is_some() || s.max.is_some()) && kind != SettingKind::Number {
+                return Err(format!("setting {key}: min and max are for numbers"));
+            }
+            if let (Some(lo), Some(hi)) = (s.min, s.max)
+                && lo > hi
+            {
+                return Err(format!("setting {key}: min is above max"));
+            }
             let mut setting = Setting {
                 key: key.clone(),
                 kind,
+                min: s.min,
+                max: s.max,
                 default: String::new(),
                 about: s.about,
             };
@@ -570,6 +591,8 @@ mod tests {
             [settings.seconds]
             kind = "number"
             default = 20
+            min = 5
+            max = 60
             about = "Seconds to answer."
             [settings.prize]
             kind = "yes-no"
@@ -582,6 +605,10 @@ mod tests {
         assert_eq!(m.wasm, "trivia.wasm");
         assert_eq!(m.capabilities, vec![Capability::Ui, Capability::UsersCredits]);
         assert_eq!(m.settings.len(), 3);
+        let seconds = m.settings.iter().find(|s| s.key == "seconds").expect("seconds");
+        assert_eq!(seconds.check("9999"), Err("seconds: at most 60".into()));
+        assert_eq!(seconds.check("4"), Err("seconds: at least 5".into()));
+        assert_eq!(seconds.check(" 30 "), Ok("30".into()));
         let mut set = BTreeMap::new();
         set.insert("level".to_string(), "HARD".to_string());
         set.insert("seconds".to_string(), "soon".to_string());

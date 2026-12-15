@@ -613,7 +613,7 @@ impl Board {
 
     /// Checks every screen against the board and logs what is wrong, so
     /// a broken screen shows in the log before a caller meets it.
-    async fn check_screens(self: Arc<Board>) {
+    pub(crate) async fn check_screens(self: Arc<Board>) {
         let known = crate::screen_check::Known::read(&self.store, &self.config).await;
         // A folder of its own: the board's cache is what callers are
         // served from, and stays as the board loads it.

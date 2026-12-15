@@ -237,6 +237,14 @@ Asked one at a time; the sysop took each recommendation (D-80).
 
 - The terminal, sysop and `thea-conf` guides brought up to date, then a
   test session from them (D-46), its findings fixed before 0.7.0.
+- **Done** 2026-12-15. The session (`docs/tests/m7-guide-test.md`) found
+  25 program bugs, 13 guide errors and 16 confusing spots, filed as
+  issues #84 to #102 and fixed in three batches: add-on safety (moves,
+  flags, replacing, manifests, password fields), add-ons on the board
+  (windows, values, waiting changes, start and stop order, storage and
+  limits, credits), and the guides (with `events` made a capability and
+  `min`/`max` for number settings). One finding (A6, thea-conf's Grant
+  dialog) did not reproduce.
 
 ## 7.8 Before 0.7.0: modern words and the walled garden
 

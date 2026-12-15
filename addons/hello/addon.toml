@@ -3,7 +3,7 @@ title = "Hello"
 version = "0.1.0"
 author = "TheaBBS"
 about = "Says hello in a window, and counts the clicks."
-capabilities = ["ui"]
+capabilities = ["ui", "events"]
 
 [settings.greeting]
 kind = "text"

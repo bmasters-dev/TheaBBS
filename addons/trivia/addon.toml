@@ -8,16 +8,22 @@ capabilities = ["ui", "users.credits", "notify"]
 [settings.questions]
 kind = "number"
 default = "5"
+min = 1
+max = 20
 about = "Questions in a game, 1 to 20."
 
 [settings.seconds]
 kind = "number"
 default = "20"
+min = 5
+max = 60
 about = "Seconds to answer each question, 5 to 60."
 
 [settings.prize]
 kind = "number"
 default = "10"
+min = 0
+max = 1000
 about = "Credits for the winner of a game with two players or more; 0 for none."
 
 [values.points]

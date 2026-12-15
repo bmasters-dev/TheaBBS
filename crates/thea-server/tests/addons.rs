@@ -35,7 +35,7 @@ fn built() -> &'static Path {
 fn hello(version: &str, caps: &str) -> tempfile::TempDir {
     let d = tempfile::tempdir().expect("dir");
     let manifest = format!(
-        "name = \"hello\"\ntitle = \"Hello\"\nversion = \"{version}\"\ncapabilities = [{caps}]\n\n[settings.greeting]\nkind = \"text\"\ndefault = \"Hello\"\n"
+        "name = \"hello\"\ntitle = \"Hello\"\nversion = \"{version}\"\ncapabilities = [{caps}, \"events\"]\n\n[settings.greeting]\nkind = \"text\"\ndefault = \"Hello\"\n"
     );
     std::fs::write(d.path().join("addon.toml"), manifest).expect("manifest");
     std::fs::copy(built().join("hello.wasm"), d.path().join("hello.wasm")).expect("wasm");
@@ -96,8 +96,10 @@ async fn install_grant_run_reload_and_remove() {
         .expect("install");
     assert!(i.new);
     assert_eq!(i.manifest.title, "Hello");
-    assert_eq!(i.ungranted, vec![thea_addon::Capability::Ui]);
-    assert_eq!(addons::asks(&i.manifest), vec!["draw in its own windows (ui)"]);
+    use thea_addon::Capability::{Events, Ui};
+    assert_eq!(i.ungranted, vec![Ui, Events]);
+    assert_eq!(addons::asks(&i.manifest)[0], "draw in its own windows (ui)");
+    assert!(addons::asks(&i.manifest)[1].starts_with("hear what members do"));
     assert!(addons::folder(config).join("hello/hello.wasm").exists());
 
     // On but not granted: it waits, and says why.
@@ -219,7 +221,7 @@ async fn install_grant_run_reload_and_remove() {
         .await
         .expect("replaced");
     assert_eq!(i.replaced, Some(("0.4.0".to_string(), String::new())));
-    assert_eq!(i.ungranted, vec![thea_addon::Capability::Ui], "nothing granted");
+    assert_eq!(i.ungranted, vec![Ui, Events], "nothing granted");
     assert!(
         store
             .addon("hello")

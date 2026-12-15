@@ -1,9 +1,9 @@
 # Running a TheaBBS board: the sysop guide
 
 This guide is for the **sysop**, the person who runs a board. It covers
-TheaBBS 0.1 as of milestone M6: forums, file libraries, search, mail
+TheaBBS 0.7 as of milestone M7: forums, file libraries, search, mail
 with attachments, chat rooms, private chat, paging, documents, time
-limits, credits, members' profiles, and the sysop's own tools.
+limits, credits, members' profiles, add-ons, and the sysop's own tools.
 
 You run the board three ways, and can mix them freely:
 
@@ -110,6 +110,7 @@ key = "tls/key.pem"
 secret_key = "keys/secret.key"
 documents = "documents"
 attachments = "attachments" # mail attachments, sealed
+addons = "addons"           # installed add-ons
 
 [forums]
 edit_minutes = 15           # how long a member may change their own message
@@ -747,7 +748,8 @@ thea-admin backup folder <folder>|default
 
 - **backup** makes one zip file holding the whole board: the settings, a
   snapshot of the database (taken safely while the board runs), the
-  screens, documents, certificates and mail attachments. With
+  screens, documents, certificates, mail attachments and installed
+  add-ons. With
   `--library-files` it also takes the files of libraries inside the board
   folder (they can be big; a library folder kept elsewhere is never
   taken). Backups go to `backups/` in the board folder unless `--folder`
@@ -980,11 +982,17 @@ thea-admin addon remove <name>
   a caller at most three times before the caller does something.
 - An add-on allowed to set flags (`users.flags`) sets only the flags it
   names, which `install` and `grant` list, and never `sysop`.
-- **Events**: an add-on can ask to hear what members do: log in and
-  off, join, upload, download, post (the conference and topic), get
-  mail, talk in a chat room, have a flag changed or credits given. It
-  never hears what a letter or a chat line says, or who sent a letter.
-  It doesn't hear what add-ons do, its own doings included.
+- **Events**: an add-on that asks for `events` (listed with what it asks
+  to do, like the others) hears what members do: log in and off, join,
+  upload, download, post (the conference and topic), get mail, talk in
+  a chat room, have a flag changed or credits given. It never hears what
+  a letter or a chat line says, or who sent a letter. It doesn't hear
+  what add-ons or you do (a flag you set with `thea-admin` is not an
+  event), only members' own actions.
+- **A package** is at most 64 MB, and the board keeps only its
+  `addon.toml` and its component. Removing or installing an add-on
+  checks the screens again, so a screen naming one that is gone shows
+  its problem at once.
 - **Jobs**: an add-on can bring scheduled jobs of its own (section 17).
 - **The samples**: a new board comes with two add-ons installed but
   off. **trivia** is a game for everyone on at once (it asks for

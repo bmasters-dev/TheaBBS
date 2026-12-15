@@ -112,7 +112,9 @@ fn shown(out: &[Out]) -> Vec<&str> {
 fn loads_draws_and_keeps_notes() {
     let d = hello();
     let host = Host::new().expect("host");
-    let loaded = host.load(d.path(), &[Capability::Ui]).expect("load");
+    let loaded = host
+        .load(d.path(), &[Capability::Ui, Capability::Events])
+        .expect("load");
     assert_eq!(loaded.manifest.name, "hello");
     assert_eq!(loaded.uses, vec![Capability::Ui]);
     assert_eq!(
@@ -198,7 +200,14 @@ fn refuses_what_was_not_granted_or_asked_for() {
     let host = Host::new().expect("host");
     assert_eq!(
         host.load(d.path(), &[]).map(|_| ()),
-        Err(Error::NotGranted(vec![Capability::Ui]))
+        Err(Error::NotGranted(vec![Capability::Ui, Capability::Events]))
+    );
+    // Hearing members is asked for too: an add-on with the events hook
+    // whose addon.toml doesn't say so is refused (the guide test's B8).
+    let deaf = folder("name = \"hello\"\nversion = \"0.1.0\"\ncapabilities = [\"ui\"]\n");
+    assert_eq!(
+        host.load(deaf.path(), &Capability::ALL).map(|_| ()),
+        Err(Error::NotAsked(vec![Capability::Events]))
     );
     let quiet = folder("name = \"hello\"\nversion = \"0.1.0\"\n");
     assert_eq!(
@@ -214,7 +223,9 @@ fn refuses_what_was_not_granted_or_asked_for() {
 fn stops_a_loop_and_a_memory_hog() {
     let d = hello();
     let host = Host::with_fuel(200_000_000).expect("host");
-    let loaded = host.load(d.path(), &[Capability::Ui]).expect("load");
+    let loaded = host
+        .load(d.path(), &[Capability::Ui, Capability::Events])
+        .expect("load");
 
     let mut i = Instance::start(&host, &loaded, Box::new(Seen::default()), &[]).expect("start");
     let began = Instant::now();

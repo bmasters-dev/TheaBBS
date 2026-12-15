@@ -2,6 +2,12 @@
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`.
 
+> **Written before M7.** This is the design as first planned. What was built differs in places
+> (add-ons are written against the WIT file directly, not an SDK that reads `addon.toml`; a
+> package holds only `addon.toml` and its component, with no screens or assets of its own).
+> For how add-ons work now, read `guides/addons.md` (the *Writing add-ons* guide) and
+> `crates/thea-addon/wit/addon.wit`.
+
 ## 1. What add-ons need
 
 - Sysops want add-ons for what the base program lacks: games, forms, statistics on screens, the clock in conditions, navigation history, scheduled housekeeping, file search, Internet mail.
@@ -54,6 +60,7 @@ In M7 (step 7.5), with what each does on the board and the limits the board keep
 | `storage` | Its own key-value notes, for the board and for each member (always granted) | Removed with the add-on |
 | `ui` | Draw in its own windows | The item rule below |
 | `users.read` | Look members up by number or handle: number, handle, whether sysop | |
+| `events` | Hear what members do (the `events` hook): sign in and out, join, post, upload, download, get mail, chat; never what they write | An export, asked for like the imports so the sysop sees it |
 | `users.flags` | Whether a member has a flag; set and clear the flags its manifest lists (`flags = ["winner"]`), never `sysop` | Logged ("Trivia gave the flag winner"); flags from templates stay; the grant text names the flags |
 | `users.credits` | A balance; give or take credits with a reason | Never below nothing; at most 1,000,000 at a time; logged under `credit`, the member sees the reason |
 | `mail.send` | Board mail to a member, signed with the add-on's title | Logged with the subject (never the body) |

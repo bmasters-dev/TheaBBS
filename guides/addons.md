@@ -150,14 +150,37 @@ restart goes in storage.
 | `values` | `get` for `{trivia.points}` and conditions; `call` for `trivia.rank("Bob")` | screens |
 | `generator` | `generate` for `Generated(plugin: "poll", args: "...")` | items made for each caller |
 | `form-handler` | `submit` for `Submit(to: "poll")` | forms |
-| `events` | `happened` when members log in or off, join, post, upload, download, get mail, chat, or have a flag or credits changed | keeping track |
+| `events` | `happened` when members log in or off, join, post, upload, download, get mail, chat, or have a flag or credits changed; needs `events` in `capabilities` | keeping track |
 | `scheduled` | `run` for each job when it is due | nightly work |
 
 A caller is a session number (their node on the board) and, unless they
 are a guest, a member: number, handle, and whether they are a sysop.
 
 Events never carry what a letter or chat line says, or who sent a
-letter. Only members' own actions make them, never another add-on's.
+letter. Only members' own actions make them, never another add-on's or
+the sysop's (a flag set with `thea-admin` makes none).
+
+### Details the samples show
+
+- **`Cargo.toml`**: copy `addons/hello/Cargo.toml` and change the name;
+  it builds a `cdylib` with `thea-addon-sdk`.
+- **The Rust names**: hooks are under `exports::theabbs::addon::…`
+  (`exports::theabbs::addon::window::Guest`), capabilities under
+  `theabbs::addon::…`, with `-` as `_`: `users.read` is
+  `theabbs::addon::users_read`.
+- **`wasm`** in `addon.toml` names the component when it isn't
+  `<name>.wasm`; it must be a file beside `addon.toml`.
+- **Settings** arrive in `init` as text: a number as digits, a yes-no
+  setting as `yes` or `no`, a choice as the word chosen. A `choice`
+  needs `choices = ["easy", "hard"]`; a `number` may have `min` and
+  `max`, which the board holds the sysop to.
+- **`Plugin(name: "trivia", args: "...")`** passes `args` to
+  `window.open`; `Plugin(name: "trivia")` passes nothing.
+- **Keys** reach `on-input` by name: `Enter`, `Backspace`, `Space`,
+  `ArrowUp` and the other arrows, `F1` to `F12`, and letters and digits
+  as themselves (letters in capitals). A window may hold fields; what is
+  typed comes with the form, as for board screens.
+- **A package** (`.theaaddon`) is at most 64 MB.
 
 ## 5. Capabilities
 

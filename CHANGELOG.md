@@ -31,7 +31,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   says so in `addon list` and `thea-conf`. Add-on notices start with the add-on's name, and
   members hear of credits an add-on gives them. Add-ons keep at most 16 MB of notes, are told
   when a note is refused, and are limited in letters, notices, log lines and credit changes
-  a minute. Buttons an add-on generates can't cover the screen's own.
+  a minute. Buttons an add-on generates can't cover the screen's own. An add-on that listens to
+  what members do asks for it (`events`), so you see it before granting; number settings can
+  have a `min` and `max`.
 
 - **Two sample add-ons**: **Trivia**, a game for everyone on at once with credits for the
   winner, and a **Poll** the sysop sets up. A new board has both installed but off; once

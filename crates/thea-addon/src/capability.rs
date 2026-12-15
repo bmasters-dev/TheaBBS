@@ -22,10 +22,13 @@ pub enum Capability {
     MailSend,
     Notify,
     ScreensNavigate,
+    /// Hearing what members do: an export (the `events` hook), not an
+    /// import, asked for all the same so the sysop sees it (B8).
+    Events,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 10] = [
+    pub const ALL: [Capability; 11] = [
         Capability::Log,
         Capability::Clock,
         Capability::Storage,
@@ -36,6 +39,7 @@ impl Capability {
         Capability::MailSend,
         Capability::Notify,
         Capability::ScreensNavigate,
+        Capability::Events,
     ];
 
     /// As `addon.toml` and the sysop write it: "users.credits".
@@ -51,6 +55,7 @@ impl Capability {
             Capability::MailSend => "mail.send",
             Capability::Notify => "notify",
             Capability::ScreensNavigate => "screens.navigate",
+            Capability::Events => "events",
         }
     }
 
@@ -71,6 +76,7 @@ impl Capability {
             Capability::MailSend => "mail-send",
             Capability::Notify => "notify",
             Capability::ScreensNavigate => "screens-navigate",
+            Capability::Events => "events",
         }
     }
 
@@ -92,6 +98,10 @@ impl Capability {
             Capability::MailSend => "send members mail",
             Capability::Notify => "show notices to callers, to members and to everyone on",
             Capability::ScreensNavigate => "send callers to other screens",
+            Capability::Events => {
+                "hear what members do: sign in and out, join, post, upload, download, get mail, \
+                 chat (never what they write)"
+            }
         }
     }
 
@@ -103,7 +113,10 @@ impl Capability {
         if !version.is_empty() && version != WIT_VERSION {
             return None;
         }
-        Capability::ALL.into_iter().find(|c| c.interface() == iface)
+        Capability::ALL
+            .into_iter()
+            .filter(|c| *c != Capability::Events)
+            .find(|c| c.interface() == iface)
     }
 }
 
@@ -122,7 +135,9 @@ mod tests {
         for c in Capability::ALL {
             assert_eq!(Capability::parse(c.name()), Some(c));
             let import = format!("{PACKAGE}/{}@{WIT_VERSION}", c.interface());
-            assert_eq!(Capability::of_import(&import), Some(c));
+            // `events` is the add-on's own export, never an import.
+            let expected = (c != Capability::Events).then_some(c);
+            assert_eq!(Capability::of_import(&import), expected);
         }
         assert_eq!(Capability::parse("users.everything"), None);
         assert_eq!(Capability::of_import("theabbs:addon/ui@2.0.0"), None);

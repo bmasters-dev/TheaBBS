@@ -392,6 +392,9 @@ impl Host {
                 "it declares jobs but cannot run them (no scheduled hook)".into(),
             ));
         }
+        if hooks.contains(&Hook::Events) && !manifest.capabilities.contains(&Capability::Events) {
+            return Err(Error::NotAsked(vec![Capability::Events]));
+        }
         if hooks.contains(&Hook::Window) && !uses.contains(&Capability::Ui) {
             return Err(Error::Manifest(
                 "it has a window but does not draw in it (ui)".into(),
@@ -417,7 +420,7 @@ impl Host {
         ab::storage::add_to_linker::<State, HasSelf<State>>(&mut l, |s| s)?;
         for c in uses {
             match c {
-                Capability::Log | Capability::Clock | Capability::Storage => {}
+                Capability::Log | Capability::Clock | Capability::Storage | Capability::Events => {}
                 Capability::Ui => ab::ui::add_to_linker::<State, HasSelf<State>>(&mut l, |s| s)?,
                 Capability::UsersRead => {
                     ab::users_read::add_to_linker::<State, HasSelf<State>>(&mut l, |s| s)?
