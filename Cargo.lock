@@ -4492,6 +4492,7 @@ dependencies = [
  "qrcodegen",
  "regex",
  "rqrr",
+ "rustix",
  "ruzstd",
  "serde",
  "serde_json",

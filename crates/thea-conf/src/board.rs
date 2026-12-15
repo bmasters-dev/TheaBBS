@@ -137,6 +137,15 @@ pub fn last_board() -> Option<PathBuf> {
     p.join(SETTINGS).is_file().then_some(p)
 }
 
+/// Where the `theabbs` package keeps its board (D-86).
+pub const SYSTEM_BOARD: &str = "/var/lib/theabbs";
+
+/// The packaged board, if this computer has one.
+pub fn system_board() -> Option<PathBuf> {
+    let p = PathBuf::from(SYSTEM_BOARD);
+    p.join(SETTINGS).is_file().then_some(p)
+}
+
 /// Remembers `dir` as the last board opened.
 pub fn remember(dir: &Path) {
     let Some(file) = last_file() else { return };

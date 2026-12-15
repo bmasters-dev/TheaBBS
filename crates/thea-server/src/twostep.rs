@@ -238,9 +238,12 @@ impl SecretKey {
                         .map_err(|e| format!("{shown}: {e}"))?
                         .permissions()
                         .mode();
-                    if mode & 0o077 != 0 {
+                    // Its owner's alone, or a shared board's group's too
+                    // (D-86): never anyone else's.
+                    let allowed = thea_store::private_mode(path);
+                    if mode & 0o777 & !allowed != 0 {
                         return Err(format!(
-                            "{shown} can be read by other people on this computer; run: chmod 600 {shown}"
+                            "{shown} can be read by other people on this computer; run: chmod {allowed:o} {shown}"
                         ));
                     }
                 }
@@ -262,7 +265,7 @@ impl SecretKey {
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::OpenOptionsExt;
-                    o.mode(0o600);
+                    o.mode(thea_store::private_mode(path));
                 }
                 let mut f = o.open(path).map_err(|e| format!("{shown}: {e}"))?;
                 let text: String = key.iter().map(|b| format!("{b:02x}")).collect();
@@ -445,5 +448,28 @@ mod tests {
                     .contains("chmod 600")
             );
         }
+    }
+
+    /// In a shared board folder (D-86) the board's group reads the key
+    /// too; anyone else still may not.
+    #[cfg(unix)]
+    #[test]
+    fn a_shared_boards_key_is_its_groups() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let keys = dir.path().join("keys");
+        std::fs::create_dir(&keys).unwrap();
+        std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o2770)).unwrap();
+        let path = keys.join("secret.key");
+        SecretKey::load_or_create(&path).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o660);
+        assert!(SecretKey::load_or_create(&path).is_ok());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o664)).unwrap();
+        assert!(
+            SecretKey::load_or_create(&path)
+                .unwrap_err()
+                .contains("chmod 660")
+        );
     }
 }

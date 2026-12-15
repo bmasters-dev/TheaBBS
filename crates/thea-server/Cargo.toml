@@ -14,6 +14,7 @@ workspace = true
 thea-addon = { path = "../thea-addon" }
 thea-e2e = { path = "../thea-e2e" }
 blake3 = "1"
+rustix = { version = "1", features = ["process", "fs"] }
 chacha20poly1305 = "0.11"
 getrandom = "0.4.4"
 hmac = "0.13"

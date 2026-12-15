@@ -1,0 +1,3 @@
+# The scripts ask whether the board has been set up and enabled (by
+# theabbs-setup, not by the package) before restarting or stopping it.
+theabbs: maintainer-script-calls-systemctl *

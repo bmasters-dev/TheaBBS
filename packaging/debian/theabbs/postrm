@@ -1,0 +1,11 @@
+#!/bin/sh
+# Purging deletes the board: its database, files, settings and backups.
+set -e
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/theabbs /etc/theabbs
+    echo "theabbs: the board in /var/lib/theabbs and its settings were deleted."
+fi
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+exit 0

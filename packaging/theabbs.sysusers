@@ -1,0 +1,2 @@
+# The board's own system user and group (D-86).
+u theabbs - "TheaBBS board" /var/lib/theabbs /usr/sbin/nologin

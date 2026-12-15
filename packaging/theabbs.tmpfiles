@@ -1,0 +1,4 @@
+# The board's folder: the theabbs group's, set-group-ID so what anyone in
+# the group makes in it stays the group's (D-86).
+d /var/lib/theabbs 2770 theabbs theabbs -
+d /etc/theabbs 0755 root root -

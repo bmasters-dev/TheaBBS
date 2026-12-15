@@ -67,6 +67,7 @@ impl State {
 }
 
 fn main() -> glib::ExitCode {
+    thea_server::shared_files::share_with_group();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--version" || a == "-V") {
         println!("thea-conf {}", env!("CARGO_PKG_VERSION"));
@@ -76,7 +77,12 @@ fn main() -> glib::ExitCode {
         eprintln!("usage: thea-conf [board folder]");
         std::process::exit(2);
     }
-    let start = args.first().map(PathBuf::from).or_else(board::last_board);
+    // The board named, else the last one opened, else the packaged one.
+    let start = args
+        .first()
+        .map(PathBuf::from)
+        .or_else(board::last_board)
+        .or_else(board::system_board);
     let app = gtk::Application::builder()
         .application_id("org.theabbs.Conf")
         .flags(gio::ApplicationFlags::NON_UNIQUE)

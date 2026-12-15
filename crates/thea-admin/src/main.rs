@@ -326,6 +326,7 @@ fn starter_screens() -> PathBuf {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
+    thea_server::shared_files::share_with_group();
     quiet_on_closed_pipe();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(args).await {
@@ -486,7 +487,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             )
             .await
         }
-        ["init"] => Err("the system board (/etc, /var/lib) comes with packaging in M8: give a folder".into()),
+        ["init"] => Err("give a folder; the packaged board is made with `sudo theabbs-setup`".into()),
         ["user", "create", username] => {
             let store = open(config.as_deref()).await?;
             let password = ask_twice(&format!("Password for {username}"))?;

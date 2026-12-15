@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TheaBBS Terminal
+GenericName=BBS terminal
+Comment=Visit TheaBBS boards
+Exec=thea-term
+Icon=theabbs
+Terminal=false
+Categories=Network;Chat;
+Keywords=BBS;board;forum;chat;
+StartupWMClass=org.theabbs.Term

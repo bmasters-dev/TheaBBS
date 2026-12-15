@@ -7,6 +7,7 @@ const SYSTEM_CONFIG: &str = "/etc/theabbs/thea-server.toml";
 
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
+    thea_server::shared_files::share_with_group();
     // `debug` is for the board's own steps: the database library's every
     // query would drown them, unless asked for by name (THEABBS_LOG=debug,sqlx=debug).
     let wanted = std::env::var("THEABBS_LOG").unwrap_or_else(|_| "info".into());

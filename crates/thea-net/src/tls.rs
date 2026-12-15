@@ -88,6 +88,18 @@ pub fn load_or_make(cert: &Path, key: &Path, names: &[String]) -> Result<Arc<Ser
     server_config(&std::fs::read(cert)?, &std::fs::read(key)?)
 }
 
+/// The key's mode: its owner's alone, or its group's too in a shared board
+/// folder (set-group-ID, D-86), as `thea_store::private_mode` decides.
+#[cfg(unix)]
+fn private_mode(path: &Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    let shared = path
+        .parent()
+        .and_then(|d| std::fs::metadata(d).ok())
+        .is_some_and(|m| m.permissions().mode() & 0o2000 != 0);
+    if shared { 0o660 } else { 0o600 }
+}
+
 #[cfg(unix)]
 fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
@@ -95,7 +107,7 @@ fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let mut f = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(0o600)
+        .mode(private_mode(path))
         .open(path)?;
     f.write_all(data)
 }

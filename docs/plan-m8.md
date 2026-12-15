@@ -66,13 +66,24 @@ firewall rule (D-86).
 - Programs find fonts, icons, the starter board and sample add-ons in `$THEABBS_SHARE`, then
   `/usr/share/theabbs`, then `share/theabbs` beside their own folder, then the source tree.
   `thea-admin`, `thea-conf` and the server stop assuming a source tree. Fixes #4.
+  **Done**: already so since 0.6.0's release work (`thea_screen::shared`, which finds
+  `/usr/share/theabbs` from `/usr/bin`); `thea-conf` opens `/var/lib/theabbs` when no other
+  board is named or remembered.
+- **A shared board** (D-86 question 6, done): every program sets umask `007`
+  (`thea_server::shared_files`), and the files only the board may read (the database, the
+  keys, backups) are its owner's alone as before, or its group's too when the board's folder
+  is set-group-ID (`thea_store::private_mode`), as setup makes `/var/lib/theabbs`.
 - `thea-server` and `thea-admin` read `/etc/theabbs/thea-server.toml` when no board is named,
   so the packaged commands need no `--config`.
 
 ## 8.1 Building the packages
 
-- `cargo-deb` metadata for each package (Q3), with dependencies on the Debian libraries
-  (GTK 4, GStreamer for the terminal) worked out by `dpkg-shlibdeps`.
+- **Done for amd64**: `scripts/build-debs.sh` builds the three packages with `dpkg-deb` (no
+  `cargo-deb`: one workspace, three packages), the Debian libraries each needs worked out
+  by `dpkg-shlibdeps`, man pages from `--help`; `lintian` is clean (two overrides, each with
+  its reason in `packaging/lintian/`). Unpacked into a scratch folder, `thea-admin init` takes
+  the packaged starter board and the packaged terminal draws with the packaged fonts.
+  arm64 needs the arm64 libraries to link against (see FOR-YOU).
 - The `theabbs` package: `theabbs` system user and group (`sysusers.d`), the folders with their
   owners and modes (`tmpfiles.d`), `/etc/theabbs/` kept as configuration across updates,
   desktop entries for `thea-conf`, man pages from each program's `--help`.
@@ -85,6 +96,11 @@ firewall rule (D-86).
 
 - `theabbs.service`: runs `thea-server` as `theabbs`, restarts on failure, logs to the
   journal, waits for the network.
+- **Done** (`packaging/systemd/theabbs.service`), tried as a user service on this machine with
+  every option but `PrivateTmp` and the paths: the packaged server starts, a member signs in
+  and the trivia add-on runs under the system-call filter. `systemd-analyze security`: 1.3,
+  "OK". Still to try on the VM: media previews (`ffmpeg` inherits the filter, without
+  `@resources`).
 - Hardening: `ProtectSystem=strict` with only `/var/lib/theabbs` writable, `ProtectHome`,
   `PrivateTmp`, `PrivateDevices`, `NoNewPrivileges`, no capabilities (port 28800 needs none),
   `RestrictAddressFamilies` to IPv4, IPv6 and Unix, `SystemCallFilter=@system-service`,

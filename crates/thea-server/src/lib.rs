@@ -28,6 +28,7 @@ pub mod scheduler;
 pub mod screen_check;
 pub mod server;
 pub mod session;
+pub mod shared_files;
 pub mod starter;
 pub mod stats;
 pub mod twostep;

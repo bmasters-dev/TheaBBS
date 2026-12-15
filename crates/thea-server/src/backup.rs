@@ -263,7 +263,12 @@ fn private_dir(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        // In a shared board folder (D-86) a new folder is already the
+        // group's (set-group-ID, umask 007); a mode set here would clear
+        // that bit.
+        if thea_store::private_mode(dir) == 0o600 {
+            let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        }
     }
     Ok(())
 }
@@ -274,7 +279,7 @@ fn private_new_file(path: &Path) -> io::Result<File> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        o.mode(0o600);
+        o.mode(thea_store::private_mode(path));
     }
     o.open(path)
 }
@@ -633,9 +638,12 @@ fn unpack(
         // No more than the owner's and readers' bits: never set-id, never
         // writable by others.
         let mode = entry.unix_mode().map_or(0o600, |m| m & 0o755);
+        let private = thea_store::private_mode(&target);
         if entry.is_dir() {
             fs::create_dir_all(&target).map_err(|e| format!("{}: {e}", target.display()))?;
-            set_mode(&target, mode | 0o700);
+            if private == 0o600 {
+                set_mode(&target, mode | 0o700);
+            }
             continue;
         }
         if let Some(parent) = target.parent() {
@@ -644,7 +652,7 @@ fn unpack(
         let mut out = private_new_file(&target).map_err(|e| format!("{}: {e}", target.display()))?;
         io::copy(&mut entry, &mut out).map_err(|e| format!("{}: {e}", target.display()))?;
         out.sync_all().map_err(|e| format!("{}: {e}", target.display()))?;
-        set_mode(&target, if target == new_db { 0o600 } else { mode | 0o600 });
+        set_mode(&target, if target == new_db { private } else { mode | private });
     }
     if !new_db.exists() {
         return Err("the backup has no database".into());

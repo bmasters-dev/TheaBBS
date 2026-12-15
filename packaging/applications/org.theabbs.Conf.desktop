@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TheaBBS Configuration
+GenericName=BBS configuration
+Comment=Set up and run your TheaBBS board
+Exec=thea-conf
+Icon=theabbs
+Terminal=false
+Categories=Settings;
+Keywords=BBS;board;admin;
+StartupWMClass=org.theabbs.Conf

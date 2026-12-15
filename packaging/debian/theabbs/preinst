@@ -1,0 +1,13 @@
+#!/bin/sh
+# Before an update replaces the programs: back the board up with the ones
+# still installed, so a database update that goes wrong can be undone with
+# `thea-admin restore` (D-86, plan-m8.md 8.4). No backup, no update.
+set -e
+if [ "$1" = upgrade ] && [ -f /var/lib/theabbs/thea-server.toml ] && command -v thea-admin >/dev/null; then
+    echo "theabbs: backing the board up before the update"
+    if ! runuser -u theabbs -- env -C /var/lib/theabbs /usr/bin/thea-admin --config /var/lib/theabbs backup; then
+        echo "theabbs: the backup failed, so the update stops here. The board is as it was." >&2
+        exit 1
+    fi
+fi
+exit 0

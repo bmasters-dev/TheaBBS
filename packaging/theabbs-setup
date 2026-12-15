@@ -1,0 +1,113 @@
+#!/bin/bash
+# theabbs-setup: makes the packaged TheaBBS board, or moves one in (D-86,
+# plan-m8.md 8.3). Run it with sudo, once, after `apt install theabbs`.
+#
+#   sudo theabbs-setup                 a new board, with a few questions
+#   sudo theabbs-setup --from <folder> moves an existing board in
+set -euo pipefail
+
+BOARD=/var/lib/theabbs
+CONFIG=$BOARD/thea-server.toml
+ADMIN=/usr/bin/thea-admin
+GROUP=theabbs
+
+die() { echo "theabbs-setup: $*" >&2; exit 1; }
+as_board() { runuser -u theabbs -- "$@"; }
+# A board command, as the board's own user, so what it makes is the board's.
+board_admin() { as_board env -C "$BOARD" "$ADMIN" --config "$BOARD" "$@"; }
+
+usage() {
+    sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+    exit "${1:-0}"
+}
+
+FROM=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --from) [ $# -ge 2 ] || usage 2; FROM=$2; shift 2 ;;
+        -h|--help) usage 0 ;;
+        *) usage 2 ;;
+    esac
+done
+
+[ "$(id -u)" = 0 ] || die "run it with sudo: sudo theabbs-setup"
+getent group "$GROUP" >/dev/null || die "the $GROUP group is missing: is the theabbs package installed?"
+[ -d "$BOARD" ] || die "$BOARD is missing: is the theabbs package installed?"
+[ -e "$CONFIG" ] && die "this computer already has a board in $BOARD. To start again, remove the package with \`sudo apt purge theabbs\` (which deletes the board), then install it again."
+if [ -n "$(ls -A "$BOARD")" ]; then
+    die "$BOARD is not empty, but has no board in it. Look at what is there, empty it, and try again."
+fi
+
+# The admin is whoever ran sudo; they join the group so thea-conf works
+# for them without sudo.
+ME=${SUDO_USER:-}
+if [ -z "$ME" ] || [ "$ME" = root ]; then
+    read -rp "Your own account on this computer (it will run thea-conf): " ME
+fi
+id "$ME" >/dev/null 2>&1 || die "there is no account called $ME on this computer"
+
+# Folders: the group's, and what is made in them stays the group's.
+share() {
+    chown -R theabbs:"$GROUP" "$BOARD"
+    chmod -R u+rwX,g+rwX,o-rwx "$BOARD"
+    find "$BOARD" -type d -exec chmod g+s {} +
+}
+
+if [ -n "$FROM" ]; then
+    FROM=$(realpath "$FROM")
+    [ -f "$FROM/thea-server.toml" ] || die "$FROM has no thea-server.toml: name the folder of a board"
+    if ! flock -n "$FROM/thea-server.lock" true 2>/dev/null; then
+        die "the board in $FROM is in use: stop its thea-server first, then try again"
+    fi
+    echo "== Backing up $FROM first"
+    owner=$(stat -c %U "$FROM")
+    runuser -u "$owner" -- "$ADMIN" --config "$FROM" backup \
+        || die "the backup failed, so nothing was moved"
+    echo "== Copying it into $BOARD"
+    cp -a "$FROM/." "$BOARD/"
+    rm -f "$BOARD/thea-server.lock"
+    # Paths in the settings are relative to its folder; any that named the
+    # old folder in full now name the new one.
+    sed -i "s#$FROM#$BOARD#g" "$CONFIG"
+    share
+    board_admin join >/dev/null || die "the moved board does not open; $FROM is untouched"
+    echo "The board from $FROM is in $BOARD now. $FROM is left as it was: delete it once you're happy."
+else
+    echo "Setting up your TheaBBS board."
+    read -rp "The board's name [My TheaBBS]: " NAME
+    NAME=${NAME:-My TheaBBS}
+    share
+    as_board env -C "$BOARD" "$ADMIN" init "$BOARD" --name "$NAME" >/dev/null || die "making the board failed"
+    share
+    echo
+    read -rp "Your username on the board (e.g. Sam): " USERNAME
+    until board_admin user create "$USERNAME" --admin; do
+        read -rp "Try again. Your username: " USERNAME
+    done
+    echo
+    echo "How do people join?  open: at once  ·  approval: after you approve them (the default)"
+    echo "                     invite: with an invitation code  ·  closed: only you make accounts"
+    read -rp "Join mode [approval]: " MODE
+    board_admin join "${MODE:-approval}" || board_admin join approval
+    echo
+    echo "Who may connect?  local: this computer and your own network (try it at home first)"
+    echo "                  internet: anyone who can reach this computer"
+    read -rp "Access [local]: " ACCESS
+    board_admin access "${ACCESS:-local}" || board_admin access local
+fi
+
+ln -sfn "$CONFIG" /etc/theabbs/thea-server.toml
+usermod -aG "$GROUP" "$ME"
+systemctl enable --now theabbs.service
+sleep 1
+systemctl is-active --quiet theabbs.service || die "the board did not start: see journalctl -u theabbs"
+
+cat <<TXT
+
+The board is running, and starts with the computer.
+- Members connect to this computer's address, port 28800, with the TheaBBS terminal.
+- $ME can open TheaBBS Configuration from the menu after signing out and in once
+  (they are now in the $GROUP group: anyone in it is an admin of the board).
+- thea-admin works for $ME too, without sudo: it finds the board by itself.
+- What it does: journalctl -u theabbs. Stop or start it: sudo systemctl stop|start theabbs.
+TXT

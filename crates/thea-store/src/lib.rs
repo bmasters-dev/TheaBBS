@@ -41,14 +41,45 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
+/// The mode for a file only the board may read (the database, keys,
+/// backups): its owner's alone, `0600`, or its group's too, `0660`, when the
+/// folder it is in is a shared board folder, marked by the set-group-ID bit.
+/// That is the packaged board in `/var/lib/theabbs`, whose group is its
+/// admins (D-86): the service and the admin's own tools both open it.
+pub fn private_mode(path: &Path) -> u32 {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let shared = path
+            .parent()
+            .map(|d| {
+                if d.as_os_str().is_empty() {
+                    Path::new(".")
+                } else {
+                    d
+                }
+            })
+            .and_then(|d| std::fs::metadata(d).ok())
+            .is_some_and(|m| m.permissions().mode() & 0o2000 != 0);
+        if shared { 0o660 } else { 0o600 }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        0o600
+    }
+}
+
 /// The database holds password hashes, sealed mail and the admin's
-/// settings: only its owner may read it. SQLite gives its `-wal` and
+/// settings: only its owner may read it (and a shared board's group,
+/// [`private_mode`]). SQLite gives its `-wal` and
 /// `-shm` files the database's own permissions. Boards made before this
 /// are made private at their next start.
 fn private_file(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let wanted = private_mode(path);
         if path.exists() {
             // Best effort: another account (the admin running the admin
             // tool as themselves) may not own the files.
@@ -57,16 +88,16 @@ fn private_file(path: &Path) -> std::io::Result<()> {
                 side.push(end);
                 let side = std::path::PathBuf::from(side);
                 if let Ok(m) = std::fs::metadata(&side)
-                    && m.permissions().mode() & 0o077 != 0
+                    && m.permissions().mode() & 0o777 & !wanted != 0
                 {
-                    let _ = std::fs::set_permissions(&side, std::fs::Permissions::from_mode(0o600));
+                    let _ = std::fs::set_permissions(&side, std::fs::Permissions::from_mode(wanted));
                 }
             }
         } else {
             std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
-                .mode(0o600)
+                .mode(wanted)
                 .open(path)?;
         }
     }
