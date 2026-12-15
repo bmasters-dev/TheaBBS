@@ -140,6 +140,9 @@ firewall rule (D-86).
 - On the virtual machine (Q9): a fresh install, setup, a member signing in from the host's
   terminal, an update from the previous package, `remove` and `purge`, and
   `systemd-analyze security`. A script repeats it from the snapshot.
+- *Already checked here:* `ffmpeg` makes a clip and a thumbnail under the unit's system-call
+  filter (`@system-service`, without `@privileged` and `@resources`), and the server never
+  changes its priority, so video previews need nothing more.
 
 ## 8.7 The guides and the test session
 
