@@ -36,7 +36,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   dropped in snap into their cells, and move and resize with the box. Any screen can be saved as
   a **layout** in `screen-layouts/`, and new screens start from one of the board's or from four
   built in (Menu, Gallery, Form, Welcome). The docks beside the canvas resize, and the builder
-  remembers them and its window size. Changes save by themselves, with undo and redo.
+  remembers them and its window size. An Arrange menu (also on a right-click) cuts, copies,
+  pastes and duplicates (pictures and sounds come along to another screen), lines up, spreads,
+  sizes, centers and orders items; a history list goes back or forward to any step. Changes save by themselves, with undo and redo.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

@@ -438,6 +438,29 @@ pub fn uses_of(screen: &Screen, name: &str) -> usize {
     all.matches(&format!("\"{name}\"")).count()
 }
 
+/// Gives the item the id `to` (fields always have one; others may).
+pub fn set_id(item: &mut Item, to: String) {
+    match item {
+        Item::Line { id, .. }
+        | Item::Rect { id, .. }
+        | Item::RoundRect { id, .. }
+        | Item::Ellipse { id, .. }
+        | Item::Arc { id, .. }
+        | Item::Pie { id, .. }
+        | Item::Chord { id, .. }
+        | Item::Polygon { id, .. }
+        | Item::Bezier { id, .. }
+        | Item::Dots { id, .. }
+        | Item::Text { id, .. }
+        | Item::Image { id, .. }
+        | Item::Card { id, .. }
+        | Item::Button { id, .. }
+        | Item::Sound { id, .. } => *id = (!to.is_empty()).then_some(to),
+        Item::Field { id, .. } => *id = to,
+        Item::If { .. } | Item::Include(_) | Item::Generated { .. } => {}
+    }
+}
+
 /// The words of a text item or a captioned button, to change in place.
 pub fn words(item: &Item) -> Option<&str> {
     match item {

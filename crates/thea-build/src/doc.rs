@@ -368,6 +368,26 @@ impl Document {
         self.redo.last().map(|s| s.what.as_str())
     }
 
+    /// Undoes until `keep` steps are left (the history list's "back to
+    /// here"); says how many it undid.
+    pub fn back_to(&mut self, keep: usize) -> usize {
+        let mut n = 0;
+        while self.undo.len() > keep && self.undo().is_some() {
+            n += 1;
+        }
+        n
+    }
+
+    /// Redoes up to `n` steps; says how many it redid.
+    pub fn forward(&mut self, n: usize) -> usize {
+        (0..n).take_while(|_| self.redo().is_some()).count()
+    }
+
+    /// What redo would do, the next first.
+    pub fn future(&self) -> Vec<&str> {
+        self.redo.iter().rev().map(|s| s.what.as_str()).collect()
+    }
+
     /// The undo history, oldest first, for the history list.
     pub fn history(&self) -> Vec<&str> {
         self.undo.iter().map(|s| s.what.as_str()).collect()

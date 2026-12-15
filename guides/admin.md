@@ -875,6 +875,17 @@ are a good place to copy from (`starter/README.md` lists them).
     They travel inside the screen.
   - The toolbox buttons are pictures; rest the pointer on one for its
     name and what it does.
+  - **Arrange** (in the header, or right-click on the canvas) cuts,
+    copies, pastes and duplicates (Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D),
+    lines items up by an edge or the middle (one item lines up with
+    the canvas), spreads three or more evenly, makes them the same
+    size as the first one selected, centers them on the canvas, moves
+    them over or under others (Ctrl+] and Ctrl+[, with Shift for all
+    the way), and puts them in a condition (Ctrl+G). Copy on one
+    screen and paste on another: pictures and sounds come along.
+  - The **history** button (the clock beside undo and redo) lists
+    every change since you opened the screen; click one to go back
+    to it, or forward again.
   - The docks resize: drag the bar between Screens and the toolbox up
     or down, and the bars beside the canvas left or right for a bigger
     canvas or wider docks (the same for Items over Selected). The

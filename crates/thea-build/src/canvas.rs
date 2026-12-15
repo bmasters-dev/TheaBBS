@@ -88,7 +88,7 @@ fn to_px(r: Rect, s: f64) -> (f64, f64, f64, f64) {
 }
 
 /// Widget pixels to canvas units.
-fn to_canvas(a: &super::App, ui: &Ui, x: f64, y: f64) -> (f64, f64) {
+pub fn to_canvas(a: &super::App, ui: &Ui, x: f64, y: f64) -> (f64, f64) {
     let s = scale_now(a, ui);
     ((x - PAD) / s, (y - PAD) / s)
 }
@@ -1109,7 +1109,7 @@ fn nudge(app: &Shared, ui: &Ui, dx: i32, dy: i32) {
 }
 
 /// Deletes the selected items.
-fn delete(app: &Shared, ui: &Ui) {
+pub fn delete(app: &Shared, ui: &Ui) {
     let n = {
         let mut a = app.borrow_mut();
         let mut sel = a.selection.clone();
@@ -1202,6 +1202,17 @@ fn select_all(app: &Shared, ui: &Ui) {
     ui.canvas.queue_draw();
 }
 
+/// Runs one of the window's actions (menus.rs), if it can be used now.
+fn act(ui: &Ui, name: &str) {
+    let (name, arg) = match name.split_once("::") {
+        Some((n, a)) => (n, Some(a.to_variant())),
+        None => (name, None),
+    };
+    if ui.window.lookup_action(name).is_some_and(|a| a.is_enabled()) {
+        gtk::prelude::ActionGroupExt::activate_action(&ui.window, name, arg.as_ref());
+    }
+}
+
 pub fn keys(app: &Shared, ui: &Ui) {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -1216,7 +1227,9 @@ pub fn keys(app: &Shared, ui: &Ui) {
         }) {
             return glib::Propagation::Proceed;
         }
-        let on_canvas = ui2.canvas.has_focus();
+        // The canvas is the window's focus (has_focus would also want the
+        // window active, which it may not be just after a dialog closes).
+        let on_canvas = ui2.canvas.is_focus();
         let grid = app
             .borrow()
             .doc
@@ -1230,6 +1243,15 @@ pub fn keys(app: &Shared, ui: &Ui) {
             }
             (gdk::Key::s | gdk::Key::S, true, _) => save_draft(&app, &ui2, false),
             (gdk::Key::a | gdk::Key::A, true, _) if on_canvas => select_all(&app, &ui2),
+            (gdk::Key::c | gdk::Key::C, true, false) => act(&ui2, "copy"),
+            (gdk::Key::x | gdk::Key::X, true, false) => act(&ui2, "cut"),
+            (gdk::Key::v | gdk::Key::V, true, false) => act(&ui2, "paste"),
+            (gdk::Key::d | gdk::Key::D, true, false) => act(&ui2, "duplicate"),
+            (gdk::Key::g | gdk::Key::G, true, false) => act(&ui2, "group"),
+            (gdk::Key::bracketright | gdk::Key::braceright, true, false) => act(&ui2, "stack::forward"),
+            (gdk::Key::bracketleft | gdk::Key::braceleft, true, false) => act(&ui2, "stack::backward"),
+            (gdk::Key::bracketright | gdk::Key::braceright, true, true) => act(&ui2, "stack::front"),
+            (gdk::Key::bracketleft | gdk::Key::braceleft, true, true) => act(&ui2, "stack::back"),
             (gdk::Key::Escape, false, _) => {
                 if app.borrow().tool.is_some() {
                     super::tools::set_tool(&app, &ui2, None);

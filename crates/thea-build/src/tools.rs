@@ -627,7 +627,7 @@ fn ask_include(app: &Shared, ui: &Ui) {
 }
 
 /// Condition: the selected items shown only when something is true.
-fn ask_condition(app: &Shared, ui: &Ui) {
+pub fn ask_condition(app: &Shared, ui: &Ui) {
     if app.borrow().selection.is_empty() {
         say(
             ui,

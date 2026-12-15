@@ -23,6 +23,7 @@ mod boxes;
 mod canvas;
 mod icons;
 mod look;
+mod menus;
 mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
@@ -71,6 +72,10 @@ struct App {
     boxsel: Option<usize>,
     /// Where an item being dragged would snap, shown while it lasts.
     hint: Option<thea_screen::types::Rect>,
+    /// What Copy or Cut took, for Paste on this screen or another.
+    clip: Option<thea_build::arrange::Clip>,
+    /// Pastes since the copy, so each steps further aside.
+    pastes: i32,
 }
 
 impl std::fmt::Debug for App {
@@ -206,7 +211,12 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     header.pack_start(&save);
     header.pack_start(&undo);
     header.pack_start(&redo);
+    // Filled in once the app is made (menus.rs).
+    let history = gtk::MenuButton::new();
+    header.pack_start(&history);
     header.pack_start(&as_layout);
+    let arrange = gtk::MenuButton::new();
+    header.pack_start(&arrange);
     let zoom = gtk::DropDown::from_strings(&ZOOMS.map(|(n, _)| n));
     zoom.set_tooltip_text(Some("Zoom (Ctrl+wheel)"));
     header.pack_end(&zoom);
@@ -345,11 +355,17 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         tool: None,
         boxsel: None,
         hint: None,
+        clip: None,
+        pastes: 0,
     }));
 
     fill_screens(&app, &ui);
     connect(&app, &ui, &new, &zoom);
     header_end.pack_end(&grid_menu(&app, &ui));
+    let menu = menus::install(&app, &ui);
+    menus::arrange_button(&arrange, &menu);
+    menus::context_menu(&app, &ui, &menu);
+    menus::history_button(&app, &ui, &history);
     {
         let (app, ui) = (app.clone(), ui.clone());
         as_layout.connect_clicked(move |_| ask_layout(&app, &ui));
@@ -981,8 +997,13 @@ fn scroll_to(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
     }
 }
 
-/// The "Selected" panel and the status bar's size readout.
+/// The "Selected" panel, and which edit and arrange actions can be used.
 fn show_selection(app: &Shared, ui: &Ui) {
+    show_info(app, ui);
+    menus::update(app, ui);
+}
+
+fn show_info(app: &Shared, ui: &Ui) {
     let a = app.borrow();
     let Some(doc) = &a.doc else {
         ui.info.set_text("Open a screen on the left, or make a new one.");

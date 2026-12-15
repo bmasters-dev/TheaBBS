@@ -204,6 +204,21 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   everything, with a history list you can step back through.
 - **Screen settings**: title, canvas size, background, margin, transition, menus and timers.
 
+- **Done, first part** (2026-12-15): `arrange` in the library (line up on an edge or middle,
+  to the canvas for one item and to the box round them for several; spread three or more
+  evenly; same width and/or height as the first selected; center on the canvas; forward,
+  backward, front and back within each list; copy and paste carrying the files the items name,
+  a same file kept once and a different one under a taken name renamed, clashing ids made
+  fresh) and `menus.rs` in the window: the actions behind an **Arrange** menu in the header and
+  the same menu on a right-click on the canvas (which selects what's under it first), turned
+  on and off for what's selected; Ctrl+X/C/V/D, Ctrl+G, Ctrl+[ and ], with Shift for back and
+  front. Paste on the screen copied from steps a grid square aside, further each time; on
+  another screen it lands in the same place. Copy also puts the items' screen-format text on
+  the desktop clipboard. The **history** button beside undo and redo lists every step since
+  opening, and the ones undone, dimmed; a click goes back or forward to any. The canvas's
+  keys now ask whether it is the window's focus, not whether the window is active (after a
+  dialog closed, an unmanaged window stayed inactive and the keys did nothing).
+
 ## 10.7 Drafts, publishing and history
 
 - The builder saves to the screen's **draft** in `screen-drafts/` in the board folder (outside
