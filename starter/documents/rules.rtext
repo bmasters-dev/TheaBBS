@@ -19,6 +19,6 @@
     Quote([
       Para(runs: [(text: "A board is only as friendly as the people who visit it.")]),
     ]),
-    Para(align: Right, runs: [(text: "{bbs.admin}, your admin", style: (italic: true))]),
+    Para(align: Right, runs: [(text: "{bbs.admin}, for {bbs.name}", style: (italic: true))]),
   ],
 )

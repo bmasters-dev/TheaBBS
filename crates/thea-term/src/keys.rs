@@ -1254,7 +1254,7 @@ impl Dialog {
                     }
                     if master().is_none() {
                         body.append(&label(
-                            "This computer has no system keyring, so the passphrase also unlocks your keys here, once per call.",
+                            "This computer has no system keyring, so the passphrase also unlocks your keys here, once per visit.",
                             &[],
                         ));
                     }

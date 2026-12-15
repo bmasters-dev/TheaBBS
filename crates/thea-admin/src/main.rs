@@ -101,14 +101,14 @@ usage:
   thea-admin [--config <file or board folder>] user pending
   thea-admin [--config <file or board folder>] user approve <username>
       Lists the accounts waiting for approval, or approves one: it gets
-      the new-user template, at once even if they are online.
+      the new member template, at once even if they are online.
   thea-admin [--config <file or board folder>] user two-step <username> off
       Turns two-step sign-in off for someone who lost their phone. They
       sign in with the password alone, and set it up again if they like
       (at once, if the board requires it). Their trusted devices are
       no longer trusted.
   thea-admin [--config <file or board folder>] user remove <username> [--erase [--yes]]
-      Removes a member (accounts.md section 8). They can no longer sign in
+      Removes a member (admin guide, section 5). They can no longer sign in
       (if they are on, they are signed out). Their posts, uploads and chat
       lines stay, shown as by a former member; their mail, keys, flags,
       allowances and credits are deleted. --erase, for a member who asks
@@ -133,7 +133,7 @@ usage:
       Who may do what, for the whole board: each permission is a
       condition such as `admin or coadmin`. The admin powers (admin.users,
       admin.files, admin.forums, admin.screens, admin.settings, admin.chat,
-      admin.monitor) default to `sysop`; the area permissions are open,
+      admin.monitor) default to `admin`; the area permissions are open,
       except replace and delete_any. Forums and libraries get their
       own with forums and files.
   thea-admin [--config <file or board folder>] permission ... --forum <name>
@@ -3574,8 +3574,8 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
         out,
         "Made the board {name:?} in {}.\n\
          Its key is {pin}\n\
-         (callers see this the first time they connect).\n\n\
-         Next:\n  thea-admin --config {} user create <your handle> --admin\n  thea-server {}",
+         (visitors see this the first time they connect).\n\n\
+         Next:\n  thea-admin --config {} user create <your username> --admin\n  thea-server {}",
         dir.display(),
         dir.display(),
         toml.display()

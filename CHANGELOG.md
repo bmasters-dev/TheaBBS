@@ -116,6 +116,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   screen readers** and **Only decoration**, snap boxes split **Across** and **Down** and fill
   row by row, `--screen-settable`, a backup holds the builder's folders, SVG isn't drawn, and
   more.
+- Old words left in the programs (#120): `thea-admin init` and `--help`, minutes per visit,
+  the terminal's keys dialog, the starter Chat screen's count (people, not visitors), the
+  House rules signature and the Main library's welcome note.
 - "Wrong username or password" (and any other error under a form) no longer vanishes a second
   later when an account changes anywhere on the board: the refresh that follows drew the
   screen without the error, thought it had changed and sent it again (#111).

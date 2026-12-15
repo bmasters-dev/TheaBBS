@@ -77,9 +77,11 @@ pub fn parse(resource: &str, text: &str) -> Result<Option<i64>, String> {
     Ok(Some(whole as i64))
 }
 
-/// An allowance as people say it: "minutes per call", "bytes downloaded
-/// per week", "files viewed in all", "download ratio (bytes)".
+/// An allowance as people say it: "minutes per visit", "bytes downloaded
+/// per week", "files viewed in all", "download ratio (bytes)". The old
+/// period word "call" is said as "visit".
 pub fn name(resource: &str, period: &str) -> String {
+    let period = if period == "call" { "visit" } else { period };
     let what = match resource {
         "minutes" => "minutes",
         "download_bytes" => "bytes downloaded",

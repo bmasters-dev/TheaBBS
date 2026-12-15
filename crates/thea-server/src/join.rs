@@ -218,7 +218,7 @@ pub async fn approve(store: &Store, user: &thea_store::User) -> Result<Option<Ap
         .template(&name)
         .await
         .map_err(words)?
-        .ok_or_else(|| format!("the new-user template {name:?} does not exist"))?;
+        .ok_or_else(|| format!("the new member template {name:?} does not exist"))?;
     store
         .apply_template(user.id, t.id, thea_store::Apply::Absolute)
         .await
