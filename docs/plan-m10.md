@@ -130,6 +130,24 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - An **assets panel**: the package's pictures, sounds and fonts, what uses each, the ones
   nothing uses, add, replace and remove.
 
+- **Done** (2026-12-15): `make` (the 26 tools in five groups, each new item read from
+  screen-format text the way a screen is, so a tool can't make what the board won't load;
+  fresh field ids; safe, free names for files from the computer; how often a screen names a
+  file; words of texts and captions; condition groups from a selection) and `tools.rs` in the
+  window: the toolbox under the screens (Pointer, Basics, Buttons, Fields, Shapes, More); a
+  tool draws by dragging out a box (snapped to the grid) or clicking for its usual size, or is
+  dragged out of the toolbox onto the canvas; pictures and picture buttons ask for a file
+  first; text and captioned buttons open their words in place at once, and a double-click on
+  any (through a hotspot over it) does too, Esc leaving them as they were; Sound, Include and
+  Condition act at once. Files dropped from a file manager are added and placed where they
+  fall (pictures at their own size, shrunk to fit). The **Files** tab beside **Items**: each
+  file with its kind, size, picture size and how often it's used; Add, Put on screen (or a
+  double-click), Replace, and Remove (only for files nothing uses). The same file twice
+  stays one file. Drafts carry their files.
+  Not tried on Xvfb: a drop from a real file manager (the same drop handler as the toolbox's,
+  which was); in the 10.10 session. Points clicked one by one for lines, polygons and curves
+  come with point handles in 10.6; shapes start from their box.
+
 ## 10.5 Snap boxes and layouts (the admin's idea, D-92)
 
 - A **snap box** is a box drawn with its own tool (dashed, with a name). An item dropped or
@@ -204,4 +222,4 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 
 - The admin guide gets a chapter on the builder (the screens chapter points to it); the
   configuration guide its button; `screen-format.md` its new fields. A test session from the
-  guides (D-46).
+  guides (D-46). It includes dropping pictures and sounds from the file manager (10.4).

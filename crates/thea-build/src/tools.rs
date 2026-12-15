@@ -1,0 +1,838 @@
+//! Making things in the window (plan-m10.md 10.4): the toolbox, new items
+//! drawn or dropped on the canvas, picture and sound files added to the
+//! screen, words changed in place, and the Files tab.
+
+use super::{PAD, Shared, Ui, refresh, say, scale_now, screen_names};
+use gtk::prelude::*;
+use gtk::{gdk, gio, glib};
+use gtk4 as gtk;
+use std::path::{Path, PathBuf};
+use thea_build::geom;
+use thea_build::make::{self, FileKind, How, Tool};
+use thea_build::tree::{self, ItemPath};
+use thea_screen::types::{Item, Rect};
+
+/// The largest file taken into a screen; the whole package may be 64 MiB.
+const MAX_FILE: u64 = 32 * 1024 * 1024;
+
+const POINTER: &str = "Pointer";
+
+/// Fills the toolbox: the pointer, then each group of tools.
+pub fn fill_toolbox(app: &Shared, ui: &Ui) {
+    let pointer = gtk::ToggleButton::with_label("Pointer");
+    pointer.set_widget_name(POINTER);
+    pointer.set_tooltip_text(Some("Select, move and resize (Esc)"));
+    pointer.set_active(true);
+    pointer.set_margin_start(8);
+    pointer.set_margin_end(8);
+    ui.toolbox.append(&pointer);
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        pointer.connect_toggled(move |b| {
+            if b.is_active() {
+                app.borrow_mut().tool = None;
+                ui2.canvas.set_cursor_from_name(None);
+            }
+        });
+    }
+    for (heading, tools) in Tool::GROUPS {
+        let h = gtk::Label::new(Some(heading));
+        h.add_css_class("dim-label");
+        h.set_xalign(0.0);
+        h.set_margin_start(10);
+        h.set_margin_top(8);
+        ui.toolbox.append(&h);
+        let flow = gtk::FlowBox::new();
+        flow.set_selection_mode(gtk::SelectionMode::None);
+        flow.set_homogeneous(true);
+        flow.set_min_children_per_line(2);
+        flow.set_max_children_per_line(2);
+        flow.set_column_spacing(4);
+        flow.set_row_spacing(4);
+        flow.set_margin_start(8);
+        flow.set_margin_end(8);
+        for tool in tools.iter().copied() {
+            let b = gtk::ToggleButton::with_label(tool.name());
+            b.set_widget_name(&tool.key());
+            b.set_tooltip_text(Some(tool.tip()));
+            b.set_group(Some(&pointer));
+            if let Some(l) = b.child().and_downcast::<gtk::Label>() {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            }
+            flow.insert(&b, -1);
+            let (app, ui2) = (app.clone(), ui.clone());
+            b.connect_toggled(move |b| {
+                if !b.is_active() {
+                    return;
+                }
+                match tool.how() {
+                    How::Draw => {
+                        app.borrow_mut().tool = Some(tool);
+                        say(
+                            &ui2,
+                            Ok(format!(
+                                "To add {}, drag out a box on the canvas, or click for its usual size. Esc goes back to the pointer.",
+                                tool.noun()
+                            )),
+                        );
+                    }
+                    How::Now => {
+                        // Done at once; the pointer comes back.
+                        let (app, ui3) = (app.clone(), ui2.clone());
+                        glib::idle_add_local_once(move || {
+                            set_tool(&app, &ui3, None);
+                            now(&app, &ui3, tool);
+                        });
+                    }
+                }
+            });
+            if tool.how() == How::Draw {
+                // Or dragged out of the toolbox onto the canvas.
+                let source = gtk::DragSource::new();
+                source.set_actions(gdk::DragAction::COPY);
+                let key = format!("tool:{}", tool.key());
+                source.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&key.to_value())));
+                b.add_controller(source);
+            }
+        }
+        ui.toolbox.append(&flow);
+    }
+}
+
+/// Chooses a tool (None: the pointer) and shows it pressed.
+pub fn set_tool(app: &Shared, ui: &Ui, tool: Option<Tool>) {
+    app.borrow_mut().tool = tool;
+    let name = tool.map_or(POINTER.to_string(), Tool::key);
+    let mut next = ui.toolbox.first_child();
+    while let Some(w) = next {
+        next = w.next_sibling();
+        let mut stack = vec![w];
+        while let Some(w) = stack.pop() {
+            if let Some(b) = w.downcast_ref::<gtk::ToggleButton>()
+                && b.widget_name() == name
+            {
+                b.set_active(true);
+                return;
+            }
+            let mut c = w.first_child();
+            while let Some(child) = c {
+                c = child.next_sibling();
+                stack.push(child);
+            }
+        }
+    }
+}
+
+/// The tools with no place on the canvas.
+fn now(app: &Shared, ui: &Ui, tool: Tool) {
+    if app.borrow().doc.is_none() {
+        say(ui, Err("Open a screen first.".into()));
+        return;
+    }
+    match tool {
+        Tool::Sound => {
+            let (app, ui2) = (app.clone(), ui.clone());
+            choose_file(ui, "Choose a sound", Some(FileKind::Sound), move |path| {
+                if let Some(name) = take_file(&app, &ui2, &path, Some(FileKind::Sound)) {
+                    add(&app, &ui2, make::sound(&name), "Add a sound");
+                }
+            });
+        }
+        Tool::Include => ask_include(app, ui),
+        Tool::Condition => ask_condition(app, ui),
+        _ => {}
+    }
+}
+
+/// Makes the item `tool` draws in `rect`: for a picture, once its file is
+/// chosen; text is then changed in place.
+pub fn draw(app: &Shared, ui: &Ui, tool: Tool, rect: Rect) {
+    set_tool(app, ui, None);
+    let made = app
+        .borrow()
+        .doc
+        .as_ref()
+        .and_then(|d| make::make(tool, rect, &d.screen));
+    let Some(item) = made else { return };
+    let what = format!("Add {}", tool.noun());
+    if tool.wants_picture() {
+        let (app, ui2) = (app.clone(), ui.clone());
+        choose_file(ui, "Choose a picture", Some(FileKind::Picture), move |path| {
+            if let Some(name) = take_file(&app, &ui2, &path, Some(FileKind::Picture)) {
+                let mut item = item;
+                make::set_picture(&mut item, &name);
+                add(&app, &ui2, item, &what);
+            }
+        });
+        return;
+    }
+    let words = make::words(&item).is_some();
+    let path = add(app, ui, item, &what);
+    if words && let Some(path) = path {
+        edit_words(app, ui, &path);
+    }
+}
+
+/// Puts `item` on top of the screen as one undo step and selects it.
+fn add(app: &Shared, ui: &Ui, item: Item, what: &str) -> Option<ItemPath> {
+    let path = {
+        let mut a = app.borrow_mut();
+        let doc = a.doc.as_mut()?;
+        let path = make::on_top(&doc.screen);
+        doc.change(what, |s| s.items.push(item));
+        a.selection = vec![path.clone()];
+        a.generation += 1;
+        path
+    };
+    refresh(app, ui);
+    super::sync_item_list(app, ui);
+    say(
+        ui,
+        Ok(format!(
+            "{}. Ctrl+Z takes it back.",
+            what.replacen("Add ", "Added ", 1)
+        )),
+    );
+    Some(path)
+}
+
+/// Reads a file from the computer into the screen; says its name there.
+fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> Option<String> {
+    let from = path.to_string_lossy();
+    let shown = path
+        .file_name()
+        .map_or(from.to_string(), |n| n.to_string_lossy().to_string());
+    let Some(kind) = FileKind::of(&from) else {
+        say(
+            ui,
+            Err(format!(
+                "{shown}: a screen holds pictures (PNG, JPEG, GIF, WebP, BMP), sounds (Ogg, WAV, MP3, FLAC) and fonts (TTF, OTF)."
+            )),
+        );
+        return None;
+    };
+    if want.is_some_and(|w| w != kind) {
+        say(
+            ui,
+            Err(format!(
+                "{shown} is a {}, not a {}.",
+                kind.word(),
+                want.map_or("", FileKind::word)
+            )),
+        );
+        return None;
+    }
+    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if size > MAX_FILE {
+        say(
+            ui,
+            Err(format!("{shown} is larger than {} MiB.", MAX_FILE / 1024 / 1024)),
+        );
+        return None;
+    }
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            say(ui, Err(format!("{shown}: {e}")));
+            return None;
+        }
+    };
+    if kind == FileKind::Picture && make::picture_size(&bytes).is_none() {
+        say(ui, Err(format!("{shown} isn't a picture the board can show.")));
+        return None;
+    }
+    let mut a = app.borrow_mut();
+    let doc = a.doc.as_mut()?;
+    // The same file again is the same name, not a second copy.
+    if let Some((name, _)) = doc.assets.iter().find(|(_, b)| **b == bytes) {
+        return Some(name.clone());
+    }
+    let name = make::file_name(&from, &doc.assets)?;
+    doc.assets.insert(name.clone(), bytes);
+    doc.dirty = true;
+    a.generation += 1;
+    Some(name)
+}
+
+/// Opens the file chooser; `then` gets the file picked.
+fn choose_file(ui: &Ui, title: &str, kind: Option<FileKind>, then: impl FnOnce(PathBuf) + 'static) {
+    let dialog = gtk::FileDialog::builder().title(title).modal(true).build();
+    if let Some(kind) = kind {
+        let filter = gtk::FileFilter::new();
+        let exts: &[&str] = match kind {
+            FileKind::Picture => &["png", "jpg", "jpeg", "gif", "webp", "bmp"],
+            FileKind::Sound => &["ogg", "wav", "mp3", "flac"],
+            FileKind::Font => &["ttf", "otf"],
+        };
+        filter.set_name(Some(&format!("{}s", kind.word())));
+        for e in exts {
+            filter.add_suffix(e);
+        }
+        let filters = gio::ListStore::new::<gtk::FileFilter>();
+        filters.append(&filter);
+        dialog.set_filters(Some(&filters));
+        dialog.set_default_filter(Some(&filter));
+    }
+    dialog.open(Some(&ui.window), None::<&gio::Cancellable>, move |r| {
+        if let Ok(file) = r
+            && let Some(path) = file.path()
+        {
+            then(path);
+        }
+    });
+}
+
+/// Something dropped on the canvas at `at` (canvas units): files from the
+/// file manager, or a tool from the toolbox.
+pub fn dropped(app: &Shared, ui: &Ui, value: &glib::Value, at: (f64, f64)) -> bool {
+    if let Ok(list) = value.get::<gdk::FileList>() {
+        let mut offset = 0;
+        for file in list.files() {
+            let Some(path) = file.path() else {
+                say(ui, Err("Only files on this computer can be added.".into()));
+                continue;
+            };
+            drop_file(app, ui, &path, (at.0 as i32 + offset, at.1 as i32 + offset));
+            offset += 30;
+        }
+        return true;
+    }
+    if let Ok(text) = value.get::<String>()
+        && let Some(tool) = text.strip_prefix("tool:").and_then(Tool::from_key)
+    {
+        let (w, h) = tool.usual_size();
+        let mut rect = (at.0 as i32 - w / 2, at.1 as i32 - h / 2, w, h);
+        snap_corner(app, &mut rect);
+        draw(app, ui, tool, rect);
+        return true;
+    }
+    false
+}
+
+/// Moves a new box's corner onto the grid when snapping to it.
+pub fn snap_corner(app: &Shared, rect: &mut Rect) {
+    if let Some(d) = &app.borrow().doc
+        && d.extras.grid.snap
+    {
+        let g = d.extras.grid.size;
+        rect.0 = thea_build::edit::to_grid(f64::from(rect.0), g) as i32;
+        rect.1 = thea_build::edit::to_grid(f64::from(rect.1), g) as i32;
+    }
+}
+
+/// A file dropped on the canvas: a picture where it fell, at its own size
+/// (smaller if it would cover most of the screen), or a sound.
+fn drop_file(app: &Shared, ui: &Ui, path: &Path, at: (i32, i32)) {
+    let Some(name) = take_file(app, ui, path, None) else {
+        return;
+    };
+    match FileKind::of(&name) {
+        Some(FileKind::Picture) => place_picture(app, ui, &name, Some(at)),
+        Some(FileKind::Sound) => {
+            add(app, ui, make::sound(&name), "Add a sound");
+        }
+        _ => {
+            refresh(app, ui);
+            say(ui, Ok(format!("Added {name} to the screen's files.")));
+        }
+    }
+}
+
+/// Puts the picture `name` (already one of the screen's files) on the
+/// canvas at `at`, or in the middle.
+fn place_picture(app: &Shared, ui: &Ui, name: &str, at: Option<(i32, i32)>) {
+    let rect = {
+        let a = app.borrow();
+        let Some(doc) = &a.doc else { return };
+        let (cw, ch) = doc.screen.canvas();
+        let natural = doc
+            .assets
+            .get(name)
+            .and_then(|b| make::picture_size(b))
+            .unwrap_or((400, 300));
+        let (w, h) = make::fit_inside(natural, (cw * 3 / 5, ch * 3 / 5));
+        let (x, y) = at.unwrap_or((cw as i32 / 2 - w / 2, ch as i32 / 2 - h / 2));
+        (x, y, w, h)
+    };
+    let made = app
+        .borrow()
+        .doc
+        .as_ref()
+        .and_then(|d| make::make(Tool::Picture, rect, &d.screen));
+    if let Some(mut item) = made {
+        make::set_picture(&mut item, name);
+        add(app, ui, item, "Add a picture");
+    }
+}
+
+/// Changes a text's words or a button's caption, in a box over it.
+pub fn edit_words(app: &Shared, ui: &Ui, path: &ItemPath) {
+    let (words, rect) = {
+        let a = app.borrow();
+        let Some(doc) = &a.doc else { return };
+        let Some(item) = tree::item(&doc.screen, path) else {
+            return;
+        };
+        let Some(words) = make::words(item) else {
+            return;
+        };
+        let Some(r) = geom::bounds(item) else { return };
+        let s = scale_now(&a, ui);
+        let r = geom::normal(r);
+        let px = gdk::Rectangle::new(
+            (PAD + f64::from(r.0) * s) as i32,
+            (PAD + f64::from(r.1) * s) as i32,
+            (f64::from(r.2) * s).max(1.0) as i32,
+            (f64::from(r.3) * s).max(1.0) as i32,
+        );
+        (words.to_string(), px)
+    };
+    let many_lines = words.contains('\n');
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let entry = gtk::Entry::new();
+    let view = gtk::TextView::new();
+    if many_lines {
+        view.buffer().set_text(&words);
+        view.set_wrap_mode(gtk::WrapMode::WordChar);
+        let sw = gtk::ScrolledWindow::builder()
+            .child(&view)
+            .min_content_width(360)
+            .min_content_height(120)
+            .build();
+        body.append(&sw);
+    } else {
+        entry.set_text(&words);
+        entry.set_width_chars(32);
+        body.append(&entry);
+    }
+    let hint = gtk::Label::new(Some(if many_lines {
+        "Ctrl+Enter or click away to keep it; Esc to leave it as it was."
+    } else {
+        "Enter or click away to keep it; Esc to leave it as it was."
+    }));
+    hint.add_css_class("dim-label");
+    hint.set_xalign(0.0);
+    body.append(&hint);
+    let pop = gtk::Popover::new();
+    pop.set_child(Some(&body));
+    pop.set_parent(&ui.canvas);
+    pop.set_pointing_to(Some(&rect));
+    pop.set_position(gtk::PositionType::Bottom);
+    let cancelled = std::rc::Rc::new(std::cell::Cell::new(false));
+    {
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let (pop2, cancelled) = (pop.clone(), cancelled.clone());
+        keys.connect_key_pressed(move |_, key, _, mods| {
+            if key == gdk::Key::Escape {
+                cancelled.set(true);
+                pop2.popdown();
+                return glib::Propagation::Stop;
+            }
+            if many_lines
+                && mods.contains(gdk::ModifierType::CONTROL_MASK)
+                && matches!(key, gdk::Key::Return | gdk::Key::KP_Enter)
+            {
+                pop2.popdown();
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        pop.add_controller(keys);
+    }
+    {
+        let pop2 = pop.clone();
+        entry.connect_activate(move |_| pop2.popdown());
+    }
+    {
+        let (app, ui2, path, entry) = (app.clone(), ui.clone(), path.clone(), entry.clone());
+        pop.connect_closed(move |p| {
+            let now = if many_lines {
+                let b = view.buffer();
+                b.text(&b.start_iter(), &b.end_iter(), false).to_string()
+            } else {
+                entry.text().to_string()
+            };
+            if !cancelled.get() && now != words {
+                let changed = {
+                    let mut a = app.borrow_mut();
+                    let changed = a.doc.as_mut().is_some_and(|d| {
+                        d.change("Change words", |s| {
+                            if let Some(item) = tree::item_mut(s, &path) {
+                                make::set_words(item, &now);
+                            }
+                        })
+                    });
+                    a.generation += 1;
+                    changed
+                };
+                if changed {
+                    refresh(&app, &ui2);
+                }
+            }
+            // Taken off the canvas once it has finished closing.
+            let p = p.clone();
+            glib::idle_add_local_once(move || p.unparent());
+        });
+    }
+    pop.popup();
+    if many_lines {
+        let _ = pop.child().map(|c| c.grab_focus());
+    } else {
+        entry.grab_focus();
+        entry.select_region(0, -1);
+    }
+}
+
+/// A small window asking one thing; `ok` gets it and says whether it may close.
+fn ask(
+    ui: &Ui,
+    title: &str,
+    question: &str,
+    field: &gtk::Widget,
+    button: &str,
+    ok: impl Fn() -> bool + 'static,
+) {
+    let note = gtk::Label::new(Some(question));
+    note.set_wrap(true);
+    note.set_xalign(0.0);
+    let go = gtk::Button::with_label(button);
+    go.add_css_class("suggested-action");
+    let cancel = gtk::Button::with_label("Cancel");
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
+    buttons.append(&cancel);
+    buttons.append(&go);
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.set_margin_start(16);
+    body.set_margin_end(16);
+    body.set_margin_top(16);
+    body.set_margin_bottom(16);
+    body.append(&note);
+    body.append(field);
+    body.append(&buttons);
+    let dialog = gtk::Window::builder()
+        .title(title)
+        .transient_for(&ui.window)
+        .modal(true)
+        .default_width(440)
+        .child(&body)
+        .build();
+    dialog.set_default_widget(Some(&go));
+    {
+        let dialog = dialog.clone();
+        cancel.connect_clicked(move |_| dialog.close());
+    }
+    {
+        let dialog = dialog.clone();
+        go.connect_clicked(move |_| {
+            if ok() {
+                dialog.close();
+            }
+        });
+    }
+    dialog.present();
+}
+
+/// Include: another screen's items (most often a part, such as a footer).
+fn ask_include(app: &Shared, ui: &Ui) {
+    let (names, me) = {
+        let a = app.borrow();
+        let me = a.doc.as_ref().map(|d| d.name.clone()).unwrap_or_default();
+        let mut names: Vec<String> = screen_names(&a.dirs)
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|n| *n != me)
+            .collect();
+        // Parts first: they are made to be included.
+        names.sort_by_key(|n| (!n.starts_with("parts/"), n.clone()));
+        (names, me)
+    };
+    if names.is_empty() {
+        say(ui, Err("There is no other screen to include.".into()));
+        return;
+    }
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    let pick = gtk::DropDown::from_strings(&refs);
+    let (app, ui2) = (app.clone(), ui.clone());
+    let p2 = pick.clone();
+    ask(
+        ui,
+        "Include a screen",
+        &format!("Which screen's items to draw on {me}? Changes to it show here too."),
+        pick.upcast_ref(),
+        "Include",
+        move || {
+            let Some(name) = names.get(p2.selected() as usize) else {
+                return false;
+            };
+            add(&app, &ui2, Item::Include(name.clone()), "Add an include");
+            true
+        },
+    );
+}
+
+/// Condition: the selected items shown only when something is true.
+fn ask_condition(app: &Shared, ui: &Ui) {
+    if app.borrow().selection.is_empty() {
+        say(
+            ui,
+            Err("Select the items to put in the condition first, then choose Condition.".into()),
+        );
+        return;
+    }
+    let entry = gtk::Entry::new();
+    entry.set_text("user.approved");
+    entry.set_activates_default(true);
+    let (app, ui2) = (app.clone(), ui.clone());
+    let e2 = entry.clone();
+    ask(
+        ui,
+        "Show only when…",
+        "When should the selected items show? For example user.approved, user.new.messages > 0 or user.is_admin.",
+        entry.upcast_ref(),
+        "Make the condition",
+        move || {
+            let when = e2.text().trim().to_string();
+            if when.is_empty() {
+                return false;
+            }
+            let done = {
+                let mut a = app.borrow_mut();
+                let sel = a.selection.clone();
+                let mut at = None;
+                if let Some(d) = a.doc.as_mut() {
+                    d.change("Make a condition", |s| at = make::group(s, &sel, &when));
+                }
+                if let Some(p) = &at {
+                    a.selection = vec![p.clone()];
+                    a.generation += 1;
+                }
+                at.is_some()
+            };
+            if done {
+                refresh(&app, &ui2);
+                say(&ui2, Ok(format!("The selection now shows only when {when}.")));
+            } else {
+                say(
+                    &ui2,
+                    Err("Those items aren't side by side in one list; select items from one group.".into()),
+                );
+            }
+            true
+        },
+    );
+}
+
+// ----- the Files tab -----
+
+/// The Files tab: the screen's pictures, sounds and fonts.
+pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
+    let add_b = gtk::Button::with_label("Add…");
+    add_b.set_tooltip_text(Some("Add a picture, sound or font to the screen"));
+    let place = gtk::Button::with_label("Put on screen");
+    place.set_tooltip_text(Some(
+        "Put the chosen picture or sound on the screen (or double-click it)",
+    ));
+    let replace = gtk::Button::with_label("Replace…");
+    replace.set_tooltip_text(Some("Swap the chosen file for another, everywhere it's used"));
+    let remove = gtk::Button::with_label("Remove");
+    remove.set_tooltip_text(Some("Take out a file nothing uses"));
+    let row = gtk::FlowBox::new();
+    row.set_selection_mode(gtk::SelectionMode::None);
+    row.set_max_children_per_line(4);
+    row.set_margin_start(8);
+    row.set_margin_end(8);
+    row.set_margin_top(4);
+    row.set_margin_bottom(4);
+    for b in [&add_b, &place, &replace, &remove] {
+        row.insert(b, -1);
+    }
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(&ui.files)
+        .vexpand(true)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .build();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    body.append(&scroll);
+    body.append(&row);
+
+    let chosen = {
+        let ui = ui.clone();
+        move || ui.files.selected_row().map(|r| r.widget_name().to_string())
+    };
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        add_b.connect_clicked(move |_| {
+            if app.borrow().doc.is_none() {
+                return;
+            }
+            let (app, ui3) = (app.clone(), ui2.clone());
+            choose_file(&ui2, "Add a file to the screen", None, move |path| {
+                if let Some(name) = take_file(&app, &ui3, &path, None) {
+                    refresh(&app, &ui3);
+                    say(
+                        &ui3,
+                        Ok(format!("Added {name}. Double-click it to put it on the screen.")),
+                    );
+                }
+            });
+        });
+    }
+    let put = {
+        let (app, ui2) = (app.clone(), ui.clone());
+        move |name: &str| match FileKind::of(name) {
+            Some(FileKind::Picture) => place_picture(&app, &ui2, name, None),
+            Some(FileKind::Sound) => {
+                add(&app, &ui2, make::sound(name), "Add a sound");
+            }
+            _ => say(
+                &ui2,
+                Err("A font is used by a text's face, not put on its own.".into()),
+            ),
+        }
+    };
+    {
+        let (put, chosen) = (put.clone(), chosen.clone());
+        place.connect_clicked(move |_| {
+            if let Some(n) = chosen() {
+                put(&n);
+            }
+        });
+    }
+    ui.files.connect_row_activated(move |_, r| put(&r.widget_name()));
+    {
+        let (app, ui2, chosen) = (app.clone(), ui.clone(), chosen.clone());
+        replace.connect_clicked(move |_| {
+            let Some(name) = chosen() else { return };
+            let kind = FileKind::of(&name);
+            let (app, ui3) = (app.clone(), ui2.clone());
+            choose_file(&ui2, &format!("Replace {name}"), kind, move |path| {
+                let bytes = match std::fs::read(&path) {
+                    Ok(b) => b,
+                    Err(e) => return say(&ui3, Err(e.to_string())),
+                };
+                if kind == Some(FileKind::Picture) && make::picture_size(&bytes).is_none() {
+                    return say(&ui3, Err("That isn't a picture the board can show.".into()));
+                }
+                {
+                    let mut a = app.borrow_mut();
+                    if let Some(d) = a.doc.as_mut() {
+                        d.assets.insert(name.clone(), bytes);
+                        d.dirty = true;
+                    }
+                    a.generation += 1;
+                    a.picture = None;
+                }
+                refresh(&app, &ui3);
+                say(&ui3, Ok(format!("Replaced {name} everywhere it's used.")));
+            });
+        });
+    }
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        remove.connect_clicked(move |_| {
+            let Some(name) = chosen() else { return };
+            let used = app
+                .borrow()
+                .doc
+                .as_ref()
+                .map_or(0, |d| make::uses_of(&d.screen, &name));
+            if used > 0 {
+                say(
+                    &ui2,
+                    Err(format!(
+                        "{name} is used {} on this screen: take those out first.",
+                        times(used)
+                    )),
+                );
+                return;
+            }
+            if let Some(d) = app.borrow_mut().doc.as_mut() {
+                d.assets.remove(&name);
+                d.dirty = true;
+            }
+            refresh(&app, &ui2);
+            say(&ui2, Ok(format!("Removed {name}.")));
+        });
+    }
+    body
+}
+
+fn times(n: usize) -> String {
+    match n {
+        1 => "once".into(),
+        2 => "twice".into(),
+        n => format!("{n} times"),
+    }
+}
+
+fn size_text(n: usize) -> String {
+    match n {
+        n if n >= 1024 * 1024 => format!("{:.1} MB", n as f64 / 1024.0 / 1024.0),
+        n if n >= 1024 => format!("{} KB", n / 1024),
+        n => format!("{n} bytes"),
+    }
+}
+
+/// Fills the Files tab, keeping the chosen row.
+pub fn fill_files(app: &Shared, ui: &Ui) {
+    let keep = ui.files.selected_row().map(|r| r.widget_name());
+    while let Some(c) = ui.files.first_child() {
+        ui.files.remove(&c);
+    }
+    let a = app.borrow();
+    let Some(doc) = &a.doc else { return };
+    if doc.assets.is_empty() {
+        let l = gtk::Label::new(Some(
+            "No files yet. Drop pictures or sounds on the canvas, or use Add…",
+        ));
+        l.set_wrap(true);
+        l.add_css_class("dim-label");
+        l.set_margin_top(12);
+        l.set_margin_start(12);
+        l.set_margin_end(12);
+        let r = gtk::ListBoxRow::new();
+        r.set_child(Some(&l));
+        r.set_selectable(false);
+        r.set_activatable(false);
+        ui.files.append(&r);
+        return;
+    }
+    for (name, bytes) in &doc.assets {
+        let kind = FileKind::of(name).map_or("file", FileKind::word);
+        let used = make::uses_of(&doc.screen, name);
+        let dims = make::picture_size(bytes)
+            .filter(|_| kind == "picture")
+            .map(|(w, h)| format!(" · {w} × {h}"))
+            .unwrap_or_default();
+        let usage = if used == 0 {
+            "not used".to_string()
+        } else {
+            format!("used {}", times(used))
+        };
+        let title = gtk::Label::new(Some(name));
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        let sub = gtk::Label::new(Some(&format!(
+            "{kind}{dims} · {} · {usage}",
+            size_text(bytes.len())
+        )));
+        sub.set_xalign(0.0);
+        sub.add_css_class("dim-label");
+        sub.add_css_class("caption");
+        let b = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        b.set_margin_start(6);
+        b.set_margin_top(4);
+        b.set_margin_bottom(4);
+        b.append(&title);
+        b.append(&sub);
+        let r = gtk::ListBoxRow::new();
+        r.set_child(Some(&b));
+        r.set_widget_name(name);
+        ui.files.append(&r);
+        if keep.as_deref() == Some(name.as_str()) {
+            ui.files.select_row(Some(&r));
+        }
+    }
+}

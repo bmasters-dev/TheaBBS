@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 gtk4 = { version = "0.11.5", features = ["v4_14"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 ron = "0.12.3"
 serde = { version = "1", features = ["derive"] }
 thea-canvas = { path = "../thea-canvas", features = ["gtk"] }

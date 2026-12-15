@@ -20,6 +20,7 @@ use thea_screen::folder::Folder;
 use thea_screen::samples::Samples;
 
 mod canvas;
+mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
 
@@ -61,6 +62,8 @@ struct App {
     lines: (Vec<f64>, Vec<f64>),
     /// The rubber band, while one is dragged out.
     band: Option<thea_screen::types::Rect>,
+    /// The toolbox's tool chosen, if not the pointer.
+    tool: Option<thea_build::make::Tool>,
 }
 
 impl std::fmt::Debug for App {
@@ -78,6 +81,8 @@ struct Ui {
     subtitle: gtk::Label,
     screens: gtk::ListBox,
     items: gtk::ListBox,
+    files: gtk::ListBox,
+    toolbox: gtk::Box,
     info: gtk::Label,
     canvas: gtk::DrawingArea,
     scroll: gtk::ScrolledWindow,
@@ -193,8 +198,13 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     // ----- left: the board's screens -----
     let screens = gtk::ListBox::new();
     screens.add_css_class("navigation-sidebar");
-    let left = side("Screens", &screens);
-    left.set_width_request(200);
+    let toolbox = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    toolbox.set_margin_bottom(8);
+    let left = gtk::Paned::new(gtk::Orientation::Vertical);
+    left.set_start_child(Some(&side("Screens", &screens)));
+    left.set_end_child(Some(&side("Toolbox", &toolbox)));
+    left.set_position(300);
+    left.set_width_request(230);
 
     // ----- middle: the canvas -----
     let canvas = gtk::DrawingArea::new();
@@ -219,8 +229,19 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     info.set_margin_start(12);
     info.set_margin_end(12);
     info.set_margin_top(6);
+    let files = gtk::ListBox::new();
+    files.add_css_class("navigation-sidebar");
+    // A click chooses a file; a double-click puts it on the screen.
+    files.set_activate_on_single_click(false);
+    let tabs = gtk::Notebook::new();
+    let items_scroll = gtk::ScrolledWindow::builder()
+        .child(&items)
+        .vexpand(true)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .build();
+    tabs.append_page(&items_scroll, Some(&gtk::Label::new(Some("Items"))));
     let right = gtk::Paned::new(gtk::Orientation::Vertical);
-    right.set_start_child(Some(&side("Items", &items)));
+    right.set_start_child(Some(&tabs));
     right.set_end_child(Some(&side("Selected", &info)));
     right.set_position(460);
     right.set_width_request(300);
@@ -263,6 +284,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         subtitle,
         screens,
         items,
+        files,
+        toolbox,
         info,
         canvas,
         scroll,
@@ -286,11 +309,17 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         drag: None,
         lines: (Vec::new(), Vec::new()),
         band: None,
+        tool: None,
     }));
 
     fill_screens(&app, &ui);
     connect(&app, &ui, &new, &zoom);
     header_end.pack_end(&grid_menu(&app, &ui));
+    tools::fill_toolbox(&app, &ui);
+    tabs.append_page(
+        &tools::files_panel(&app, &ui),
+        Some(&gtk::Label::new(Some("Files"))),
+    );
     draw_canvas(&app, &ui);
     canvas_input(&app, &ui);
     keys(&app, &ui);
@@ -637,6 +666,7 @@ fn undo(app: &Shared, ui: &Ui, back: bool) {
 /// Everything shown again after the screen changed.
 fn refresh(app: &Shared, ui: &Ui) {
     fill_items(app, ui);
+    tools::fill_files(app, ui);
     show_selection(app, ui);
     update_buttons(app, ui);
     let a = app.borrow();

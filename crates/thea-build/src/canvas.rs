@@ -11,6 +11,7 @@ use gtk::{gdk, glib};
 use gtk4 as gtk;
 use thea_build::edit::{self, Handle, Resize, Snapping, Targets};
 use thea_build::geom;
+use thea_build::make::Tool;
 use thea_build::tree::{self, ItemPath};
 use thea_screen::types::{Item, Rect};
 
@@ -47,6 +48,8 @@ pub enum Drag {
     /// A guide line, new from a ruler or moved: `across` for a line across
     /// (a y), else a line down (an x); `index` in the list, once placed.
     Guide { across: bool, index: Option<usize> },
+    /// Drawing a new item with a toolbox tool, from here (canvas units).
+    Draw { tool: Tool, from: (f64, f64) },
 }
 
 /// The selection's box, in widget pixels.
@@ -334,6 +337,55 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
     }
     ui.canvas.add_controller(drag);
 
+    // A double-click on text or a captioned button changes its words.
+    let twice = gtk::GestureClick::builder().button(gdk::BUTTON_PRIMARY).build();
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        twice.connect_pressed(move |_, n, x, y| {
+            if n != 2 {
+                return;
+            }
+            let path = {
+                let a = app.borrow();
+                if a.tool.is_some() {
+                    return;
+                }
+                let Some(doc) = &a.doc else { return };
+                let at = to_canvas(&a, &ui2, x, y);
+                let no_words = |p: &ItemPath| {
+                    tree::item(&doc.screen, p)
+                        .and_then(thea_build::make::words)
+                        .is_none()
+                };
+                geom::pick(&doc.screen, &a.samples, at, false, &no_words)
+            };
+            if let Some(path) = path {
+                // Let the press finish before the box opens over it.
+                let (app, ui3) = (app.clone(), ui2.clone());
+                glib::idle_add_local_once(move || super::tools::edit_words(&app, &ui3, &path));
+            }
+        });
+    }
+    ui.canvas.add_controller(twice);
+
+    // Files from the file manager and tools from the toolbox, dropped.
+    let target = gtk::DropTarget::new(glib::Type::INVALID, gdk::DragAction::COPY);
+    target.set_types(&[gdk::FileList::static_type(), glib::Type::STRING]);
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        target.connect_drop(move |_, value, x, y| {
+            let at = {
+                let a = app.borrow();
+                if a.doc.is_none() {
+                    return false;
+                }
+                to_canvas(&a, &ui2, x, y)
+            };
+            super::tools::dropped(&app, &ui2, value, at)
+        });
+    }
+    ui.canvas.add_controller(target);
+
     let motion = gtk::EventControllerMotion::new();
     {
         let (app, ui2) = (app.clone(), ui.clone());
@@ -349,7 +401,9 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
                 return;
             }
             // The pointer says what a press would do.
-            let cursor = if let Some(h) = handle_at(&a, &ui2, x, y) {
+            let cursor = if a.tool.is_some() {
+                Some("crosshair")
+            } else if let Some(h) = handle_at(&a, &ui2, x, y) {
                 Some(h.cursor())
             } else if let Some((across, _)) = guide_at(&a, &ui2, x, y) {
                 Some(if across { "row-resize" } else { "col-resize" })
@@ -442,6 +496,19 @@ fn originals(a: &super::App, paths: &[ItemPath]) -> Vec<(ItemPath, Item)> {
 fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
     let mut a = app.borrow_mut();
     if a.doc.is_none() {
+        return;
+    }
+    // A tool from the toolbox: a new item drawn from here.
+    if let Some(tool) = a.tool {
+        let at = to_canvas(&a, ui, x, y);
+        let from = match a.doc.as_ref().filter(|d| d.extras.grid.snap) {
+            Some(d) => (
+                edit::to_grid(at.0, d.extras.grid.size),
+                edit::to_grid(at.1, d.extras.grid.size),
+            ),
+            None => at,
+        };
+        a.drag = Some(Drag::Draw { tool, from });
         return;
     }
     // A ruler: a new guide line.
@@ -675,6 +742,24 @@ fn update(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64), mods: gdk::
             });
             a.generation += 1;
         }
+        Drag::Draw { from, .. } => {
+            if a.band.is_none() && !far_enough {
+                return;
+            }
+            let at = to_canvas(&a, ui, start.0 + off.0, start.1 + off.1);
+            let to = match snapping.grid {
+                Some(g) => (edit::to_grid(at.0, g), edit::to_grid(at.1, g)),
+                None => at,
+            };
+            let (x0, y0) = (from.0.min(to.0), from.1.min(to.1));
+            let (x1, y1) = (from.0.max(to.0), from.1.max(to.1));
+            a.band = Some((
+                x0.round() as i32,
+                y0.round() as i32,
+                (x1 - x0).round() as i32,
+                (y1 - y0).round() as i32,
+            ));
+        }
         Drag::Band { from, .. } => {
             if a.band.is_none() && !far_enough {
                 return;
@@ -727,7 +812,15 @@ fn update(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64), mods: gdk::
 fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
     let drag = app.borrow_mut().drag.take();
     let mut changed = false;
+    let mut new = None;
     match drag {
+        Some(Drag::Draw { tool, from }) => {
+            // Dragged out, or a click: the tool's usual size from there.
+            let drawn = app.borrow_mut().band.take().filter(|b| b.2 >= 2 && b.3 >= 2);
+            let (w, h) = tool.usual_size();
+            let rect = drawn.unwrap_or((from.0.round() as i32, from.1.round() as i32, w, h));
+            new = Some((tool, rect));
+        }
         Some(Drag::Band { adding, under, .. }) => {
             let mut a = app.borrow_mut();
             let band = a.band.take();
@@ -795,6 +888,9 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
         sync_item_list(app, ui);
         show_selection(app, ui);
         ui.canvas.queue_draw();
+    }
+    if let Some((tool, rect)) = new {
+        super::tools::draw(app, ui, tool, rect);
     }
 }
 
@@ -921,7 +1017,8 @@ pub fn keys(app: &Shared, ui: &Ui) {
         let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
         let shift = mods.contains(gdk::ModifierType::SHIFT_MASK);
         // Typing in a box keeps its own keys.
-        if GtkWindowExt::focus(&ui2.window).is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::SpinButton>())
+        if GtkWindowExt::focus(&ui2.window)
+            .is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::TextView>() || f.is::<gtk::SpinButton>())
         {
             return glib::Propagation::Proceed;
         }
@@ -940,6 +1037,11 @@ pub fn keys(app: &Shared, ui: &Ui) {
             (gdk::Key::s | gdk::Key::S, true, _) => save_draft(&app, &ui2, false),
             (gdk::Key::a | gdk::Key::A, true, _) if on_canvas => select_all(&app, &ui2),
             (gdk::Key::Escape, false, _) => {
+                if app.borrow().tool.is_some() {
+                    super::tools::set_tool(&app, &ui2, None);
+                    say(&ui2, Ok("Back to the pointer.".into()));
+                    return glib::Propagation::Stop;
+                }
                 app.borrow_mut().selection.clear();
                 sync_item_list(&app, &ui2);
                 show_selection(&app, &ui2);

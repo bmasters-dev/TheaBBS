@@ -1,0 +1,600 @@
+//! Making things (plan-m10.md 10.4): the toolbox's tools and the items
+//! they make, files added to the screen's package, text changed in place,
+//! and condition groups made from a selection.
+
+use crate::tree::{self, ItemPath, List, Step};
+use std::collections::BTreeMap;
+use std::path::Path;
+use thea_screen::types::{ButtonStyle, Item, Rect, Screen};
+
+/// One tool in the toolbox.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Tool {
+    Text,
+    Picture,
+    Card,
+    Raised,
+    Flat,
+    PictureButton,
+    Hotspot,
+    TextField,
+    Password,
+    Number,
+    Check,
+    Choice,
+    MultiLine,
+    Line,
+    Rectangle,
+    Rounded,
+    Ellipse,
+    Arc,
+    Pie,
+    Chord,
+    Polygon,
+    Curve,
+    Dots,
+    Sound,
+    Include,
+    Condition,
+}
+
+/// How a tool is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// Drag out a box on the canvas (or click for its usual size).
+    Draw,
+    /// Has no place on the canvas: the button does it at once.
+    Now,
+}
+
+impl Tool {
+    /// The toolbox, in its groups.
+    pub const GROUPS: [(&'static str, &'static [Tool]); 5] = [
+        ("Basics", &[Tool::Text, Tool::Picture, Tool::Card]),
+        (
+            "Buttons",
+            &[Tool::Raised, Tool::Flat, Tool::PictureButton, Tool::Hotspot],
+        ),
+        (
+            "Fields",
+            &[
+                Tool::TextField,
+                Tool::Password,
+                Tool::Number,
+                Tool::Check,
+                Tool::Choice,
+                Tool::MultiLine,
+            ],
+        ),
+        (
+            "Shapes",
+            &[
+                Tool::Line,
+                Tool::Rectangle,
+                Tool::Rounded,
+                Tool::Ellipse,
+                Tool::Arc,
+                Tool::Pie,
+                Tool::Chord,
+                Tool::Polygon,
+                Tool::Curve,
+                Tool::Dots,
+            ],
+        ),
+        ("More", &[Tool::Sound, Tool::Include, Tool::Condition]),
+    ];
+
+    /// Every tool.
+    pub fn all() -> impl Iterator<Item = Tool> {
+        Tool::GROUPS.iter().flat_map(|(_, t)| t.iter().copied())
+    }
+
+    /// Its name in the toolbox, short enough for its button (the group
+    /// says the rest).
+    pub fn name(self) -> &'static str {
+        match self {
+            Tool::Text => "Text",
+            Tool::Picture => "Picture",
+            Tool::Card => "Card",
+            Tool::Raised => "Raised",
+            Tool::Flat => "Flat",
+            Tool::PictureButton => "Picture",
+            Tool::Hotspot => "Hotspot",
+            Tool::TextField => "Line",
+            Tool::Password => "Password",
+            Tool::Number => "Number",
+            Tool::Check => "Check",
+            Tool::Choice => "Choice",
+            Tool::MultiLine => "Lines",
+            Tool::Line => "Line",
+            Tool::Rectangle => "Rectangle",
+            Tool::Rounded => "Rounded",
+            Tool::Ellipse => "Ellipse",
+            Tool::Arc => "Arc",
+            Tool::Pie => "Pie",
+            Tool::Chord => "Chord",
+            Tool::Polygon => "Polygon",
+            Tool::Curve => "Curve",
+            Tool::Dots => "Dots",
+            Tool::Sound => "Sound",
+            Tool::Include => "Include",
+            Tool::Condition => "Condition",
+        }
+    }
+
+    /// What it makes, in a sentence ("Add a raised button").
+    pub fn noun(self) -> &'static str {
+        match self {
+            Tool::Text => "text",
+            Tool::Picture => "a picture",
+            Tool::Card => "a card",
+            Tool::Raised => "a raised button",
+            Tool::Flat => "a flat button",
+            Tool::PictureButton => "a picture button",
+            Tool::Hotspot => "a hotspot",
+            Tool::TextField => "a one-line box",
+            Tool::Password => "a password box",
+            Tool::Number => "a number box",
+            Tool::Check => "a check box",
+            Tool::Choice => "a choice list",
+            Tool::MultiLine => "a box for several lines",
+            Tool::Line => "a line",
+            Tool::Rectangle => "a rectangle",
+            Tool::Rounded => "a rounded rectangle",
+            Tool::Ellipse => "an ellipse",
+            Tool::Arc => "an arc",
+            Tool::Pie => "a pie slice",
+            Tool::Chord => "a chord",
+            Tool::Polygon => "a polygon",
+            Tool::Curve => "a curve",
+            Tool::Dots => "dots",
+            Tool::Sound => "a sound",
+            Tool::Include => "an include",
+            Tool::Condition => "a condition",
+        }
+    }
+
+    pub fn tip(self) -> &'static str {
+        match self {
+            Tool::Text => "Words on the screen; double-click one to change them",
+            Tool::Picture => "A picture from a file, added to the screen",
+            Tool::Card => "A playing card",
+            Tool::Raised => "A button with a caption, raised like a key",
+            Tool::Flat => "A flat button with a caption",
+            Tool::PictureButton => "A button that is a picture",
+            Tool::Hotspot => "An invisible button over part of the screen",
+            Tool::TextField => "A box members type one line into",
+            Tool::Password => "A box for a password, never shown",
+            Tool::Number => "A box for a number",
+            Tool::Check => "A box to tick",
+            Tool::Choice => "A list to pick one from",
+            Tool::MultiLine => "A box for several lines",
+            Tool::Line => "A straight line",
+            Tool::Rectangle => "A rectangle",
+            Tool::Rounded => "A rectangle with rounded corners",
+            Tool::Ellipse => "An ellipse or a circle",
+            Tool::Arc => "Part of an ellipse's edge",
+            Tool::Pie => "A slice of an ellipse",
+            Tool::Chord => "An ellipse cut by a straight line",
+            Tool::Polygon => "A shape with straight sides",
+            Tool::Curve => "A smooth curve",
+            Tool::Dots => "Single dots",
+            Tool::Sound => "A sound played when the screen opens",
+            Tool::Include => "Another screen's items, such as a footer, drawn here",
+            Tool::Condition => "Show the selected items only when something is true",
+        }
+    }
+
+    pub fn how(self) -> How {
+        match self {
+            Tool::Sound | Tool::Include | Tool::Condition => How::Now,
+            _ => How::Draw,
+        }
+    }
+
+    /// Whether it needs a picture file before it can be made.
+    pub fn wants_picture(self) -> bool {
+        matches!(self, Tool::Picture | Tool::PictureButton)
+    }
+
+    /// Its size when clicked rather than dragged out.
+    pub fn usual_size(self) -> (i32, i32) {
+        match self {
+            Tool::Text => (400, 60),
+            Tool::Picture => (400, 300),
+            Tool::Card => (140, 190),
+            Tool::Raised | Tool::Flat | Tool::PictureButton => (300, 80),
+            Tool::Hotspot => (300, 200),
+            Tool::TextField | Tool::Password | Tool::Number | Tool::Choice => (400, 50),
+            Tool::Check => (50, 50),
+            Tool::MultiLine => (600, 200),
+            _ => (300, 200),
+        }
+    }
+
+    /// The tool for a name from [`Tool::key`].
+    pub fn from_key(key: &str) -> Option<Tool> {
+        Tool::all().find(|t| t.key() == key)
+    }
+
+    /// A short name with no spaces, for drag and drop.
+    pub fn key(self) -> String {
+        format!("{self:?}")
+    }
+}
+
+/// Every `id` on the screen, inside groups too.
+fn ids(list: &[Item], out: &mut Vec<String>) {
+    for it in list {
+        if let Some(id) = it.id() {
+            out.push(id.to_string());
+        }
+        if let Item::If { then, otherwise, .. } = it {
+            ids(then, out);
+            ids(otherwise, out);
+        }
+    }
+}
+
+/// `stem1`, `stem2`… : the first not yet an id on the screen.
+pub fn fresh_id(screen: &Screen, stem: &str) -> String {
+    let mut all = Vec::new();
+    ids(&screen.items, &mut all);
+    (1..)
+        .map(|n| format!("{stem}{n}"))
+        .find(|c| !all.contains(c))
+        .unwrap_or_else(|| stem.to_string())
+}
+
+/// The item `tool` makes in `rect` (made the right way round first).
+/// Pictures get their `src` from [`set_picture`]; `Sound`, `Include` and
+/// `Condition` are made by their own functions.
+pub fn make(tool: Tool, rect: Rect, screen: &Screen) -> Option<Item> {
+    let (x, y, w, h) = crate::geom::normal(rect);
+    let (w, h) = (w.max(4), h.max(4));
+    let (x2, y2, cx, cy) = (x + w, y + h, x + w / 2, y + h / 2);
+    let r = (w.min(h) / 6).max(2);
+    let size = (h * 3 / 4).clamp(8, 400);
+    let pen = r#"pen: (color: "white", width: 3)"#;
+    let shape = r##"pen: (color: "white", width: 2), fill: Solid("#3050a0")"##;
+    let field = |kind: &str| {
+        format!(
+            r#"Field(id: "{}", rect: ({x}, {y}, {w}, {h}), kind: {kind})"#,
+            fresh_id(screen, "field")
+        )
+    };
+    let at = format!("rect: ({x}, {y}, {w}, {h})");
+    let text = match tool {
+        Tool::Text => {
+            format!(r#"Text({at}, text: "Text", font: (face: "sans", size: (0, {size})), color: "white")"#)
+        }
+        Tool::Picture => format!(r#"Image({at}, src: "img/new.png", fit: Contain)"#),
+        Tool::Card => format!(r#"Card({at}, card: "AS")"#),
+        Tool::Raised => format!(r#"Button({at}, style: Raised(caption: "Button"), actions: [])"#),
+        Tool::Flat => format!(r#"Button({at}, style: Flat(caption: "Button"), actions: [])"#),
+        Tool::PictureButton => {
+            format!(r#"Button({at}, style: ImageButton(normal: "img/new.png"), actions: [])"#)
+        }
+        Tool::Hotspot => format!("Button({at}, style: Hotspot, actions: [])"),
+        Tool::TextField => field("Text(max: 40)"),
+        Tool::Password => field("Password"),
+        Tool::Number => field("Number(min: 0, max: 100)"),
+        Tool::Check => field("Check"),
+        Tool::Choice => field(r#"Choice(["One", "Two", "Three"])"#),
+        Tool::MultiLine => field("MultiLine(max: 2000)"),
+        Tool::Line => format!("Line(points: [({x}, {y2}), ({x2}, {y})], {pen})"),
+        Tool::Rectangle => format!("Rect({at}, {shape})"),
+        Tool::Rounded => format!("RoundRect({at}, radius: ({r}, {r}), {shape})"),
+        Tool::Ellipse => format!("Ellipse({at}, {shape})"),
+        Tool::Arc => format!("Arc({at}, start: ({x2}, {cy}), end: ({x}, {cy}), {pen})"),
+        Tool::Pie => format!("Pie({at}, start: ({cx}, {y}), end: ({x2}, {cy}), {shape})"),
+        Tool::Chord => format!("Chord({at}, start: ({cx}, {y}), end: ({x2}, {cy}), {shape})"),
+        Tool::Polygon => format!("Polygon(points: [({cx}, {y}), ({x2}, {y2}), ({x}, {y2})], {shape})"),
+        Tool::Curve => format!(
+            "Bezier(points: [({x}, {y2}), ({}, {y}), ({}, {y2}), ({x2}, {y})], {pen})",
+            x + w / 3,
+            x + 2 * w / 3
+        ),
+        Tool::Dots => {
+            let pts: Vec<String> = [y, cy, y2]
+                .iter()
+                .flat_map(|py| [x, cx, x2].map(|px| format!("({px}, {py})")))
+                .collect();
+            format!(r#"Dots(points: [{}], color: "white")"#, pts.join(", "))
+        }
+        Tool::Sound | Tool::Include | Tool::Condition => return None,
+    };
+    parse_item(&text)
+}
+
+/// One item from screen-format text, read the way a screen is.
+pub fn parse_item(text: &str) -> Option<Item> {
+    let source = format!(r##"(format: 1, background: Solid("#000000"), items: [{text}])"##);
+    thea_screen::package::parse(Path::new("new"), &source)
+        .ok()
+        .and_then(|s| s.items.into_iter().next())
+}
+
+/// A sound played when the screen opens.
+pub fn sound(src: &str) -> Item {
+    Item::Sound {
+        id: None,
+        note: None,
+        src: src.to_string(),
+        repeat: false,
+    }
+}
+
+/// Points a picture or picture button at `src`.
+pub fn set_picture(item: &mut Item, src: &str) {
+    match item {
+        Item::Image { src: s, .. } => *s = src.to_string(),
+        Item::Button {
+            style: ButtonStyle::ImageButton { normal, .. },
+            ..
+        } => *normal = src.to_string(),
+        _ => {}
+    }
+}
+
+/// `want` made to fit inside `room`, its shape kept; never larger.
+pub fn fit_inside(want: (u32, u32), room: (u32, u32)) -> (i32, i32) {
+    let (w, h) = (f64::from(want.0.max(1)), f64::from(want.1.max(1)));
+    let k = (f64::from(room.0) / w).min(f64::from(room.1) / h).min(1.0);
+    ((w * k).round().max(1.0) as i32, (h * k).round().max(1.0) as i32)
+}
+
+/// A picture's width and height, if it is one the board can show.
+pub fn picture_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()
+}
+
+/// What kind of file the screen can hold, by its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    Picture,
+    Sound,
+    Font,
+}
+
+impl FileKind {
+    pub fn of(name: &str) -> Option<FileKind> {
+        let ext = Path::new(name)
+            .extension()?
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        match ext.as_str() {
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" => Some(FileKind::Picture),
+            "ogg" | "wav" | "mp3" | "flac" => Some(FileKind::Sound),
+            "ttf" | "otf" => Some(FileKind::Font),
+            _ => None,
+        }
+    }
+
+    /// Its folder in the package.
+    pub fn folder(self) -> &'static str {
+        match self {
+            FileKind::Picture => "img",
+            FileKind::Sound => "snd",
+            FileKind::Font => "fonts",
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            FileKind::Picture => "picture",
+            FileKind::Sound => "sound",
+            FileKind::Font => "font",
+        }
+    }
+}
+
+/// The name a file from the computer gets in the package: in its kind's
+/// folder, lowercase, only letters, digits, `.`, `-` and `_`, and not a
+/// name already there (`-2`, `-3`… added). None if it isn't a kind the
+/// screen can hold.
+pub fn file_name(from: &str, taken: &BTreeMap<String, Vec<u8>>) -> Option<String> {
+    let kind = FileKind::of(from)?;
+    let base = Path::new(from).file_name()?.to_string_lossy().to_lowercase();
+    let mut clean = String::new();
+    for c in base.chars() {
+        let c = if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+            c
+        } else {
+            '-'
+        };
+        if !(c == '-' && clean.ends_with('-')) {
+            clean.push(c);
+        }
+    }
+    let clean = clean.trim_matches(['-', '.']).to_string();
+    let (stem, ext) = clean.rsplit_once('.').unwrap_or((&clean, ""));
+    let stem = stem.trim_matches(['-', '.', '_']);
+    let stem = if stem.is_empty() { kind.word() } else { stem };
+    (1..)
+        .map(|n| {
+            let tail = if n == 1 { String::new() } else { format!("-{n}") };
+            format!("{}/{stem}{tail}.{ext}", kind.folder())
+        })
+        .find(|c| !taken.contains_key(c))
+}
+
+/// How many times the screen names the file `name`.
+pub fn uses_of(screen: &Screen, name: &str) -> usize {
+    let all = ron::to_string(screen).unwrap_or_default();
+    all.matches(&format!("\"{name}\"")).count()
+}
+
+/// The words of a text item or a captioned button, to change in place.
+pub fn words(item: &Item) -> Option<&str> {
+    match item {
+        Item::Text { text, .. } => Some(text),
+        Item::Button {
+            style: ButtonStyle::Raised { caption } | ButtonStyle::Flat { caption },
+            ..
+        } => Some(caption),
+        _ => None,
+    }
+}
+
+pub fn set_words(item: &mut Item, to: &str) {
+    match item {
+        Item::Text { text, .. } => *text = to.to_string(),
+        Item::Button {
+            style: ButtonStyle::Raised { caption } | ButtonStyle::Flat { caption },
+            ..
+        } => *caption = to.to_string(),
+        _ => {}
+    }
+}
+
+/// Puts the items at `paths` (all in one list) into a new condition group
+/// `when`, where the first of them was; says where the group is. None if
+/// they are not all in the same list.
+pub fn group(screen: &mut Screen, paths: &[ItemPath], when: &str) -> Option<ItemPath> {
+    let first = paths.first()?;
+    let parent = first.parent();
+    let list = first.last()?.list;
+    if paths
+        .iter()
+        .any(|p| p.parent() != parent || p.last().map(|s| s.list) != Some(list))
+    {
+        return None;
+    }
+    let mut at: Vec<usize> = paths.iter().filter_map(|p| p.last()).map(|s| s.index).collect();
+    at.sort_unstable();
+    at.dedup();
+    let items = tree::list_of_mut(screen, first)?;
+    if at.iter().any(|i| *i >= items.len()) {
+        return None;
+    }
+    let mut taken: Vec<Item> = at.iter().rev().map(|i| items.remove(*i)).collect();
+    taken.reverse();
+    let index = at[0];
+    items.insert(
+        index,
+        Item::If {
+            when: when.to_string(),
+            then: taken,
+            otherwise: Vec::new(),
+        },
+    );
+    let step = Step { list, index };
+    Some(match parent {
+        Some(mut p) => {
+            p.0.push(step);
+            p
+        }
+        None => ItemPath(vec![step]),
+    })
+}
+
+/// Where a new item goes: on top of everything, in the screen's own list.
+pub fn on_top(screen: &Screen) -> ItemPath {
+    ItemPath(vec![Step {
+        list: List::Top,
+        index: screen.items.len(),
+    }])
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    fn blank() -> Screen {
+        parse_screen(
+            r##"(format: 1, background: Solid("#000000"), items: [Field(id: "field1", rect: (0,0,10,10), kind: Check)])"##,
+        )
+    }
+
+    fn parse_screen(s: &str) -> Screen {
+        thea_screen::package::parse(Path::new("t"), s).unwrap()
+    }
+
+    #[test]
+    fn every_drawn_tool_makes_an_item_where_it_was_drawn() {
+        let s = blank();
+        for tool in Tool::all().filter(|t| t.how() == How::Draw) {
+            let item =
+                make(tool, (100, 50, 300, 200), &s).unwrap_or_else(|| panic!("{tool:?} makes nothing"));
+            let b = crate::geom::bounds(&item).unwrap();
+            assert_eq!(b, (100, 50, 300, 200), "{tool:?}");
+        }
+        // Drawn from the bottom right, too.
+        let item = make(Tool::Rectangle, (400, 250, -300, -200), &s).unwrap();
+        assert_eq!(crate::geom::bounds(&item), Some((100, 50, 300, 200)));
+    }
+
+    #[test]
+    fn fields_get_ids_nothing_else_has() {
+        let s = blank();
+        let Some(Item::Field { id, .. }) = make(Tool::TextField, (0, 0, 10, 10), &s) else {
+            panic!("not a field")
+        };
+        assert_eq!(id, "field2");
+    }
+
+    #[test]
+    fn files_get_safe_names_that_are_free() {
+        let mut taken = BTreeMap::new();
+        assert_eq!(
+            file_name("/home/a/My Logo (1).PNG", &taken).as_deref(),
+            Some("img/my-logo-1.png")
+        );
+        taken.insert("img/logo.png".to_string(), vec![]);
+        assert_eq!(file_name("logo.png", &taken).as_deref(), Some("img/logo-2.png"));
+        assert_eq!(file_name("tune.ogg", &taken).as_deref(), Some("snd/tune.ogg"));
+        assert_eq!(file_name("notes.txt", &taken), None);
+    }
+
+    #[test]
+    fn uses_are_counted_wherever_the_screen_names_a_file() {
+        let s = parse_screen(
+            r##"(format: 1, background: Image(src: "img/bg.png"), items: [
+                Image(rect: (0,0,10,10), src: "img/bg.png"),
+                Image(rect: (0,0,10,10), src: "img/other.png"),
+            ])"##,
+        );
+        assert_eq!(uses_of(&s, "img/bg.png"), 2);
+        assert_eq!(uses_of(&s, "img/none.png"), 0);
+    }
+
+    #[test]
+    fn grouping_puts_the_selection_in_a_condition_where_it_was() {
+        let mut s = parse_screen(
+            r##"(format: 1, background: Solid("#000000"), items: [
+                Rect(rect: (0,0,1,1)), Rect(rect: (1,1,1,1)), Rect(rect: (2,2,1,1)),
+            ])"##,
+        );
+        let at = group(&mut s, &[ItemPath::top(2), ItemPath::top(1)], "user.approved").unwrap();
+        assert_eq!(at, ItemPath::top(1));
+        assert_eq!(s.items.len(), 2);
+        let Item::If { when, then, .. } = &s.items[1] else {
+            panic!("no group")
+        };
+        assert_eq!(when, "user.approved");
+        assert_eq!(crate::geom::bounds(&then[0]), Some((1, 1, 1, 1)));
+        assert_eq!(crate::geom::bounds(&then[1]), Some((2, 2, 1, 1)));
+    }
+
+    #[test]
+    fn words_change_in_text_and_captions() {
+        let s = blank();
+        let mut b = make(Tool::Raised, (0, 0, 10, 10), &s).unwrap();
+        assert_eq!(words(&b), Some("Button"));
+        set_words(&mut b, "Go");
+        assert_eq!(words(&b), Some("Go"));
+        assert_eq!(words(&make(Tool::Hotspot, (0, 0, 10, 10), &s).unwrap()), None);
+    }
+
+    #[test]
+    fn big_pictures_shrink_to_fit_and_small_ones_stay() {
+        assert_eq!(fit_inside((4000, 2000), (1000, 1000)), (1000, 500));
+        assert_eq!(fit_inside((100, 50), (1000, 1000)), (100, 50));
+    }
+}

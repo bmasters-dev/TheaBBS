@@ -27,8 +27,11 @@ The newest is first. While a version is being made, its notes collect under **Un
   ones as drafts members don't see, draws them at any zoom with a grid, and lists their items.
   On the picture: select by clicking or with a rubber band, drag to move, eight grab handles to
   resize, snapping to the grid, other items and guides dragged out of the rulers, arrow keys to
-  nudge, Delete, Tab through items, and the middle button to pan. Changes save by themselves,
-  with undo and redo.
+  nudge, Delete, Tab through items, and the middle button to pan. A toolbox makes every kind of
+  item (drag out a box, click, or drag the tool onto the canvas); text is typed in place and
+  double-clicked to change; pictures and sounds dropped from the file manager join the screen;
+  a Files tab lists, adds, replaces and removes them. Changes save by themselves, with undo and
+  redo.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

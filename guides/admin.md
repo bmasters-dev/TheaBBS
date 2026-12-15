@@ -859,6 +859,20 @@ are a good place to copy from (`starter/README.md` lists them).
     size and what snaps.
   - Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom; the middle
     button pans.
+  - **The toolbox** (under the screens) makes new things: text,
+    pictures, cards, buttons (raised, flat, picture, hotspot), fields
+    members fill in, and shapes. Choose a tool and drag out a box on
+    the canvas, click for its usual size, or drag the tool onto the
+    canvas. New text opens for typing at once; double-click any text
+    or button caption to change it (Enter keeps it, Esc doesn't).
+    **Sound**, **Include** (another screen's items, such as a footer)
+    and **Condition** (the selected items shown only when something is
+    true, such as `user.approved`) work at once.
+  - **Pictures and sounds**: drop them on the canvas from the file
+    manager, or use the **Files** tab beside **Items**, which lists the
+    screen's pictures, sounds and fonts, how often each is used, and
+    can add, put on screen, replace, and remove those nothing uses.
+    They travel inside the screen.
 
   Your changes go to a **draft** members don't see (in
   `screen-drafts/` in the board folder), saved by themselves as you
