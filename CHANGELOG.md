@@ -14,6 +14,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **What's new** (M9): `thea-conf` carries the changelog of its own version. The first time
   it opens after an update it shows what changed since the version you had, once; the
   **What's new** button shows this version's changes again.
+- **Undoing an update** (M9): before an update the package notes its backup with the version
+  it was taken from. If the new version can't open the board, TheaBBS Board's window says so
+  and names `sudo theabbs-setup --undo-update`, which puts the earlier version back (both
+  packages), restores that backup, and keeps the failed version from being installed again.
+  From the source folder, the launcher names the newest backup and `thea-admin restore`.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the
   board, which runs in a sandbox only while its window, **TheaBBS Board**, is open: nothing
   starts with the computer (D-89); with `thea-conf`, `thea-admin` and `sudo

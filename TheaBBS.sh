@@ -69,6 +69,7 @@ if [ "${1:-}" = --board-window ]; then
     serve() {
         "$BIN/thea-server" "$BOARD/thea-server.toml" >>"$BOARD/thea-server.log" 2>&1 &
         SERVER=$!
+        STARTED=$SECONDS
         echo "$SERVER" > "$BOARD/thea-server.pid"
     }
     echo $$ > "$BOARD/board-window.pid"
@@ -89,6 +90,7 @@ if [ "${1:-}" = --board-window ]; then
     trap stop HUP INT TERM
     while true; do
         wait "$SERVER"
+        STATUS=$?
         # A signal ends the wait early: wait again until the server is gone.
         kill -0 "$SERVER" 2>/dev/null && continue
         [ "$RESTART" = 1 ] || break
@@ -99,6 +101,27 @@ if [ "${1:-}" = --board-window ]; then
     # The board stopped by itself (or from the menu): say why, then close.
     echo
     echo "== The board has stopped. The end of its log is above."
+    # Stopped with an error as it started (M9 9.4): a newer build may not
+    # open the board. From the source folder there is no package to go back
+    # to: name the newest backup, and how to restore it.
+    if [ "$STATUS" != 0 ] && [ $((SECONDS - STARTED)) -lt 60 ]; then
+        newest=$(ls -1t "$BOARD"/backups/*.zip 2>/dev/null | head -1)
+        echo
+        echo "The board stopped as it started: the log above says why."
+        if [ -n "$newest" ]; then
+            echo "If it began after building a newer TheaBBS, go back to the version"
+            echo "you had (git checkout, then this launcher builds it), and restore"
+            echo "the newest backup, from $(date -r "$newest" '+%Y-%m-%d %H:%M'):"
+            echo
+            echo "    $BIN/thea-admin --config $BOARD restore $newest"
+            echo
+        fi
+        read -rp "Press Enter to close this window. " _
+        close_opened
+        kill "$TAIL" 2>/dev/null
+        rm -f "$BOARD/thea-server.pid" "$BOARD/board-window.pid"
+        exit 1
+    fi
     close_opened
     kill "$TAIL" 2>/dev/null
     rm -f "$BOARD/thea-server.pid" "$BOARD/board-window.pid"

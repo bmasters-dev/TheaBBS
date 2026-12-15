@@ -3,6 +3,8 @@
 set -e
 if [ "$1" = purge ]; then
     rm -rf /var/lib/theabbs /etc/theabbs
+    # Left by theabbs-setup --undo-update, to keep an undone version away.
+    rm -f /etc/apt/preferences.d/theabbs-undo
     echo "theabbs: the board in /var/lib/theabbs and its settings were deleted."
 fi
 exit 0

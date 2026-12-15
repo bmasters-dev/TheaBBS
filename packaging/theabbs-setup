@@ -1,15 +1,23 @@
 #!/bin/bash
-# theabbs-setup: makes the packaged TheaBBS board, or moves one in (D-86,
-# plan-m8.md 8.3, D-89). Run it with sudo, once, after `apt install theabbs`.
+# theabbs-setup: makes the packaged TheaBBS board, moves one in, or undoes an update (D-86,
+# plan-m8.md 8.3, D-89). Run it with sudo, after `apt install theabbs`.
 # It makes the board; it starts nothing (open TheaBBS Board for that).
 #
 #   sudo theabbs-setup                 a new board, with a few questions
 #   sudo theabbs-setup --from <folder> moves an existing board in
+#   sudo theabbs-setup --undo-update   back to the version before the last
+#                                      update, and the board as it was then
 set -euo pipefail
 
-BOARD=/var/lib/theabbs
+# The THEABBS_* names are for the packaging tests; sudo drops them.
+BOARD=${THEABBS_BOARD_DIR:-/var/lib/theabbs}
 CONFIG=$BOARD/thea-server.toml
-ADMIN=/usr/bin/thea-admin
+ADMIN=${THEABBS_ADMIN:-/usr/bin/thea-admin}
+# Written by the package before each update (preinst, M9 9.4).
+NOTE=$BOARD/backups/update-undo
+UNDOING=$BOARD/backups/undoing-update
+# Keeps apt from installing the undone version again; a newer one still comes.
+PREFS=${THEABBS_APT_PREFS:-/etc/apt/preferences.d/theabbs-undo}
 GROUP=theabbs
 
 die() { echo "theabbs-setup: $*" >&2; exit 1; }
@@ -18,14 +26,16 @@ as_board() { runuser -u theabbs -- "$@"; }
 board_admin() { as_board env -C "$BOARD" "$ADMIN" --config "$BOARD" "$@"; }
 
 usage() {
-    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
     exit "${1:-0}"
 }
 
 FROM=
+UNDO=
 while [ $# -gt 0 ]; do
     case "$1" in
         --from) [ $# -ge 2 ] || usage 2; FROM=$2; shift 2 ;;
+        --undo-update) UNDO=1; shift ;;
         -h|--help) usage 0 ;;
         *) usage 2 ;;
     esac
@@ -34,6 +44,76 @@ done
 [ "$(id -u)" = 0 ] || die "run it with sudo: sudo theabbs-setup"
 getent group "$GROUP" >/dev/null || die "the $GROUP group is missing: is the theabbs package installed?"
 [ -d "$BOARD" ] || die "$BOARD is missing: is the theabbs package installed?"
+
+# --undo-update (M9 9.4): the version before the last update goes back on,
+# from the package source (which keeps the last three) or apt's own cache,
+# and the board is restored from the backup taken just before the update.
+undo_update() {
+    [ -n "$FROM" ] && usage 2
+    [ -r "$NOTE" ] || die "there's no update to undo: the package notes one each time it updates the board, and $NOTE isn't there"
+    local from backup made now broken
+    from=$(sed -n 's/^from=//p' "$NOTE")
+    backup=$(sed -n 's/^backup=//p' "$NOTE")
+    made=$(sed -n 's/^made=//p' "$NOTE")
+    [ -n "$from" ] && [ -n "$backup" ] || die "$NOTE doesn't say what to go back to"
+    [ -f "$backup" ] || die "the backup taken before the update, $backup, is gone. Choose another with: thea-admin backup list"
+    if [ -f "$BOARD/thea-server.lock" ] && ! flock -n "$BOARD/thea-server.lock" true 2>/dev/null; then
+        die "the board is open: close TheaBBS Board first, then try again"
+    fi
+    now=$(dpkg-query -W -f '${Version}' theabbs 2>/dev/null) || die "the theabbs package isn't installed"
+    broken=
+
+    if [ "$now" != "$from" ]; then
+        broken=$now
+        echo "== Going back from TheaBBS $now to $from"
+        # theabbs needs theabbs-terminal of its own version: both go back.
+        local pkg found debs=() names=()
+        for pkg in theabbs theabbs-terminal; do
+            if apt-cache show "$pkg=$from" >/dev/null 2>&1; then
+                names+=("$pkg=$from")
+                continue
+            fi
+            found=
+            for f in /var/cache/apt/archives/"$pkg"_"$from"_*.deb; do
+                [ -f "$f" ] && found=$f
+            done
+            [ -n "$found" ] || die "$pkg $from isn't in the package source or apt's cache any more, so it can't be put back. The board is as it was: restore it by hand with an earlier TheaBBS, from $backup."
+            debs+=("$found")
+        done
+        # The package's preinst must not back up (and note) the board as the
+        # failed version left it: the backup to restore is the one noted.
+        as_board touch "$UNDOING"
+        trap 'rm -f "$UNDOING"' EXIT
+        apt-get install -y --allow-downgrades "${names[@]}" "${debs[@]}" \
+            || die "apt couldn't put TheaBBS $from back; the board is as it was"
+        {
+            echo "Explanation: TheaBBS $broken couldn't open this board and was undone with"
+            echo "Explanation: theabbs-setup --undo-update. A newer version still installs."
+            echo "Package: theabbs theabbs-terminal"
+            echo "Pin: version $broken"
+            echo "Pin-Priority: -1"
+        } > "$PREFS"
+    else
+        echo "== TheaBBS $from is installed already"
+    fi
+
+    echo "== Restoring the board from the backup taken before the update ($made)"
+    local out
+    out=$(board_admin restore "$backup") || die "the restore failed: $out"
+    printf '%s\n' "$out"
+    rm -f "$NOTE" "$UNDOING"
+
+    echo
+    echo "Done. TheaBBS $from is installed, and the board is as it was before the"
+    echo "update (from $backup)."
+    if [ -n "$broken" ]; then
+        echo "TheaBBS $broken won't be installed again ($PREFS says so); the next"
+        echo "newer version will be, with the system's updates as usual."
+    fi
+    echo "Open TheaBBS Board to start the board."
+    exit 0
+}
+[ -n "$UNDO" ] && undo_update
 [ -e "$CONFIG" ] && die "this computer already has a board in $BOARD. To start again, remove the package with \`sudo apt purge theabbs\` (which deletes the board), then install it again."
 if [ -n "$(ls -A "$BOARD")" ]; then
     die "$BOARD is not empty, but has no board in it. Look at what is there, empty it, and try again."

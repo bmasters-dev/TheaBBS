@@ -1,13 +1,34 @@
 #!/bin/sh
 # Before an update replaces the programs: back the board up with the ones
-# still installed, so a database update that goes wrong can be undone with
-# `thea-admin restore` (D-86, plan-m8.md 8.4). No backup, no update.
+# still installed, so a database update that goes wrong can be undone (D-86,
+# plan-m8.md 8.4). No backup, no update. The backup is noted with the
+# version it was taken from, for `sudo theabbs-setup --undo-update` (M9 9.4).
 set -e
-if [ "$1" = upgrade ] && [ -f /var/lib/theabbs/thea-server.toml ] && command -v thea-admin >/dev/null; then
+BOARD=/var/lib/theabbs
+# Kept in the backups folder: backups leave it out and restores leave it be.
+NOTE=$BOARD/backups/update-undo
+# theabbs-setup --undo-update is putting the earlier version back: the board
+# is already backed up and noted, and the backup it will restore is that one.
+UNDOING=$BOARD/backups/undoing-update
+if [ "$1" = upgrade ] && [ -f "$BOARD/thea-server.toml" ] && [ ! -e "$UNDOING" ] && command -v thea-admin >/dev/null; then
     echo "theabbs: backing the board up before the update"
-    if ! runuser -u theabbs -- env -C /var/lib/theabbs /usr/bin/thea-admin --config /var/lib/theabbs backup; then
+    if ! out=$(runuser -u theabbs -- env -C "$BOARD" /usr/bin/thea-admin --config "$BOARD" backup); then
+        printf '%s\n' "$out"
         echo "theabbs: the backup failed, so the update stops here. The board is as it was." >&2
         exit 1
+    fi
+    printf '%s\n' "$out"
+    # A note from an earlier update would name the wrong backup.
+    rm -f "$NOTE"
+    file=$(printf '%s\n' "$out" | sed -n 's/^Backed up to \(.*\) ([^)]*)\.$/\1/p' | head -1)
+    if [ -n "$file" ] && [ -f "$file" ]; then
+        runuser -u theabbs -- sh -c 'cat > "$1"' sh "$NOTE" <<EOF
+# Noted by the theabbs package before an update, for
+# sudo theabbs-setup --undo-update (M9 9.4). Don't edit it.
+from=$2
+backup=$file
+made=$(date '+%Y-%m-%d %H:%M')
+EOF
     fi
 fi
 exit 0

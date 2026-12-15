@@ -64,6 +64,17 @@ Windows ("Whenever"); reaching a board without port forwarding (an idea in the r
   source (which keeps the last three) and restores the noted backup, then says what it did.
 - From the source folder there is no package to go back to: the window names the backup and
   `thea-admin restore` instead.
+- **Done**: `preinst` writes `backups/update-undo` (version, backup, time), a file backups
+  leave out and restores leave be; `theabbs-board` and `TheaBBS.sh` name the way back when
+  the board stops with an error within a minute of starting. `--undo-update` downgrades
+  `theabbs` and `theabbs-terminal` together (`theabbs` needs its own version of the
+  terminal), from the source or apt's cache; a mark file stops the earlier version's
+  `preinst` from backing up the failed board; then it restores, removes the note and pins
+  the failed version away (`/etc/apt/preferences.d/theabbs-undo`, removed on purge).
+  `packaging/tests/undo-update.sh` (in `check.sh`) runs it all without root, in a user
+  namespace with stand-ins for apt, dpkg and runuser. Still to see on the VM: a real
+  downgrade with apt. Versions before 0.9.0 have no such `preinst`, so undoing back to
+  them would back up the failed board as well (harmless; nothing is published yet).
 
 ## 9.5 The guides and the test session
 

@@ -40,10 +40,29 @@ stop() {
     exit 0
 }
 trap stop HUP INT TERM
+started=$SECONDS
 systemd-run --user --pty --quiet --collect --unit="$UNIT" \
     -E "THEABBS_LOG=${THEABBS_LOG:-info}" "${props[@]}" "$SERVER" "$BOARD"
 status=$?
 systemctl --user stop "$UNIT" 2>/dev/null
 echo
 echo "== The board has stopped."
+# Stopped with an error as it started, after an update (M9 9.4): say how to
+# go back to the version before, and the board as it was then.
+NOTE=$BOARD/backups/update-undo
+if [ "$status" != 0 ] && [ $((SECONDS - started)) -lt 60 ] && [ -r "$NOTE" ]; then
+    from=$(sed -n 's/^from=//p' "$NOTE")
+    now=$(dpkg-query -W -f '${Version}' theabbs 2>/dev/null || true)
+    if [ -n "$from" ] && [ "$from" != "$now" ]; then
+        echo
+        echo "TheaBBS ${now:-as installed now} can't open the board: the messages above say why."
+        echo "It was updated from $from, and the board was backed up just before."
+        echo "To go back to $from, with the board as it was before the update, run:"
+        echo
+        echo "    sudo theabbs-setup --undo-update"
+        echo
+        read -rp "Press Enter to close this window. " _
+        exit 1
+    fi
+fi
 [ "$status" = 0 ] || read -rt 60 -p "Press Enter to close this window. " _

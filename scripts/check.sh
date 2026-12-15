@@ -14,6 +14,10 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 step "tests"
 cargo test --workspace --all-features --locked
 
+step "packaging: undoing an update (M9 9.4)"
+cargo build --locked --quiet -p thea-admin
+packaging/tests/undo-update.sh "${CARGO_TARGET_DIR:-target}/debug"
+
 step "add-ons: format, clippy (built for wasm32-wasip2)"
 cargo fmt --manifest-path addons/Cargo.toml --all --check
 cargo clippy --manifest-path addons/Cargo.toml --workspace --all-targets --locked \

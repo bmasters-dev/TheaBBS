@@ -175,10 +175,10 @@ man_page thea-conf "sets up and looks after a TheaBBS board in a window" "$root/
 {
     echo '.TH THEABBS-SETUP 8 "" "TheaBBS '"$CRATE_VERSION"'" "TheaBBS"'
     echo '.SH NAME'
-    echo 'theabbs-setup \- makes the packaged TheaBBS board, or moves one in'
+    echo 'theabbs-setup \- makes the packaged TheaBBS board, moves one in, or undoes an update'
     echo '.SH DESCRIPTION'
     echo '.nf'
-    sed -n '2,8p' packaging/theabbs-setup | sed 's/^# \{0,1\}//'
+    sed -n '2,10p' packaging/theabbs-setup | sed 's/^# \{0,1\}//'
     echo '.fi'
 } | gzip -9n > "$root/usr/share/man/man8/theabbs-setup.8.gz"
 cp -r starter "$root/usr/share/theabbs/starter"
