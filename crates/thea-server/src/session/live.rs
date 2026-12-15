@@ -110,6 +110,7 @@ impl Session {
                     }
                 }
                 Live::Kicked { by, reason } => self.kicked = Some((by, reason)),
+                Live::AddOn { addon, out } => self.addon_news.push((addon, out)),
                 Live::Chat { room, news } => {
                     let channels: Vec<u32> = self
                         .slots
@@ -438,6 +439,10 @@ impl Drop for Session {
             .collect();
         for r in rooms {
             self.leave_chat(r);
+        }
+        let addons: Vec<String> = self.slots.values().filter_map(|s| s.addon.clone()).collect();
+        for a in &addons {
+            self.leave_addon(a);
         }
         let links: Vec<super::private::PrivateLink> =
             self.slots.values().filter_map(|s| s.private.clone()).collect();

@@ -39,15 +39,16 @@ flags   bit 0 = the message is zstd-compressed (set on every frame of that messa
 
 - Messages are Rust enums serialized with **CBOR** (`ciborium`) (**D-10**). New optional fields are ignored by older peers.
 - `Hello` and `Welcome` carry the protocol version `(major, minor)`. A difference in **major** version ends the session with an explanation. Within a major version, each side sends only messages and variants that exist in the **lower** of the two minor versions. New message kinds are added only in a new minor version.
+- **Minor versions so far**: 1.0; **1.1** (M7) adds `AddOn` windows (section 6). A board never opens one for a 1.0 terminal: the caller is told to update it.
 - An unknown message on channel 0 ends the session (a broken or hostile peer). An unknown message on another channel is logged and ignored.
 - Checked with a prototype (`prototypes/protocol-messages/`): with CBOR, a newer peer's extra fields are ignored by an older one and missing fields take their defaults; an unknown message kind fails to decode with a clear error, which the receiver treats as "unknown".
 
 ## 5. Session start and login
 
 ```
-terminal → Hello     { protocol: (1, 0), terminal: "thea-term 0.3.1", os, languages, window: (w, h), scale,
+terminal → Hello     { protocol: (1, 1), terminal: "thea-term 0.3.1", os, languages, window: (w, h), scale,
                        token: Option<token> }                 (the stored "remember me" token for this board)
-server   → Welcome   { protocol: (1, 0), board: "Castle BBS", min_terminal: "0.3.0", update_hint }
+server   → Welcome   { protocol: (1, 1), board: "Castle BBS", min_terminal: "0.3.0", update_hint }
 ```
 
 Then one of:
@@ -115,6 +116,7 @@ A slot is one activity in the session. It has a channel number and a window on t
 - `Report { what, reason }`, on any channel, reports something to the sysop (`what`: `Reportable::Profile(handle)`; a reason of at most 200 characters, one line); the board answers with a message dialog. Types in `thea-proto/src/moderation.rs` (**D-75**).
 - `Search` results' members open a new letter: `Open(Found::Member(handle))` → the Mail window with `Mail(Write { to })` (#77).
 - **`ForgetLogin`** (channel 0): the member asked the board to forget this computer too; the terminal drops its stored remember-me token for this board.
+- `AddOn` windows (protocol 1.1, M7 step 7.2) open from the screen action `Plugin(name, args)`, one per add-on per caller (opening it again sends `FocusSlot`); the title is the add-on's. What the add-on draws comes as `ShowScreen { hash, screen }` on the window's channel: a resolved screen, never cached, sent again only when it changed and on resume. The terminal answers on the same channel with `Pressed { hash, control }` and `Key { hash, key }` (a key no button has, when the screen has an `AnyKey` button). Its buttons carry only what the add-on item rule allows (`addons.md` §4): `Callback` goes to the add-on; `Goto`, `Back` and `Home` move the main window. A press on another channel's screen, or one not on the window's screen, is ignored and counted against the caller. The add-on may close the window (`CloseSlot`); when it stops working, its windows close and the caller gets a notice.
 - `WhoIsOn` gets `OnlineList { callers }` whole, on opening and on every change: each caller's node, handle, the kinds of window they have open (never what is in them) and minutes on. Node numbers are the lowest free, from 1. A caller whose line dropped stays in the list for the minute their session waits (D-12).
 - The terminal draws the structured windows itself from typed data.
 - Either side may close a slot. Closing channel 1 ends the session.

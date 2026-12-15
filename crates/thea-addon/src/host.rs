@@ -111,11 +111,10 @@ pub enum Event {
 /// after the call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Out {
-    /// Show these items (RON) in a caller's window.
+    /// Show this screen (RON, checked) in a caller's window.
     Show {
         session: u64,
-        title: String,
-        items: String,
+        screen: String,
     },
     Close {
         session: u64,
@@ -213,6 +212,8 @@ struct State {
     limits: StoreLimits,
     services: Box<dyn Services>,
     out: Vec<Out>,
+    /// Granted `screens.navigate`: its buttons may go to screens.
+    navigate: bool,
 }
 
 impl WasiView for State {
@@ -458,6 +459,7 @@ impl Instance {
                 .build(),
             services,
             out: Vec::new(),
+            navigate: loaded.uses.contains(&Capability::ScreensNavigate),
         };
         let mut store = Store::new(&host.engine, state);
         store.limiter(|s| &mut s.limits);
@@ -761,12 +763,9 @@ impl ab::storage::Host for State {
 }
 
 impl ab::ui::Host for State {
-    fn show(&mut self, session: u64, title: String, items: String) -> Result<(), String> {
-        self.out.push(Out::Show {
-            session,
-            title,
-            items,
-        });
+    fn show(&mut self, session: u64, screen: String) -> Result<(), String> {
+        crate::items::check(&screen, self.navigate)?;
+        self.out.push(Out::Show { session, screen });
         Ok(())
     }
     fn close(&mut self, session: u64) {

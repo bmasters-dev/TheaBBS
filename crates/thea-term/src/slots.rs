@@ -47,6 +47,8 @@ pub struct SlotWin {
     pub profile: Option<crate::profile::ProfileWin>,
     /// For `Sysop`.
     pub sysop: Option<crate::sysop::SysopWin>,
+    /// For `AddOn`: the screen it shows, once drawn.
+    pub addon: Option<(thea_proto::msg::ScreenHash, thea_screen::resolve::ResolvedScreen)>,
     /// For `WhoIsOn`: the node to page, once a Page button is pressed,
     /// and the note to send with it.
     pub page: Option<u32>,
@@ -79,6 +81,7 @@ enum Body {
     Forums(Box<crate::forums::View>),
     Mail(Box<crate::mail::View>),
     Files(Box<crate::files::View>),
+    AddOn(AddOnView),
     /// A word in place of the contents ("Opening…").
     Words(gtk::Label),
 }
@@ -109,6 +112,7 @@ impl SlotWin {
             search: None,
             profile: None,
             sysop: None,
+            addon: None,
             page: None,
             note: String::new(),
             frame: None,
@@ -290,6 +294,25 @@ impl SlotWin {
                 }
                 None => frame.words("Opening\u{2026}"),
             },
+            SlotKind::AddOn => match &self.addon {
+                Some((hash, screen)) => {
+                    if !matches!(frame.body, Body::AddOn(_)) {
+                        match AddOnView::new(channel) {
+                            Some(v) => {
+                                frame.overlay.set_child(Some(&v.area.widget));
+                                frame.body = Body::AddOn(v);
+                            }
+                            None => {
+                                frame.words("This window cannot be drawn: the terminal's fonts are missing.")
+                            }
+                        }
+                    }
+                    if let Body::AddOn(v) = &mut frame.body {
+                        v.refresh(*hash, screen);
+                    }
+                }
+                None => frame.words("Opening\u{2026}"),
+            },
             _ => frame.words("This window is not in this terminal yet."),
         }
         let (w, h) = frame.window.default_size();
@@ -359,6 +382,47 @@ impl Frame {
             toasts,
             drawn_toasts: Vec::new(),
             body: Body::Words(opening),
+        }
+    }
+}
+
+/// An add-on's window: a screen it draws (addons.md §4), with a renderer
+/// of its own.
+struct AddOnView {
+    area: thea_canvas::gtk_view::ScreenArea,
+    drawn: Option<thea_proto::msg::ScreenHash>,
+}
+
+impl std::fmt::Debug for AddOnView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AddOnView").field("drawn", &self.drawn).finish()
+    }
+}
+
+impl AddOnView {
+    fn new(channel: u32) -> Option<AddOnView> {
+        let fonts = thea_render::fonts::Fonts::bundled().ok()?;
+        let view = thea_canvas::ScreenView::new(thea_render::Renderer::new(fonts));
+        let area = thea_canvas::gtk_view::ScreenArea::new(view, move |inputs| {
+            act(|a| a.addon_input(channel, inputs));
+        });
+        Some(AddOnView { area, drawn: None })
+    }
+
+    fn refresh(&mut self, hash: thea_proto::msg::ScreenHash, screen: &thea_screen::resolve::ResolvedScreen) {
+        if self.drawn == Some(hash) {
+            return;
+        }
+        // The same window drawn again keeps what was typed in it.
+        let first = self.drawn.is_none();
+        self.area
+            .view
+            .borrow_mut()
+            .set(screen.clone(), BTreeMap::new(), first);
+        self.drawn = Some(hash);
+        self.area.refresh();
+        if first {
+            self.area.widget.grab_focus();
         }
     }
 }
@@ -505,6 +569,7 @@ pub fn default_size(kind: SlotKind) -> [f32; 2] {
         SlotKind::Transfers => [620.0, 420.0],
         SlotKind::Search => [720.0, 640.0],
         SlotKind::Profile => [640.0, 600.0],
+        SlotKind::AddOn => [720.0, 480.0],
         _ => [800.0, 600.0],
     }
 }

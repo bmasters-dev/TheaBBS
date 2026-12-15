@@ -101,7 +101,7 @@ fn bob() -> Caller {
 fn shown(out: &[Out]) -> Vec<&str> {
     out.iter()
         .filter_map(|o| match o {
-            Out::Show { items, .. } => Some(items.as_str()),
+            Out::Show { screen, .. } => Some(screen.as_str()),
             _ => None,
         })
         .collect()
@@ -124,14 +124,17 @@ fn loads_draws_and_keeps_notes() {
     i.open(&bob(), "").expect("open");
     let out = i.take_out();
     assert!(
-        matches!(&out[..], [Out::Show { session: 7, title, items }] if title == "Hello" && items.contains("Howdy, Bob!")),
+        matches!(&out[..], [Out::Show { session: 7, screen }] if screen.contains("Howdy, Bob!")),
         "{out:?}"
     );
     for _ in 0..2 {
         i.input(7, &Input::Callback("again".into())).expect("input");
     }
     let out = i.take_out();
-    assert!(shown(&out)[1].contains("Clicked 2 times."), "{out:?}");
+    assert!(
+        shown(&out)[1].contains("Clicked 2 times, last by Bob."),
+        "{out:?}"
+    );
     assert_eq!(seen.get(None, "clicks").as_deref(), Some("2"));
 
     assert_eq!(i.open(&bob(), "refuse"), Err(Error::Said("not today".into())));

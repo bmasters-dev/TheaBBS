@@ -77,11 +77,14 @@ interface storage {
 /// Drawing in the add-on's windows. Granted with a window.
 interface ui {
     use types.{session};
-    /// Shows `items` (screen items as RON, a list: `[Text(...), ...]`)
-    /// in the caller's window, titled `title`. Items may carry only
-    /// `Callback` actions, and `Goto`, `Back` and `Home` with
-    /// `screens.navigate`. Says why when the items are refused.
-    show: func(session: session, title: string, items: string) -> result<_, string>;
+    /// Shows `screen` in the caller's window: a screen in the board's
+    /// format (RON), `Screen(format: 1, title: ..., canvas: (w, h),
+    /// background: ..., items: [...])`; the window keeps the add-on's
+    /// title. Buttons
+    /// may carry only `Callback` actions, and `Goto`, `Back` and `Home`
+    /// with `screens.navigate`; no menus, timers, includes, generated
+    /// items, pictures or sounds. Says why when the screen is refused.
+    show: func(session: session, screen: string) -> result<_, string>;
     /// Closes the caller's window.
     close: func(session: session);
 }

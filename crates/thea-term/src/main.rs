@@ -549,6 +549,12 @@ impl App {
                 o.resume = Some(resume);
                 o.status = "Back on the line".into();
             }
+            ToTerminal::ShowScreen { hash, screen } if channel != SCREEN => {
+                // An add-on's window (addons.md §4); never cached.
+                if let Some(w) = o.slots.get_mut(&channel).filter(|w| w.kind == SlotKind::AddOn) {
+                    w.addon = Some((hash, *screen));
+                }
+            }
             ToTerminal::ShowScreen { hash, screen } => {
                 let screen = *screen;
                 if screen.cache == CacheKind::Persistent {
@@ -905,6 +911,28 @@ impl App {
             .is_none_or(|o| o.dialog.is_some() || o.lost.is_some() || o.leaving.is_some());
         if !busy {
             self.input(inputs);
+        }
+    }
+
+    /// Clicks and keys in an add-on's window: sent on its channel.
+    pub fn addon_input(&mut self, channel: u32, inputs: Vec<Input>) {
+        let Some(o) = &self.online else { return };
+        if o.lost.is_some() {
+            return;
+        }
+        let Some(hash) = o
+            .slots
+            .get(&channel)
+            .and_then(|w| w.addon.as_ref())
+            .map(|(h, _)| *h)
+        else {
+            return;
+        };
+        for i in inputs {
+            match i {
+                Input::Press(control) => o.link.send(channel, ToServer::Pressed { hash, control }),
+                Input::AnyKey { key, .. } => o.link.send(channel, ToServer::Key { hash, key }),
+            }
         }
     }
 

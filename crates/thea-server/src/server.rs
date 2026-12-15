@@ -105,6 +105,7 @@ async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
         os: os.chars().take(40).collect(),
         window: (window.0.min(16_384), window.1.min(16_384)),
         local: peer.ip().is_loopback(),
+        minor: msg::agreed_minor(protocol),
     };
     info!(%peer, terminal = %caller.terminal, "call");
 

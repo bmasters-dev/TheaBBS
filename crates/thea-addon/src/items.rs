@@ -1,0 +1,122 @@
+//! The add-on item rule (`addons.md` §4, `screen-format.md` §9.2): what an
+//! add-on draws is a screen in the board's format, and its buttons may
+//! only hand clicks back to the add-on (`Callback`), or, with
+//! `screens.navigate`, go to a screen (`Goto`, `Back`, `Home`). Anything
+//! else could hand out flags, templates or credits through a button.
+
+use std::path::Path;
+use thea_screen::types::{Action, Item, Screen};
+
+/// The most an add-on's screen may be, as text.
+pub const MAX_TEXT: usize = 256 * 1024;
+/// The most items it may hold, counting those inside `If`.
+pub const MAX_ITEMS: usize = 2000;
+
+/// Reads an add-on's screen and checks it against the rule; says why not.
+pub fn check(text: &str, navigate: bool) -> Result<Screen, String> {
+    if text.len() > MAX_TEXT {
+        return Err("the screen is larger than 256 KB".into());
+    }
+    let screen = thea_screen::package::parse(Path::new("add-on screen"), text).map_err(|e| e.to_string())?;
+    if !screen.menus.is_empty() {
+        return Err("add-on windows have no menus".into());
+    }
+    if !screen.timers.is_empty() {
+        return Err("add-on windows have no timers: the add-on's tick does that".into());
+    }
+    let mut count = 0;
+    items(&screen.items, navigate, &mut count)?;
+    Ok(screen)
+}
+
+fn items(list: &[Item], navigate: bool, count: &mut usize) -> Result<(), String> {
+    for item in list {
+        *count += 1;
+        if *count > MAX_ITEMS {
+            return Err(format!("more than {MAX_ITEMS} items"));
+        }
+        match item {
+            Item::Button { actions, .. } => {
+                for a in actions {
+                    action(a, navigate)?;
+                }
+            }
+            Item::If { then, otherwise, .. } => {
+                items(then, navigate, count)?;
+                items(otherwise, navigate, count)?;
+            }
+            Item::Include(_) => return Err("add-on windows cannot include other screens".into()),
+            Item::Generated { .. } => return Err("add-on windows cannot hold generated items".into()),
+            Item::Image { .. } | Item::Sound { .. } => {
+                return Err("add-on windows cannot show pictures or play sounds yet".into());
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn action(a: &Action, navigate: bool) -> Result<(), String> {
+    match a {
+        Action::Callback(name) if !name.is_empty() && name.len() <= 200 => Ok(()),
+        Action::Callback(_) => Err("a Callback needs a name, at most 200 bytes".into()),
+        Action::Goto(_) | Action::Back | Action::Home if navigate => Ok(()),
+        Action::Goto(_) | Action::Back | Action::Home => {
+            Err("going to screens needs screens.navigate, which this add-on does not have".into())
+        }
+        other => Err(format!(
+            "an add-on's buttons may only use Callback (and Goto, Back, Home with screens.navigate), not {}",
+            name_of(other)
+        )),
+    }
+}
+
+/// The action's name as screens write it: "SetFlag".
+fn name_of(a: &Action) -> String {
+    let text = format!("{a:?}");
+    text.split(['(', ' ', '{']).next().unwrap_or("").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn screen(items: &str) -> String {
+        format!(
+            "Screen(format: 1, title: \"Game\", canvas: (800, 600), background: Solid(\"navy\"), items: [{items}])"
+        )
+    }
+
+    #[test]
+    fn callbacks_only_unless_navigating() {
+        let ok = screen(
+            "Text(rect: (10, 10, 200, 30), text: \"Hi\", font: Font(face: \"sans\", size: (0, 22), style: []), color: \"white\"), Button(rect: (10, 50, 100, 30), style: Raised(caption: \"Go\"), actions: [Callback(\"go\")])",
+        );
+        let s = check(&ok, false).expect("ok");
+        assert_eq!(s.canvas(), (800, 600));
+
+        let flag =
+            screen("Button(rect: (0, 0, 9, 9), style: Raised(caption: \"x\"), actions: [SetFlag(\"vip\")])");
+        let e = check(&flag, true).expect_err("refused");
+        assert!(e.ends_with("not SetFlag"), "{e}");
+
+        let goto =
+            screen("Button(rect: (0, 0, 9, 9), style: Raised(caption: \"x\"), actions: [Goto(\"main\")])");
+        assert!(check(&goto, false).is_err());
+        assert!(check(&goto, true).is_ok());
+
+        let hidden = screen(
+            "If(when: \"true\", then: [Button(rect: (0, 0, 9, 9), style: Raised(caption: \"x\"), actions: [Purchase(item: \"vip\", price: 1, then: [])])])",
+        );
+        assert!(check(&hidden, true).is_err(), "inside If too");
+        assert!(check(&screen("Include(\"footer\")"), true).is_err());
+        assert!(
+            check(
+                "Screen(format: 1, background: Solid(\"navy\"), timers: [Timer(after: 1, actions: [Back])])",
+                true
+            )
+            .is_err()
+        );
+        assert!(check("not a screen", true).is_err());
+    }
+}

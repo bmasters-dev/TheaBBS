@@ -704,6 +704,7 @@ mod tests {
             os: "linux".into(),
             window: (1920, 1080),
             local: true,
+            minor: 1,
         };
         let user = User {
             id: 7,

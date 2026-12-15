@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 thea-expr = { path = "../thea-expr" }
+thea-screen = { path = "../thea-screen" }
 thiserror = "2"
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 wasmtime = { version = "51.0.1", default-features = false, features = ["cranelift", "component-model", "runtime", "std", "parallel-compilation"] }

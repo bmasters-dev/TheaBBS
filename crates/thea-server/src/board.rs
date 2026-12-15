@@ -142,6 +142,11 @@ pub enum Live {
         by: String,
         reason: String,
     },
+    /// Something an add-on asked for this caller's window on it.
+    AddOn {
+        addon: String,
+        out: thea_addon::Out,
+    },
 }
 
 /// A session's incoming live events. The session's loop waits on `bell`.

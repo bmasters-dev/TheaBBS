@@ -60,6 +60,7 @@ const WRONG: &str = "Wrong handle or password.";
 /// Said when a remembered login no longer works.
 const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten from another computer, or the remembering ran out. Please log in with your password.";
 
+mod addon;
 mod chat;
 mod clock;
 mod credits;
@@ -160,6 +161,8 @@ pub struct Caller {
     pub os: String,
     pub window: (u32, u32),
     pub local: bool,
+    /// The protocol minor version both sides speak (protocol.md §4).
+    pub minor: u16,
 }
 
 /// An open slot window other than the main one.
@@ -186,6 +189,9 @@ struct Slot {
     /// A Search window's last words, to search again when a profile is
     /// hidden or shown (the guide test's C28).
     searched: Option<String>,
+    /// An add-on window's add-on, and what it shows.
+    addon: Option<String>,
+    drawn: Option<Arc<addon::Drawn>>,
 }
 
 #[derive(Debug)]
@@ -250,6 +256,8 @@ pub struct Session {
     starts: Vec<u32>,
     /// Open slots other than the main window, by channel.
     slots: BTreeMap<u32, Slot>,
+    /// What add-ons asked for this caller's windows, to do after `deliver`.
+    addon_news: Vec<(String, thea_addon::Out)>,
     next_channel: u32,
     /// The Sysop windows the terminal was last told it may open.
     powers_sent: Option<Vec<thea_proto::sysop::SysopPage>>,
@@ -314,6 +322,7 @@ impl Session {
             mail_news: false,
             starts: Vec::new(),
             slots: BTreeMap::new(),
+            addon_news: Vec::new(),
             next_channel: SCREEN + 1,
             powers_sent: None,
             seen_activity,
@@ -446,6 +455,9 @@ impl Session {
             if slot.kind == SlotKind::Profile {
                 self.fill_profile(channel).await;
             }
+            if slot.kind == SlotKind::AddOn {
+                self.redraw_addon(channel);
+            }
         }
         self.send_unread().await;
         true
@@ -505,6 +517,12 @@ impl Session {
             ToServer::Pong => {}
             ToServer::Bye { .. } => self.end("Goodbye."),
             ToServer::Hello { .. } => self.end("Hello was sent twice."),
+            ToServer::Pressed { hash, control } if self.is_addon(channel) => {
+                self.addon_pressed(channel, hash, control).await;
+            }
+            ToServer::Key { hash, key } if self.is_addon(channel) => {
+                self.addon_key(channel, hash, &key).await
+            }
             ToServer::Pressed { hash, control } => {
                 if let Some(Control::Button { actions }) = self.control(&hash, control) {
                     if actions.iter().any(|a| matches!(a, Action::Submit { .. })) {
@@ -638,6 +656,9 @@ impl Session {
                     if let Some(link) = &slot.private {
                         self.leave_private(link);
                     }
+                    if let Some(addon) = &slot.addon {
+                        self.leave_addon(addon);
+                    }
                     if self.download.as_ref().is_some_and(|d| d.channel() == channel) {
                         // The terminal keeps its queue; it asks again later.
                         self.download = None;
@@ -655,6 +676,12 @@ impl Session {
                 }
             }
         }
+    }
+
+    fn is_addon(&self, channel: u32) -> bool {
+        self.slots
+            .get(&channel)
+            .is_some_and(|s| s.kind == SlotKind::AddOn)
     }
 
     /// A control of the screen on display; anything else is ignored.
@@ -859,6 +886,7 @@ impl Session {
                 Action::OpenLibraries { conference, title } if self.user().is_some() => {
                     self.open_libraries(&conference, &title).await;
                 }
+                Action::Plugin { name, args } if self.user().is_some() => self.open_addon(&name, &args).await,
                 other => {
                     debug!(action = ?other, "not on this board yet");
                     self.message(NOT_YET);
@@ -1155,6 +1183,8 @@ impl Session {
                 sysop: None,
                 log: None,
                 searched: None,
+                addon: None,
+                drawn: None,
             },
         );
         self.out.push((
@@ -1177,6 +1207,9 @@ impl Session {
             }
             if let Some(link) = &slot.private {
                 self.leave_private(link);
+            }
+            if let Some(addon) = &slot.addon {
+                self.leave_addon(addon);
             }
             self.out.push((CONTROL, ToTerminal::CloseSlot { channel }));
             self.tell_who();

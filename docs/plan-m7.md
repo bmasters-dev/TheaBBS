@@ -122,6 +122,22 @@ Asked one at a time; the sysop took each recommendation (D-80).
   add-on.
 - **Done when**: two test callers open one add-on and see each other's
   moves.
+- **Done** (2026-12-14): protocol 1.1; the `AddOn` window in the
+  session (`thea-server/src/session/addon.rs`) and in the terminal (a
+  screen area of its own); `ui.show` takes a whole screen, checked by
+  `thea_addon::items`; what an add-on asks for callers travels as a live
+  event (`Live::AddOn`), notices as notices; `tick` once a second while
+  any window is open. `hello` now shows every click in every open
+  window. The call test is `two_callers_share_an_addon_window` in
+  `crates/thea-server/tests/calls.rs`.
+
+  **Notes**: an add-on's session number is the caller's node. The
+  window's screen is resolved for each caller, so `{user.handle}` and
+  `If` work in it. Menus, timers, includes, generated items, pictures
+  and sounds are refused in add-on windows for now. An add-on that stops
+  working closes its windows and tells the callers; it starts again
+  after 30 seconds as before. Pictures in add-on windows wait for a
+  later step (they need the add-on's own files served as assets).
 
 ## 7.3 Values, generated items, forms
 

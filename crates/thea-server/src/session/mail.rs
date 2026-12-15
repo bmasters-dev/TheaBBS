@@ -161,6 +161,7 @@ impl Session {
             self.send_unread().await;
         }
         self.send_starts().await;
+        self.addon_news().await;
         self.kicked().await;
     }
 

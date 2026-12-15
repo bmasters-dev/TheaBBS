@@ -80,6 +80,8 @@ struct Term {
     /// Field values the server sent back with the last screen.
     values: Vec<(u32, FieldValue)>,
     dialogs: Vec<String>,
+    /// Screens shown in slot windows (add-ons), by channel.
+    slots: HashMap<u32, (ScreenHash, ResolvedScreen)>,
 }
 
 impl Term {
@@ -94,6 +96,7 @@ impl Term {
             hash: None,
             values: Vec::new(),
             dialogs: Vec::new(),
+            slots: HashMap::new(),
         };
         let hello = ToServer::Hello {
             protocol: PROTOCOL,
@@ -118,8 +121,10 @@ impl Term {
             .expect("closed");
         let m: ToTerminal = thea_proto::decode(&bytes).expect("decode");
         match &m {
+            ToTerminal::ShowScreen { hash, screen } if ch != SCREEN => {
+                self.slots.insert(ch, (*hash, (**screen).clone()));
+            }
             ToTerminal::ShowScreen { hash, screen } => {
-                assert_eq!(ch, SCREEN);
                 self.screens.insert(*hash, (**screen).clone());
                 self.hash = Some(*hash);
                 self.values.clear();
@@ -6713,4 +6718,213 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
     store.clear_reports(What::Profile, owl_id).await.expect("clear");
     let r = pat.find(sc, "lisbon").await;
     assert!(!r.members[0].hidden && r.members[0].picture.is_some());
+}
+
+// ----- add-on windows (M7 step 7.2) ------------------------------------
+
+/// Builds `addons/hello` once and installs it on `b`, granted and on.
+async fn install_hello(b: &TestBoard) {
+    use std::sync::OnceLock;
+    static BUILT: OnceLock<std::path::PathBuf> = OnceLock::new();
+    let built = BUILT.get_or_init(|| {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let target = root.join("target/addons");
+        let status = std::process::Command::new(env!("CARGO"))
+            .args(["build", "--release", "--quiet", "-p", "hello", "--target-dir"])
+            .arg(&target)
+            .current_dir(root.join("addons"))
+            .env_remove("CARGO_TARGET_DIR")
+            .env_remove("RUSTFLAGS")
+            .status()
+            .expect("cargo");
+        assert!(status.success(), "building addons/hello");
+        root.join("addons/hello")
+    });
+    let pkg = tempfile::tempdir().expect("dir");
+    std::fs::copy(built.join("addon.toml"), pkg.path().join("addon.toml")).expect("manifest");
+    std::fs::copy(
+        built.join("../../target/addons/wasm32-wasip2/release/hello.wasm"),
+        pkg.path().join("hello.wasm"),
+    )
+    .expect("wasm");
+    let board = &b.running.board;
+    let (store, config) = (&board.store, &board.config);
+    thea_server::addons::install(store, config, pkg.path())
+        .await
+        .expect("install");
+    thea_server::addons::grant(store, config, "hello")
+        .await
+        .expect("grant");
+    store.set_addon_enabled("hello", true).await.expect("on");
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    while board.addons.window_title("hello").is_none() {
+        assert!(std::time::Instant::now() < end, "hello did not start");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+impl Term {
+    /// Presses `key` on the main screen and reads to the window it opens:
+    /// its channel, once the add-on drew in it.
+    async fn open_addon(&mut self, key: &str) -> u32 {
+        let control = self.button(key);
+        let hash = self.hash.expect("screen");
+        self.send(ToServer::Pressed { hash, control }).await;
+        let mut channel = None;
+        loop {
+            match self.next().await {
+                ToTerminal::OpenSlot {
+                    channel: c,
+                    kind,
+                    title,
+                } => {
+                    assert_eq!(kind, thea_proto::msg::SlotKind::AddOn);
+                    assert_eq!(title, "Hello");
+                    channel = Some(c);
+                }
+                ToTerminal::ShowScreen { .. } if channel.is_some_and(|c| self.slots.contains_key(&c)) => {
+                    return channel.expect("channel");
+                }
+                ToTerminal::Dialog { kind, .. } => panic!("{kind:?}"),
+                _ => {}
+            }
+        }
+    }
+
+    fn slot_texts(&self, channel: u32) -> Vec<String> {
+        self.slots[&channel]
+            .1
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                RItem::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Presses the button with hot key `key` in a slot's window.
+    async fn press_in(&mut self, channel: u32, key: &str) {
+        let (hash, screen) = &self.slots[&channel];
+        let control = screen
+            .items
+            .iter()
+            .find_map(|i| match i {
+                RItem::Button {
+                    control,
+                    key: Some(RKey::Key(k)),
+                    ..
+                } if k.eq_ignore_ascii_case(key) => Some(*control),
+                _ => None,
+            })
+            .expect("button");
+        let m = ToServer::Pressed { hash: *hash, control };
+        self.conn.send(channel, &m, true).await.expect("send");
+    }
+
+    /// Reads until a slot's window shows something new.
+    async fn slot_redrawn(&mut self, channel: u32) -> Vec<String> {
+        loop {
+            if let ToTerminal::ShowScreen { .. } = self.next().await
+                && self.slots.contains_key(&channel)
+            {
+                return self.slot_texts(channel);
+            }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_callers_share_an_addon_window() {
+    let b = board().await;
+    let store = &b.running.board.store;
+    store
+        .create_user("Bob", "a good password", false)
+        .await
+        .expect("bob");
+    let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Hello"), actions: [Plugin(name: "hello")]),
+        Button(rect: (0, 200, 300, 60), style: Raised(caption: "&Nothing"), actions: [Plugin(name: "nothing")]),
+    ])"#;
+    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    install_hello(&b).await;
+
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.login("Night Owl", "correct horse battery", false).await;
+    assert_eq!(owl.screen().await, "Welcome");
+    let (mut bob, _) = Term::dial(b.port, None, None).await;
+    bob.screen().await;
+    bob.login("Bob", "a good password", false).await;
+    assert_eq!(bob.screen().await, "Welcome");
+
+    let at_owl = owl.open_addon("H").await;
+    assert_eq!(owl.slot_texts(at_owl), ["Hello, Night Owl!"]);
+    let at_bob = bob.open_addon("H").await;
+    assert_eq!(bob.slot_texts(at_bob), ["Hello, Bob!"]);
+    assert_eq!(b.running.board.addons.running()[0].windows, 2);
+
+    // One click, seen in both windows.
+    owl.press_in(at_owl, "A").await;
+    assert_eq!(
+        owl.slot_redrawn(at_owl).await,
+        ["Clicked 1 times, last by Night Owl."]
+    );
+    assert_eq!(
+        bob.slot_redrawn(at_bob).await,
+        ["Clicked 1 times, last by Night Owl."]
+    );
+    bob.press_in(at_bob, "A").await;
+    assert_eq!(bob.slot_redrawn(at_bob).await, ["Clicked 2 times, last by Bob."]);
+    assert_eq!(owl.slot_redrawn(at_owl).await, ["Clicked 2 times, last by Bob."]);
+
+    // Pressing it again only brings the window forward.
+    let hash = owl.hash.expect("screen");
+    let control = owl.button("H");
+    owl.send(ToServer::Pressed { hash, control }).await;
+    assert!(
+        owl.sync()
+            .await
+            .iter()
+            .any(|m| matches!(m, ToTerminal::FocusSlot { channel } if *channel == at_owl))
+    );
+
+    // Bob closes his: the add-on hears, and his window gets no more.
+    bob.conn
+        .send(CONTROL, &ToServer::CloseSlot { channel: at_bob }, false)
+        .await
+        .expect("close");
+    bob.sync().await;
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    while b.running.board.addons.running()[0].windows != 1 {
+        assert!(std::time::Instant::now() < end, "the window stayed open");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    owl.press_in(at_owl, "A").await;
+    assert_eq!(
+        owl.slot_redrawn(at_owl).await,
+        ["Clicked 3 times, last by Night Owl."]
+    );
+    assert!(
+        !bob.sync()
+            .await
+            .iter()
+            .any(|m| matches!(m, ToTerminal::ShowScreen { .. })),
+        "a closed window was drawn in"
+    );
+
+    // An add-on that is not there says so, and opens nothing.
+    let hash = owl.hash.expect("screen");
+    let control = owl.button("N");
+    owl.send(ToServer::Pressed { hash, control }).await;
+    let got = owl.sync().await;
+    assert!(
+        !got.iter().any(|m| matches!(m, ToTerminal::OpenSlot { .. })),
+        "{got:?}"
+    );
+    assert!(
+        got.iter()
+            .any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(t), .. } if t.contains("not running"))),
+        "{got:?}"
+    );
 }

@@ -130,7 +130,7 @@ async fn install_grant_run_reload_and_remove() {
         .await
         .expect("running");
     assert!(
-        matches!(&out[..], [Out::Show { items, .. }] if items.contains("Howdy, Bob!")),
+        matches!(&out[..], [Out::Show { screen, .. }] if screen.contains("Howdy, Bob!")),
         "{out:?}"
     );
     let log = store

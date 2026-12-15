@@ -3,6 +3,7 @@
 
 pub mod capability;
 pub mod host;
+pub mod items;
 pub mod manifest;
 
 pub use capability::{Capability, PACKAGE, WIT_VERSION};

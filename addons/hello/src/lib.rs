@@ -1,9 +1,12 @@
 //! The smallest add-on: says hello in a window, and counts the clicks.
+//! One instance serves every caller, so a click shows in every open
+//! window: "Clicked 3 times, last by Bob."
 //! The add-on host's tests use it, so it also misbehaves on request: the
 //! arguments "spin" (a loop that never ends) and "grow" (memory without
 //! end).
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 thea_addon_sdk::wit_bindgen::generate!({
     inline: "
@@ -26,15 +29,19 @@ use theabbs::addon::{log, storage, ui};
 
 thread_local! {
     static GREETING: RefCell<String> = RefCell::new(String::from("Hello"));
+    /// Who has the window open: session → handle.
+    static OPEN: RefCell<BTreeMap<u64, String>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 struct Hello;
 
 fn draw(session: u64, line: &str) {
-    let items = format!(
-        "[Text(rect: (20, 20, 600, 40), text: {line:?}), Button(rect: (20, 80, 200, 40), style: Flat(caption: \"Again\"), actions: [Callback(\"again\")])]"
+    let screen = format!(
+        "Screen(format: 1, title: \"Hello\", canvas: (640, 200), background: Solid(\"navy\"), items: [\
+         Text(rect: (20, 20, 600, 40), text: {line:?}, font: Font(face: \"sans\", size: (0, 28), style: []), color: \"white\"), \
+         Button(rect: (20, 100, 200, 56), style: Raised(caption: \"&Again\"), actions: [Callback(\"again\")])])"
     );
-    if let Err(e) = ui::show(session, "Hello", &items) {
+    if let Err(e) = ui::show(session, &screen) {
         log::warn(&format!("hello could not draw: {e}"));
     }
 }
@@ -92,6 +99,7 @@ impl window::Guest for Hello {
                 let who = caller.member.map_or_else(|| "guest".to_string(), |m| m.handle);
                 let greeting = GREETING.with(|g| g.borrow().clone());
                 draw(caller.session, &format!("{greeting}, {who}!"));
+                OPEN.with(|o| o.borrow_mut().insert(caller.session, who));
                 Ok(())
             }
         }
@@ -101,11 +109,18 @@ impl window::Guest for Hello {
         if let Input::Callback(name) = input
             && name == "again"
         {
-            draw(session, &format!("Clicked {} times.", count()));
+            let n = count();
+            let open = OPEN.with(|o| o.borrow().clone());
+            let who = open.get(&session).cloned().unwrap_or_default();
+            for s in open.keys() {
+                draw(*s, &format!("Clicked {n} times, last by {who}."));
+            }
         }
     }
 
-    fn close(_session: u64) {}
+    fn close(session: u64) {
+        OPEN.with(|o| o.borrow_mut().remove(&session));
+    }
 
     fn tick(_now: i64) {}
 }

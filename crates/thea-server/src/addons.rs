@@ -9,15 +9,21 @@
 //! off or removed is stopped. A changed add-on waits until nobody has its
 //! window open. One that cannot start keeps the version that ran, and the
 //! reason is written for the sysop.
+//!
+//! What an add-on asks the board to do for callers (draw in a window,
+//! notify) goes to the callers' sessions as live events (M7 step 7.2);
+//! add-ons with a window open somewhere hear `tick` once a second.
 
 use crate::activity::{self, Entry, Kind};
-use crate::board::Board;
+use crate::board::{Board, Live};
 use crate::config::Config;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime};
-use thea_addon::{Capability, Host, Instance, Level, Loaded, Manifest, Member, Services};
+use thea_addon::{Capability, Error, Hook, Host, Instance, Level, Loaded, Manifest, Member, Out, Services};
+use thea_proto::live::{Notice, NoticeKind};
 use thea_store::Store;
 use tokio::sync::oneshot;
 use tracing::{info, warn};
@@ -344,8 +350,12 @@ struct Running {
     version: String,
     title: String,
     worker: Arc<Worker>,
+    /// What it does beyond starting and stopping.
+    hooks: Vec<Hook>,
     /// Callers with its window open.
     windows: BTreeSet<u64>,
+    /// A tick is under way: the next waits for it.
+    ticking: Arc<AtomicBool>,
     /// When it stopped working, if it did.
     broken: Option<Instant>,
 }
@@ -432,16 +442,29 @@ impl Runtime {
         worker.tx.send(job).ok()?;
         let (r, broken) = rx.await.ok()?;
         if let Some(why) = broken {
-            let title = {
+            let stopped = {
                 let mut running = lock(&self.running);
                 running.get_mut(name).and_then(|r| {
                     (r.broken.is_none()).then(|| {
                         r.broken = Some(Instant::now());
-                        r.title.clone()
+                        (r.title.clone(), std::mem::take(&mut r.windows))
                     })
                 })
             };
-            if let Some(title) = title {
+            if let Some((title, windows)) = stopped {
+                // Its windows close: what they showed is gone with it.
+                for session in windows {
+                    let node = session as u32;
+                    board.post(
+                        node,
+                        Live::AddOn {
+                            addon: name.to_string(),
+                            out: Out::Close { session },
+                        },
+                    );
+                    let text = format!("{title} stopped working. Please try again in a minute.");
+                    board.post(node, Live::Notice(Notice::new(NoticeKind::Board, text)));
+                }
                 let text = sentence(&why);
                 warn!(addon = name, "{text}");
                 let _ = board.store.set_addon_problem(name, &text).await;
@@ -457,6 +480,50 @@ impl Runtime {
             }
         }
         Some(r)
+    }
+
+    /// Runs `f` on the add-on's instance, then does what the add-on asked
+    /// for callers meanwhile. `None` if it is not running, or stopped.
+    pub async fn act(
+        &self,
+        board: &Board,
+        name: &str,
+        f: impl FnOnce(&mut Instance) -> Result<(), Error> + Send + 'static,
+    ) -> Option<Result<(), Error>> {
+        let (r, out) = self
+            .call(board, name, move |i| {
+                let r = f(i);
+                (r, i.take_out())
+            })
+            .await?;
+        dispatch(board, name, out);
+        Some(r)
+    }
+
+    /// The title of a running add-on with a window, for a caller to open.
+    pub fn window_title(&self, name: &str) -> Option<String> {
+        let running = lock(&self.running);
+        let r = running.get(name)?;
+        (r.broken.is_none() && r.hooks.contains(&Hook::Window)).then(|| r.title.clone())
+    }
+
+    /// Ticks every add-on with a window open somewhere; one still busy
+    /// with its last tick is skipped.
+    pub fn tick(&self, board: &Arc<Board>) {
+        let due: Vec<(String, Arc<AtomicBool>)> = lock(&self.running)
+            .iter()
+            .filter(|(_, r)| r.broken.is_none() && !r.windows.is_empty() && r.hooks.contains(&Hook::Window))
+            .filter(|(_, r)| !r.ticking.swap(true, Ordering::AcqRel))
+            .map(|(n, r)| (n.clone(), r.ticking.clone()))
+            .collect();
+        for (name, ticking) in due {
+            let board = board.clone();
+            tokio::spawn(async move {
+                let now = thea_store::now();
+                let _ = board.addons.act(&board, &name, move |i| i.tick(now)).await;
+                ticking.store(false, Ordering::Release);
+            });
+        }
     }
 
     /// A caller opened (or closed) an add-on's window.
@@ -532,7 +599,7 @@ impl Runtime {
                 .start(host, board, &row.name, &dir, &row.granted, &settings)
                 .await
             {
-                Ok((title, version, worker)) => {
+                Ok((title, version, hooks, worker)) => {
                     lock(&self.failed).remove(&row.name);
                     let windows = lock(&self.running)
                         .remove(&row.name)
@@ -545,7 +612,9 @@ impl Runtime {
                             version: version.clone(),
                             title: title.clone(),
                             worker: Arc::new(worker),
+                            hooks,
                             windows,
+                            ticking: Arc::new(AtomicBool::new(false)),
                             broken: None,
                         },
                     );
@@ -589,7 +658,7 @@ impl Runtime {
         dir: &Path,
         granted: &[String],
         settings: &BTreeMap<String, String>,
-    ) -> Result<(String, String, Worker), String> {
+    ) -> Result<(String, String, Vec<Hook>, Worker), String> {
         let (host, dir, granted, settings) = (
             host.clone(),
             dir.to_path_buf(),
@@ -606,13 +675,14 @@ impl Runtime {
         tokio::task::spawn_blocking(move || {
             let loaded = host.load(&dir, &granted).map_err(|e| e.to_string())?;
             let (title, version) = (loaded.manifest.title.clone(), loaded.manifest.version.clone());
+            let hooks = loaded.hooks.clone();
             let values = loaded.manifest.settings_with(&settings);
             let services = BoardServices {
                 title: title.clone(),
                 ..services
             };
             let worker = Worker::start(&name, host, loaded, Box::new(services), values)?;
-            Ok((title, version, worker))
+            Ok((title, version, hooks, worker))
         })
         .await
         .map_err(|e| e.to_string())?
@@ -628,6 +698,41 @@ pub async fn run(board: Weak<Board>) {
             return;
         };
         b.addons.reconcile(&b).await;
+        b.addons.tick(&b);
+    }
+}
+
+/// The most a notice from an add-on may say, in characters.
+const MAX_NOTICE: usize = 500;
+
+/// Does what an add-on asked for callers: its windows' changes go to the
+/// callers' sessions, notices to whom they are for.
+fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
+    let notice = |text: &str| {
+        let text: String = text.chars().take(MAX_NOTICE).collect();
+        Live::Notice(Notice::new(NoticeKind::Board, text))
+    };
+    for o in out {
+        match o {
+            Out::Show { session, .. } | Out::Close { session } | Out::Goto { session, .. } => {
+                board.post(
+                    session as u32,
+                    Live::AddOn {
+                        addon: name.to_string(),
+                        out: o,
+                    },
+                );
+            }
+            Out::NotifyCaller { session, text } => {
+                board.post(session as u32, notice(&text));
+            }
+            Out::NotifyMember { member, text } => {
+                board.post_user(Some(member), &notice(&text));
+            }
+            Out::NotifyEveryone { text } => {
+                board.post_user(None, &notice(&text));
+            }
+        }
     }
 }
 
