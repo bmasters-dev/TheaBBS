@@ -1,6 +1,6 @@
 //! The Search window's side on the board (plan-m5.md 5.6, content.md §7,
 //! D-58): files, forum messages, documents and members, each filtered by
-//! what the caller may see, and opening a result in its own window.
+//! what the member may see, and opening a result in its own window.
 
 use super::Session;
 use crate::{documents, facts, files, forums};
@@ -68,7 +68,7 @@ impl Session {
                     Found::File(id) => self.open_found_file(id).await,
                     Found::Message(id) => self.open_found_message(id).await,
                     Found::Document(name) => self.open_found_document(&name).await,
-                    Found::Member(handle) => self.write_to_found(&handle).await,
+                    Found::Member(username) => self.write_to_found(&username).await,
                 };
                 if let Err(why) = done {
                     self.out
@@ -109,7 +109,7 @@ impl Session {
         let table = self.table().await;
         let want = MAX_HITS + 1;
 
-        // Files: approved ones where the caller may look, waiting ones where
+        // Files: approved ones where the member may look, waiting ones where
         // they may see those, and their own.
         let who = files::Who {
             user: user.id,
@@ -152,21 +152,21 @@ impl Session {
             Err(e) => warn!("search files: {e}"),
         }
 
-        // Forum messages, in the conferences the caller may read.
+        // Forum messages, in the forums the member may read.
         let fwho = forums::Who {
-            node: self.node(),
+            connection: self.connection(),
             user: user.id,
-            handle: &user.handle,
+            username: &user.username,
             guest: self.guest,
             table: &table,
             edit_minutes: self.board.config.forums.edit_minutes,
         };
-        let conferences: Vec<i64> = forums::readable(&store, &fwho)
+        let forums: Vec<i64> = forums::readable(&store, &fwho)
             .await
             .into_iter()
             .map(|c| c.id)
             .collect();
-        match store.search_messages(words, &conferences, want).await {
+        match store.search_messages(words, &forums, want).await {
             Ok(found) => {
                 r.more[1] = found.len() > MAX_HITS;
                 r.messages = found
@@ -175,7 +175,7 @@ impl Session {
                     .map(|m| MessageHit {
                         id: m.id,
                         topic: m.topic,
-                        conference: m.conference,
+                        forum: m.forum,
                         author: m.author,
                         at: m.at,
                         snippet: one_line(&m.snippet),
@@ -185,7 +185,7 @@ impl Session {
             Err(e) => warn!("search messages: {e}"),
         }
 
-        // Documents: read afresh, so a sysop's edit shows at once.
+        // Documents: read afresh, so an admin's edit shows at once.
         let cfg = &self.board.config;
         let dir = cfg.path(&cfg.paths.documents);
         for name in documents::all(&dir).await {
@@ -232,12 +232,12 @@ impl Session {
                         .map(|m| MemberHit {
                             picture: pictures.iter().find(|(u, _)| *u == m.id).map(|(_, p)| p.clone()),
                             hidden: m.hidden,
-                            handle: m.handle,
+                            username: m.username,
                             location: m.location,
                             about: m.about,
                             since: m.since,
-                            last_call: m.last_call,
-                            calls: m.calls,
+                            last_visit: m.last_visit,
+                            visits: m.visits,
                             fields: m.fields,
                         })
                         .collect();
@@ -249,7 +249,7 @@ impl Session {
     }
 
     /// The file's library in a Files window (one already open on its
-    /// conference, or a new one), with the file's details.
+    /// forum, or a new one), with the file's details.
     pub(super) async fn open_found_file(&mut self, id: i64) -> Result<(), &'static str> {
         let user = self.user().cloned().ok_or(GONE)?;
         let store = self.board.store.clone();
@@ -271,23 +271,18 @@ impl Session {
         if !shown {
             return Err(GONE);
         }
-        let conference = store
-            .conference(library.conference_id)
-            .await
-            .ok()
-            .flatten()
-            .ok_or(GONE)?;
-        let channel = match self.slot_on(SlotKind::Libraries, conference.id) {
+        let forum = store.forum(library.forum_id).await.ok().flatten().ok_or(GONE)?;
+        let channel = match self.slot_on(SlotKind::Libraries, forum.id) {
             Some(channel) => {
                 self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
                 channel
             }
             None => {
                 let channel = self
-                    .open_slot(SlotKind::Libraries, &format!("{} files", conference.title))
+                    .open_slot(SlotKind::Libraries, &format!("{} files", forum.title))
                     .ok_or("Too many windows are open.")?;
                 if let Some(slot) = self.slots.get_mut(&channel) {
-                    slot.conference = conference.id;
+                    slot.forum = forum.id;
                 }
                 self.files_answer(channel, FileAsk::Libraries).await;
                 channel
@@ -313,25 +308,20 @@ impl Session {
             .ok()
             .flatten()
             .ok_or(GONE)?;
-        let conference = store
-            .conference(topic.conference_id)
-            .await
-            .ok()
-            .flatten()
-            .ok_or(GONE)?;
+        let forum = store.forum(topic.forum_id).await.ok().flatten().ok_or(GONE)?;
         let table = self.table().await;
         let who = forums::Who {
-            node: self.node(),
+            connection: self.connection(),
             user: user.id,
-            handle: &user.handle,
+            username: &user.username,
             guest: self.guest,
             table: &table,
             edit_minutes: self.board.config.forums.edit_minutes,
         };
-        if !forums::may(&store, &who, conference.id).await.read {
+        if !forums::may(&store, &who, forum.id).await.read {
             return Err(GONE);
         }
-        let mut news = forums::opening(&store, &who, conference.id).await;
+        let mut news = forums::opening(&store, &who, forum.id).await;
         let mut out = forums::Outcome::default();
         news.extend(forums::answer(&store, &who, ForumAsk::Topic { topic: topic.id }, &mut out).await);
         for n in &mut news {
@@ -339,17 +329,17 @@ impl Session {
                 *at = Some(id);
             }
         }
-        let channel = match self.slot_on(SlotKind::Forums, conference.id) {
+        let channel = match self.slot_on(SlotKind::Forums, forum.id) {
             Some(channel) => {
                 self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
                 channel
             }
             None => {
                 let channel = self
-                    .open_slot(SlotKind::Forums, &conference.title)
+                    .open_slot(SlotKind::Forums, &forum.title)
                     .ok_or("Too many windows are open.")?;
                 if let Some(slot) = self.slots.get_mut(&channel) {
-                    slot.conference = conference.id;
+                    slot.forum = forum.id;
                 }
                 channel
             }
@@ -359,13 +349,13 @@ impl Session {
     }
 
     /// A member found: a new letter to them, for members only.
-    async fn write_to_found(&mut self, handle: &str) -> Result<(), &'static str> {
+    async fn write_to_found(&mut self, username: &str) -> Result<(), &'static str> {
         if self.member().is_none() {
             return Err("Only members can write letters.");
         }
-        match self.board.store.user_by_handle(handle).await {
+        match self.board.store.user_by_username(username).await {
             Ok(Some(u)) => {
-                self.write_mail(u.handle).await;
+                self.write_mail(u.username).await;
                 Ok(())
             }
             _ => Err("That member is not on the board any more."),
@@ -381,11 +371,11 @@ impl Session {
         Ok(())
     }
 
-    /// A window of `kind` already open on `conference`.
-    fn slot_on(&self, kind: SlotKind, conference: i64) -> Option<u32> {
+    /// A window of `kind` already open on `forum`.
+    fn slot_on(&self, kind: SlotKind, forum: i64) -> Option<u32> {
         self.slots
             .iter()
-            .find(|(_, s)| s.kind == kind && s.conference == conference)
+            .find(|(_, s)| s.kind == kind && s.forum == forum)
             .map(|(c, _)| *c)
     }
 }

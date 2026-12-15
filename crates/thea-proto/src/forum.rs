@@ -8,25 +8,30 @@ use serde::{Deserialize, Serialize};
 /// What the Forums window asks for or does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ForumAsk {
-    /// The conferences the caller may read.
-    Conferences,
-    /// A conference's topics.
+    /// The forums the member may read.
+    #[serde(rename = "Conferences")]
+    Forums,
+    /// A forum's topics.
     Topics {
-        conference: i64,
+        #[serde(rename = "conference")]
+        forum: i64,
     },
     /// A topic's messages; they are then marked read.
     Topic {
         topic: i64,
     },
-    /// The next topic in the conference with something unread.
+    /// The next topic in the forum with something unread.
     NextUnread {
-        conference: i64,
+        #[serde(rename = "conference")]
+        forum: i64,
     },
     MarkAllRead {
-        conference: i64,
+        #[serde(rename = "conference")]
+        forum: i64,
     },
     NewTopic {
-        conference: i64,
+        #[serde(rename = "conference")]
+        forum: i64,
         title: String,
         #[serde(with = "serde_bytes")]
         body: Vec<u8>,
@@ -62,12 +67,12 @@ pub enum TopicChange {
     Lock(bool),
     Sticky(bool),
     Rename(String),
-    /// To another conference, by id.
+    /// To another forum, by id.
     Move(i64),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ConferenceInfo {
+pub struct ForumInfo {
     pub id: i64,
     pub name: String,
     pub title: String,
@@ -79,7 +84,8 @@ pub struct ConferenceInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TopicInfo {
     pub id: i64,
-    pub conference: i64,
+    #[serde(rename = "conference")]
+    pub forum: i64,
     pub title: String,
     pub started_by: String,
     pub started_at: i64,
@@ -104,15 +110,15 @@ pub struct MessageInfo {
     pub created_at: i64,
     pub edited_at: Option<i64>,
     pub deleted: bool,
-    /// Posted since the caller last read the topic.
+    /// Posted since the member last read the topic.
     pub new: bool,
-    /// The caller may still edit it (their own, inside the board's time).
+    /// The member may still edit it (their own, inside the board's time).
     pub editable: bool,
-    /// The caller may delete it.
+    /// The member may delete it.
     pub deletable: bool,
 }
 
-/// What the caller may do where they are.
+/// What the member may do where they are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Rights {
     pub write: bool,
@@ -123,9 +129,11 @@ pub struct Rights {
 /// The server's answers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ForumNews {
-    Conferences(Vec<ConferenceInfo>),
+    #[serde(rename = "Conferences")]
+    Forums(Vec<ForumInfo>),
     Topics {
-        conference: ConferenceInfo,
+        #[serde(rename = "conference")]
+        forum: ForumInfo,
         topics: Vec<TopicInfo>,
         rights: Rights,
     },
@@ -142,7 +150,7 @@ pub enum ForumNews {
     },
     /// Something asked for could not be done; said in plain words.
     Refused(String),
-    /// Nothing unread is left in the conference.
+    /// Nothing unread is left in the forum.
     AllRead,
     /// A message was posted, edited or deleted; `topic` is shown afresh
     /// after it (`None` when the topic went with it).

@@ -34,7 +34,7 @@ const RESERVED: [&str; 14] = [
 pub struct Manifest {
     /// Lower-case, `[a-z][a-z0-9_]*`: how screens and expressions name it.
     pub name: String,
-    /// What the sysop and callers read: "Trivia".
+    /// What the admin and members read: "Trivia".
     pub title: String,
     pub version: String,
     pub author: String,
@@ -51,7 +51,7 @@ pub struct Manifest {
     /// Scheduled jobs, on the board's timetable (M7 step 7.4).
     pub jobs: Vec<JobDecl>,
     /// The members' flags it sets and clears (`users.flags`): only these,
-    /// and never `sysop`. The sysop reads them before granting.
+    /// and never `admin`. The admin reads them before granting.
     pub flags: Vec<String>,
 }
 
@@ -62,7 +62,7 @@ pub struct JobDecl {
     pub name: String,
     pub title: String,
     pub about: String,
-    /// Its first timetable, as the sysop writes one: "weekly on Sunday
+    /// Its first timetable, as the admin writes one: "weekly on Sunday
     /// at 04:00". The board checks it when the add-on is installed.
     pub when: String,
 }
@@ -121,7 +121,7 @@ pub struct Function {
     pub about: String,
 }
 
-/// One setting the sysop can change.
+/// One setting the admin can change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Setting {
     pub key: String,
@@ -142,7 +142,7 @@ pub enum SettingKind {
 }
 
 impl Setting {
-    /// Checks a value the sysop typed; gives it back as stored.
+    /// Checks a value the admin typed; gives it back as stored.
     pub fn check(&self, value: &str) -> Result<String, String> {
         let v = value.trim();
         match &self.kind {
@@ -261,7 +261,7 @@ struct RawSetting {
     max: Option<i64>,
 }
 
-/// The flag no add-on may set or clear: it holds every sysop power.
+/// The flag no add-on may set or clear: it holds every admin power.
 pub const ADMIN_FLAG: &str = "admin";
 
 /// Whether `c` would change how text around it is shown: control
@@ -270,7 +270,7 @@ fn unruly(c: char) -> bool {
     c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
-/// Text an add-on wrote, safe to print in a list a sysop reads: one line,
+/// Text an add-on wrote, safe to print in a list an admin reads: one line,
 /// no control characters or direction marks, at most `max` characters.
 pub fn plain(text: &str, max: usize) -> String {
     let one: String = text.chars().map(|c| if unruly(c) { ' ' } else { c }).collect();

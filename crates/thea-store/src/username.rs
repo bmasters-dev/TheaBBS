@@ -3,7 +3,7 @@
 //! repeated spaces.
 
 /// Handles nobody may join with, unless the board's setting says otherwise
-/// (`board.reserved_handles`).
+/// (`board.reserved_usernames`).
 pub const RESERVED: [&str; 9] = [
     "sysop",
     "guest",
@@ -16,32 +16,32 @@ pub const RESERVED: [&str; 9] = [
     "nobody",
 ];
 
-/// Why a handle was refused, in words for the caller.
-pub fn check(handle: &str) -> Result<(), &'static str> {
-    let n = handle.chars().count();
+/// Why a handle was refused, in words for the member.
+pub fn check(username: &str) -> Result<(), &'static str> {
+    let n = username.chars().count();
     if !(2..=24).contains(&n) {
         return Err("a username has 2 to 24 characters");
     }
-    if !handle.starts_with(|c: char| c.is_ascii_alphabetic()) {
+    if !username.starts_with(|c: char| c.is_ascii_alphabetic()) {
         return Err("a username starts with a letter");
     }
-    if !handle
+    if !username
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-' | '.'))
     {
         return Err("a username has only letters, digits, spaces, _ - and .");
     }
-    if handle.ends_with(' ') {
+    if username.ends_with(' ') {
         return Err("a username does not end with a space");
     }
     Ok(())
 }
 
 /// The form used for uniqueness: lower case, runs of spaces made one.
-pub fn key(handle: &str) -> String {
-    let mut out = String::with_capacity(handle.len());
+pub fn key(username: &str) -> String {
+    let mut out = String::with_capacity(username.len());
     let mut space = false;
-    for c in handle.trim().chars() {
+    for c in username.trim().chars() {
         if c == ' ' {
             if !space {
                 out.push(' ');
@@ -55,13 +55,13 @@ pub fn key(handle: &str) -> String {
     out
 }
 
-pub fn is_reserved(handle: &str) -> bool {
-    is_reserved_in(handle, &RESERVED)
+pub fn is_reserved(username: &str) -> bool {
+    is_reserved_in(username, &RESERVED)
 }
 
-/// Whether `handle` is one of `list` (compared the way handles are).
-pub fn is_reserved_in<S: AsRef<str>>(handle: &str, list: &[S]) -> bool {
-    let k = key(handle);
+/// Whether `username` is one of `list` (compared the way handles are).
+pub fn is_reserved_in<S: AsRef<str>>(username: &str, list: &[S]) -> bool {
+    let k = key(username);
     list.iter().any(|r| key(r.as_ref()) == k)
 }
 

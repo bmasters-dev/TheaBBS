@@ -102,13 +102,13 @@ pub fn report(board: &Board, of: &Of, days: Option<u32>, top: usize) -> Result<R
     let mut filter = UseFilter::default();
     let title = match of {
         Of::Board => "Files used on the whole board".to_string(),
-        Of::Member(handle) => {
+        Of::Member(username) => {
             let u = board
-                .run(store.user_by_handle(handle.trim()))
+                .run(store.user_by_username(username.trim()))
                 .map_err(words)?
-                .ok_or_else(|| format!("there is no member called {}", handle.trim()))?;
+                .ok_or_else(|| format!("there is no member called {}", username.trim()))?;
             filter.user = Some(u.id);
-            format!("Files used by {}", u.handle)
+            format!("Files used by {}", u.username)
         }
         Of::File(path) => {
             let (lib, name) = path
@@ -209,7 +209,7 @@ pub fn report(board: &Board, of: &Of, days: Option<u32>, top: usize) -> Result<R
                 &by_member(rows, &tz),
                 top,
                 &tz,
-                |k| &k.handle,
+                |k| &k.username,
             ));
         }
         Of::Member(_) => {
@@ -229,7 +229,7 @@ pub fn report(board: &Board, of: &Of, days: Option<u32>, top: usize) -> Result<R
                 &by_member(rows, &tz),
                 top,
                 &tz,
-                |k| &k.handle,
+                |k| &k.username,
             ));
         }
     }
@@ -283,7 +283,7 @@ mod tests {
             .into_iter()
             .find(|f| f.name == "hello.txt")
             .expect("hello");
-        let ann = b.run(b.store.user_by_handle("Ann")).expect("ann").expect("ann");
+        let ann = b.run(b.store.user_by_username("Ann")).expect("ann").expect("ann");
         b.run(b.store.charge_media(ann.id, f.id, "view", 1))
             .expect("view");
         let (row, _) = b

@@ -1,4 +1,4 @@
-//! The Areas page, in four views: conferences, file libraries (with their
+//! The Areas page, in four views: forums, file libraries (with their
 //! files), uploads waiting for approval, and chat rooms.
 
 use crate::split::{Item, Split};
@@ -14,7 +14,7 @@ use thea_store::permissions::Scope;
 pub fn build(state: &Shared) -> gtk::Widget {
     let views = gtk::Stack::new();
     views.set_vexpand(true);
-    views.add_titled(&conferences_view(state), Some("conferences"), "Forums");
+    views.add_titled(&forums_view(state), Some("conferences"), "Forums");
     let libraries = libraries_view(state);
     views.add_titled(&libraries.body, Some("libraries"), "Libraries");
     let waiting = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -76,7 +76,7 @@ fn form(split: &Split, boxes: &[&gtk::Widget], button: &str) -> gtk::Button {
     make
 }
 
-/// The permissions one conference or library sets for itself.
+/// The permissions one forum or library sets for itself.
 fn permission_rows(state: &Shared, content: &gtk::Box, heading: &str, scope: Scope) {
     let Some(list) = ui::read(state, |b| areas::area_permissions(b, scope)) else {
         return;
@@ -111,10 +111,10 @@ fn dim_label(text: &str) -> gtk::Label {
     l
 }
 
-// ----- conferences --------------------------------------------------------
+// ----- forums --------------------------------------------------------
 
-fn conference_items(state: &Shared) -> Vec<Item> {
-    ui::read(state, areas::conferences)
+fn forum_items(state: &Shared) -> Vec<Item> {
+    ui::read(state, areas::forums)
         .unwrap_or_default()
         .into_iter()
         .map(|c| Item {
@@ -125,16 +125,16 @@ fn conference_items(state: &Shared) -> Vec<Item> {
         .collect()
 }
 
-fn conferences_view(state: &Shared) -> gtk::Widget {
+fn forums_view(state: &Shared) -> gtk::Widget {
     let split = Split::new(
         250,
         "Forums",
         "A forum holds topics and file libraries, in the order members see them. Choose one on the left.",
     );
-    split.fill(conference_items(state), None, false);
+    split.fill(forum_items(state), None, false);
     {
         let (state, s) = (state.clone(), split.clone());
-        split.on_select(move |id| show_conference(&state, &s, id));
+        split.on_select(move |id| show_forum(&state, &s, id));
     }
     let name = ui::entry("", "short name, such as games", 18);
     let title = ui::entry("", "title, such as Games", 18);
@@ -143,12 +143,12 @@ fn conferences_view(state: &Shared) -> gtk::Widget {
         let (state, split) = (state.clone(), split.clone());
         make_it.connect_clicked(move |_| {
             let (n, t) = (name.text().to_string(), title.text().to_string());
-            if let Some(id) = make(&state, |b| areas::create_conference(b, &n, &t)) {
+            if let Some(id) = make(&state, |b| areas::create_forum(b, &n, &t)) {
                 name.set_text("");
                 title.set_text("");
                 let (state, split) = (state.clone(), split.clone());
                 gtk::glib::idle_add_local_once(move || {
-                    split.fill(conference_items(&state), Some(id), false);
+                    split.fill(forum_items(&state), Some(id), false);
                 });
             }
         });
@@ -156,8 +156,8 @@ fn conferences_view(state: &Shared) -> gtk::Widget {
     split.body.clone().upcast()
 }
 
-fn show_conference(state: &Shared, split: &Split, id: i64) {
-    let Some(c) = ui::read(state, |b| areas::conference(b, id)) else {
+fn show_forum(state: &Shared, split: &Split, id: i64) {
+    let Some(c) = ui::read(state, |b| areas::forum(b, id)) else {
         return;
     };
     let (_, content) = ui::page(
@@ -170,7 +170,7 @@ fn show_conference(state: &Shared, split: &Split, id: i64) {
     let relabel = {
         let (state, split) = (state.clone(), split.clone());
         move || {
-            split.fill(conference_items(&state), Some(id), true);
+            split.fill(forum_items(&state), Some(id), true);
         }
     };
 
@@ -181,10 +181,10 @@ fn show_conference(state: &Shared, split: &Split, id: i64) {
         "title",
         28,
         move |b, t| {
-            let c = areas::conference(b, id)?;
-            areas::set_conference(b, id, t, &c.description)
+            let c = areas::forum(b, id)?;
+            areas::set_forum(b, id, t, &c.description)
         },
-        move |b| areas::conference(b, id).ok().map(|c| c.title),
+        move |b| areas::forum(b, id).ok().map(|c| c.title),
         relabel.clone(),
     );
     ui::row(&about, "Title", "What members see.", &title);
@@ -194,10 +194,10 @@ fn show_conference(state: &Shared, split: &Split, id: i64) {
         "none",
         36,
         move |b, d| {
-            let c = areas::conference(b, id)?;
-            areas::set_conference(b, id, &c.title, d)
+            let c = areas::forum(b, id)?;
+            areas::set_forum(b, id, &c.title, d)
         },
-        move |b| areas::conference(b, id).ok().map(|c| c.description),
+        move |b| areas::forum(b, id).ok().map(|c| c.description),
     );
     ui::row(&about, "Description", "A line under the title.", &description);
     let order = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -205,7 +205,7 @@ fn show_conference(state: &Shared, split: &Split, id: i64) {
         let button = gtk::Button::with_label(label);
         let (state, relabel) = (state.clone(), relabel.clone());
         button.connect_clicked(move |_| {
-            if ui::change(&state, |b| areas::move_conference(b, id, up)) {
+            if ui::change(&state, |b| areas::move_forum(b, id, up)) {
                 relabel();
             }
         });
@@ -213,12 +213,12 @@ fn show_conference(state: &Shared, split: &Split, id: i64) {
     }
     ui::row(&about, "Order", "Where it comes in the list members see.", &order);
 
-    permission_rows(state, &content, "Who may, in this forum", Scope::Conference(id));
+    permission_rows(state, &content, "Who may, in this forum", Scope::Forum(id));
 
     let libs: Vec<_> = ui::read(state, areas::libraries)
         .unwrap_or_default()
         .into_iter()
-        .filter(|i| i.library.conference_id == id)
+        .filter(|i| i.library.forum_id == id)
         .collect();
     let rows = ui::section(&content, "Its libraries");
     if libs.is_empty() {
@@ -248,7 +248,7 @@ fn library_items(state: &Shared) -> Vec<Item> {
         .into_iter()
         .map(|i| {
             let files = thea_server::words::count(i.files, "file", "files");
-            let mut about = format!("{} · {} · {files}", i.library.name, i.conference);
+            let mut about = format!("{} · {} · {files}", i.library.name, i.forum);
             if i.waiting > 0 {
                 about += &format!(" · {} waiting", i.waiting);
             }
@@ -274,15 +274,15 @@ fn libraries_view(state: &Shared) -> Split {
     }
     let name = ui::entry("", "short name, such as art", 18);
     let title = ui::entry("", "title, such as Pictures", 18);
-    // The conferences, read again each time the form shows: one made on
-    // the Conferences tab is there at once.
-    let confs: std::rc::Rc<std::cell::RefCell<Vec<thea_store::forums::Conference>>> = std::rc::Rc::default();
-    let conference = gtk::DropDown::from_strings(&[]);
-    conference.set_tooltip_text(Some("The forum it is in"));
+    // The forums, read again each time the form shows: one made on
+    // the Forums tab is there at once.
+    let confs: std::rc::Rc<std::cell::RefCell<Vec<thea_store::forums::Forum>>> = std::rc::Rc::default();
+    let forum = gtk::DropDown::from_strings(&[]);
+    forum.set_tooltip_text(Some("The forum it is in"));
     {
         let (state, confs) = (state.clone(), confs.clone());
-        conference.connect_map(move |d| {
-            let list = ui::read(&state, areas::conferences).unwrap_or_default();
+        forum.connect_map(move |d| {
+            let list = ui::read(&state, areas::forums).unwrap_or_default();
             let titles: Vec<&str> = list.iter().map(|c| c.title.as_str()).collect();
             let keep = d.selected();
             d.set_model(Some(&gtk::StringList::new(&titles)));
@@ -298,7 +298,7 @@ fn libraries_view(state: &Shared) -> Split {
         &[
             name.upcast_ref(),
             title.upcast_ref(),
-            conference.upcast_ref(),
+            forum.upcast_ref(),
             uploads.upcast_ref(),
         ],
         "Make the library",
@@ -306,7 +306,7 @@ fn libraries_view(state: &Shared) -> Split {
     {
         let (state, split) = (state.clone(), split.clone());
         make_it.connect_clicked(move |_| {
-            let Some(conf) = confs.borrow().get(conference.selected() as usize).map(|c| c.id) else {
+            let Some(conf) = confs.borrow().get(forum.selected() as usize).map(|c| c.id) else {
                 state.borrow().say(Err("make a forum first".into()));
                 return;
             };
@@ -334,7 +334,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
     let mut intro = format!(
         "Short name {}, in {}. {}, {}",
         l.name,
-        i.conference,
+        i.forum,
         thea_server::words::count(i.files, "file", "files"),
         i.bytes
     );
@@ -393,7 +393,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         &folder,
     );
 
-    let callers = ui::section(&content, "Members");
+    let visitors = ui::section(&content, "Members");
     let uploads = ui::saving_switch(
         state,
         l.writable,
@@ -401,7 +401,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         None,
     );
     ui::row(
-        &callers,
+        &visitors,
         "Uploads",
         "Members may add files (if the upload permission lets them).",
         &uploads,
@@ -413,7 +413,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         None,
     );
     ui::row(
-        &callers,
+        &visitors,
         "Uploads wait for approval",
         "Off: members' uploads are approved at once.",
         &moderated,
@@ -430,7 +430,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         });
     }
     ui::row(
-        &callers,
+        &visitors,
         "Shown as",
         "How it looks at first; members can switch.",
         &view,
@@ -447,7 +447,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         move |b| text(b, |i| i.library.price.to_string()),
     );
     ui::row(
-        &callers,
+        &visitors,
         "Price",
         "Credits per download, for files without their own price. 0 is free.",
         &price,
@@ -499,7 +499,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         "Who may, in this library",
         Scope::Library {
             id,
-            conference: l.conference_id,
+            forum: l.forum_id,
         },
     );
 

@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The longest line a caller may say, in characters.
+/// The longest line a member may say, in characters.
 pub const MAX_LINE: usize = 500;
 
 /// A Chat window's request.
@@ -57,7 +57,7 @@ pub enum ChatNews {
 pub const MAX_RELAY: usize = 16 * 1024;
 
 /// A private chat window's request: something sealed for the other
-/// caller (`thea_e2e::private::Wire`), relayed and forgotten.
+/// member (`thea_e2e::private::Wire`), relayed and forgotten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PrivateAsk {
     Relay(#[serde(with = "serde_bytes")] Vec<u8>),
@@ -66,17 +66,18 @@ pub enum PrivateAsk {
 /// What a private chat window hears.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PrivateNews {
-    /// The chat begins. The caller who paged (`pager`) waits for the
+    /// The chat begins. The member who paged (`requester`) waits for the
     /// other's offer; the other sends one. `peer_keys` are the public keys
-    /// the board holds for the other caller, to check the handshake
+    /// the board holds for the other member, to check the handshake
     /// against when the terminal has none remembered.
     Start {
         peer: String,
-        pager: bool,
+        #[serde(rename = "pager")]
+        requester: bool,
         peer_keys: Option<crate::keys::PublicKeys>,
     },
-    /// Something the other caller sealed.
+    /// Something the other member sealed.
     Relay(#[serde(with = "serde_bytes")] Vec<u8>),
-    /// The other caller closed the window or left.
+    /// The other member closed the window or left.
     Left,
 }

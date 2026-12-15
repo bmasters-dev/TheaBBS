@@ -4,6 +4,7 @@
 //! once. Set `THEA_TERM_HOME` to keep the board list and cache somewhere
 //! other than the usual config and cache folders.
 
+mod admin;
 mod boards;
 mod cache;
 mod chat;
@@ -24,7 +25,6 @@ mod reader;
 mod search;
 mod slots;
 mod spell;
-mod sysop;
 mod transfers;
 mod window;
 
@@ -192,7 +192,7 @@ struct ListState {
     /// The board being added (`None` index) or edited.
     editing: Option<(Option<usize>, Entry)>,
     removing: Option<usize>,
-    /// A line for the caller: (text, is it bad news).
+    /// A line for the member: (text, is it bad news).
     notice: Option<(String, bool)>,
 }
 
@@ -228,8 +228,8 @@ struct Online {
     live: live::Live,
     /// Goes up with every dialog from the board, so each gets its own window.
     dialog_seq: u64,
-    /// Keys for private messages, once logged in.
-    /// The download queue, once logged in.
+    /// Keys for private messages, once signed in.
+    /// The download queue, once signed in.
     transfers: Option<transfers::Transfers>,
     keys: Option<keys::Keys>,
     /// Unread letters in the inbox, as the board last said.
@@ -244,9 +244,9 @@ struct Online {
     sent_secrets: Vec<(u32, FieldValue)>,
     /// The board's key, as this call found it.
     board_key: Option<String>,
-    /// The Sysop windows the board lets this caller open (plan-m6.md 6.4).
-    powers: Vec<thea_proto::sysop::SysopPage>,
-    /// The remembered login was offered: a call again after a dropped
+    /// The Admin windows the board lets this member open (plan-m6.md 6.4).
+    powers: Vec<thea_proto::admin::AdminPage>,
+    /// The remembered sign-in was offered: a call again after a dropped
     /// line offers it again (never on a call as someone else).
     remembered: bool,
 }
@@ -255,9 +255,9 @@ struct Online {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Leave {
     HangUp,
-    /// A screen button that logs off.
+    /// A screen button that signs out.
     Press(u32),
-    /// A screen menu item that logs off.
+    /// A screen menu item that signs out.
     Menu(u32),
     /// Closing the terminal's main window.
     Quit,
@@ -278,7 +278,7 @@ impl Online {
             .find_map(|(c, w)| w.unsent().map(|what| (*c, what)))
     }
 
-    /// The board did not keep the old session: its windows, login and
+    /// The board did not keep the old session: its windows, sign-in and
     /// keys are gone with it, so nothing typed into them is lost unseen.
     fn forget_session(&mut self) {
         self.resuming = false;
@@ -323,7 +323,7 @@ struct App {
     config: PathBuf,
     /// The "Try the editor" window.
     try_editor: Option<editor::TryWindow>,
-    /// The caller said to quit even with unsent text.
+    /// The member said to quit even with unsent text.
     quit_anyway: bool,
     /// Wakes the window when the network has something.
     wake: Wake,
@@ -361,9 +361,9 @@ impl App {
         self.call_as(i, true);
     }
 
-    /// Calls without the remembered login (#77): someone else at this
-    /// computer logs in. The remembered one stays for next time, unless
-    /// the new login is remembered in its place.
+    /// Calls without the remembered sign-in (#77): someone else at this
+    /// computer signs in. The remembered one stays for next time, unless
+    /// the new sign-in is remembered in its place.
     fn call_as_someone_else(&mut self, i: usize) {
         self.call_as(i, false);
     }
@@ -423,7 +423,7 @@ impl App {
         };
         let pin = e.pin.as_deref().and_then(Pin::parse);
         // The remembered-computer token too: if the board no longer has
-        // the session, it logs in afresh without asking.
+        // the session, it signs in afresh without asking.
         let token = e.token.clone().filter(|_| o.remembered);
         let hello = self.hello(token, o.resume.clone(), o.size.0);
         let link = dial(host, port, pin, hello, self.wake.clone());
@@ -496,7 +496,7 @@ impl App {
         if o.resuming
             && matches!(
                 m,
-                ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. } | ToTerminal::LoggedIn { .. }
+                ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. } | ToTerminal::SignedIn { .. }
             )
         {
             o.forget_session();
@@ -506,7 +506,7 @@ impl App {
                 o.board_name = board;
                 o.status = "Connected".into();
             }
-            ToTerminal::LoggedIn { user, token, resume } => {
+            ToTerminal::SignedIn { user, token, resume } => {
                 o.status = format!("Signed in as {user}");
                 let address = self
                     .boards
@@ -534,7 +534,7 @@ impl App {
                     let _ = self.boards.save();
                 }
             }
-            ToTerminal::ForgetLogin => {
+            ToTerminal::ForgetSignIn => {
                 o.remembered = false;
                 if let Some(e) = self.boards.list.get_mut(o.board) {
                     e.token = None;
@@ -673,8 +673,8 @@ impl App {
                 if kind == SlotKind::Search && w.search.is_none() {
                     w.search = Some(search::SearchWin::new(o.user.clone()));
                 }
-                if kind == SlotKind::Sysop && w.sysop.is_none() {
-                    w.sysop = Some(sysop::SysopWin::default());
+                if kind == SlotKind::Admin && w.admin.is_none() {
+                    w.admin = Some(admin::AdminWin::default());
                 }
                 if kind == SlotKind::Forums && w.forum.is_none() {
                     w.forum = Some(forums::ForumWin::new());
@@ -737,8 +737,8 @@ impl App {
                 }
             }
             ToTerminal::Powers(p) => o.powers = p,
-            ToTerminal::Sysop(n) => {
-                if let Some(s) = o.slots.get_mut(&channel).and_then(|w| w.sysop.as_mut()) {
+            ToTerminal::Admin(n) => {
+                if let Some(s) = o.slots.get_mut(&channel).and_then(|w| w.admin.as_mut()) {
                     s.news(n);
                 }
             }
@@ -773,25 +773,25 @@ impl App {
                 }
             }
             ToTerminal::UnreadMail(n) => o.unread_mail = n,
-            ToTerminal::OnlineList { callers } => {
+            ToTerminal::OnlineList { visitors } => {
                 if let Some(w) = o.slots.get_mut(&channel) {
-                    w.who = callers;
+                    w.who = visitors;
                     w.who_at = Instant::now();
                 }
             }
             ToTerminal::Notify(n) => o.live.notice(n),
-            ToTerminal::Paged {
+            ToTerminal::ChatRequested {
                 page,
                 from,
                 note,
-                sysop,
-            } => o.live.paged(live::PageAsk {
+                admin,
+            } => o.live.chat_requested(live::ChatAsk {
                 page,
                 from,
                 note,
-                sysop,
+                admin,
             }),
-            ToTerminal::PageOver { page } => o.live.over(page),
+            ToTerminal::ChatRequestOver { page } => o.live.over(page),
             ToTerminal::DoNotDisturb(on) => o.live.busy = on,
             ToTerminal::MyKeys(m) => {
                 if let Some(k) = &mut o.keys {
@@ -826,7 +826,7 @@ impl App {
         self.view.borrow_mut().set(screen, o.assets.clone(), moved);
     }
 
-    // ----- what the caller does ------------------------------------------
+    // ----- what the member does ------------------------------------------
 
     fn input(&mut self, inputs: Vec<Input>) {
         for i in inputs {
@@ -1194,10 +1194,10 @@ impl App {
         Some((what.to_string(), title, doing))
     }
 
-    fn answer_page(&mut self, page: u64, answer: thea_proto::live::PageAnswer) {
+    fn answer_chat_request(&mut self, page: u64, answer: thea_proto::live::ChatAnswer) {
         let Some(o) = &mut self.online else { return };
         o.live.over(page);
-        o.link.send(CONTROL, ToServer::PageAnswer { page, answer });
+        o.link.send(CONTROL, ToServer::ChatAnswer { page, answer });
     }
 
     /// Window → Keys and safety numbers.
@@ -1207,21 +1207,21 @@ impl App {
         }
     }
 
-    /// Sysop → one of its windows, by its place in `SysopPage::ALL`.
-    fn open_sysop(&mut self, n: u32) {
-        let Some(page) = thea_proto::sysop::SysopPage::ALL.get(n as usize).copied() else {
+    /// Admin → one of its windows, by its place in `AdminPage::ALL`.
+    fn open_admin(&mut self, n: u32) {
+        let Some(page) = thea_proto::admin::AdminPage::ALL.get(n as usize).copied() else {
             return;
         };
         if let Some(o) = &self.online
             && o.lost.is_none()
             && o.powers.contains(&page)
         {
-            o.link.send(CONTROL, ToServer::OpenSysop(page));
+            o.link.send(CONTROL, ToServer::OpenAdmin(page));
         }
     }
 
-    /// The Sysop windows on offer, for the menu.
-    fn sysop_pages(&self) -> Vec<thea_proto::sysop::SysopPage> {
+    /// The Admin windows on offer, for the menu.
+    fn admin_pages(&self) -> Vec<thea_proto::admin::AdminPage> {
         self.online.as_ref().map(|o| o.powers.clone()).unwrap_or_default()
     }
 
@@ -1322,12 +1322,8 @@ impl App {
             let renderer = view.renderer();
             let toasts = o.live.toasts();
             for (channel, w) in o.slots.iter_mut() {
-                // A forum window is named after the conference it shows now.
-                let title = w
-                    .forum
-                    .as_ref()
-                    .and_then(|f| f.conference_title())
-                    .unwrap_or(&w.title);
+                // A forum window is named after the forum it shows now.
+                let title = w.forum.as_ref().and_then(|f| f.forum_title()).unwrap_or(&w.title);
                 let title = format!("{title} \u{b7} {}", o.board_name);
                 let mut env = editor::Env {
                     renderer: &mut *renderer,
@@ -1380,12 +1376,12 @@ impl App {
                 }
             }
         }
-        // What the windows asked for, and pages from who-is-on.
+        // What the windows asked for, and pages from who's-online.
         let mut wanted = Vec::new();
         for (channel, w) in o.slots.iter_mut() {
-            if let Some(node) = w.page.take() {
+            if let Some(connection) = w.page.take() {
                 let note = std::mem::take(&mut w.note);
-                o.link.send(CONTROL, ToServer::Page { node, note });
+                o.link.send(CONTROL, ToServer::ChatRequest { connection, note });
             }
             if let Some(c) = &mut w.chat {
                 for ask in c.outbox.drain(..) {
@@ -1416,9 +1412,9 @@ impl App {
                     o.link.send(*channel, ToServer::Profile(ask));
                 }
             }
-            if let Some(s) = &mut w.sysop {
+            if let Some(s) = &mut w.admin {
                 for ask in s.outbox.drain(..) {
-                    o.link.send(*channel, ToServer::Sysop(ask));
+                    o.link.send(*channel, ToServer::Admin(ask));
                 }
             }
             if let Some(p) = &mut w.private {

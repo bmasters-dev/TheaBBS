@@ -69,7 +69,7 @@ async fn a_file_is_paid_for_once_and_its_uploader_gets_a_share() {
     let ann = s.create_user("Ann", "a good password", false).await.expect("ann");
     let pat = s.create_user("Pat", "a good password", false).await.expect("pat");
     s.add_credits(ann.id, 25, Source::Grant, "").await.expect("give");
-    let conf = s.create_conference("main", "Main").await.expect("conference");
+    let conf = s.create_forum("main", "Main").await.expect("conference");
     let lib = s
         .create_library(conf.id, "files", "Files", "files", true)
         .await

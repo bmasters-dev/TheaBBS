@@ -1,7 +1,7 @@
-//! The Forums window (content.md §3, plan-m4 4.4): conferences and their
+//! The Forums window (content.md §3, plan-m4 4.4): forums and their
 //! topics on the left, a topic's messages on the right, flat or as a reply
 //! tree, and the rich-text editor for new topics, replies and edits. The
-//! window asks the board through `outbox`; the caller sends it.
+//! window asks the board through `outbox`; the member sends it.
 
 use crate::editor::{EditorView, Env, RichEditor};
 use crate::gtk_ui::{self, Here, button, buttons, column, label, line, modal, pad, row};
@@ -12,7 +12,7 @@ use gtk4 as gtk;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
-use thea_proto::forum::{ConferenceInfo, ForumAsk, ForumNews, MessageInfo, Rights, TopicChange, TopicInfo};
+use thea_proto::forum::{ForumAsk, ForumInfo, ForumNews, MessageInfo, Rights, TopicChange, TopicInfo};
 use thea_render::rich::Theme;
 use thea_rtext::Doc;
 use thea_screen::AssetHash;
@@ -46,7 +46,7 @@ struct TopicView {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Writing {
-    NewTopic { conference: i64 },
+    NewTopic { forum: i64 },
     Reply { topic: i64, parent: Option<i64> },
     Edit { message: i64 },
 }
@@ -63,13 +63,13 @@ struct Compose {
 }
 
 pub struct ForumWin {
-    conferences: Vec<ConferenceInfo>,
-    conference: Option<ConferenceInfo>,
+    forums: Vec<ForumInfo>,
+    forum: Option<ForumInfo>,
     topics: Vec<TopicInfo>,
     rights: Rights,
     topic: Option<TopicView>,
     compose: Option<Compose>,
-    /// A line for the caller: (text, is it bad news).
+    /// A line for the member: (text, is it bad news).
     notice: Option<(String, bool)>,
     /// Show replies under what they answer.
     pub tree: bool,
@@ -80,22 +80,22 @@ pub struct ForumWin {
 impl std::fmt::Debug for ForumWin {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ForumWin")
-            .field("conference", &self.conference.as_ref().map(|c| &c.name))
+            .field("conference", &self.forum.as_ref().map(|c| &c.name))
             .field("topics", &self.topics.len())
             .finish_non_exhaustive()
     }
 }
 
 impl ForumWin {
-    /// The conference on show, for the window's title.
-    pub fn conference_title(&self) -> Option<&str> {
-        self.conference.as_ref().map(|c| c.title.as_str())
+    /// The forum on show, for the window's title.
+    pub fn forum_title(&self) -> Option<&str> {
+        self.forum.as_ref().map(|c| c.title.as_str())
     }
 
     pub fn new() -> ForumWin {
         ForumWin {
-            conferences: Vec::new(),
-            conference: None,
+            forums: Vec::new(),
+            forum: None,
             topics: Vec::new(),
             rights: Rights::default(),
             topic: None,
@@ -109,27 +109,27 @@ impl ForumWin {
     /// Takes in what the board sent; returns picture hashes to fetch.
     pub fn news(&mut self, n: ForumNews) -> Vec<AssetHash> {
         match n {
-            ForumNews::Conferences(list) => {
-                if let Some(c) = &self.conference
+            ForumNews::Forums(list) => {
+                if let Some(c) = &self.forum
                     && let Some(fresh) = list.iter().find(|x| x.id == c.id)
                 {
-                    self.conference = Some(fresh.clone());
+                    self.forum = Some(fresh.clone());
                 }
-                self.conferences = list;
+                self.forums = list;
             }
             ForumNews::Topics {
-                conference,
+                forum,
                 topics,
                 rights,
             } => {
-                if self.conference.as_ref().is_some_and(|c| c.id != conference.id) {
-                    // Another conference chosen: the open topic belonged to the old one.
+                if self.forum.as_ref().is_some_and(|c| c.id != forum.id) {
+                    // Another forum chosen: the open topic belonged to the old one.
                     self.topic = None;
                 }
-                if let Some(c) = self.conferences.iter_mut().find(|c| c.id == conference.id) {
-                    *c = conference.clone();
+                if let Some(c) = self.forums.iter_mut().find(|c| c.id == forum.id) {
+                    *c = forum.clone();
                 }
-                self.conference = Some(conference);
+                self.forum = Some(forum);
                 self.topics = topics;
                 self.rights = rights;
             }
@@ -177,10 +177,7 @@ impl ForumWin {
                 self.notice = Some((why, true));
             }
             ForumNews::AllRead => {
-                let name = self
-                    .conference
-                    .as_ref()
-                    .map_or("this forum", |c| c.title.as_str());
+                let name = self.forum.as_ref().map_or("this forum", |c| c.title.as_str());
                 self.notice = Some((format!("Nothing unread is left in {name}."), false));
             }
             ForumNews::Posted { topic, .. } => {
@@ -207,39 +204,39 @@ impl ForumWin {
 
     // ----- what the window's buttons do ------------------------------------
 
-    fn choose_conference(&mut self, id: i64) {
-        self.ask(ForumAsk::Topics { conference: id });
+    fn choose_forum(&mut self, id: i64) {
+        self.ask(ForumAsk::Topics { forum: id });
     }
 
     fn new_topic(&mut self) {
-        if let Some(c) = &self.conference
+        if let Some(c) = &self.forum
             && self.rights.add_topic
             && self.compose.is_none()
         {
-            let conference = c.id;
-            self.start(Writing::NewTopic { conference }, None);
+            let forum = c.id;
+            self.start(Writing::NewTopic { forum }, None);
         }
     }
 
     fn next_unread(&mut self) {
-        if let Some(c) = &self.conference {
-            let conference = c.id;
-            self.ask(ForumAsk::NextUnread { conference });
+        if let Some(c) = &self.forum {
+            let forum = c.id;
+            self.ask(ForumAsk::NextUnread { forum });
         }
     }
 
     fn mark_all_read(&mut self) {
-        if let Some(c) = &self.conference {
-            let conference = c.id;
-            self.ask(ForumAsk::MarkAllRead { conference });
+        if let Some(c) = &self.forum {
+            let forum = c.id;
+            self.ask(ForumAsk::MarkAllRead { forum });
         }
     }
 
     fn refresh_all(&mut self) {
-        let Some(c) = &self.conference else { return };
-        let conference = c.id;
-        self.ask(ForumAsk::Conferences);
-        self.ask(ForumAsk::Topics { conference });
+        let Some(c) = &self.forum else { return };
+        let forum = c.id;
+        self.ask(ForumAsk::Forums);
+        self.ask(ForumAsk::Topics { forum });
         if let Some(t) = &self.topic {
             let id = t.info.id;
             self.ask(ForumAsk::Topic { topic: id });
@@ -337,8 +334,8 @@ impl ForumWin {
         }
         let to = Some(c.to.trim().to_string()).filter(|t| !t.is_empty());
         let ask = match c.what {
-            Writing::NewTopic { conference } => ForumAsk::NewTopic {
-                conference,
+            Writing::NewTopic { forum } => ForumAsk::NewTopic {
+                forum,
                 title: c.title.trim().to_string(),
                 body,
                 to,
@@ -369,8 +366,8 @@ struct Shown {
 /// The Forums window's widgets.
 pub struct View {
     here: Here<ForumWin>,
-    conference: gtk::MenuButton,
-    drawn_conferences: Option<String>,
+    forum: gtk::MenuButton,
+    drawn_forums: Option<String>,
     new_topic: gtk::Button,
     next_unread: gtk::Button,
     mark_read: gtk::Button,
@@ -418,7 +415,7 @@ impl View {
             let a = gio::SimpleAction::new("conference", Some(glib::VariantTy::INT64));
             a.connect_activate(move |_, v| {
                 if let Some(id) = v.and_then(|v| v.get::<i64>()) {
-                    here.run(|f| f.choose_conference(id));
+                    here.run(|f| f.choose_forum(id));
                 }
             });
             actions.add_action(&a);
@@ -436,8 +433,8 @@ impl View {
         root.insert_action_group("forum", Some(&actions));
 
         let top = row(6);
-        let conference = gtk::MenuButton::builder().label("Choose a forum").build();
-        top.append(&conference);
+        let forum = gtk::MenuButton::builder().label("Choose a forum").build();
+        top.append(&forum);
         let new_topic = {
             let here = here.clone();
             button("New topic", "", move || here.run(ForumWin::new_topic))
@@ -579,8 +576,8 @@ impl View {
         root.append(&paned);
         let v = View {
             here,
-            conference,
-            drawn_conferences: None,
+            forum,
+            drawn_forums: None,
             new_topic,
             next_unread,
             mark_read,
@@ -637,14 +634,14 @@ impl View {
     fn top(&mut self, f: &ForumWin) {
         let facts = format!(
             "{:?}",
-            f.conferences
+            f.forums
                 .iter()
                 .map(|c| (c.id, &c.title, c.unread))
                 .collect::<Vec<_>>()
         );
-        if self.drawn_conferences.as_ref() != Some(&facts) {
+        if self.drawn_forums.as_ref() != Some(&facts) {
             let menu = gio::Menu::new();
-            for c in &f.conferences {
+            for c in &f.forums {
                 let item = gio::MenuItem::new(
                     Some(&title_with_unread(&c.title, c.unread).replace('_', "__")),
                     None,
@@ -652,16 +649,16 @@ impl View {
                 item.set_action_and_target_value(Some("forum.conference"), Some(&c.id.to_variant()));
                 menu.append_item(&item);
             }
-            self.conference.set_menu_model(Some(&menu));
-            self.drawn_conferences = Some(facts);
+            self.forum.set_menu_model(Some(&menu));
+            self.drawn_forums = Some(facts);
         }
-        let current = f.conference.as_ref().map_or("Choose a forum".to_string(), |c| {
+        let current = f.forum.as_ref().map_or("Choose a forum".to_string(), |c| {
             title_with_unread(&c.title, c.unread)
         });
-        if self.conference.label().as_deref() != Some(current.as_str()) {
-            self.conference.set_label(&current);
+        if self.forum.label().as_deref() != Some(current.as_str()) {
+            self.forum.set_label(&current);
         }
-        let chosen = f.conference.is_some();
+        let chosen = f.forum.is_some();
         let busy = f.compose.is_some();
         self.new_topic
             .set_sensitive(chosen && f.rights.add_topic && !busy);
@@ -670,7 +667,7 @@ impl View {
         if self.tree.is_active() != f.tree {
             self.tree.set_active(f.tree);
         }
-        let description = f.conference.as_ref().map_or("", |c| c.description.as_str());
+        let description = f.forum.as_ref().map_or("", |c| c.description.as_str());
         gtk_ui::set_label(&self.description, description);
         self.description.set_visible(!description.is_empty());
         match &f.notice {
@@ -686,13 +683,13 @@ impl View {
 
     fn topic_list(&mut self, f: &ForumWin) {
         let open = f.topic.as_ref().map(|t| t.info.id);
-        let facts = format!("{:?} {:?}", f.topics, f.conference.is_some());
+        let facts = format!("{:?} {:?}", f.topics, f.forum.is_some());
         if self.drawn_topics.as_ref() != Some(&facts) {
             self.topics.remove_all();
             let mut ids = self.topic_ids.borrow_mut();
             ids.clear();
             if f.topics.is_empty() {
-                let words = if f.conference.is_some() {
+                let words = if f.forum.is_some() {
                     "No topics yet."
                 } else {
                     "Opening\u{2026}"
@@ -743,7 +740,7 @@ impl View {
     }
 
     fn topic(&mut self, f: &mut ForumWin, busy: bool, env: &mut Env) {
-        let conferences: Vec<(i64, String)> = f.conferences.iter().map(|c| (c.id, c.title.clone())).collect();
+        let forums: Vec<(i64, String)> = f.forums.iter().map(|c| (c.id, c.title.clone())).collect();
         let Some(view) = &mut f.topic else {
             gtk_ui::set_label(&self.topic_title, "Choose a topic, or press Next unread.");
             self.topic_title.set_css_classes(&["dim-label"]);
@@ -764,12 +761,12 @@ impl View {
         self.topic_title.set_css_classes(&["title-4"]);
         let facts = format!(
             "{busy} {:?} {} {} {} {:?}",
-            view.rights, info.id, info.locked, info.sticky, conferences
+            view.rights, info.id, info.locked, info.sticky, forums
         );
         if self.drawn_buttons.as_ref() != Some(&facts) {
             gtk_ui::empty(&self.topic_buttons);
             if !busy {
-                self.topic_buttons(view, &conferences);
+                self.topic_buttons(view, &forums);
             }
             self.drawn_buttons = Some(facts);
         }
@@ -803,7 +800,7 @@ impl View {
         }
     }
 
-    fn topic_buttons(&self, view: &TopicView, conferences: &[(i64, String)]) {
+    fn topic_buttons(&self, view: &TopicView, forums: &[(i64, String)]) {
         let (info, rights, here) = (&view.info, view.rights, &self.here);
         let reply = {
             let here = here.clone();
@@ -839,7 +836,7 @@ impl View {
             rename_dialog(parent.as_ref(), &now, here2.clone());
         }));
         let menu = gio::Menu::new();
-        for (id, title) in conferences.iter().filter(|(id, _)| *id != info.conference) {
+        for (id, title) in forums.iter().filter(|(id, _)| *id != info.forum) {
             let item = gio::MenuItem::new(Some(&title.replace('_', "__")), None);
             item.set_action_and_target_value(Some("forum.move"), Some(&id.to_variant()));
             menu.append_item(&item);

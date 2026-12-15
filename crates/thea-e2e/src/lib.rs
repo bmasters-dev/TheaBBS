@@ -1,18 +1,18 @@
 //! Keys for end-to-end encrypted private messages (`e2e.md` §3, M4 step
 //! 4.7). No I/O and no user interface: the terminal stores and asks.
 //!
-//! - [`Identity`]: a caller's private keys for one board, an **age**
+//! - [`Identity`]: a member's private keys for one board, an **age**
 //!   hybrid post-quantum key (ML-KEM-768 with X25519, D-49) for
 //!   encryption and an Ed25519 key for signing.
 //! - [`make_backup`] / [`open_backup`]: the backup kept on the server,
 //!   locked with the key passphrase (and, if asked, a recovery code), which
 //!   the server never sees (D-37).
-//! - [`lock_local`] / [`unlock_local`]: the copy kept on the caller's
+//! - [`lock_local`] / [`unlock_local`]: the copy kept on the member's
 //!   computer, locked with the terminal's master key from the system
 //!   keyring, or else with the key passphrase (D-48).
-//! - [`Contacts`]: other callers' public keys, remembered the first time
+//! - [`Contacts`]: other members' public keys, remembered the first time
 //!   and checked every time after.
-//! - [`safety_number`]: the number two callers compare by voice.
+//! - [`safety_number`]: the number two members compare by voice.
 //! - [`letter`]: private mail, signed and sealed (M4 step 4.8).
 //! - [`private`]: private chat, one Olm session per chat (M4 step 4.9).
 
@@ -72,7 +72,7 @@ fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>> {
 
 // ----- keys ----------------------------------------------------------------
 
-/// A caller's public keys, as the server stores and hands them out.
+/// A member's public keys, as the server stores and hands them out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublicKeys {
     /// The age recipient, `age1pq…` (hybrid ML-KEM-768 and X25519).
@@ -112,7 +112,7 @@ impl PublicKeys {
     }
 }
 
-/// A caller's private keys for one board.
+/// A member's private keys for one board.
 pub struct Identity {
     enc: age::pq::Identity,
     sign: SigningKey,
@@ -149,7 +149,7 @@ impl Identity {
         }
     }
 
-    /// The age identity, for opening messages addressed to this caller.
+    /// The age identity, for opening messages addressed to this member.
     pub fn age_identity(&self) -> &age::pq::Identity {
         &self.enc
     }
@@ -188,7 +188,7 @@ impl Identity {
 }
 
 /// Seals something only `me` can open again (a private chat's history,
-/// kept on the caller's computer, D-38).
+/// kept on the member's computer, D-38).
 pub fn seal_to_self(plain: &[u8], me: &Identity) -> Result<Vec<u8>> {
     age::encrypt(&me.enc.to_public(), plain).map_err(|e| E2eError::Encrypt(e.to_string()))
 }
@@ -323,7 +323,7 @@ pub fn make_backup(id: &Identity, passphrase: &str, code: Option<&str>, work: Wo
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opened {
     Passphrase,
-    /// The recovery code: the caller has likely forgotten the passphrase.
+    /// The recovery code: the member has likely forgotten the passphrase.
     Code,
 }
 
@@ -339,9 +339,9 @@ pub fn open_backup(blob: &[u8], secret: &str) -> Result<(Identity, Opened)> {
     Err(E2eError::WrongSecret)
 }
 
-// ----- the copy on the caller's computer -------------------------------------
+// ----- the copy on the member's computer -------------------------------------
 
-/// What locks the copy on the caller's computer.
+/// What locks the copy on the member's computer.
 #[derive(Debug, Clone, Copy)]
 pub enum Lock<'a> {
     /// The terminal's master key, from the system keyring (`AGE-SECRET-KEY-PQ-1…`).
@@ -369,7 +369,7 @@ pub fn master_key() -> Zeroizing<String> {
     )
 }
 
-/// The keys locked for the caller's computer.
+/// The keys locked for the member's computer.
 pub fn lock_local(id: &Identity, lock: Lock<'_>, work: Work) -> Result<Vec<u8>> {
     let secret = id.to_secret()?;
     let (master, data) = match lock {
@@ -392,7 +392,7 @@ pub fn locked_with_master(file: &[u8]) -> Result<bool> {
     Ok(f.master)
 }
 
-/// Opens the copy on the caller's computer.
+/// Opens the copy on the member's computer.
 pub fn unlock_local(file: &[u8], lock: Lock<'_>) -> Result<Identity> {
     let f: KeyFile = ciborium::from_reader(file).map_err(|_| E2eError::Damaged)?;
     let plain = match (f.master, lock) {
@@ -421,7 +421,7 @@ pub enum Seen {
     },
 }
 
-/// Other callers' public keys on one board, by handle (any case).
+/// Other members' public keys on one board, by handle (any case).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Contacts {
     keys: BTreeMap<String, PublicKeys>,
@@ -432,10 +432,10 @@ pub struct Contacts {
 }
 
 impl Contacts {
-    pub fn see(&mut self, handle: &str, keys: &PublicKeys) -> Seen {
-        match self.keys.get(&handle.to_lowercase()) {
+    pub fn see(&mut self, username: &str, keys: &PublicKeys) -> Seen {
+        match self.keys.get(&username.to_lowercase()) {
             None => {
-                self.accept(handle, keys);
+                self.accept(username, keys);
                 Seen::New
             }
             Some(k) if k == keys => Seen::Same,
@@ -443,9 +443,9 @@ impl Contacts {
         }
     }
 
-    /// Takes a contact's new keys (after the caller has been warned).
-    pub fn accept(&mut self, handle: &str, keys: &PublicKeys) {
-        let h = handle.to_lowercase();
+    /// Takes a contact's new keys (after the member has been warned).
+    pub fn accept(&mut self, username: &str, keys: &PublicKeys) {
+        let h = username.to_lowercase();
         if let Some(old) = self.keys.insert(h.clone(), keys.clone())
             && old != *keys
         {
@@ -458,17 +458,17 @@ impl Contacts {
 
     /// Whether these keys were ever accepted for the contact: now, or
     /// before they changed.
-    pub fn ever(&self, handle: &str, keys: impl Fn(&PublicKeys) -> bool) -> bool {
-        let h = handle.to_lowercase();
+    pub fn ever(&self, username: &str, keys: impl Fn(&PublicKeys) -> bool) -> bool {
+        let h = username.to_lowercase();
         self.keys.get(&h).is_some_and(&keys) || self.earlier.get(&h).is_some_and(|l| l.iter().any(&keys))
     }
 
-    pub fn get(&self, handle: &str) -> Option<&PublicKeys> {
-        self.keys.get(&handle.to_lowercase())
+    pub fn get(&self, username: &str) -> Option<&PublicKeys> {
+        self.keys.get(&username.to_lowercase())
     }
 }
 
-/// The safety number of two callers: 60 digits in twelve groups of five,
+/// The safety number of two members: 60 digits in twelve groups of five,
 /// the same whichever of the two asks.
 pub fn safety_number(a: &PublicKeys, b: &PublicKeys) -> String {
     let (x, y) = if a.bytes() <= b.bytes() { (a, b) } else { (b, a) };

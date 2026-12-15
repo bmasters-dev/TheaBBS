@@ -1,5 +1,5 @@
 //! The Templates and flags page, in three views: templates (what each
-//! gives), flag definitions, and the whole board's permissions and sysop
+//! gives), flag definitions, and the whole board's permissions and admin
 //! powers.
 
 use crate::{Shared, ui};

@@ -57,7 +57,7 @@ pub fn decode(bytes: &[u8]) -> Result<Pixmap, String> {
 
 /// Where an image goes inside `rect` (canvas units): the transform from
 /// image pixels to canvas units, and the rectangle it covers, which the
-/// caller clips to. `Tile` repeats from the rectangle's top left at one
+/// member clips to. `Tile` repeats from the rectangle's top left at one
 /// image pixel per canvas unit.
 pub fn fit(img: &Pixmap, rect: (f32, f32, f32, f32), fit: Fit) -> Transform {
     let (x, y, w, h) = rect;

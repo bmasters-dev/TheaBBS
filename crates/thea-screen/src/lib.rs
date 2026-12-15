@@ -6,7 +6,7 @@
 //! - [`package`]: loading packed (zip) and unpacked (folder) `.screen` packages.
 //! - [`check`]: every rule a screen must follow, reported with its location.
 //! - [`placeholder`]: `{name}` placeholders and `&` hot keys.
-//! - [`resolve`]: what one caller sees, with control numbers and asset hashes.
+//! - [`resolve`]: what one member sees, with control numbers and asset hashes.
 
 pub mod check;
 pub mod color;
@@ -22,7 +22,7 @@ pub mod uses;
 pub use check::{Board, Problem, check};
 
 /// Built-in form handlers that take nothing from the form: their buttons
-/// skip the form's required fields (`Submit(to: "guest")` on a login screen).
+/// skip the form's required fields (`Submit(to: "guest")` on a sign-in screen).
 pub const FORMLESS: [&str; 1] = ["guest"];
 pub use color::{Rgba, parse_color};
 pub use folder::Folder;

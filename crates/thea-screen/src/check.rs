@@ -1,5 +1,5 @@
 //! Checks a loaded screen against the rules of docs/screen-format.md, so
-//! mistakes show up when a screen is saved, not when a caller meets them.
+//! mistakes show up when a screen is saved, not when a member meets them.
 
 use crate::color::parse_color;
 use crate::package::{ASSET_DIRS, Package};
@@ -34,7 +34,7 @@ pub enum Named {
     Room,
     Document,
     Library,
-    Conference,
+    Forum,
     /// A profile field's key, as `{user.field.<key>}` names it.
     Field,
     /// An installed add-on.
@@ -48,7 +48,7 @@ impl Named {
             Named::Room => "chat room",
             Named::Document => "document",
             Named::Library => "library",
-            Named::Conference => "conference",
+            Named::Forum => "conference",
             Named::Field => "profile field",
             Named::AddOn => "add-on",
         }
@@ -106,7 +106,7 @@ pub enum AssetRef<'a> {
     Package(&'a str),
     /// A board-wide asset, written `shared:img/logo.png`.
     Shared(&'a str),
-    /// Made by the server for this caller (`generated:totp_qr`); only the
+    /// Made by the server for this member (`generated:totp_qr`); only the
     /// items a generator returns may use it, never a screen file.
     Generated(&'a str),
 }
@@ -821,7 +821,7 @@ impl Checker<'_> {
             }
             Action::OpenLibraries { forum, .. } | Action::OpenForums { forum, .. } => {
                 non_empty(self, "forum", forum);
-                self.named(at, Named::Conference, forum);
+                self.named(at, Named::Forum, forum);
             }
             Action::Download(f) | Action::Preview(f) => non_empty(self, "file", f),
             Action::Plugin { name, .. } => {

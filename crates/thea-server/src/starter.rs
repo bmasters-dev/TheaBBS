@@ -1,13 +1,13 @@
 //! What a new board starts with in its database: flag definitions and the
 //! three starter templates (plan-m3.md §3.4), and the "General"
-//! conference the starter forums screen opens, the Lobby and Games room
+//! forum the starter forums screen opens, the Lobby and Games room
 //! chat rooms, and the Main and Uploads file libraries. `thea-admin init` calls
-//! [`seed`]; the sysop changes them afterwards.
+//! [`seed`]; the admin changes them afterwards.
 
 use thea_store::{FlagDefinition, Store, StoreError};
 
 /// Templates every new board has.
-pub const NEW_USER: &str = "new member";
+pub const NEW_MEMBER: &str = "new member";
 pub const RESTRICTED: &str = "restricted";
 pub const GUEST: &str = "guest";
 
@@ -34,9 +34,9 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
             })
             .await?;
     }
-    if store.template(NEW_USER).await?.is_none() {
+    if store.template(NEW_MEMBER).await?.is_none() {
         // Unlimited everything (D-15).
-        store.create_template(NEW_USER, "Everyone who joins").await?;
+        store.create_template(NEW_MEMBER, "Everyone who joins").await?;
     }
     if store.template(RESTRICTED).await?.is_none() {
         let t = store
@@ -65,15 +65,15 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
             store.set_template_allowance(t.id, r, "day", Some(0)).await?;
         }
     }
-    if store.conference_by_name("main").await?.is_none() {
-        store.create_conference("main", "General").await?;
+    if store.forum_by_name("main").await?.is_none() {
+        store.create_forum("main", "General").await?;
         store
-            .rename_conference("main", "General", Some("Anything and everything"))
+            .rename_forum("main", "General", Some("Anything and everything"))
             .await?;
     }
     // The file libraries the starter files screen opens: Main for the
-    // sysop's files, Uploads (writable) where callers' files land.
-    if let Some(general) = store.conference_by_name("main").await? {
+    // admin's files, Uploads (writable) where members' files land.
+    if let Some(general) = store.forum_by_name("main").await? {
         for (name, title, description, writable) in [
             ("main", "Main", "Files for everyone", false),
             ("uploads", "Uploads", "Send your files here", true),
@@ -107,14 +107,14 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Posts a welcome topic in General, by `sysop`, when General has no
-/// topics yet. `thea-admin user create --sysop` calls it, so a new
-/// board's first sysop greets the first callers. Whether it posted.
-pub async fn welcome(store: &Store, sysop: i64, board: &str) -> Result<bool, StoreError> {
-    let Some(general) = store.conference_by_name("main").await? else {
+/// Posts a welcome topic in General, by `admin`, when General has no
+/// topics yet. `thea-admin user create --admin` calls it, so a new
+/// board's first admin greets the first members. Whether it posted.
+pub async fn welcome(store: &Store, admin: i64, board: &str) -> Result<bool, StoreError> {
+    let Some(general) = store.forum_by_name("main").await? else {
         return Ok(false);
     };
-    if !store.topics(general.id, sysop).await?.is_empty() {
+    if !store.topics(general.id, admin).await?.is_empty() {
         return Ok(false);
     }
     let md = format!(
@@ -128,7 +128,7 @@ pub async fn welcome(store: &Store, sysop: i64, board: &str) -> Result<bool, Sto
     );
     let body = thea_rtext::from_markdown(&md).to_cbor();
     store
-        .new_topic(general.id, sysop, &format!("Welcome to {board}"), &body, None)
+        .new_topic(general.id, admin, &format!("Welcome to {board}"), &body, None)
         .await?;
     Ok(true)
 }

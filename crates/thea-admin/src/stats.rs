@@ -26,10 +26,10 @@ pub async fn show(store: &Store, of: Of<'_>, days: Option<u32>, top: usize) -> R
     let mut filter = UseFilter::default();
     let title = match of {
         Of::Board => "Files used on the whole board".to_string(),
-        Of::Member(handle) => {
-            let u = super::find_user(store, handle).await?;
+        Of::Member(username) => {
+            let u = super::find_user(store, username).await?;
             filter.user = Some(u.id);
-            format!("Files used by {}", u.handle)
+            format!("Files used by {}", u.username)
         }
         Of::File(lib, name) => {
             let (l, f) = super::find_file(store, lib, name).await?;
@@ -100,7 +100,7 @@ pub async fn show(store: &Store, of: Of<'_>, days: Option<u32>, top: usize) -> R
                 &by_member(rows, &tz),
                 top,
                 &tz,
-                |k| &k.handle,
+                |k| &k.username,
             );
         }
         Of::Member(_) => list(
@@ -117,7 +117,7 @@ pub async fn show(store: &Store, of: Of<'_>, days: Option<u32>, top: usize) -> R
             &by_member(rows, &tz),
             top,
             &tz,
-            |k| &k.handle,
+            |k| &k.username,
         ),
     }
     Ok(())

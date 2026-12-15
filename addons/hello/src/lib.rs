@@ -82,7 +82,7 @@ impl values::Guest for Hello {
         match name.as_str() {
             "clicks" => Some(Value::Number(clicks() as i64)),
             "greeting" => Some(Value::Text(GREETING.with(|g| g.borrow().clone()))),
-            "logins" => Some(Value::Number(logins() as i64)),
+            "logins" => Some(Value::Number(sign_ins() as i64)),
             "seen" => Some(Value::Text(storage::get("seen").unwrap_or_default())),
             _ => None,
         }
@@ -96,7 +96,7 @@ impl values::Guest for Hello {
     }
 }
 
-fn logins() -> u64 {
+fn sign_ins() -> u64 {
     storage::get("logins").and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
@@ -104,7 +104,7 @@ impl events::Guest for Hello {
     fn happened(event: Event) {
         let seen = match event {
             Event::SignIn(m) => {
-                keep("logins", &(logins() + 1).to_string());
+                keep("logins", &(sign_ins() + 1).to_string());
                 format!("{} came in", m.username)
             }
             Event::SignOut(m) => format!("{} left", m.username),
@@ -132,7 +132,7 @@ impl events::Guest for Hello {
 impl scheduled::Guest for Hello {
     fn run(job: String) -> Result<String, String> {
         match job.as_str() {
-            "report" => Ok(format!("{} clicks, {} sign-ins.", clicks(), logins())),
+            "report" => Ok(format!("{} clicks, {} sign-ins.", clicks(), sign_ins())),
             _ => Err(format!("no job {job}")),
         }
     }

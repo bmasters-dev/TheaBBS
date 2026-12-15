@@ -1,5 +1,5 @@
 //! `thea-server.toml`, edited in place: comments and order stay as the
-//! sysop left them, each change is checked the way the board checks the
+//! admin left them, each change is checked the way the board checks the
 //! file when it starts, and a refused change leaves the file untouched.
 
 use std::path::{Path, PathBuf};

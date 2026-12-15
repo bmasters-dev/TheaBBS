@@ -37,7 +37,7 @@ impl Incoming {
     }
 }
 
-/// What a caller asked to upload.
+/// What a member asked to upload.
 pub(super) struct Offer {
     pub library: i64,
     pub name: String,
@@ -108,7 +108,7 @@ impl Session {
         let mut hash = [0u8; 32];
         hash.copy_from_slice(&o.hash);
         if let Ok(Some(f)) = store.file_with_hash(&hash).await {
-            // Where it is, only if the caller may see it there: a hidden
+            // Where it is, only if the member may see it there: a hidden
             // library or someone else's waiting upload stays unnamed.
             let seen = match store.library(f.library_id).await {
                 Ok(Some(l)) => files::sees(&store, &who, &l, &f).await.then_some(l.title),
@@ -306,7 +306,7 @@ impl Session {
                 let waits = if manage { "" } else { ", waiting for approval" };
                 let text = format!("{} to {}{waits}", f.name, library.name);
                 self.log(Kind::Upload, text, Some(f.id)).await;
-                // Add-ons hear of files callers can see: waiting ones when approved.
+                // Add-ons hear of files members can see: waiting ones when approved.
                 if manage && let Some(m) = self.me_member() {
                     self.happened(thea_addon::Event::Upload(
                         m,
@@ -315,7 +315,7 @@ impl Session {
                     ));
                 }
                 if files::describable(&f.name) {
-                    // A video's frame can take a while: not on the caller's time.
+                    // A video's frame can take a while: not on the member's time.
                     let board = self.board.clone();
                     let (id, name, path) = (f.id, f.name.clone(), to.clone());
                     tokio::spawn(async move {
@@ -464,7 +464,7 @@ impl Session {
             .push((channel, ToTerminal::Transfer(TransferNews::Attached { hash })));
     }
 
-    /// Uploads from this call the sysop approved since: say so (#61's way).
+    /// Uploads from this call the admin approved since: say so (#61's way).
     pub(super) async fn notice_uploads(&mut self) {
         if self.waiting_uploads.is_empty() {
             return;

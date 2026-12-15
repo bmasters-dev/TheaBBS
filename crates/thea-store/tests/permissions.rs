@@ -22,7 +22,7 @@ async fn a_fresh_board_has_the_defaults() {
         } else {
             "true"
         };
-        let lib = Scope::Library { id: 3, conference: 2 };
+        let lib = Scope::Library { id: 3, forum: 2 };
         assert_eq!(s.permission(lib, p).await.unwrap(), want, "{p}");
     }
     assert!(s.permissions().await.unwrap().is_empty());
@@ -31,13 +31,13 @@ async fn a_fresh_board_has_the_defaults() {
 #[tokio::test]
 async fn the_most_specific_scope_wins() {
     let (_d, s) = fresh().await;
-    let lib = Scope::Library { id: 3, conference: 2 };
-    let other = Scope::Library { id: 4, conference: 2 };
+    let lib = Scope::Library { id: 3, forum: 2 };
+    let other = Scope::Library { id: 4, forum: 2 };
     s.set_permission(Scope::System, "download", "user.visits > 2")
         .await
         .unwrap();
     assert_eq!(s.permission(lib, "download").await.unwrap(), "user.visits > 2");
-    s.set_permission(Scope::Conference(2), "download", "members")
+    s.set_permission(Scope::Forum(2), "download", "members")
         .await
         .unwrap();
     assert_eq!(s.permission(lib, "download").await.unwrap(), "members");
@@ -45,7 +45,7 @@ async fn the_most_specific_scope_wins() {
     assert_eq!(s.permission(lib, "download").await.unwrap(), "vip");
     assert_eq!(s.permission(other, "download").await.unwrap(), "members");
     assert_eq!(
-        s.permission(Scope::Conference(9), "download").await.unwrap(),
+        s.permission(Scope::Forum(9), "download").await.unwrap(),
         "user.visits > 2"
     );
     // Setting again replaces; clearing falls back to the wider scope.
@@ -55,16 +55,16 @@ async fn the_most_specific_scope_wins() {
     assert!(!s.clear_permission(lib, "download").await.unwrap());
     assert_eq!(s.permission(lib, "download").await.unwrap(), "members");
     assert_eq!(s.permissions().await.unwrap().len(), 2);
-    // Every change reaches callers who are on.
+    // Every change reaches members who are on.
     assert!(s.accounts_version().await.unwrap() >= 5);
 }
 
 #[tokio::test]
 async fn what_may_be_set_where() {
     let (_d, s) = fresh().await;
-    let lib = Scope::Library { id: 3, conference: 2 };
+    let lib = Scope::Library { id: 3, forum: 2 };
     assert!(
-        s.set_permission(Scope::Conference(2), "admin.users", "true")
+        s.set_permission(Scope::Forum(2), "admin.users", "true")
             .await
             .is_err()
     );
@@ -72,11 +72,7 @@ async fn what_may_be_set_where() {
         s.set_permission(lib, "write", "true").await.is_err(),
         "forums stop at forums"
     );
-    assert!(
-        s.set_permission(Scope::Conference(2), "write", "true")
-            .await
-            .is_ok()
-    );
+    assert!(s.set_permission(Scope::Forum(2), "write", "true").await.is_ok());
     assert!(s.set_permission(Scope::System, "fly", "true").await.is_err());
     s.set_permission(Scope::System, "admin.forums", "admin or moderator")
         .await

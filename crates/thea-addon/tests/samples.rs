@@ -102,12 +102,12 @@ impl Services for Board {
     }
 }
 
-fn member(session: u64, id: i64, handle: &str) -> Visitor {
+fn member(session: u64, id: i64, username: &str) -> Visitor {
     Visitor {
         session,
         member: Some(Member {
             id,
-            username: handle.into(),
+            username: username.into(),
             admin: false,
         }),
     }

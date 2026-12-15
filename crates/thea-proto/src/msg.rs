@@ -31,16 +31,18 @@ pub enum SlotKind {
     Forums,
     Libraries,
     Mail,
-    WhoIsOn,
+    #[serde(rename = "WhoIsOn")]
+    WhosOnline,
     Chat,
-    /// A private chat between two callers (M4 step 4.9).
+    /// A private chat between two members (M4 step 4.9).
     Private,
     Search,
     Transfers,
     Upload,
     AddOn,
     Dialog,
-    Sysop,
+    #[serde(rename = "Sysop")]
+    Admin,
     /// The About you window (#77 and after).
     Profile,
 }
@@ -50,11 +52,15 @@ impl SlotKind {
     pub fn single(self) -> bool {
         matches!(
             self,
-            SlotKind::Mail | SlotKind::WhoIsOn | SlotKind::Search | SlotKind::Transfers | SlotKind::Profile
+            SlotKind::Mail
+                | SlotKind::WhosOnline
+                | SlotKind::Search
+                | SlotKind::Transfers
+                | SlotKind::Profile
         )
     }
 
-    /// What a caller with this window open is doing, for who-is-on.
+    /// What a member with this window open is doing, for who's-online.
     pub fn doing(self) -> &'static str {
         match self {
             SlotKind::Screen => "on the menus",
@@ -62,30 +68,32 @@ impl SlotKind {
             SlotKind::Forums => "in the forums",
             SlotKind::Libraries | SlotKind::Upload => "in the files",
             SlotKind::Mail => "reading mail",
-            SlotKind::WhoIsOn => "looking at who's online",
+            SlotKind::WhosOnline => "looking at who's online",
             SlotKind::Chat | SlotKind::Private => "chatting",
             SlotKind::Search => "searching",
             SlotKind::Transfers => "moving files",
             SlotKind::AddOn => "playing",
             SlotKind::Dialog => "answering a question",
-            SlotKind::Sysop => "minding the board",
+            SlotKind::Admin => "minding the board",
             SlotKind::Profile => "writing about themselves",
         }
     }
 }
 
-/// One caller in the who-is-on list (§6, content.md §6).
+/// One member in the who's-online list (§6, content.md §6).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OnlineCaller {
-    pub node: u32,
-    pub handle: String,
+pub struct OnlineVisitor {
+    #[serde(rename = "node")]
+    pub connection: u32,
+    #[serde(rename = "handle")]
+    pub username: String,
     /// The kinds of window they have open, never what is in them.
     pub doing: Vec<SlotKind>,
     pub minutes_on: u32,
     /// They turned "do not disturb" on: pages to them are refused.
     #[serde(default)]
     pub busy: bool,
-    /// This entry is the caller the list was sent to.
+    /// This entry is the member the list was sent to.
     #[serde(default)]
     pub you: bool,
 }
@@ -221,29 +229,33 @@ pub enum ToServer {
         dialog: u32,
         text: String,
     },
-    /// Pages the caller on `node` (from the who-is-on list), with a short
-    /// note.
-    Page {
-        node: u32,
+    /// Asks the member on `connection` (from the who's-online list) to chat,
+    /// with a short note.
+    #[serde(rename = "Page")]
+    ChatRequest {
+        #[serde(rename = "node")]
+        connection: u32,
         #[serde(default)]
         note: String,
     },
-    /// The answer to `Paged`.
-    PageAnswer {
+    /// The answer to `ChatRequested`.
+    #[serde(rename = "PageAnswer")]
+    ChatAnswer {
         page: u64,
-        answer: crate::live::PageAnswer,
+        answer: crate::live::ChatAnswer,
     },
     /// Turns "do not disturb" on or off for this call.
     DoNotDisturb(bool),
-    /// Asks for the caller's own keys and backup; answered by `MyKeys`.
+    /// Asks for the member's own keys and backup; answered by `MyKeys`.
     GetMyKeys,
-    /// The caller's new public keys (made in the terminal); answered by `MyKeys`.
+    /// The member's new public keys (made in the terminal); answered by `MyKeys`.
     PutKeys(crate::keys::PublicKeys),
-    /// The caller's locked key backup; answered by `MyKeys`.
+    /// The member's locked key backup; answered by `MyKeys`.
     PutKeyBackup(#[serde(with = "serde_bytes")] Vec<u8>),
     /// Other members' public keys, by handle; answered by `Keys`.
     GetKeys {
-        handles: Vec<String>,
+        #[serde(rename = "handles")]
+        usernames: Vec<String>,
     },
     /// A Files window's request, on its channel.
     Files(crate::files::FileAsk),
@@ -251,7 +263,7 @@ pub enum ToServer {
     Search(crate::search::SearchAsk),
     /// The About you window's request, on its channel.
     Profile(crate::profile::ProfileAsk),
-    /// A report to the sysop, on any channel; answered with a message.
+    /// A report to the admin, on any channel; answered with a message.
     Report {
         what: crate::moderation::Reportable,
         reason: String,
@@ -261,10 +273,12 @@ pub enum ToServer {
     OpenTransfers,
     /// A transfer's request, on the Transfers window's channel.
     Transfer(crate::transfer::TransferAsk),
-    /// Opens one of the Sysop menu's windows (single each).
-    OpenSysop(crate::sysop::SysopPage),
-    /// A Sysop window's request, on its channel.
-    Sysop(crate::sysop::SysopAsk),
+    /// Opens one of the Admin menu's windows (single each).
+    #[serde(rename = "OpenSysop")]
+    OpenAdmin(crate::admin::AdminPage),
+    /// A Admin window's request, on its channel.
+    #[serde(rename = "Sysop")]
+    Admin(crate::admin::AdminAsk),
 }
 
 fn one() -> f32 {
@@ -281,7 +295,8 @@ pub enum ToTerminal {
         #[serde(default)]
         update_hint: Option<String>,
     },
-    LoggedIn {
+    #[serde(rename = "LoggedIn")]
+    SignedIn {
         user: String,
         #[serde(default)]
         token: Option<String>,
@@ -292,7 +307,8 @@ pub enum ToTerminal {
     },
     /// The member asked the board to forget this computer: drop the
     /// stored remember-me token for this board.
-    ForgetLogin,
+    #[serde(rename = "ForgetLogin")]
+    ForgetSignIn,
     Ping,
     Pong,
     Bye {
@@ -335,12 +351,13 @@ pub enum ToTerminal {
     Mail(crate::mail::MailNews),
     /// What a private chat window hears, on its channel.
     Private(crate::chat::PrivateNews),
-    /// Unread letters in the caller's inbox, on channel 0: at login and
+    /// Unread letters in the member's inbox, on channel 0: at sign-in and
     /// whenever it changes.
     UnreadMail(u32),
-    /// The `WhoIsOn` slot's list, sent whole on every change.
+    /// The `WhosOnline` slot's list, sent whole on every change.
     OnlineList {
-        callers: Vec<OnlineCaller>,
+        #[serde(rename = "callers")]
+        visitors: Vec<OnlineVisitor>,
     },
     ShowScreen {
         hash: ScreenHash,
@@ -370,24 +387,27 @@ pub enum ToTerminal {
     },
     /// Something to show without disturbing the screen (§9).
     Notify(crate::live::Notice),
-    /// Someone pages the caller; answered with `PageAnswer`.
-    Paged {
+    /// Someone pages the member; answered with `ChatAnswer`.
+    #[serde(rename = "Paged")]
+    ChatRequested {
         page: u64,
         from: String,
         #[serde(default)]
         note: String,
-        /// A page for the sysop: any caller holding `admin.chat` may answer.
+        /// A page for the admin: any member holding `admin.chat` may answer.
         #[serde(default)]
-        sysop: bool,
+        #[serde(rename = "sysop")]
+        admin: bool,
     },
     /// The page is over (answered elsewhere, or the pager gave up): close
     /// its question.
-    PageOver {
+    #[serde(rename = "PageOver")]
+    ChatRequestOver {
         page: u64,
     },
-    /// Whether "do not disturb" is on, after the caller or the board changed it.
+    /// Whether "do not disturb" is on, after the member or the board changed it.
     DoNotDisturb(bool),
-    /// The caller's own keys as the board has them.
+    /// The member's own keys as the board has them.
     MyKeys(crate::keys::MyKeys),
     /// Members' public keys: each handle as the board spells it, and their
     /// keys (`None`: no such member, or no keys yet).
@@ -404,11 +424,12 @@ pub enum ToTerminal {
     Profile(crate::profile::ProfileNews),
     /// A transfer's news, on the Transfers window's channel.
     Transfer(crate::transfer::TransferNews),
-    /// The Sysop windows this caller may open (empty: no Sysop menu); sent
-    /// after login and whenever it changes.
-    Powers(Vec<crate::sysop::SysopPage>),
-    /// A Sysop window's news, on its channel.
-    Sysop(crate::sysop::SysopNews),
+    /// The Admin windows this member may open (empty: no Admin menu); sent
+    /// after sign-in and whenever it changes.
+    Powers(Vec<crate::admin::AdminPage>),
+    /// A Admin window's news, on its channel.
+    #[serde(rename = "Sysop")]
+    Admin(crate::admin::AdminNews),
 }
 
 #[derive(Debug, Error)]
@@ -454,6 +475,6 @@ impl ToServer {
 
 impl ToTerminal {
     pub fn secret(&self) -> bool {
-        matches!(self, ToTerminal::LoggedIn { .. } | ToTerminal::Resumed { .. })
+        matches!(self, ToTerminal::SignedIn { .. } | ToTerminal::Resumed { .. })
     }
 }

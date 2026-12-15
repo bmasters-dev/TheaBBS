@@ -121,7 +121,7 @@ pub fn server_config(cert_pem: &[u8], key_pem: &[u8]) -> Result<Arc<ServerConfig
     Ok(Arc::new(config))
 }
 
-/// The pin of the certificate in a PEM file, for showing to the sysop.
+/// The pin of the certificate in a PEM file, for showing to the admin.
 pub fn pin_of_pem(cert_pem: &[u8]) -> Result<Pin, NetError> {
     use rustls::pki_types::pem::PemObject;
     let cert =

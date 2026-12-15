@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// What the Files window asks for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileAsk {
-    /// The libraries of the window's conference that the caller may see.
+    /// The libraries of the window's forum that the member may see.
     Libraries,
     /// A library's files. The library counts as seen from then on.
     Library {
@@ -19,7 +19,7 @@ pub enum FileAsk {
     Details {
         file: i64,
     },
-    /// Files added since the caller last looked, in every library they
+    /// Files added since the member last looked, in every library they
     /// may see on the board.
     NewFiles,
     /// A picture's large copy for the viewer (D-55); counts against the
@@ -45,7 +45,7 @@ pub enum FileAsk {
     StreamStop {
         id: u32,
     },
-    /// Uploads waiting for approval in every library the caller moderates
+    /// Uploads waiting for approval in every library the member moderates
     /// (`admin.files`), oldest first (D-61).
     Waiting,
     /// A moderator approves a pending upload, with a one-off `bonus` of
@@ -74,19 +74,19 @@ pub struct LibraryInfo {
     pub name: String,
     pub title: String,
     pub description: String,
-    /// Files the caller can see in it.
+    /// Files the member can see in it.
     pub files: u32,
-    /// Of those, added since the caller last opened it.
+    /// Of those, added since the member last opened it.
     pub new: u32,
-    /// The sysop shows it as a gallery at first (D-54); never for guests,
+    /// The admin shows it as a gallery at first (D-54); never for guests,
     /// who only see lists (D-57).
     #[serde(default)]
     pub thumbnails: bool,
-    /// The caller's uploads here are approved at once: they moderate it,
-    /// the sysop does not moderate it, or the caller is trusted (D-62).
+    /// The member's uploads here are approved at once: they moderate it,
+    /// the admin does not moderate it, or the member is trusted (D-62).
     #[serde(default)]
     pub straight_in: bool,
-    /// The caller's own uploads here still waiting for approval.
+    /// The member's own uploads here still waiting for approval.
     #[serde(default)]
     pub yours_waiting: u32,
 }
@@ -107,14 +107,14 @@ pub struct FileInfo {
     pub file_date: i64,
     /// When it came to the board.
     pub uploaded_at: i64,
-    /// Who sent it; `None` for files the sysop put in the folder.
+    /// Who sent it; `None` for files the admin put in the folder.
     pub uploader: Option<String>,
     pub downloads: u32,
-    /// Waiting for the sysop's approval.
+    /// Waiting for the admin's approval.
     pub pending: bool,
     /// Its bytes are gone from the board's folder.
     pub missing: bool,
-    /// Added since the caller last opened the library.
+    /// Added since the member last opened the library.
     pub new: bool,
     /// A picture or a video, for galleries (D-54).
     #[serde(default)]
@@ -141,7 +141,7 @@ pub enum MediaKind {
     Video,
 }
 
-/// What the caller may do in the library on show.
+/// What the member may do in the library on show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FileRights {
     pub download: bool,
@@ -183,9 +183,9 @@ pub enum FileNews {
     },
     /// Newest first, at most [`MAX_NEW_FILES`].
     NewFiles(Vec<FileInfo>),
-    /// How many files are new to the caller in every library they may see
+    /// How many files are new to the member in every library they may see
     /// on the board, sent after `Libraries`: the count for **New files**,
-    /// which lists other conferences' libraries too.
+    /// which lists other forums' libraries too.
     NewTotal(u32),
     /// Something asked for could not be done; said in plain words.
     Refused(String),

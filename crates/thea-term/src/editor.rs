@@ -1090,7 +1090,7 @@ impl EditorView {
             move || {
                 here.run(|e| {
                     e.picker = Some((None, String::new()));
-                    // Asked each time: the sysop may have added pictures
+                    // Asked each time: the admin may have added pictures
                     // since the list was last fetched.
                     e.want_pictures = true;
                 })

@@ -13,9 +13,9 @@ use thea_screen::resolve::RKey;
 use thea_screen::resolve::{Control, RItem, Resolution, decide, resolve};
 use thea_screen::types::{Action, Item, MenuBarEntry, MenuEntry, Screen};
 
-/// Built-in form handlers of the login steps (protocol.md §5). The viewer
+/// Built-in form handlers of the sign-in steps (protocol.md §5). The viewer
 /// treats each as a success and goes on to `welcome`.
-const LOGIN_STEPS: [&str; 6] = [
+const SIGN_IN_STEPS: [&str; 6] = [
     "sign_in",
     "guest",
     "new_member",
@@ -358,7 +358,7 @@ impl Viewer {
                         self.generation += 1;
                     }
                 }
-                Action::Submit { to } if LOGIN_STEPS.contains(&thea_screen::names::modern_handler(to)) => {
+                Action::Submit { to } if SIGN_IN_STEPS.contains(&thea_screen::names::modern_handler(to)) => {
                     let to = thea_screen::names::modern_handler(to);
                     // Stand in for the built-in handler: the step succeeds.
                     self.note(format!("would send the form to {to}: the viewer logs you in"));
@@ -607,7 +607,7 @@ mod tests {
             "Hello {user.username}",
             "placeholders show as their names"
         );
-        // newuser does not exist: the checker says so.
+        // new member does not exist: the checker says so.
         assert!(
             s.problems.iter().any(|p| p.contains("newuser")),
             "{:?}",
@@ -809,7 +809,7 @@ mod starter {
 }
 
 #[cfg(test)]
-mod login_steps {
+mod sign_in_steps {
     #![allow(clippy::unwrap_used)]
     use super::*;
     use std::path::Path;

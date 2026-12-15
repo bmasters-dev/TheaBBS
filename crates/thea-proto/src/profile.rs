@@ -1,5 +1,5 @@
 //! The About you window (accounts.md §2a): where the member is, a line
-//! about them, and the profile fields the sysop defined.
+//! about them, and the profile fields the admin defined.
 
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +25,9 @@ pub struct FieldForm {
     pub label: String,
     pub kind: FieldKind,
     pub help: String,
-    /// Only the sysop sees it besides the member.
-    pub sysop_only: bool,
+    /// Only the admin sees it besides the member.
+    #[serde(rename = "sysop_only")]
+    pub admin_only: bool,
     pub value: String,
 }
 
@@ -57,7 +58,7 @@ pub enum ProfileNews {
         /// Their picture (a square JPEG), if they have one.
         #[serde(default, with = "serde_bytes")]
         picture: Option<Vec<u8>>,
-        /// Hidden from other members by reports, until the sysop looks.
+        /// Hidden from other members by reports, until the admin looks.
         #[serde(default)]
         hidden: bool,
     },

@@ -1,5 +1,5 @@
-//! Profile fields the sysop defines (accounts.md §2a): each has a kind,
-//! and says whether other members see and search it or only the sysop.
+//! Profile fields the admin defines (accounts.md §2a): each has a kind,
+//! and says whether other members see and search it or only the admin.
 //! Values live in `user_fields`, checked here by [`check_value`], which
 //! the board, the configuration app and the admin tool all use.
 
@@ -51,7 +51,7 @@ impl Kind {
         }
     }
 
-    /// "a date", for the sysop.
+    /// "a date", for the admin.
     pub fn words(self) -> &'static str {
         match self {
             Kind::Text => "a line of text",
@@ -89,7 +89,7 @@ impl ShownTo {
     pub fn from_name(n: &str) -> Option<ShownTo> {
         match n.trim().to_ascii_lowercase().as_str() {
             "members" => Some(ShownTo::Members),
-            // `sysop` is the word before D-83.
+            // `admin` is the word before D-83.
             "admins" | "admin" | "sysop" | "sysops" => Some(ShownTo::Admins),
             _ => None,
         }
@@ -265,7 +265,7 @@ fn refused(s: String) -> StoreError {
 impl Store {
     /// The board's fields, in the order members see them.
     /// What a member wrote about themselves, a line each: "Where: …",
-    /// "About: …", then each field answered, by its name. For a sysop
+    /// "About: …", then each field answered, by its name. For an admin
     /// judging a report, in either program (the guide test's C6).
     pub async fn profile_words(&self, user_id: i64) -> Result<String, StoreError> {
         let (location, about) = self.profile(user_id).await?;

@@ -30,7 +30,7 @@ async fn board() -> Board {
         .await
         .expect("bob")
         .id;
-    let conf = s.create_conference("general", "General").await.expect("conf");
+    let conf = s.create_forum("general", "General").await.expect("conf");
     let (shared, first) = s
         .new_topic(conf.id, ann, "Hello", b"hi all", None)
         .await
@@ -78,7 +78,7 @@ async fn removing_keeps_what_they_wrote_for_others() {
         .await
         .expect("log");
     let r = s.remove_user(b.ann, How::Remove).await.expect("remove");
-    assert_eq!(r.handle, "Ann");
+    assert_eq!(r.username, "Ann");
     // Her entries read as a former member's, not as the board's (C10).
     let log = s
         .activity(&thea_store::activity::Filter::default())
@@ -87,13 +87,13 @@ async fn removing_keeps_what_they_wrote_for_others() {
     let who = |text: &str| {
         log.iter()
             .find(|r| r.text == text)
-            .map(|r| r.handle.clone())
+            .map(|r| r.username.clone())
             .expect(text)
     };
     assert_eq!(who("from 127.0.0.1").as_deref(), Some(FORMER_MEMBER));
     assert_eq!(who("the board's own"), None);
     assert_eq!(r.letters, 2, "her inbox and sent copies");
-    assert!(s.user_by_handle("Ann").await.expect("ann").is_none());
+    assert!(s.user_by_username("Ann").await.expect("ann").is_none());
 
     // Her posts stay, by nobody now.
     let msgs = s.messages(b.shared).await.expect("messages");
@@ -112,11 +112,11 @@ async fn removing_keeps_what_they_wrote_for_others() {
     assert_eq!(s.last_lines(b.room, 10).await.expect("chat").len(), 1);
 
     // Her handle is held.
-    assert!(s.handle_held("ann").await.expect("held"));
-    assert!(s.handle_held(" ANN ").await.expect("held"));
-    assert!(!s.handle_held("Bob").await.expect("bob"));
-    assert!(s.release_handle("Ann").await.expect("release"));
-    assert!(!s.handle_held("Ann").await.expect("released"));
+    assert!(s.username_held("ann").await.expect("held"));
+    assert!(s.username_held(" ANN ").await.expect("held"));
+    assert!(!s.username_held("Bob").await.expect("bob"));
+    assert!(s.release_username("Ann").await.expect("release"));
+    assert!(!s.username_held("Ann").await.expect("released"));
 
     assert!(s.remove_user(b.ann, How::Remove).await.is_err(), "gone already");
 }
@@ -162,7 +162,7 @@ async fn erasing_takes_what_they_wrote() {
             .any(|e| e.text == "kicked Sam: disconnected a former member, sorry a former member"),
         "{log:?}"
     );
-    assert!(s.handle_held("Ann").await.expect("held"));
+    assert!(s.username_held("Ann").await.expect("held"));
     // Nor is her name left in the database's files, in free pages or the
     // write-ahead log (the guide test's A11).
     s.close().await;
@@ -176,10 +176,10 @@ async fn erasing_takes_what_they_wrote() {
 }
 
 #[tokio::test]
-async fn the_only_sysop_stays() {
+async fn the_only_admin_stays() {
     let b = board().await;
     let s = &b.s;
-    let sam = s.user_by_handle("Sam").await.expect("sam").expect("sam").id;
+    let sam = s.user_by_username("Sam").await.expect("sam").expect("sam").id;
     let e = s.remove_user(sam, How::Remove).await.expect_err("refused");
     assert!(e.to_string().contains("only admin"), "{e}");
     s.add_flag(b.bob, "sysop").await.expect("bob admin");

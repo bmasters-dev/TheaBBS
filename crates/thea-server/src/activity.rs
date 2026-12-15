@@ -1,5 +1,5 @@
 //! The one place the board writes its activity log (M6 step 6.1,
-//! data-model.md §3.11). Writing never stops what the caller is doing: a
+//! data-model.md §3.11). Writing never stops what the member is doing: a
 //! failure is only noted in the server's own log.
 
 use thea_store::Store;

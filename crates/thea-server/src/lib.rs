@@ -1,6 +1,6 @@
 //! The TheaBBS server (docs/architecture.md, docs/protocol.md).
 //!
-//! M2 (plan-m2.md §2.3): TLS listener and greeter, logins, the screen
+//! M2 (plan-m2.md §2.3): TLS listener and greeter, sign-ins, the screen
 //! engine, keepalive and resume. Everything else on a screen answers
 //! "not on this board yet".
 
@@ -63,7 +63,7 @@ pub async fn start(config: Config, listen: Option<Vec<SocketAddr>>) -> Result<Ru
         .map_err(|e| format!("two-step key: {e}"))?;
     let addresses = listen.unwrap_or_else(|| config.server.listen.clone());
     let board = Arc::new(Board::new(config, store, tls, secret_key));
-    // Before the first caller, so a local-only board never lets one through.
+    // Before the first member, so a local-only board never lets one through.
     board.refresh_access().await;
     if !board.local_only() {
         tracing::info!("{}", board::access_words(false));

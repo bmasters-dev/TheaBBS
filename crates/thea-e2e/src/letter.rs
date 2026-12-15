@@ -132,7 +132,7 @@ pub fn seal(letter: &Letter, sender: &Identity, to: &[PublicKeys]) -> Result<Vec
     encrypt(&Zeroizing::new(cbor(&inner)?), &all)
 }
 
-/// Seals a letter the board writes, to one or more callers.
+/// Seals a letter the board writes, to one or more members.
 pub fn seal_system(letter: &Letter, to: &[PublicKeys]) -> Result<Vec<u8>> {
     let inner = Inner {
         v: 1,

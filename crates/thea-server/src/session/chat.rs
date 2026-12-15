@@ -13,7 +13,7 @@ use tracing::{info, warn};
 /// Lines a latecomer sees from a room that keeps a log.
 const BACKLOG: i64 = 30;
 
-/// A line from a caller: control characters become spaces, the ends are
+/// A line from a member: control characters become spaces, the ends are
 /// trimmed, and it is cut to [`MAX_LINE`] characters.
 fn clean(s: &str) -> String {
     let s: String = s
@@ -42,9 +42,11 @@ fn excerpt(s: &str) -> String {
 }
 
 impl Session {
-    /// `Chat(name)`: opens the room's window, if the caller may come in.
+    /// `Chat(name)`: opens the room's window, if the member may come in.
     pub(super) async fn open_chat(&mut self, name: &str) {
-        let Some((node, handle)) = self.me() else { return };
+        let Some((connection, username)) = self.me() else {
+            return;
+        };
         if self.guest {
             return self.message("Guests can't chat. Join the board to talk with the members.");
         }
@@ -82,15 +84,15 @@ impl Session {
         if let Some(slot) = self.slots.get_mut(&channel) {
             slot.room = room.id;
         }
-        info!(user = %handle, room = %room.name, "joined a chat room");
-        if self.board.enter_room(room.id, node, &handle) {
+        info!(user = %username, room = %room.name, "joined a chat room");
+        if self.board.enter_room(room.id, connection, &username) {
             self.board.tell_room(
                 room.id,
                 &ChatNews::Line(ChatLine {
                     at: thea_store::now(),
-                    from: handle.clone(),
+                    from: username.clone(),
                     kind: LineKind::Joined,
-                    text: format!("{handle} came in."),
+                    text: format!("{username} came in."),
                 }),
             );
             self.board
@@ -99,7 +101,7 @@ impl Session {
         self.fill_chat(channel).await;
     }
 
-    /// Puts the caller out of each room they are in that is no longer open
+    /// Puts the member out of each room they are in that is no longer open
     /// to them, or is gone (the guide test's A5): after a change to the
     /// board, which the activity log announces.
     pub(super) async fn recheck_rooms(&mut self) {
@@ -148,7 +150,7 @@ impl Session {
                 .into_iter()
                 .map(|l| ChatLine {
                     at: l.at,
-                    from: l.handle,
+                    from: l.username,
                     kind: if l.action {
                         LineKind::Action
                     } else {
@@ -180,7 +182,9 @@ impl Session {
         else {
             return self.hostile(&format!("a chat line on channel {channel}, not a Chat window"));
         };
-        let Some((node, handle)) = self.me() else { return };
+        let Some((connection, username)) = self.me() else {
+            return;
+        };
         match ask {
             ChatAsk::Say(text) => {
                 let line = clean(&text);
@@ -213,7 +217,7 @@ impl Session {
                 if r.keep_log {
                     let user = self.user().map(|u| u.id);
                     if let Err(e) = store
-                        .log_line(room, user, &handle, kind == LineKind::Action, &text)
+                        .log_line(room, user, &username, kind == LineKind::Action, &text)
                         .await
                     {
                         warn!("logging a chat line: {e}");
@@ -223,14 +227,14 @@ impl Session {
                     room,
                     &ChatNews::Line(ChatLine {
                         at: thea_store::now(),
-                        from: handle.clone(),
+                        from: username.clone(),
                         kind,
                         text: text.clone(),
                     }),
                 );
-                for n in self.board.mentioned(&text, node) {
+                for n in self.board.mentioned(&text, connection) {
                     let words = format!(
-                        "{handle} mentioned you in {}: \u{201c}{}\u{201d}",
+                        "{username} mentioned you in {}: \u{201c}{}\u{201d}",
                         r.title,
                         excerpt(&text)
                     );
@@ -256,18 +260,20 @@ impl Session {
         true
     }
 
-    /// The caller left a room: its window closed, or the session ended.
+    /// The member left a room: its window closed, or the session ended.
     pub(super) fn leave_chat(&self, room: i64) {
-        let Some((node, handle)) = self.me() else { return };
+        let Some((connection, username)) = self.me() else {
+            return;
+        };
         // Another window of the same call may still be in the room.
-        if self.board.leave_room(room, node) {
+        if self.board.leave_room(room, connection) {
             self.board.tell_room(
                 room,
                 &ChatNews::Line(ChatLine {
                     at: thea_store::now(),
-                    from: handle.clone(),
+                    from: username.clone(),
                     kind: LineKind::Left,
-                    text: format!("{handle} left."),
+                    text: format!("{username} left."),
                 }),
             );
             self.board

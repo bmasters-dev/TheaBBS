@@ -1,7 +1,7 @@
 //! The board's database: SQLite through sqlx (docs/data-model.md, D-03).
 //!
 //! M2 covers accounts: users, flags, passwords (Argon2id), remember-me
-//! tokens and login attempts. Queries are checked by the tests in
+//! tokens and sign-in attempts. Queries are checked by the tests in
 //! `tests/`; build-time checking waits for `ISSUES.md` #19.
 
 pub mod activity;
@@ -10,7 +10,6 @@ pub mod chat;
 pub mod credits;
 pub mod files;
 pub mod forums;
-pub mod handle;
 pub mod jobs;
 pub mod joining;
 pub mod keys;
@@ -27,6 +26,7 @@ pub mod stats;
 pub mod templates;
 pub mod time;
 mod twostep;
+pub mod username;
 
 pub use joining::Invite;
 pub use templates::{Allowance, Apply, FlagDefinition, Template, check_flag};
@@ -41,7 +41,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
-/// The database holds password hashes, sealed mail and the sysop's
+/// The database holds password hashes, sealed mail and the admin's
 /// settings: only its owner may read it. SQLite gives its `-wal` and
 /// `-shm` files the database's own permissions. Boards made before this
 /// are made private at their next start.
@@ -50,7 +50,7 @@ fn private_file(path: &Path) -> std::io::Result<()> {
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         if path.exists() {
-            // Best effort: another account (the sysop running the admin
+            // Best effort: another account (the admin running the admin
             // tool as themselves) may not own the files.
             for end in ["", "-wal", "-shm"] {
                 let mut side = path.as_os_str().to_owned();
@@ -96,10 +96,10 @@ pub enum StoreError {
     File(#[from] std::io::Error),
 }
 
-/// Why a login failed. The caller is only ever told "wrong handle or
+/// Why a sign-in failed. The member is only ever told "wrong handle or
 /// password" or "locked"; the detail is for the log.
 #[derive(Debug, PartialEq, Eq)]
-pub enum LoginError {
+pub enum SignInError {
     NoSuchUser,
     WrongPassword,
     Locked,
@@ -109,24 +109,24 @@ pub enum LoginError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
     pub id: i64,
-    pub handle: String,
+    pub username: String,
     pub template: Option<String>,
     pub approved: bool,
-    pub calls: i64,
-    pub last_call_at: Option<i64>,
+    pub visits: i64,
+    pub last_visit_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct User {
     pub id: i64,
-    pub handle: String,
-    /// Holds the `sysop` flag.
-    pub sysop: bool,
+    pub username: String,
+    /// Holds the `admin` flag.
+    pub admin: bool,
     pub must_change_password: bool,
-    pub calls: i64,
+    pub visits: i64,
     pub created_at: i64,
-    pub first_call_at: Option<i64>,
-    pub last_call_at: Option<i64>,
+    pub first_visit_at: Option<i64>,
+    pub last_visit_at: Option<i64>,
     pub expires_at: Option<i64>,
     pub real_name: Option<String>,
     /// The membership template's name.
@@ -140,9 +140,9 @@ pub struct User {
     pub upload_bytes: i64,
     pub downloads: i64,
     pub download_bytes: i64,
-    /// False while an account made in `approval` mode waits for a sysop.
+    /// False while an account made in `approval` mode waits for an admin.
     pub approved: bool,
-    /// Two-step login is set up (a secret is stored).
+    /// Two-step sign-in is set up (a secret is stored).
     pub two_step: bool,
     /// The flags the user holds: their own, their template's and those
     /// granted to all. Lower case, sorted.
@@ -246,30 +246,30 @@ impl Store {
         Ok(())
     }
 
-    /// Makes an account. `sysop` adds the `sysop` flag. Reserved handles are
-    /// allowed here: this is for the sysop's own tools, not for joining.
-    pub async fn create_user(&self, handle: &str, password: &str, sysop: bool) -> Result<User, StoreError> {
-        handle::check(handle).map_err(|e| StoreError::Refused(e.into()))?;
+    /// Makes an account. `admin` adds the `admin` flag. Reserved handles are
+    /// allowed here: this is for the admin's own tools, not for joining.
+    pub async fn create_user(&self, username: &str, password: &str, admin: bool) -> Result<User, StoreError> {
+        username::check(username).map_err(|e| StoreError::Refused(e.into()))?;
         check_password(password)?;
         let hash = hash_password(password)?;
         let mut tx = self.pool.begin().await?;
         let id = sqlx::query(
             "INSERT INTO users (username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
         )
-        .bind(handle)
-        .bind(handle::key(handle))
+        .bind(username)
+        .bind(username::key(username))
         .bind(&hash)
         .bind(now())
         .execute(&mut *tx)
         .await
         .map_err(|e| match e {
             sqlx::Error::Database(d) if d.is_unique_violation() => {
-                StoreError::Refused(format!("the username {handle:?} is taken"))
+                StoreError::Refused(format!("the username {username:?} is taken"))
             }
             other => StoreError::Db(other),
         })?
         .last_insert_rowid();
-        if sysop {
+        if admin {
             sqlx::query("INSERT INTO user_flags (user_id, flag) VALUES (?, 'admin')")
                 .bind(id)
                 .execute(&mut *tx)
@@ -297,13 +297,13 @@ impl Store {
         let flags = self.flags_of(id).await?;
         Ok(Some(User {
             id: r.get("id"),
-            handle: r.get("username"),
-            sysop: flags.iter().any(|f| f == templates::ADMIN_FLAG),
+            username: r.get("username"),
+            admin: flags.iter().any(|f| f == templates::ADMIN_FLAG),
             must_change_password: r.get::<i64, _>("must_change_password") != 0,
-            calls: r.get("visits"),
+            visits: r.get("visits"),
             created_at: r.get("created_at"),
-            first_call_at: r.get("first_visit_at"),
-            last_call_at: r.get("last_visit_at"),
+            first_visit_at: r.get("first_visit_at"),
+            last_visit_at: r.get("last_visit_at"),
             expires_at: r.get("expires_at"),
             real_name: r.get("real_name"),
             template: r.get("template"),
@@ -320,9 +320,9 @@ impl Store {
         }))
     }
 
-    pub async fn user_by_handle(&self, handle: &str) -> Result<Option<User>, StoreError> {
+    pub async fn user_by_username(&self, username: &str) -> Result<Option<User>, StoreError> {
         let id: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE username_key = ?")
-            .bind(handle::key(handle))
+            .bind(username::key(username))
             .fetch_optional(&self.pool)
             .await?;
         match id {
@@ -357,11 +357,11 @@ impl Store {
             .iter()
             .map(|r| Member {
                 id: r.get("id"),
-                handle: r.get("username"),
+                username: r.get("username"),
                 template: r.get("template"),
                 approved: r.get::<i64, _>("awaiting_approval") == 0,
-                calls: r.get("visits"),
-                last_call_at: r.get("last_visit_at"),
+                visits: r.get("visits"),
+                last_visit_at: r.get("last_visit_at"),
             })
             .collect())
     }
@@ -375,10 +375,15 @@ impl Store {
     }
 
     /// Checks a handle and password, and records the attempt. Rate limits
-    /// are the caller's job ([`limiter::Limiter`]).
-    pub async fn login(&self, handle: &str, password: &str, address: &str) -> Result<User, LoginErrorOr> {
+    /// are the member's job ([`limiter::Limiter`]).
+    pub async fn sign_in(
+        &self,
+        username: &str,
+        password: &str,
+        address: &str,
+    ) -> Result<User, SignInErrorOr> {
         let row = sqlx::query("SELECT id, password_hash, status FROM users WHERE username_key = ?")
-            .bind(handle::key(handle))
+            .bind(username::key(username))
             .fetch_optional(&self.pool)
             .await
             .map_err(StoreError::from)?;
@@ -386,14 +391,14 @@ impl Store {
             None => {
                 // Same work as a real check.
                 verify_password(password, &self.decoy);
-                Err(LoginError::NoSuchUser)
+                Err(SignInError::NoSuchUser)
             }
             Some(r) => {
                 let ok = verify_password(password, &r.get::<String, _>("password_hash"));
                 match (ok, r.get::<String, _>("status").as_str()) {
-                    (false, _) => Err(LoginError::WrongPassword),
+                    (false, _) => Err(SignInError::WrongPassword),
                     (true, "active") => Ok(r.get::<i64, _>("id")),
-                    (true, _) => Err(LoginError::Locked),
+                    (true, _) => Err(SignInError::Locked),
                 }
             }
         };
@@ -406,10 +411,10 @@ impl Store {
             .execute(&self.pool)
             .await
             .map_err(StoreError::from)?;
-        let id = result.map_err(LoginErrorOr::Login)?;
+        let id = result.map_err(SignInErrorOr::SignIn)?;
         self.user(id)
             .await?
-            .ok_or(LoginErrorOr::Login(LoginError::NoSuchUser))
+            .ok_or(SignInErrorOr::SignIn(SignInError::NoSuchUser))
     }
 
     /// Whether `password` is the account's password now (no attempt is
@@ -422,8 +427,8 @@ impl Store {
         Ok(hash.is_some_and(|h| verify_password(password, &h)))
     }
 
-    /// Records a login that did not use a password (a remember-me token).
-    pub async fn note_login(&self, user_id: i64, address: &str) -> Result<(), StoreError> {
+    /// Records a sign-in that did not use a password (a remember-me token).
+    pub async fn note_sign_in(&self, user_id: i64, address: &str) -> Result<(), StoreError> {
         sqlx::query("INSERT INTO sign_in_attempts (at, user_id, address, ok) VALUES (?, ?, ?, 1)")
             .bind(now())
             .bind(user_id)
@@ -433,8 +438,8 @@ impl Store {
         Ok(())
     }
 
-    /// Logins that worked since `t` (Unix seconds): `{bbs.visits_today}`.
-    pub async fn calls_since(&self, t: i64) -> Result<i64, StoreError> {
+    /// Sign-ins that worked since `t` (Unix seconds): `{bbs.visits_today}`.
+    pub async fn visits_since(&self, t: i64) -> Result<i64, StoreError> {
         Ok(
             sqlx::query_scalar("SELECT count(*) FROM sign_in_attempts WHERE ok = 1 AND at >= ?")
                 .bind(t)
@@ -444,7 +449,7 @@ impl Store {
     }
 
     /// Counts a call: first and last call times and the call counter.
-    pub async fn record_call(&self, user_id: i64) -> Result<(), StoreError> {
+    pub async fn record_visit(&self, user_id: i64) -> Result<(), StoreError> {
         let t = now();
         sqlx::query(
             "UPDATE users SET visits = visits + 1, last_visit_at = ?, first_visit_at = coalesce(first_visit_at, ?)
@@ -472,7 +477,7 @@ impl Store {
     }
 
     /// Sets a password. `temporary` makes the user choose a new one at the
-    /// next login (`change_password` screen).
+    /// next sign-in (`change_password` screen).
     pub async fn set_password(
         &self,
         user_id: i64,
@@ -492,7 +497,7 @@ impl Store {
             return Err(StoreError::Refused("no such user".into()));
         }
         if temporary {
-            // A sysop reset also signs the user out everywhere.
+            // An admin reset also signs the user out everywhere.
             self.revoke_tokens(user_id).await?;
         }
         Ok(())
@@ -519,7 +524,7 @@ impl Store {
     }
 
     /// The user a token belongs to, if it is valid and the account active.
-    /// A token is single-use: the caller is given a fresh one each login.
+    /// A token is single-use: the member is given a fresh one each sign-in.
     pub async fn use_token(&self, token: &str) -> Result<Option<(User, bool)>, StoreError> {
         let hash = blake3::hash(token.as_bytes());
         let row = sqlx::query(
@@ -549,7 +554,7 @@ impl Store {
 
     /// The computers that remember a member (their live tokens), the
     /// most recently used first: what the terminal called itself, and
-    /// when it last logged in (each login replaces its token).
+    /// when it last signed in (each sign-in replaces its token).
     pub async fn remembered(&self, user_id: i64) -> Result<Vec<(String, i64)>, StoreError> {
         Ok(sqlx::query_as(
             "SELECT label, created_at FROM auth_tokens WHERE user_id = ? AND expires_at > ?
@@ -609,7 +614,7 @@ impl Store {
         Ok((l.unwrap_or_default(), a.unwrap_or_default()))
     }
 
-    /// Sets them; empty clears. Lengths are the caller's to check.
+    /// Sets them; empty clears. Lengths are the member's to check.
     pub async fn set_profile(&self, user_id: i64, location: &str, about: &str) -> Result<(), StoreError> {
         let blank = |s: &str| {
             let s = s.trim();
@@ -650,15 +655,15 @@ impl Store {
     }
 }
 
-/// A login that failed, or a database error on the way.
+/// A sign-in that failed, or a database error on the way.
 #[derive(Debug)]
-pub enum LoginErrorOr {
-    Login(LoginError),
+pub enum SignInErrorOr {
+    SignIn(SignInError),
     Store(StoreError),
 }
 
-impl From<StoreError> for LoginErrorOr {
-    fn from(e: StoreError) -> LoginErrorOr {
-        LoginErrorOr::Store(e)
+impl From<StoreError> for SignInErrorOr {
+    fn from(e: StoreError) -> SignInErrorOr {
+        SignInErrorOr::Store(e)
     }
 }

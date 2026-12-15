@@ -77,7 +77,7 @@ impl FillPaint {
 }
 
 /// The paint for a fill, or `None` for no fill. Shaders work in canvas
-/// units; the caller's transform maps them to pixels.
+/// units; the member's transform maps them to pixels.
 pub fn fill(f: &RFill, warnings: &mut Vec<String>) -> Option<FillPaint> {
     let shader = match f {
         RFill::None => return None,

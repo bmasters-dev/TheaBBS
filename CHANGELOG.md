@@ -75,6 +75,10 @@ The newest is first. While a version is being made, its notes collect under **Un
   `admin_chat_request` (`--kind login` still works), the settings `chat.hours`,
   `board.new_member_template` and `board.reserved_usernames`, and the starter template
   "new member". Updating a board renames all of these.
+- The source code uses the new words as well: types, functions, fields and comments say
+  admin, username, visitor, forum, connection, sign in and chat request. The protocol keeps
+  its old wire names, so a 0.6 terminal still talks to a newer server and the other way
+  around. Saved window sizes of the who's-online and admin windows carry over.
 
 ## [0.6.0] - 2026-12-14
 

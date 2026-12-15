@@ -1,18 +1,18 @@
-//! The Sysop menu's windows (plan-m6.md 6.4, D-64): who is on (send a
+//! The Admin menu's windows (plan-m6.md 6.4, D-64): who's online (send a
 //! message, disconnect), the activity log as it grows, what waits for
 //! approval, and broadcasts. One window each; the board says which this
-//! caller may open, and checks again for everything asked.
+//! member may open, and checks again for everything asked.
 
 use crate::files::{day, size_words};
 use crate::gallery;
 use crate::gtk_ui::{Here, button, column, empty, label, line, pad, risky_button, row, set_text};
 use gtk::prelude::*;
 use gtk4 as gtk;
-use thea_proto::moderation::{Reportable, ReportedLine};
-use thea_proto::sysop::{
-    LOG_KINDS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, NodeLine, SysopAsk, SysopNews, SysopPage, WaitingFile,
-    WaitingMember,
+use thea_proto::admin::{
+    AdminAsk, AdminNews, AdminPage, ConnectionLine, LOG_KINDS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT,
+    WaitingFile, WaitingMember,
 };
+use thea_proto::moderation::{Reportable, ReportedLine};
 
 /// Rows kept in an Activity log window.
 const KEEP_ROWS: usize = 2000;
@@ -20,9 +20,9 @@ const KEEP_ROWS: usize = 2000;
 const SPANS: [u32; 5] = [1, 7, 30, 90, 365];
 
 #[derive(Debug, Default)]
-pub struct SysopWin {
-    page: Option<SysopPage>,
-    who: Vec<NodeLine>,
+pub struct AdminWin {
+    page: Option<AdminPage>,
+    who: Vec<ConnectionLine>,
     /// Newest first.
     log: Vec<LogRow>,
     log_more: bool,
@@ -32,7 +32,7 @@ pub struct SysopWin {
     may: [bool; 2],
     /// What the board said last: (done, words).
     said: Option<(bool, String)>,
-    /// Who is on: the message or reason typed.
+    /// Who's online: the message or reason typed.
     words: String,
     /// The log's filter: kind (0: every kind), member, days index.
     kind: u32,
@@ -40,30 +40,30 @@ pub struct SysopWin {
     span: u32,
     /// The broadcast typed.
     broadcast: String,
-    pub outbox: Vec<SysopAsk>,
+    pub outbox: Vec<AdminAsk>,
     /// Goes up whenever the lists change, for the window to redraw them.
     shown: u64,
-    /// When Who is on last came, for its minutes to go on counting.
+    /// When Who's online last came, for its minutes to go on counting.
     who_at: Option<std::time::Instant>,
 }
 
-impl SysopWin {
-    /// Whole minutes since Who is on came (0 on the other pages).
+impl AdminWin {
+    /// Whole minutes since Who's online came (0 on the other pages).
     fn who_since(&self) -> u32 {
         match (self.page, self.who_at) {
-            (Some(SysopPage::Who), Some(at)) => (at.elapsed().as_secs() / 60) as u32,
+            (Some(AdminPage::Who), Some(at)) => (at.elapsed().as_secs() / 60) as u32,
             _ => 0,
         }
     }
 
-    pub fn news(&mut self, n: SysopNews) {
+    pub fn news(&mut self, n: AdminNews) {
         match n {
-            SysopNews::Opened(p) => self.page = Some(p),
-            SysopNews::Who(list) => {
+            AdminNews::Opened(p) => self.page = Some(p),
+            AdminNews::Who(list) => {
                 self.who = list;
                 self.who_at = Some(std::time::Instant::now());
             }
-            SysopNews::Log { rows, fresh, more } => {
+            AdminNews::Log { rows, fresh, more } => {
                 if fresh {
                     self.log.clear();
                     self.log_more = more;
@@ -73,7 +73,7 @@ impl SysopWin {
                 }
                 self.log.truncate(KEEP_ROWS);
             }
-            SysopNews::Waiting {
+            AdminNews::Waiting {
                 members,
                 files,
                 reports,
@@ -84,39 +84,39 @@ impl SysopWin {
                 self.reports = reports;
                 self.may = may;
             }
-            SysopNews::Done(t) => {
+            AdminNews::Done(t) => {
                 self.said = Some((true, t));
                 // What was typed went with it: a message sent is not the
                 // next disconnect's reason, nor a reason the next file's.
-                if self.page == Some(SysopPage::Broadcast) {
+                if self.page == Some(AdminPage::Broadcast) {
                     self.broadcast.clear();
                 } else {
                     self.words.clear();
                 }
             }
-            SysopNews::Refused(t) => self.said = Some((false, t)),
+            AdminNews::Refused(t) => self.said = Some((false, t)),
         }
         self.shown += 1;
     }
 
-    fn ask(&mut self, a: SysopAsk) {
+    fn ask(&mut self, a: AdminAsk) {
         self.said = None;
         self.outbox.push(a);
     }
 
-    fn message(&mut self, node: u32) {
+    fn message(&mut self, connection: u32) {
         let text = self.words.trim().to_string();
         if text.is_empty() {
             self.said = Some((false, "Type the message in the box first.".into()));
             self.shown += 1;
             return;
         }
-        self.ask(SysopAsk::Message { node, text });
+        self.ask(AdminAsk::Message { connection, text });
     }
 
-    fn disconnect(&mut self, node: u32) {
+    fn disconnect(&mut self, connection: u32) {
         let reason = self.words.trim().to_string();
-        self.ask(SysopAsk::Disconnect { node, reason });
+        self.ask(AdminAsk::Disconnect { connection, reason });
     }
 
     fn show_log(&mut self) {
@@ -125,9 +125,9 @@ impl SysopWin {
             .and_then(|i| LOG_KINDS.get(i))
             .map(|k| (*k).to_string());
         let days = SPANS.get(self.span as usize).copied().unwrap_or(1).min(MAX_DAYS);
-        self.ask(SysopAsk::Log {
+        self.ask(AdminAsk::Log {
             kind,
-            handle: self.member.trim().to_string(),
+            username: self.member.trim().to_string(),
             days,
         });
     }
@@ -139,11 +139,11 @@ impl SysopWin {
             self.shown += 1;
             return;
         }
-        self.ask(SysopAsk::Broadcast { text });
+        self.ask(AdminAsk::Broadcast { text });
     }
 }
 
-/// "12-14 15:02" in the caller's own time.
+/// "12-14 15:02" in the member's own time.
 fn when(t: i64) -> String {
     jiff::Timestamp::from_second(t)
         .map(|t| {
@@ -166,19 +166,19 @@ fn minutes(m: u32) -> String {
 
 #[derive(Debug)]
 pub struct View {
-    here: Here<SysopWin>,
+    here: Here<AdminWin>,
     said: gtk::Label,
-    /// Who is on's box, the broadcast's box: the text typed.
+    /// Who's online's box, the broadcast's box: the text typed.
     words: Option<gtk::Entry>,
     text: Option<gtk::TextView>,
     list: gtk::Box,
-    page: SysopPage,
-    /// The lists' turn and the minutes since Who is on came, as drawn.
+    page: AdminPage,
+    /// The lists' turn and the minutes since Who's online came, as drawn.
     drawn: Option<(u64, u32)>,
 }
 
 impl View {
-    pub fn new(here: Here<SysopWin>, page: SysopPage) -> (View, gtk::Widget) {
+    pub fn new(here: Here<AdminWin>, page: AdminPage) -> (View, gtk::Widget) {
         let root = column(8);
         pad(&root, 12);
         // Always there, one line: buttons below don't move when it
@@ -188,7 +188,7 @@ impl View {
         let mut words = None;
         let mut text = None;
         match page {
-            SysopPage::Who => {
+            AdminPage::Who => {
                 let e = gtk::Entry::builder()
                     .placeholder_text("a message, or the reason for a disconnect (they see it)")
                     .max_length(MAX_TEXT as i32)
@@ -202,8 +202,8 @@ impl View {
                 root.append(&e);
                 words = Some(e);
             }
-            SysopPage::Log => root.append(&log_controls(&here)),
-            SysopPage::Waiting => {
+            AdminPage::Log => root.append(&log_controls(&here)),
+            AdminPage::Waiting => {
                 let e = gtk::Entry::builder()
                     .placeholder_text("why, when turning an upload down (the uploader is told)")
                     .max_length(MAX_REASON as i32)
@@ -217,7 +217,7 @@ impl View {
                 root.append(&e);
                 words = Some(e);
             }
-            SysopPage::Broadcast => {
+            AdminPage::Broadcast => {
                 root.append(&label(
                     "To everyone on now. It shows as a notice from the admin; members who come later do not see it.",
                     &["dim-label"],
@@ -236,7 +236,7 @@ impl View {
                 }
                 root.append(&t);
                 let h = here.clone();
-                let send = button("Send to everyone", "", move || h.run(SysopWin::send_broadcast));
+                let send = button("Send to everyone", "", move || h.run(AdminWin::send_broadcast));
                 send.add_css_class("suggested-action");
                 send.set_halign(gtk::Align::Start);
                 root.append(&send);
@@ -264,7 +264,7 @@ impl View {
         (v, root.upcast())
     }
 
-    pub fn refresh(&mut self, s: &mut SysopWin) {
+    pub fn refresh(&mut self, s: &mut AdminWin) {
         if let Some(e) = &self.words {
             set_text(e, &s.words);
         }
@@ -282,20 +282,20 @@ impl View {
         }
         // The list changes under the pointer after an action: a second
         // click of a double one must not land on the next row (C3).
-        if self.page == SysopPage::Waiting && self.drawn.is_some() {
+        if self.page == AdminPage::Waiting && self.drawn.is_some() {
             crate::gtk_ui::pause_clicks(&self.list);
         }
         self.drawn = Some((s.shown, since));
         empty(&self.list);
         match self.page {
-            SysopPage::Who => self.draw_who(s),
-            SysopPage::Log => self.draw_log(s),
-            SysopPage::Waiting => self.draw_waiting(s),
-            SysopPage::Broadcast => {}
+            AdminPage::Who => self.draw_who(s),
+            AdminPage::Log => self.draw_log(s),
+            AdminPage::Waiting => self.draw_waiting(s),
+            AdminPage::Broadcast => {}
         }
     }
 
-    fn draw_who(&self, s: &SysopWin) {
+    fn draw_who(&self, s: &AdminWin) {
         let since = s.who_since();
         if s.who.is_empty() {
             self.list.append(&label("Nobody is on.", &["dim-label"]));
@@ -306,7 +306,7 @@ impl View {
             r.set_margin_bottom(4);
             let words = column(2);
             words.set_hexpand(true);
-            let mut top = format!("{}  {}", c.node, c.handle);
+            let mut top = format!("{}  {}", c.connection, c.username);
             if c.guest {
                 top.push_str(" (a guest)");
             }
@@ -337,16 +337,16 @@ impl View {
             words.append(&label(&about, &["dim-label"]));
             r.append(&words);
             if !c.you {
-                let node = c.node;
+                let connection = c.connection;
                 let h = self.here.clone();
                 r.append(&button("Message", "Sends what is typed above", move || {
-                    h.run(|s| s.message(node))
+                    h.run(|s| s.message(connection))
                 }));
                 let h = self.here.clone();
                 let d = button(
                     "Disconnect",
                     "Ends their call; the reason typed above is shown to them",
-                    move || h.run(|s| s.disconnect(node)),
+                    move || h.run(|s| s.disconnect(connection)),
                 );
                 d.add_css_class("destructive-action");
                 r.append(&d);
@@ -355,7 +355,7 @@ impl View {
         }
     }
 
-    fn draw_log(&self, s: &SysopWin) {
+    fn draw_log(&self, s: &AdminWin) {
         if s.log.is_empty() {
             self.list
                 .append(&label("Nothing in the log for that.", &["dim-label"]));
@@ -384,7 +384,7 @@ impl View {
         }
     }
 
-    fn draw_waiting(&self, s: &SysopWin) {
+    fn draw_waiting(&self, s: &AdminWin) {
         if s.may[0] {
             self.list.append(&label("New members", &["title-4"]));
             if s.members.is_empty() {
@@ -395,7 +395,7 @@ impl View {
                 // Who they say they are, when and where from (C6).
                 let words = column(2);
                 words.set_hexpand(true);
-                let mut top = m.handle.clone();
+                let mut top = m.username.clone();
                 if !m.real_name.is_empty() {
                     top = format!("{top}  ({})", m.real_name);
                 }
@@ -411,25 +411,25 @@ impl View {
                     words.append(&line(&facts.join(" \u{b7} "), &["dim-label"]));
                 }
                 r.append(&words);
-                let (h, who) = (self.here.clone(), m.handle.clone());
+                let (h, who) = (self.here.clone(), m.username.clone());
                 let ok = button("Approve", "", move || {
-                    let handle = who.clone();
-                    h.run(|s| s.ask(SysopAsk::Approve { handle }))
+                    let username = who.clone();
+                    h.run(|s| s.ask(AdminAsk::Approve { username }))
                 });
                 ok.add_css_class("suggested-action");
                 r.append(&ok);
-                let (h, who) = (self.here.clone(), m.handle.clone());
+                let (h, who) = (self.here.clone(), m.username.clone());
                 let away = risky_button(
                     "Turn away",
                     "Removes the account",
                     format!(
                         "Turn {} away? The account is removed, and the username held for a while.",
-                        m.handle
+                        m.username
                     ),
                     "Turn away",
                     move || {
-                        let handle = who.clone();
-                        h.run(|s| s.ask(SysopAsk::TurnAway { handle }))
+                        let username = who.clone();
+                        h.run(|s| s.ask(AdminAsk::TurnAway { username }))
                     },
                 );
                 r.append(&away);
@@ -467,13 +467,13 @@ impl View {
                 let open = button(
                     "Open",
                     "In a Files window, to look at it or download it",
-                    move || h.run(|s| s.ask(SysopAsk::OpenFile { file })),
+                    move || h.run(|s| s.ask(AdminAsk::OpenFile { file })),
                 );
                 r.append(&open);
                 let h = self.here.clone();
                 let ok = button("Approve", "", move || {
                     h.run(|s| {
-                        s.ask(SysopAsk::File {
+                        s.ask(AdminAsk::File {
                             file,
                             approve: true,
                             reason: String::new(),
@@ -494,7 +494,7 @@ impl View {
                     move || {
                         h.run(|s| {
                             let reason = s.words.trim().to_string();
-                            s.ask(SysopAsk::File {
+                            s.ask(AdminAsk::File {
                                 file,
                                 approve: false,
                                 reason,
@@ -519,7 +519,7 @@ impl View {
     }
 
     /// What members reported, each with its reasons and what to do.
-    fn draw_reports(&self, s: &SysopWin) {
+    fn draw_reports(&self, s: &AdminWin) {
         let h = label("Reported", &["title-4"]);
         h.set_margin_top(10);
         self.list.append(&h);
@@ -527,7 +527,7 @@ impl View {
             self.list.append(&label("Nothing is reported.", &["dim-label"]));
         }
         for r in &s.reports {
-            let Reportable::Profile(handle) = &r.what;
+            let Reportable::Profile(username) = &r.what;
             let card = row(10);
             card.set_margin_bottom(8);
             if let Some(t) = r.picture.as_deref().and_then(gallery::texture) {
@@ -538,7 +538,7 @@ impl View {
             }
             let words = column(2);
             words.set_hexpand(true);
-            let mut title = format!("{handle}'s profile");
+            let mut title = format!("{username}'s profile");
             if r.hidden {
                 title.push_str(if r.reports.is_empty() {
                     " \u{b7} hidden by the admin"
@@ -556,7 +556,7 @@ impl View {
             card.append(&words);
             let acts = column(4);
             acts.set_valign(gtk::Align::Start);
-            let act = |text: &str, tip: &str, ask: SysopAsk| {
+            let act = |text: &str, tip: &str, ask: AdminAsk| {
                 let h = self.here.clone();
                 button(text, tip, move || {
                     let ask = ask.clone();
@@ -566,7 +566,7 @@ impl View {
             let fine = act(
                 "Looks fine",
                 "Clears the reports and shows the profile again",
-                SysopAsk::LooksFine(r.what.clone()),
+                AdminAsk::LooksFine(r.what.clone()),
             );
             fine.add_css_class("suggested-action");
             acts.append(&fine);
@@ -575,11 +575,11 @@ impl View {
             let hide = act(
                 "Hide it",
                 "Hidden from members until you say it looks fine",
-                SysopAsk::Hide(r.what.clone()),
+                AdminAsk::Hide(r.what.clone()),
             );
             hide.set_sensitive(!r.hidden);
             acts.append(&hide);
-            let risky = |text: &str, tip: &str, question: String, ask: SysopAsk| {
+            let risky = |text: &str, tip: &str, question: String, ask: AdminAsk| {
                 let h = self.here.clone();
                 risky_button(text, tip, question, text, move || {
                     let ask = ask.clone();
@@ -589,9 +589,9 @@ impl View {
             let picture = risky(
                 "Remove the picture",
                 "",
-                format!("Remove {handle}'s picture? It can't be brought back."),
-                SysopAsk::RemovePicture {
-                    handle: handle.clone(),
+                format!("Remove {username}'s picture? It can't be brought back."),
+                AdminAsk::RemovePicture {
+                    username: username.clone(),
                 },
             );
             picture.set_sensitive(r.picture.is_some());
@@ -601,10 +601,10 @@ impl View {
                     "Clear what they wrote",
                     "Where they are, their line and their fields",
                     format!(
-                        "Clear what {handle} wrote about themselves: where they are, their line and every field, the ones only you see too? It can't be brought back."
+                        "Clear what {username} wrote about themselves: where they are, their line and every field, the ones only you see too? It can't be brought back."
                     ),
-                    SysopAsk::ClearWords {
-                        handle: handle.clone(),
+                    AdminAsk::ClearWords {
+                        username: username.clone(),
                     },
                 );
                 clear.set_sensitive(!r.words.is_empty());
@@ -617,7 +617,7 @@ impl View {
 }
 
 /// The Activity log's filter: kind, member, days, and Show.
-fn log_controls(here: &Here<SysopWin>) -> gtk::Box {
+fn log_controls(here: &Here<AdminWin>) -> gtk::Box {
     let r = row(8);
     let mut kinds = vec!["every kind".to_string()];
     kinds.extend(LOG_KINDS.iter().map(|k| k.replace('_', " ")));
@@ -641,7 +641,7 @@ fn log_controls(here: &Here<SysopWin>) -> gtk::Box {
             h.run(|s| s.member = t);
         });
         let h = here.clone();
-        member.connect_activate(move |_| h.run(SysopWin::show_log));
+        member.connect_activate(move |_| h.run(AdminWin::show_log));
     }
     let days = gtk::DropDown::from_strings(&[
         "the last day",
@@ -658,7 +658,7 @@ fn log_controls(here: &Here<SysopWin>) -> gtk::Box {
         });
     }
     let h = here.clone();
-    let show = button("Show", "", move || h.run(SysopWin::show_log));
+    let show = button("Show", "", move || h.run(AdminWin::show_log));
     show.add_css_class("suggested-action");
     r.append(&kind);
     r.append(&member);
@@ -671,9 +671,9 @@ fn log_controls(here: &Here<SysopWin>) -> gtk::Box {
     r
 }
 
-impl SysopWin {
+impl AdminWin {
     /// Which window this is, once the board said.
-    pub fn page(&self) -> Option<SysopPage> {
+    pub fn page(&self) -> Option<AdminPage> {
         self.page
     }
 }

@@ -1,6 +1,6 @@
 //! Every query in the store, against a real database file.
 
-use thea_store::{LoginError, LoginErrorOr, Store, StoreError};
+use thea_store::{SignInError, SignInErrorOr, Store, StoreError};
 
 async fn fresh() -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().expect("temp dir");
@@ -8,56 +8,56 @@ async fn fresh() -> (tempfile::TempDir, Store) {
     (dir, store)
 }
 
-fn login_error(r: Result<thea_store::User, LoginErrorOr>) -> LoginError {
+fn sign_in_error(r: Result<thea_store::User, SignInErrorOr>) -> SignInError {
     match r {
-        Err(LoginErrorOr::Login(e)) => e,
+        Err(SignInErrorOr::SignIn(e)) => e,
         other => panic!("expected a sign-in error, got {other:?}"),
     }
 }
 
 #[tokio::test]
-async fn create_and_log_in() {
+async fn create_and_sign_in() {
     let (_dir, s) = fresh().await;
     assert_eq!(s.user_count().await.expect("count"), 0);
-    let sysop = s
+    let admin = s
         .create_user("Night Owl", "correct horse battery", true)
         .await
         .expect("create");
-    assert!(sysop.sysop);
-    assert_eq!(sysop.calls, 0);
+    assert!(admin.admin);
+    assert_eq!(admin.visits, 0);
     let ann = s
         .create_user("Ann", "another good one", false)
         .await
         .expect("create");
-    assert!(!ann.sysop);
+    assert!(!ann.admin);
     assert_eq!(s.user_count().await.expect("count"), 2);
 
     // Case and spacing do not matter for the handle.
     let u = s
-        .login("night  OWL", "correct horse battery", "127.0.0.1")
+        .sign_in("night  OWL", "correct horse battery", "127.0.0.1")
         .await
         .expect("login");
-    assert_eq!(u.id, sysop.id);
-    assert_eq!(u.handle, "Night Owl");
+    assert_eq!(u.id, admin.id);
+    assert_eq!(u.username, "Night Owl");
     assert_eq!(
-        login_error(s.login("Ann", "wrong password", "127.0.0.1").await),
-        LoginError::WrongPassword
+        sign_in_error(s.sign_in("Ann", "wrong password", "127.0.0.1").await),
+        SignInError::WrongPassword
     );
     assert_eq!(
-        login_error(s.login("Bob", "whatever it is", "127.0.0.1").await),
-        LoginError::NoSuchUser
+        sign_in_error(s.sign_in("Bob", "whatever it is", "127.0.0.1").await),
+        SignInError::NoSuchUser
     );
 
-    s.record_call(ann.id).await.expect("call");
-    s.record_call(ann.id).await.expect("call");
-    // One good password login so far; a token login counts too.
-    assert_eq!(s.calls_since(0).await.expect("calls"), 1);
-    s.note_login(ann.id, "10.0.0.1").await.expect("note");
-    assert_eq!(s.calls_since(0).await.expect("calls"), 2);
-    assert_eq!(s.calls_since(thea_store::now() + 10).await.expect("calls"), 0);
-    let a = s.user_by_handle("ANN").await.expect("lookup").expect("ann");
-    assert_eq!(a.calls, 2);
-    assert!(a.last_call_at.is_some());
+    s.record_visit(ann.id).await.expect("call");
+    s.record_visit(ann.id).await.expect("call");
+    // One good password sign-in so far; a token sign-in counts too.
+    assert_eq!(s.visits_since(0).await.expect("calls"), 1);
+    s.note_sign_in(ann.id, "10.0.0.1").await.expect("note");
+    assert_eq!(s.visits_since(0).await.expect("calls"), 2);
+    assert_eq!(s.visits_since(thea_store::now() + 10).await.expect("calls"), 0);
+    let a = s.user_by_username("ANN").await.expect("lookup").expect("ann");
+    assert_eq!(a.visits, 2);
+    assert!(a.last_visit_at.is_some());
 }
 
 #[tokio::test]
@@ -99,22 +99,22 @@ async fn temporary_password_and_tokens() {
     );
     assert!(s.use_token("not a token").await.expect("use").is_none());
 
-    // A sysop reset makes the user change it, and signs them out everywhere.
+    // An admin reset makes the user change it, and signs them out everywhere.
     s.set_password(ann.id, "temporary pass", true)
         .await
         .expect("reset");
     assert!(s.use_token(&t2).await.expect("use").is_none());
-    let u = s.login("Ann", "temporary pass", "::1").await.expect("login");
+    let u = s.sign_in("Ann", "temporary pass", "::1").await.expect("login");
     assert!(u.must_change_password);
     assert_eq!(
-        login_error(s.login("Ann", "first password", "::1").await),
-        LoginError::WrongPassword
+        sign_in_error(s.sign_in("Ann", "first password", "::1").await),
+        SignInError::WrongPassword
     );
 
     s.set_password(ann.id, "chosen by ann", false)
         .await
         .expect("change");
-    let u = s.login("Ann", "chosen by ann", "::1").await.expect("login");
+    let u = s.sign_in("Ann", "chosen by ann", "::1").await.expect("login");
     assert!(!u.must_change_password);
     assert!(matches!(
         s.set_password(999, "whatever long", false).await,
@@ -143,7 +143,12 @@ async fn settings_and_reopening() {
         s.setting("bbs.name").await.expect("get").as_deref(),
         Some("\"The Board\"")
     );
-    assert!(s.login("ann", "long enough pw", "x").await.expect("login").sysop);
+    assert!(
+        s.sign_in("ann", "long enough pw", "x")
+            .await
+            .expect("login")
+            .admin
+    );
 }
 
 #[cfg(unix)]

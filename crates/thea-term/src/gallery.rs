@@ -31,7 +31,7 @@ const DECODES_PER_UPDATE: usize = 16;
 const GAP: i32 = 8;
 const LABEL: i32 = 18;
 
-/// What the caller chose, kept per board and user.
+/// What the member chose, kept per board and user.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Prefs {
     /// Library id → shown as thumbnails.
@@ -60,8 +60,8 @@ impl Default for Prefs {
 impl Prefs {
     /// The prefs file of a user on a board (`board` is its key, or its
     /// address until the key is known).
-    pub fn file(config: &Path, board: &str, handle: &str) -> PathBuf {
-        let name = blake3::hash(format!("{}\n{}", board.to_lowercase(), handle.to_lowercase()).as_bytes())
+    pub fn file(config: &Path, board: &str, username: &str) -> PathBuf {
+        let name = blake3::hash(format!("{}\n{}", board.to_lowercase(), username.to_lowercase()).as_bytes())
             .to_hex()[..32]
             .to_string();
         config.join("galleries").join(format!("{name}.prefs"))
@@ -90,7 +90,7 @@ impl Prefs {
     }
 }
 
-/// What the caller did in the viewer.
+/// What the member did in the viewer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Did {
     /// Previous (-1) or next (1).
@@ -124,7 +124,7 @@ pub struct ViewerView {
     clock: gtk::Label,
     seek: gtk::Scale,
     volume: gtk::Scale,
-    /// Until when the caller's seek holds the slider.
+    /// Until when the member's seek holds the slider.
     held: Rc<Cell<Option<std::time::Instant>>>,
     /// The still shown, so it is asked for once.
     showing: Option<AssetHash>,
@@ -784,7 +784,7 @@ impl GalleryView {
             .child(&grid)
             .vexpand(true)
             .build();
-        // Where the caller is ("pictures 301–340 of 1,600") follows the scroll.
+        // Where the member is ("pictures 301–340 of 1,600") follows the scroll.
         widget
             .vadjustment()
             .connect_value_changed(|_| crate::gtk_ui::later());
@@ -808,7 +808,7 @@ impl GalleryView {
     }
 
     /// Shows `files` as tiles of `size`, with `chosen` marked; the line
-    /// that says where the caller is.
+    /// that says where the member is.
     /// `version` changes whenever `files` does.
     pub fn refresh(&mut self, files: &[&FileInfo], version: u64, size: f32, chosen: Option<i64>) -> String {
         let size = size.clamp(MIN_SIZE, MAX_SIZE) as i32;

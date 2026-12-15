@@ -52,7 +52,7 @@ async fn flags_come_from_the_user_their_template_and_everyone() {
 
     let u = s.user(ann.id).await.expect("db").expect("ann");
     assert_eq!(u.flags, ["chat", "everyone", "games", "members"]);
-    assert!(!u.sysop);
+    assert!(!u.admin);
     // Minimum copies the template's flags as her own.
     assert_eq!(
         s.own_flags(ann.id).await.expect("own"),
@@ -291,7 +291,7 @@ async fn invitations_and_approval() {
 }
 
 #[tokio::test]
-async fn screens_can_never_hand_out_the_sysop_flag() {
+async fn screens_can_never_hand_out_the_admin_flag() {
     let (_dir, s) = fresh().await;
     let def = |everyone, settable| FlagDefinition {
         name: "Sysop".into(),
@@ -323,22 +323,22 @@ async fn screens_can_never_hand_out_the_sysop_flag() {
 }
 
 #[tokio::test]
-async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
+async fn the_last_admin_keeps_the_flag_whichever_way_it_is_taken() {
     let (_dir, s) = fresh().await;
     let sam = s.create_user("Sam", "another good one", true).await.expect("sam");
-    let no_sysop = |r: Result<_, thea_store::StoreError>| {
+    let no_admin = |r: Result<_, thea_store::StoreError>| {
         assert!(r.is_err_and(|e| e.to_string().contains("no admin")), "refused")
     };
-    no_sysop(s.remove_flag(sam.id, "sysop").await.map(|_| ()));
+    no_admin(s.remove_flag(sam.id, "sysop").await.map(|_| ()));
     let plain = s.create_template("plain", "").await.expect("template");
-    no_sysop(s.apply_template(sam.id, plain.id, Apply::Absolute).await);
-    no_sysop(s.set_awaiting_approval(sam.id, true).await);
+    no_admin(s.apply_template(sam.id, plain.id, Apply::Absolute).await);
+    no_admin(s.set_awaiting_approval(sam.id, true).await);
     let staff = s.create_template("staff", "").await.expect("template");
     s.set_template_flags(staff.id, &["sysop"]).await.expect("flags");
     s.apply_template(sam.id, staff.id, Apply::Absolute)
         .await
         .expect("admin through the template now");
-    no_sysop(s.set_template_flags(staff.id, &["helper"]).await);
+    no_admin(s.set_template_flags(staff.id, &["helper"]).await);
     assert!(
         s.flags_of(sam.id)
             .await
@@ -346,7 +346,7 @@ async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
             .contains(&"admin".to_string())
     );
 
-    // With a second sysop, either may step down.
+    // With a second admin, either may step down.
     let ann = s.create_user("Ann", "another good one", true).await.expect("ann");
     s.set_template_flags(staff.id, &["helper"])
         .await

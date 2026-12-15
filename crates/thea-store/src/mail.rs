@@ -32,7 +32,7 @@ impl Folder {
 /// One copy of a letter in someone's folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copy {
-    /// The copy's id (what the caller moves or deletes).
+    /// The copy's id (what the member moves or deletes).
     pub id: i64,
     pub folder: Folder,
     pub from: String,
@@ -68,11 +68,11 @@ impl Store {
     pub async fn send_mail(
         &self,
         sender: Option<i64>,
-        sender_handle: &str,
+        sender_username: &str,
         recipients: &[(i64, String)],
         envelope: &[u8],
     ) -> Result<i64, StoreError> {
-        self.send_mail_with(sender, sender_handle, recipients, envelope, &[])
+        self.send_mail_with(sender, sender_username, recipients, envelope, &[])
             .await
     }
 
@@ -81,7 +81,7 @@ impl Store {
     pub async fn send_mail_with(
         &self,
         sender: Option<i64>,
-        sender_handle: &str,
+        sender_username: &str,
         recipients: &[(i64, String)],
         envelope: &[u8],
         attachments: &[(i64, Vec<u8>)],
@@ -93,7 +93,7 @@ impl Store {
             " VALUES (?, ?, ?, ?, ?, ?) RETURNING id"
         ))
         .bind(sender)
-        .bind(sender_handle)
+        .bind(sender_username)
         .bind(t)
         .bind(envelope.len() as i64)
         .bind(envelope)
@@ -110,11 +110,11 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         }
-        for (user, handle) in recipients {
+        for (user, username) in recipients {
             sqlx::query("INSERT INTO mail_recipients (mail_id, user_id, username) VALUES (?, ?, ?)")
                 .bind(id)
                 .bind(user)
-                .bind(handle)
+                .bind(username)
                 .execute(&mut *tx)
                 .await?;
             sqlx::query("INSERT INTO mail_boxes (mail_id, user_id, folder) VALUES (?, ?, 'inbox')")
@@ -288,7 +288,7 @@ impl Store {
         Ok(out)
     }
 
-    /// Marks the caller's copy read; whether it was theirs and unread.
+    /// Marks the member's copy read; whether it was theirs and unread.
     pub async fn mark_mail_read(&self, user: i64, copy: i64) -> Result<bool, StoreError> {
         let r =
             sqlx::query("UPDATE mail_boxes SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL")
@@ -300,7 +300,7 @@ impl Store {
         Ok(r.rows_affected() > 0)
     }
 
-    /// Moves the caller's copy to another folder. A copy can't go to
+    /// Moves the member's copy to another folder. A copy can't go to
     /// `sent` unless it came from there: `sent` holds what one wrote.
     pub async fn move_mail(&self, user: i64, copy: i64, to: Folder) -> Result<(), StoreError> {
         let r = sqlx::query(concat!(
@@ -319,7 +319,7 @@ impl Store {
         Ok(())
     }
 
-    /// Deletes the caller's copy, and the letter once no copy is left.
+    /// Deletes the member's copy, and the letter once no copy is left.
     /// Returns the hashes of sealed files nothing needs any more, whose
     /// files can go.
     pub async fn delete_mail(&self, user: i64, copy: i64) -> Result<Vec<Vec<u8>>, StoreError> {
@@ -354,7 +354,7 @@ impl Store {
         Ok(unused)
     }
 
-    /// Unread letters in the caller's inbox.
+    /// Unread letters in the member's inbox.
     pub async fn unread_mail(&self, user: i64) -> Result<u32, StoreError> {
         let n: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM mail_boxes WHERE user_id = ? AND folder = 'inbox' AND read_at IS NULL",
@@ -413,9 +413,9 @@ impl Store {
         Ok(())
     }
 
-    /// Members holding the `sysop` flag themselves or through their
+    /// Members holding the `admin` flag themselves or through their
     /// template: (id, handle).
-    pub async fn sysops(&self) -> Result<Vec<(i64, String)>, StoreError> {
+    pub async fn admins(&self) -> Result<Vec<(i64, String)>, StoreError> {
         let rows = sqlx::query(concat!(
             "SELECT id, username FROM users WHERE id IN (",
             " SELECT user_id FROM user_flags WHERE flag = 'admin'",

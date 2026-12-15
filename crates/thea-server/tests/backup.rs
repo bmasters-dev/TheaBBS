@@ -36,7 +36,7 @@ async fn backs_up_and_restores_a_board() {
         .create_user("Ann", "a good password", true)
         .await
         .expect("ann");
-    let general = store.create_conference("general", "General").await.expect("conf");
+    let general = store.create_forum("general", "General").await.expect("conf");
     store
         .create_library(general.id, "main", "Main", "files/main", true)
         .await
@@ -136,8 +136,8 @@ async fn backs_up_and_restores_a_board() {
     let store = Store::open(&config.path(&config.paths.database))
         .await
         .expect("reopen");
-    assert!(store.user_by_handle("Ann").await.expect("ann").is_some());
-    assert!(store.user_by_handle("Bob").await.expect("bob").is_none());
+    assert!(store.user_by_username("Ann").await.expect("ann").is_some());
+    assert!(store.user_by_username("Bob").await.expect("bob").is_none());
     assert_eq!(store.libraries(None).await.expect("libs").len(), 1);
     store.close().await;
 }
@@ -209,7 +209,7 @@ async fn a_backup_with_a_damaged_database_is_refused_and_nothing_changes() {
     let store = Store::open(&config.path(&config.paths.database))
         .await
         .expect("the board's own database is untouched");
-    assert!(store.user_by_handle("Ann").await.expect("ann").is_some());
+    assert!(store.user_by_username("Ann").await.expect("ann").is_some());
     store.close().await;
 }
 

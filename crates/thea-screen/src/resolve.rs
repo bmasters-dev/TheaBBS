@@ -1,4 +1,4 @@
-//! Resolving: from a screen package to what one caller sees
+//! Resolving: from a screen package to what one member sees
 //! (docs/protocol.md §7.1).
 //!
 //! The result has every condition decided, every placeholder filled, one
@@ -108,7 +108,7 @@ impl fmt::Debug for AssetHash {
 /// What the resolver asks of the session: placeholder values, and the
 /// values and flags conditions are decided with (docs/expressions.md).
 pub trait Facts: Values + Env {
-    /// The caller's language tag, if not the board's default.
+    /// The member's language tag, if not the board's default.
     fn language(&self) -> Option<&str> {
         None
     }
@@ -116,7 +116,7 @@ pub trait Facts: Values + Env {
     fn generate(&self, _plugin: &str, _args: &str) -> Vec<Item> {
         Vec::new()
     }
-    /// An image made for this caller, named `generated:<name>` by the
+    /// An image made for this member, named `generated:<name>` by the
     /// items [`Facts::generate`] returns (the set-up QR code, #16).
     fn generated_asset(&self, _name: &str) -> Option<Arc<Vec<u8>>> {
         None
@@ -362,7 +362,7 @@ pub enum RItem {
         /// sends the field values with the press.
         #[serde(default)]
         submit: bool,
-        /// The button may log off, so the terminal asks first when a
+        /// The button may sign out, so the terminal asks first when a
         /// letter or message is still unsent (#59).
         #[serde(default)]
         leaves: bool,
@@ -393,7 +393,7 @@ pub enum RMenuEntry {
         control: u32,
         text: Caption,
         tip: String,
-        /// As for buttons: the entry may log off.
+        /// As for buttons: the entry may sign out.
         #[serde(default)]
         leaves: bool,
     },
@@ -432,7 +432,7 @@ pub struct Resolution {
     pub ticking: Vec<(usize, String)>,
 }
 
-/// Resolves a screen for one caller.
+/// Resolves a screen for one member.
 pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn Library) -> Resolution {
     let s = &pkg.screen;
     let mut r = Resolver {
@@ -854,7 +854,7 @@ impl Resolver<'_> {
                     submit: actions.iter().any(
                         |a| matches!(a, Action::Submit { to } if !crate::FORMLESS.contains(&to.as_str())),
                     ),
-                    leaves: may_log_off(actions),
+                    leaves: may_sign_out(actions),
                 }
             }
             Item::Field {
@@ -968,7 +968,7 @@ impl Resolver<'_> {
                 MenuEntry::Item { text, tip, actions } => {
                     let text = self.caption(text);
                     let tip = self.text(tip);
-                    let leaves = may_log_off(actions);
+                    let leaves = may_sign_out(actions);
                     let control = self.control(Control::MenuItem {
                         actions: actions.clone(),
                     });
@@ -999,11 +999,11 @@ impl Resolver<'_> {
     }
 }
 
-/// Whether any branch of these actions logs off.
-fn may_log_off(actions: &[Action]) -> bool {
+/// Whether any branch of these actions signs out.
+fn may_sign_out(actions: &[Action]) -> bool {
     actions.iter().any(|a| match a {
         Action::SignOut => true,
-        Action::If { then, otherwise, .. } => may_log_off(then) || may_log_off(otherwise),
+        Action::If { then, otherwise, .. } => may_sign_out(then) || may_sign_out(otherwise),
         _ => false,
     })
 }

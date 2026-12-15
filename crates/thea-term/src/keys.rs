@@ -203,11 +203,11 @@ enum Step {
     Protect,
     /// Show the recovery code once.
     ShowCode(String),
-    /// The caller chose "Later": no private messages this call.
+    /// The member chose "Later": no private messages this call.
     Later,
 }
 
-/// What the caller types into the key dialogs.
+/// What the member types into the key dialogs.
 #[derive(Debug, Default)]
 struct Form {
     a: String,
@@ -231,7 +231,7 @@ enum Compared {
 
 #[derive(Debug, Default)]
 pub struct Keys {
-    handle: String,
+    username: String,
     file: PathBuf,
     contacts_file: PathBuf,
     contacts: Contacts,
@@ -346,29 +346,30 @@ impl Keys {
         self.file.with_extension(format!("chat-{}", &tag[..16]))
     }
 
-    /// The caller's handle on this board.
-    pub fn handle(&self) -> &str {
-        &self.handle
+    /// The member's handle on this board.
+    pub fn username(&self) -> &str {
+        &self.username
     }
 
     /// The keys remembered for a contact.
-    pub fn contact(&self, handle: &str) -> Option<thea_e2e::PublicKeys> {
-        self.contacts.get(handle).cloned()
+    pub fn contact(&self, username: &str) -> Option<thea_e2e::PublicKeys> {
+        self.contacts.get(username).cloned()
     }
 
-    /// Whether a contact's keys changed and the caller has not yet
+    /// Whether a contact's keys changed and the member has not yet
     /// accepted the new ones.
-    pub fn is_changed(&self, handle: &str) -> bool {
-        self.changed.iter().any(|(h, _)| h.eq_ignore_ascii_case(handle))
+    pub fn is_changed(&self, username: &str) -> bool {
+        self.changed.iter().any(|(h, _)| h.eq_ignore_ascii_case(username))
     }
 
-    /// Starts after logging in: asks the board what it has. The files are
+    /// Starts after signing in: asks the board what it has. The files are
     /// named for `board`, the board's key, so the same board under two
     /// addresses (`localhost`, `127.0.0.1`) is one board (#60). Files kept
     /// under `old`, the address they were filed under before, move across.
-    pub fn start(config: &Path, board: &str, old: Option<&str>, handle: &str) -> Keys {
+    pub fn start(config: &Path, board: &str, old: Option<&str>, username: &str) -> Keys {
         let file_name = |b: &str| {
-            blake3::hash(format!("{}\n{}", b.to_lowercase(), handle.to_lowercase()).as_bytes()).to_hex()[..32]
+            blake3::hash(format!("{}\n{}", b.to_lowercase(), username.to_lowercase()).as_bytes()).to_hex()
+                [..32]
                 .to_string()
         };
         let name = file_name(board);
@@ -382,7 +383,7 @@ impl Keys {
             .and_then(|b| ciborium::from_reader(b.as_slice()).ok())
             .unwrap_or_default();
         Keys {
-            handle: handle.to_string(),
+            username: username.to_string(),
             file: dir.join(format!("{name}.key")),
             contacts_file,
             contacts,
@@ -584,12 +585,12 @@ impl Keys {
 
     /// The board's answer to `GetKeys`: remembered, and changes noticed.
     pub fn keys(&mut self, keys: Vec<(String, Option<WireKeys>)>) {
-        for (handle, k) in keys {
+        for (username, k) in keys {
             let asked =
-                matches!(&self.compared, Some(Compared::Asking(h)) if h.eq_ignore_ascii_case(&handle));
+                matches!(&self.compared, Some(Compared::Asking(h)) if h.eq_ignore_ascii_case(&username));
             let Some(k) = k else {
                 if asked {
-                    self.compared = Some(Compared::NoKeys(handle));
+                    self.compared = Some(Compared::NoKeys(username));
                 }
                 continue;
             };
@@ -598,27 +599,30 @@ impl Keys {
                 sign: k.sign,
             };
             // Our own keys: the ones open on this computer are the truth,
-            // so a change the caller made themselves is no warning.
-            let own = handle.eq_ignore_ascii_case(&self.handle)
+            // so a change the member made themselves is no warning.
+            let own = username.eq_ignore_ascii_case(&self.username)
                 && self.id.as_ref().is_some_and(|id| id.public() == k);
             if own {
-                self.contacts.accept(&handle, &k);
-                self.changed.retain(|(h, _)| !h.eq_ignore_ascii_case(&handle));
-            } else if let Seen::Changed { .. } = self.contacts.see(&handle, &k) {
-                self.changed.retain(|(h, _)| !h.eq_ignore_ascii_case(&handle));
-                self.changed.push((handle.clone(), k.clone()));
+                self.contacts.accept(&username, &k);
+                self.changed.retain(|(h, _)| !h.eq_ignore_ascii_case(&username));
+            } else if let Seen::Changed { .. } = self.contacts.see(&username, &k) {
+                self.changed.retain(|(h, _)| !h.eq_ignore_ascii_case(&username));
+                self.changed.push((username.clone(), k.clone()));
             }
             if asked && let Some(id) = &self.id {
-                self.compared = Some(Compared::Number(handle.clone(), safety_number(&id.public(), &k)));
+                self.compared = Some(Compared::Number(
+                    username.clone(),
+                    safety_number(&id.public(), &k),
+                ));
             }
         }
         self.save_contacts();
     }
 
-    /// Whether `sign` is a signing key ever accepted for `handle`: their
-    /// keys now, or keys they had before a change the caller accepted.
-    pub fn ever_signed_by(&self, handle: &str, sign: &[u8]) -> bool {
-        self.contacts.ever(handle, |k| k.sign == sign)
+    /// Whether `sign` is a signing key ever accepted for `username`: their
+    /// keys now, or keys they had before a change the member accepted.
+    pub fn ever_signed_by(&self, username: &str, sign: &[u8]) -> bool {
+        self.contacts.ever(username, |k| k.sign == sign)
     }
 
     fn save_contacts(&mut self) {
@@ -865,7 +869,7 @@ impl Keys {
             return;
         }
         self.outbox.push(ToServer::GetKeys {
-            handles: vec![h.clone()],
+            usernames: vec![h.clone()],
         });
         self.compared = Some(Compared::Asking(h));
     }
@@ -875,9 +879,9 @@ impl Keys {
         if self.changed.is_empty() {
             return;
         }
-        let (handle, keys) = self.changed.remove(0);
+        let (username, keys) = self.changed.remove(0);
         if accept {
-            self.contacts.accept(&handle, &keys);
+            self.contacts.accept(&username, &keys);
             self.save_contacts();
         }
     }
@@ -1018,7 +1022,7 @@ fn here() -> Here<Keys> {
 }
 
 impl KeysUi {
-    /// Brings the windows up to date (`keys` is `None` once logged off).
+    /// Brings the windows up to date (`keys` is `None` once signed out).
     pub fn refresh(&mut self, keys: Option<&mut Keys>, board: &str, parent: &gtk::Window) {
         let Some(k) = keys else {
             *self = KeysUi::default();
@@ -1067,13 +1071,13 @@ impl KeysUi {
 
     fn warning(&mut self, k: &Keys, parent: &gtk::Window) {
         use crate::gtk_ui::{button, buttons, column, label, modal, pad};
-        let Some((handle, _)) = k.changed.first() else {
+        let Some((username, _)) = k.changed.first() else {
             if let Some((_, w)) = self.warning.take() {
                 w.destroy();
             }
             return;
         };
-        if self.warning.as_ref().is_some_and(|(h, _)| h == handle) {
+        if self.warning.as_ref().is_some_and(|(h, _)| h == username) {
             return;
         }
         if let Some((_, w)) = self.warning.take() {
@@ -1083,12 +1087,12 @@ impl KeysUi {
         pad(&body, 18);
         body.set_width_request(440);
         body.append(&label(&format!(
-            "{handle}'s keys are not the ones this computer saw before. Usually {handle} made new keys on a new computer. It could also mean someone is trying to read your private messages to {handle}."
+            "{username}'s keys are not the ones this computer saw before. Usually {username} made new keys on a new computer. It could also mean someone is trying to read your private messages to {username}."
         ), &[]));
         body.append(&label(&format!(
-            "Ask {handle} by voice or in person, and compare your safety number in Window, Keys, before sending anything private."
+            "Ask {username} by voice or in person, and compare your safety number in Window, Keys, before sending anything private."
         ), &[]));
-        let accept = button(&format!("Accept {handle}'s new keys"), "", || {
+        let accept = button(&format!("Accept {username}'s new keys"), "", || {
             here().run(|k| k.answer_changed(true))
         });
         let not_now = button("Not now", "", || here().run(|k| k.answer_changed(false)));
@@ -1098,7 +1102,7 @@ impl KeysUi {
         });
         w.set_modal(false);
         not_now.grab_focus();
-        self.warning = Some((handle.clone(), w));
+        self.warning = Some((username.clone(), w));
     }
 
     fn keys_window(&mut self, k: &mut Keys, parent: &gtk::Window) {
@@ -1232,7 +1236,7 @@ impl Dialog {
                 Kind::Leftover => {
                     body.append(&label(&format!(
                         "This computer has keys for {} on {board} from before, but the board has none for your account. That happens when a username is used again by a new account. Make new keys for this account (the old ones are kept beside them, renamed), or use the old ones if they really are this account's.",
-                        k.handle
+                        k.username
                     ), &[]));
                     body.append(&buttons(vec![
                         button("Later", "", || here().run(Keys::later)),

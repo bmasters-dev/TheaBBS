@@ -1,4 +1,4 @@
-//! Add-ons (M7, D-80): what the board knows of each, what the sysop
+//! Add-ons (M7, D-80): what the board knows of each, what the admin
 //! granted it, its settings and its notes. Loading and running them is the
 //! server's business (`thea_server::addons`).
 
@@ -107,7 +107,7 @@ impl Store {
         Ok(r.rows_affected() > 0)
     }
 
-    /// The settings the sysop changed (the rest keep their defaults).
+    /// The settings the admin changed (the rest keep their defaults).
     pub async fn addon_settings(&self, name: &str) -> Result<BTreeMap<String, String>, StoreError> {
         let rows = sqlx::query("SELECT key, value FROM addon_settings WHERE addon = ?")
             .bind(name)

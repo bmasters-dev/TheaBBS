@@ -1,4 +1,4 @@
-//! Live events (docs/protocol.md §9): notices, pages and do-not-disturb.
+//! Live events (docs/protocol.md §9): notices, chat requests and do-not-disturb.
 //! All of them travel on channel 0.
 
 use serde::{Deserialize, Serialize};
@@ -6,15 +6,16 @@ use serde::{Deserialize, Serialize};
 /// What a notice is about; the terminal may show each kind its own way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NoticeKind {
-    /// From the sysop, to everyone on or to one caller.
+    /// From the admin, to everyone on or to one member.
     Broadcast,
-    /// About a page: sent, answered, or not answered.
-    Page,
-    /// A forum message addressed to the caller.
+    /// About a chat request: sent, answered, or not answered.
+    #[serde(rename = "Page")]
+    ChatRequest,
+    /// A forum message addressed to the member.
     Forum,
     /// New mail (M4 step 4.8).
     Mail,
-    /// Someone mentioned the caller in a chat room.
+    /// Someone mentioned the member in a chat room.
     Chat,
     /// Anything else the board has to say.
     Board,
@@ -37,9 +38,9 @@ impl Notice {
     }
 }
 
-/// How the paged caller answers.
+/// How the paged member answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PageAnswer {
+pub enum ChatAnswer {
     Accept,
     Refuse,
     /// Refuse, and turn "do not disturb" on.
@@ -48,5 +49,5 @@ pub enum PageAnswer {
 
 /// The longest note a page may carry, in characters.
 pub const MAX_PAGE_NOTE: usize = 200;
-/// The longest message left for the sysop, in characters.
-pub const MAX_SYSOP_MESSAGE: usize = 2000;
+/// The longest message left for the admin, in characters.
+pub const MAX_ADMIN_MESSAGE: usize = 2000;

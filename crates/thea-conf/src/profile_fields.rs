@@ -17,7 +17,7 @@ pub fn list(board: &Board) -> Result<Vec<ProfileField>, String> {
     board.run(board.store.profile_fields()).map_err(words)
 }
 
-/// "Birthday: a date, only the sysop sees it".
+/// "Birthday: a date, only the admin sees it".
 pub fn summary(f: &ProfileField) -> String {
     let mut s = f.kind.words().to_string();
     if f.kind == Kind::Choice {
@@ -93,7 +93,7 @@ pub fn shift(board: &Board, key: &str, up: bool) -> Result<String, String> {
     Ok(format!("Moved {key} {place} in the list."))
 }
 
-/// A member's answers, (name, answer, only the sysop sees it), with where
+/// A member's answers, (name, answer, only the admin sees it), with where
 /// they are and their line first.
 pub fn answers(board: &Board, user: i64) -> Result<Vec<(String, String, bool)>, String> {
     let (location, about) = board.run(board.store.profile(user)).map_err(words)?;

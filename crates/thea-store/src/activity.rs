@@ -1,5 +1,5 @@
 //! The activity log (data-model.md §3.11, M6 step 6.1): what happened on
-//! the board, for the sysop. Which kinds are kept is a board setting,
+//! the board, for the admin. Which kinds are kept is a board setting,
 //! [`KINDS_SETTING`]; old rows are pruned after [`KEEP_DAYS_SETTING`] days.
 
 use crate::{Store, StoreError, now};
@@ -99,7 +99,7 @@ impl Kind {
         }
     }
 
-    /// The kind by its name, or by its name before D-83 (`login`, `page_user`, ...).
+    /// The kind by its name, or by its name before D-83 (`sign_in`, `invite_to_chat`, ...).
     pub fn from_name(name: &str) -> Option<Kind> {
         let name = match name {
             "login" => "sign_in",
@@ -119,14 +119,14 @@ pub const KINDS_SETTING: &str = "activity.kinds";
 /// How many days entries are kept (Q4); not set means [`KEEP_DAYS`].
 pub const KEEP_DAYS_SETTING: &str = "activity.keep_days";
 pub const KEEP_DAYS: i64 = 90;
-/// The most days a sysop may keep entries: ten years.
+/// The most days an admin may keep entries: ten years.
 pub const MAX_KEEP_DAYS: i64 = 3650;
 
 /// One event to write.
 #[derive(Debug, Clone)]
 pub struct Entry {
     pub user: Option<i64>,
-    pub node: Option<u32>,
+    pub connection: Option<u32>,
     pub kind: Kind,
     pub related: Option<i64>,
     pub text: String,
@@ -136,15 +136,15 @@ impl Entry {
     pub fn new(kind: Kind, user: Option<i64>, text: impl Into<String>) -> Entry {
         Entry {
             user,
-            node: None,
+            connection: None,
             kind,
             related: None,
             text: text.into(),
         }
     }
 
-    pub fn node(mut self, node: Option<u32>) -> Entry {
-        self.node = node;
+    pub fn connection(mut self, connection: Option<u32>) -> Entry {
+        self.connection = connection;
         self
     }
 
@@ -162,8 +162,8 @@ pub struct Row {
     pub user: Option<i64>,
     /// "a former member" once the account is gone; None for an entry
     /// without one.
-    pub handle: Option<String>,
-    pub node: Option<u32>,
+    pub username: Option<String>,
+    pub connection: Option<u32>,
     /// The stored name: a kind from a newer board reads back as itself.
     pub kind: String,
     pub related: Option<i64>,
@@ -184,7 +184,7 @@ pub struct Filter {
 }
 
 /// The names in a JSON list of short lowercase names, such as the kinds
-/// setting: `["login", "logout"]`.
+/// setting: `["sign_in", "sign_out"]`.
 fn names(json: &str) -> Vec<&str> {
     json.split('"')
         .skip(1)
@@ -235,7 +235,7 @@ impl Store {
         )
         .bind(now())
         .bind(e.user)
-        .bind(e.node.map(i64::from))
+        .bind(e.connection.map(i64::from))
         .bind(e.kind.name())
         .bind(e.related)
         .bind(crate::shortened(&e.text, MAX_TEXT).as_ref())
@@ -277,12 +277,12 @@ impl Store {
         .await?;
         Ok(rows
             .into_iter()
-            .map(|(id, at, user, handle, node, kind, related, text)| Row {
+            .map(|(id, at, user, username, connection, kind, related, text)| Row {
                 id,
                 at,
                 user,
-                handle,
-                node: node.and_then(|n| u32::try_from(n).ok()),
+                username,
+                connection: connection.and_then(|n| u32::try_from(n).ok()),
                 kind,
                 related,
                 text,

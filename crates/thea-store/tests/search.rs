@@ -19,8 +19,8 @@ fn body(md: &str) -> Vec<u8> {
 async fn messages_are_found_by_their_words_and_kept_up_to_date() {
     let (dir, s) = fresh().await;
     let sam = s.create_user("Sam", "a good password", false).await.unwrap().id;
-    let main = s.create_conference("main", "General").await.unwrap().id;
-    let hidden = s.create_conference("staff", "Staff room").await.unwrap().id;
+    let main = s.create_forum("main", "General").await.unwrap().id;
+    let hidden = s.create_forum("staff", "Staff room").await.unwrap().id;
     let (t, first) = s
         .new_topic(
             main,
@@ -43,10 +43,10 @@ async fn messages_are_found_by_their_words_and_kept_up_to_date() {
     // The reply matches by its topic's title, the first message by both.
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].id, first, "the better match first");
-    assert_eq!(found[0].conference, "General");
+    assert_eq!(found[0].forum, "General");
     assert_eq!(found[0].author.as_deref(), Some("Sam"));
     assert!(found[0].snippet.contains("squeals"), "{}", found[0].snippet);
-    // Only the conferences given.
+    // Only the forums given.
     assert_eq!(s.search_messages("budget", &[main], 50).await.unwrap(), []);
     assert_eq!(
         s.search_messages("budget", &[main, hidden], 50)
@@ -93,10 +93,10 @@ async fn sqlx_free_drop_index(dir: &std::path::Path) -> bool {
 }
 
 #[tokio::test]
-async fn files_are_found_only_where_the_caller_may_look() {
+async fn files_are_found_only_where_the_visitor_may_look() {
     let (_d, s) = fresh().await;
     let pat = s.create_user("Pat", "a good password", false).await.unwrap().id;
-    let c = s.create_conference("main", "General").await.unwrap().id;
+    let c = s.create_forum("main", "General").await.unwrap().id;
     let open = s
         .create_library(c, "main", "Main files", "files/main", false)
         .await
@@ -187,24 +187,27 @@ async fn files_are_found_only_where_the_caller_may_look() {
 }
 
 #[tokio::test]
-async fn members_are_found_by_handle() {
+async fn members_are_found_by_username() {
     let (_d, s) = fresh().await;
     s.create_user("Sam Spade", "a good password", false)
         .await
         .unwrap();
     s.create_user("Samantha", "a good password", false).await.unwrap();
     s.create_user("Pat", "a good password", false).await.unwrap();
-    let handles = |v: Vec<thea_store::search::MemberFound>| -> Vec<String> {
-        v.into_iter().map(|m| m.handle).collect()
+    let usernames = |v: Vec<thea_store::search::MemberFound>| -> Vec<String> {
+        v.into_iter().map(|m| m.username).collect()
     };
     assert_eq!(
-        handles(s.search_members("sam", 50).await.unwrap()),
+        usernames(s.search_members("sam", 50).await.unwrap()),
         ["Sam Spade", "Samantha"]
     );
     assert_eq!(
-        handles(s.search_members("spade sam", 50).await.unwrap()),
+        usernames(s.search_members("spade sam", 50).await.unwrap()),
         ["Sam Spade"]
     );
-    assert_eq!(handles(s.search_members("sam", 1).await.unwrap()), ["Sam Spade"]);
+    assert_eq!(
+        usernames(s.search_members("sam", 1).await.unwrap()),
+        ["Sam Spade"]
+    );
     assert!(s.search_members("nobody", 50).await.unwrap().is_empty());
 }

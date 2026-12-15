@@ -1,4 +1,4 @@
-//! What the sysop's statistics read (D-60): downloads, views and streams,
+//! What the admin's statistics read (D-60): downloads, views and streams,
 //! by member and by file, without upload credits.
 #![allow(clippy::unwrap_used)]
 
@@ -10,7 +10,7 @@ use thea_store::stats::{Use, UseFilter};
 async fn every_charge_is_read_back_with_who_and_what() {
     let dir = tempfile::tempdir().unwrap();
     let s = Store::open(&dir.path().join("board.db")).await.unwrap();
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let lib = s
         .create_library(c.id, "main", "Main files", "files/main", true)
         .await
@@ -49,7 +49,7 @@ async fn every_charge_is_read_back_with_who_and_what() {
     let all = s.file_use(UseFilter::default()).await.unwrap();
     assert_eq!(all.len(), 3, "{all:?}");
     let download = all.iter().find(|r| r.kind == Use::Download).unwrap();
-    assert_eq!(download.handle.as_deref(), Some("Bob"));
+    assert_eq!(download.username.as_deref(), Some("Bob"));
     assert_eq!(download.file_name.as_deref(), Some("clip.webm"));
     assert_eq!(download.library.as_deref(), Some("main"));
     assert_eq!((download.bytes, download.whole), (1000, true));

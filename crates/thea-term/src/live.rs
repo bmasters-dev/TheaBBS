@@ -2,7 +2,7 @@
 //! line, pages to answer, and "do not disturb".
 
 use std::time::{Duration, Instant};
-use thea_proto::live::{Notice, NoticeKind, PageAnswer};
+use thea_proto::live::{ChatAnswer, Notice, NoticeKind};
 
 /// How long a toast stays up.
 const TOAST: Duration = Duration::from_secs(8);
@@ -10,11 +10,11 @@ const TOAST: Duration = Duration::from_secs(8);
 const MAX_TOASTS: usize = 4;
 
 #[derive(Debug, Clone)]
-pub struct PageAsk {
+pub struct ChatAsk {
     pub page: u64,
     pub from: String,
     pub note: String,
-    pub sysop: bool,
+    pub admin: bool,
 }
 
 #[derive(Debug, Default)]
@@ -23,7 +23,7 @@ pub struct Live {
     /// The latest notice, for the status bar.
     pub last: Option<Notice>,
     /// Pages waiting for an answer, oldest first.
-    pages: Vec<PageAsk>,
+    pages: Vec<ChatAsk>,
     /// "Do not disturb", as the board last said.
     pub busy: bool,
 }
@@ -32,7 +32,7 @@ pub struct Live {
 fn label(kind: NoticeKind) -> &'static str {
     match kind {
         NoticeKind::Broadcast => "From the admin",
-        NoticeKind::Page => "Page",
+        NoticeKind::ChatRequest => "Page",
         NoticeKind::Forum => "Forums",
         NoticeKind::Mail => "Mail",
         NoticeKind::Chat => "Chat",
@@ -49,7 +49,7 @@ impl Live {
         }
     }
 
-    pub fn paged(&mut self, p: PageAsk) {
+    pub fn chat_requested(&mut self, p: ChatAsk) {
         self.pages.retain(|q| q.page != p.page);
         self.pages.push(p);
     }
@@ -79,7 +79,7 @@ impl Live {
     }
 
     /// The oldest page waiting for an answer.
-    pub fn page(&self) -> Option<&PageAsk> {
+    pub fn page(&self) -> Option<&ChatAsk> {
         self.pages.first()
     }
 }
@@ -90,13 +90,13 @@ pub fn kind_label(kind: NoticeKind) -> &'static str {
 }
 
 /// The words of a page's window: its title and lines.
-pub fn page_words(p: &PageAsk) -> (&'static str, Vec<String>) {
-    let title = if p.sysop {
+pub fn chat_request_words(p: &ChatAsk) -> (&'static str, Vec<String>) {
+    let title = if p.admin {
         "Someone asks the admin to chat"
     } else {
         "A chat request"
     };
-    let mut lines = vec![if p.sysop {
+    let mut lines = vec![if p.admin {
         format!("{} would like to chat with the admin.", p.from)
     } else {
         format!("{} would like to chat with you.", p.from)
@@ -108,12 +108,12 @@ pub fn page_words(p: &PageAsk) -> (&'static str, Vec<String>) {
 }
 
 /// The answers a page can get: (button, tooltip, answer).
-pub const PAGE_ANSWERS: [(&str, &str, PageAnswer); 3] = [
-    ("Accept", "", PageAnswer::Accept),
-    ("Not now", "", PageAnswer::Refuse),
+pub const CHAT_ANSWERS: [(&str, &str, ChatAnswer); 3] = [
+    ("Accept", "", ChatAnswer::Accept),
+    ("Not now", "", ChatAnswer::Refuse),
     (
         "Do not disturb",
         "Refuse this chat request and any more until you turn it off",
-        PageAnswer::DoNotDisturb,
+        ChatAnswer::DoNotDisturb,
     ),
 ];

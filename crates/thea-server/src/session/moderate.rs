@@ -1,5 +1,5 @@
 //! Moderating uploads from the Files window (D-61, plan-m5.md 5.9):
-//! approving (with a bonus) or turning down a pending upload, for callers
+//! approving (with a bonus) or turning down a pending upload, for members
 //! holding `admin.files` on its library. The uploader hears by mail.
 
 use super::Session;
@@ -78,22 +78,22 @@ impl Session {
             Verdict::Approve { bonus_mib } => files::approve(&store, config, &f, bonus_mib).await?,
             Verdict::Reject { reason } => files::reject(&store, config, &library, &f, &reason).await?,
         };
-        info!(by = %user.handle, file = %f.name, library = %library.name, "{said}");
+        info!(by = %user.username, file = %f.name, library = %library.name, "{said}");
         self.log(
             kind,
             format!("{} in {}: {said}{why}", f.name, library.name),
             Some(f.id),
         )
         .await;
-        // Add-ons hear of an upload once callers can see it.
+        // Add-ons hear of an upload once members can see it.
         if kind == Kind::FileApproved
             && let Some(id) = f.uploaded_by
             && let Ok(Some(u)) = store.user(id).await
         {
             let m = thea_addon::Member {
                 id: u.id,
-                username: u.handle,
-                admin: u.sysop,
+                username: u.username,
+                admin: u.admin,
             };
             self.happened(thea_addon::Event::Upload(
                 m,

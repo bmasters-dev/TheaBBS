@@ -23,14 +23,14 @@ pub fn body(text: &str) -> Vec<u8> {
 
 /// Seals and delivers board-written mail to a member now, or keeps it
 /// until they have keys.
-pub async fn system_mail(board: &Board, user: i64, handle: &str, subject: &str, body: &[u8]) {
+pub async fn system_mail(board: &Board, user: i64, username: &str, subject: &str, body: &[u8]) {
     let store = &board.store;
     match store.current_keys(user).await {
         Ok(Some((enc, sign))) => {
             let from = board.config.board.name.clone();
             let letter = Letter {
                 from: from.clone(),
-                to: vec![handle.to_string()],
+                to: vec![username.to_string()],
                 subject: subject.to_string(),
                 body: body.to_vec(),
                 at: thea_store::now(),
@@ -38,35 +38,35 @@ pub async fn system_mail(board: &Board, user: i64, handle: &str, subject: &str, 
             };
             let sealed = match seal_system(&letter, &[PublicKeys { enc, sign }]) {
                 Ok(s) => s,
-                Err(e) => return warn!(to = %handle, "sealing system mail: {e}"),
+                Err(e) => return warn!(to = %username, "sealing system mail: {e}"),
             };
             match store
-                .send_mail(None, &from, &[(user, handle.to_string())], &sealed)
+                .send_mail(None, &from, &[(user, username.to_string())], &sealed)
                 .await
             {
                 Ok(_) => {
-                    info!(to = %handle, "system mail sent");
+                    info!(to = %username, "system mail sent");
                     board.post_user(Some(user), &Live::Mail { from });
                 }
-                Err(e) => warn!(to = %handle, "storing system mail: {e}"),
+                Err(e) => warn!(to = %username, "storing system mail: {e}"),
             }
         }
         Ok(None) => {
             if let Err(e) = store.wait_mail(user, subject, body).await {
-                warn!(to = %handle, "keeping system mail: {e}");
+                warn!(to = %username, "keeping system mail: {e}");
             }
         }
-        Err(e) => warn!(to = %handle, "keys for system mail: {e}"),
+        Err(e) => warn!(to = %username, "keys for system mail: {e}"),
     }
 }
 
 /// Delivers what waited for a member's keys.
-pub async fn deliver_waiting(board: &Board, user: i64, handle: &str) {
+pub async fn deliver_waiting(board: &Board, user: i64, username: &str) {
     let Ok(waiting) = board.store.waiting_mail(user).await else {
         return;
     };
     for w in waiting {
-        system_mail(board, user, handle, &w.subject, &w.body).await;
+        system_mail(board, user, username, &w.subject, &w.body).await;
         // Sent or waiting again (with fresh keys gone): either way this
         // copy is done.
         let _ = board.store.drop_waiting_mail(w.id).await;

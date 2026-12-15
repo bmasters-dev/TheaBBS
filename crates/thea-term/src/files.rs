@@ -1,4 +1,4 @@
-//! The Files window (content.md §2, M5 step 5.2): a conference's libraries
+//! The Files window (content.md §2, M5 step 5.2): a forum's libraries
 //! on the left with what is new in each, the files of the one chosen on
 //! the right (sorted and filtered here), and a chosen file's details
 //! below them. The window asks the board through `outbox`. A library can
@@ -50,7 +50,7 @@ enum Showing {
     Nothing,
     Library(i64),
     NewFiles,
-    /// Uploads waiting for the caller's approval (D-61).
+    /// Uploads waiting for the member's approval (D-61).
     Waiting,
 }
 
@@ -123,14 +123,14 @@ pub struct FilesWin {
     /// Counts each change to what the list shows, so it is drawn again.
     seq: u64,
     details: Option<Details>,
-    /// A line for the caller: (text, is it bad news).
+    /// A line for the member: (text, is it bad news).
     notice: Option<(String, bool)>,
     notice_since: crate::notice::Since,
     /// Requests for the board.
     pub outbox: Vec<FileAsk>,
-    /// Files the caller chose to download, for the queue.
+    /// Files the member chose to download, for the queue.
     pub downloads: Vec<FileInfo>,
-    /// Files the caller chose to send, for the queue.
+    /// Files the member chose to send, for the queue.
     pub uploads: Vec<UploadRequest>,
     upload_form: Option<UploadForm>,
     prefs: Prefs,
@@ -138,7 +138,7 @@ pub struct FilesWin {
     prefs_changed: Option<std::time::Instant>,
     pictures: Pictures,
     viewer: Option<Viewer>,
-    /// The caller moderates at least one library here (D-61).
+    /// The member moderates at least one library here (D-61).
     moderates: bool,
     /// New files in every library on the board, when the board said.
     new_total: Option<u32>,
@@ -154,7 +154,7 @@ impl std::fmt::Debug for FilesWin {
 }
 
 impl FilesWin {
-    /// `prefs` is where the caller's gallery choices are kept.
+    /// `prefs` is where the member's gallery choices are kept.
     pub fn new(prefs: Option<PathBuf>) -> FilesWin {
         FilesWin {
             libraries: Vec::new(),
@@ -212,8 +212,8 @@ impl FilesWin {
         self.seq += 1;
     }
 
-    /// The library on show is a gallery: the caller's choice, else the
-    /// sysop's default; never for guests (D-57).
+    /// The library on show is a gallery: the member's choice, else the
+    /// admin's default; never for guests (D-57).
     fn gallery_on(&self) -> bool {
         let Showing::Library(id) = self.showing else {
             return false;
@@ -262,7 +262,7 @@ impl FilesWin {
                 if let Showing::Library(id) = self.showing
                     && !list.iter().any(|l| l.id == id)
                 {
-                    // Closed to the caller since.
+                    // Closed to the member since.
                     self.showing = Showing::Nothing;
                     self.files.clear();
                     self.details = None;
@@ -430,7 +430,7 @@ impl FilesWin {
         self.outbox.push(a);
     }
 
-    // ----- what the caller does ----------------------------------------------
+    // ----- what the member does ----------------------------------------------
 
     fn choose_library(&mut self, id: i64) {
         self.details = None;
@@ -811,7 +811,7 @@ impl View {
             .width_request(180)
             .build();
 
-        // Details or Thumbnails, the size, where the caller is.
+        // Details or Thumbnails, the size, where the member is.
         let bar = row(8);
         let as_list = gtk::ToggleButton::with_label("Details");
         let as_tiles = gtk::ToggleButton::with_label("Thumbnails");
@@ -1845,7 +1845,7 @@ pub fn arrange<'a>(files: &'a [FileInfo], sort: Sort, ascending: bool, filter: &
                 .library_title
                 .to_lowercase()
                 .cmp(&b.library_title.to_lowercase()),
-            // The sysop's own files are shown as "sysop".
+            // The admin's own files are shown as "admin".
             Sort::By => {
                 let by = |f: &FileInfo| f.uploader.as_deref().unwrap_or("sysop").to_lowercase();
                 by(a).cmp(&by(b))
@@ -1881,7 +1881,7 @@ fn plural(n: u32, what: &str) -> String {
     }
 }
 
-/// A day in the caller's own time zone, as 2026-12-13.
+/// A day in the member's own time zone, as 2026-12-13.
 pub fn day(t: i64) -> String {
     jiff::Timestamp::from_second(t)
         .map(|t| {
@@ -1985,7 +1985,7 @@ mod tests {
             names(&arrange(&files, Sort::Downloads, true, "")),
             ["Alpha.txt", "beta.zip", "gamma.png"]
         );
-        // Words sort too; the sysop's files go under "sysop".
+        // Words sort too; the admin's files go under "admin".
         let mut by = files.clone();
         by[0].uploader = Some("Zed".into());
         by[2].uploader = Some("ann".into());

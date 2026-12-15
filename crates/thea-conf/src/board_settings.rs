@@ -7,7 +7,7 @@ use crate::board::Board;
 use thea_server::activity::{Entry, Kind};
 use thea_server::facts::{self, TIME_ZONE};
 use thea_server::join::{self, JoinMode};
-use thea_server::live::{PAGING_HOURS, PagingHours};
+use thea_server::live::{CHAT_HOURS, ChatHours};
 use thea_server::twostep::{self, Required};
 
 /// What the expired-accounts setting says.
@@ -28,7 +28,7 @@ pub struct Current {
     pub local_only: bool,
     /// `None`: the server's time zone.
     pub time_zone: Option<String>,
-    pub paging: PagingHours,
+    pub chat_request: ChatHours,
     pub expired: Expired,
     pub reserved: Vec<String>,
 }
@@ -65,8 +65,8 @@ pub fn current(board: &Board) -> Current {
                 .as_deref(),
         ),
         time_zone: text_setting(board, TIME_ZONE),
-        paging: text_setting(board, PAGING_HOURS)
-            .and_then(|p| PagingHours::parse(&p))
+        chat_request: text_setting(board, CHAT_HOURS)
+            .and_then(|p| ChatHours::parse(&p))
             .unwrap_or_default(),
         expired: match text_setting(board, thea_server::session::EXPIRED).as_deref() {
             None => Expired::Keep,
@@ -166,12 +166,12 @@ pub fn set_time_zone(board: &Board, zone: &str) -> Result<String, String> {
     Ok(said)
 }
 
-pub fn set_paging(board: &Board, hours: &str) -> Result<String, String> {
-    let h = PagingHours::parse(hours).ok_or_else(|| {
+pub fn set_chat_hours(board: &Board, hours: &str) -> Result<String, String> {
+    let h = ChatHours::parse(hours).ok_or_else(|| {
         format!("{hours:?} is not chat hours: use always, never, or a range such as 18:00-23:00")
     })?;
     board
-        .run(board.store.set_setting(PAGING_HOURS, &format!("\"{h}\"")))
+        .run(board.store.set_setting(CHAT_HOURS, &format!("\"{h}\"")))
         .map_err(words)?;
     note(board, format!("chat hours set to {h}"));
     Ok(format!("Chat hours: {h}."))
@@ -268,8 +268,8 @@ mod tests {
         set_local_only(&b, true).expect("access");
         set_time_zone(&b, "America/Chicago").expect("zone");
         assert!(set_time_zone(&b, "Mars/Olympus").is_err());
-        set_paging(&b, "18:00-23:00").expect("paging");
-        assert!(set_paging(&b, "teatime").is_err());
+        set_chat_hours(&b, "18:00-23:00").expect("paging");
+        assert!(set_chat_hours(&b, "teatime").is_err());
         set_expired(&b, &Expired::Refuse).expect("expired");
         set_reserved(&b, "sysop, admin ,").expect("reserved");
         assert!(set_reserved(&b, "admin, bad name!").is_err_and(|e| e.contains("could never be a username")));
@@ -278,7 +278,7 @@ mod tests {
         assert!(c.guests && c.hide_locked && c.local_only);
         assert_eq!(c.two_step, Required::Admins);
         assert_eq!(c.time_zone.as_deref(), Some("America/Chicago"));
-        assert_eq!(c.paging.to_string(), "18:00-23:00");
+        assert_eq!(c.chat_request.to_string(), "18:00-23:00");
         assert_eq!(c.expired, Expired::Refuse);
         assert_eq!(c.reserved, ["sysop", "admin"]);
         set_time_zone(&b, "").expect("server's");

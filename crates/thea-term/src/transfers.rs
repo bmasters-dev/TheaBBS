@@ -49,7 +49,7 @@ pub enum UpState {
         since: Instant,
         from: u64,
     },
-    /// In the library; `true` while it waits for the sysop.
+    /// In the library; `true` while it waits for the admin.
     Done(bool),
     Failed(String),
 }
@@ -90,7 +90,7 @@ struct SavedUp {
     refused: Option<String>,
 }
 
-/// What the caller chose in the Files window.
+/// What the member chose in the Files window.
 #[derive(Debug, Clone)]
 pub struct UploadRequest {
     pub library: i64,
@@ -232,8 +232,8 @@ fn hex(bytes: &[u8]) -> String {
 impl Transfers {
     /// The queue of a user on a board (`board` is its key, or its address
     /// until the key is known), with downloads in `folder`.
-    pub fn start(config: &Path, board: &str, handle: &str, folder: PathBuf) -> Transfers {
-        let name = blake3::hash(format!("{}\n{}", board.to_lowercase(), handle.to_lowercase()).as_bytes())
+    pub fn start(config: &Path, board: &str, username: &str, folder: PathBuf) -> Transfers {
+        let name = blake3::hash(format!("{}\n{}", board.to_lowercase(), username.to_lowercase()).as_bytes())
             .to_hex()[..32]
             .to_string();
         let queue_file = config.join("transfers").join(format!("{name}.queue"));

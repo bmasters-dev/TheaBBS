@@ -1,13 +1,13 @@
 //! The forums (content.md §3, plan-m4 4.4): what a Forums window asks and
-//! the answers, with the conference permissions of accounts.md §4.1 and the
-//! `admin.forums` power for moderators. No session state here: the caller's
+//! the answers, with the forum permissions of accounts.md §4.1 and the
+//! `admin.forums` power for moderators. No session state here: the member's
 //! facts table and account are passed in.
 
 use crate::activity::{Entry, Kind};
 use crate::facts::Table;
 use crate::facts::condition;
-use thea_proto::forum::{ConferenceInfo, ForumAsk, ForumNews, MessageInfo, Rights, TopicChange, TopicInfo};
-use thea_store::forums::{Conference, MessageRow, TopicRow};
+use thea_proto::forum::{ForumAsk, ForumInfo, ForumNews, MessageInfo, Rights, TopicChange, TopicInfo};
+use thea_store::forums::{Forum, MessageRow, TopicRow};
 use thea_store::permissions::{Scope, default_expression};
 use thea_store::{Store, StoreError};
 use tracing::{info, warn};
@@ -16,9 +16,9 @@ use tracing::{info, warn};
 #[derive(Debug)]
 pub struct Who<'a> {
     pub user: i64,
-    /// Their node, for the activity log.
-    pub node: Option<u32>,
-    pub handle: &'a str,
+    /// Their connection, for the activity log.
+    pub connection: Option<u32>,
+    pub username: &'a str,
     pub guest: bool,
     /// Their facts, for permission expressions.
     pub table: &'a Table,
@@ -28,10 +28,16 @@ pub struct Who<'a> {
 /// An activity-log entry for a post (never its words).
 async fn log(store: &Store, who: &Who<'_>, kind: Kind, text: String, topic: i64) {
     let user = (!who.guest).then_some(who.user);
-    crate::activity::log(store, Entry::new(kind, user, text).node(who.node).about(topic)).await;
+    crate::activity::log(
+        store,
+        Entry::new(kind, user, text)
+            .connection(who.connection)
+            .about(topic),
+    )
+    .await;
 }
 
-/// What the caller may do in a conference.
+/// What the member may do in a forum.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct May {
     pub read: bool,
@@ -52,10 +58,10 @@ impl May {
     }
 }
 
-/// Whether the caller meets a permission the sysop set; `None` if no scope
+/// Whether the member meets a permission the admin set; `None` if no scope
 /// sets it.
-async fn set(store: &Store, who: &Who<'_>, conference: i64, p: &str) -> Option<bool> {
-    match store.permission_set(Scope::Conference(conference), p).await {
+async fn set(store: &Store, who: &Who<'_>, forum: i64, p: &str) -> Option<bool> {
+    match store.permission_set(Scope::Forum(forum), p).await {
         Ok(e) => e.map(|e| condition(who.table, &e)),
         Err(e) => {
             warn!("permission {p}: {e}");
@@ -64,24 +70,24 @@ async fn set(store: &Store, who: &Who<'_>, conference: i64, p: &str) -> Option<b
     }
 }
 
-/// What the caller may do in a conference (accounts.md §4.1, D-44). A
-/// permission set by the sysop gives the ones it implies (`add_topic`
+/// What the member may do in a forum (accounts.md §4.1, D-44). A
+/// permission set by the admin gives the ones it implies (`add_topic`
 /// gives `write` and `read`); an unset `write` follows `read`, and an unset
-/// `add_topic` follows `write`, so closing `read` closes the conference.
-pub async fn may(store: &Store, who: &Who<'_>, conference: i64) -> May {
+/// `add_topic` follows `write`, so closing `read` closes the forum.
+pub async fn may(store: &Store, who: &Who<'_>, forum: i64) -> May {
     let moderate = !who.guest && condition(who.table, "user.may.admin.forums");
-    let read = set(store, who, conference, "read").await;
-    let write = set(store, who, conference, "write").await;
-    let add = set(store, who, conference, "add_topic").await;
+    let read = set(store, who, forum, "read").await;
+    let write = set(store, who, forum, "write").await;
+    let add = set(store, who, forum, "add_topic").await;
     let read = moderate || read.unwrap_or(true) || write == Some(true) || add == Some(true);
     if !read {
         return May::default();
     }
     let write = moderate || write.unwrap_or(read) || add == Some(true);
     let add = moderate || add.unwrap_or(write);
-    let delete_own = moderate || set(store, who, conference, "delete_own").await.unwrap_or(write);
+    let delete_own = moderate || set(store, who, forum, "delete_own").await.unwrap_or(write);
     let delete_any = moderate
-        || set(store, who, conference, "delete_any")
+        || set(store, who, forum, "delete_any")
             .await
             .unwrap_or(default_expression("delete_any") == "true");
     // Guests read only.
@@ -96,10 +102,10 @@ pub async fn may(store: &Store, who: &Who<'_>, conference: i64) -> May {
     }
 }
 
-/// The conferences the caller may read, in order.
-pub async fn readable(store: &Store, who: &Who<'_>) -> Vec<Conference> {
+/// The forums the member may read, in order.
+pub async fn readable(store: &Store, who: &Who<'_>) -> Vec<Forum> {
     let mut out = Vec::new();
-    for c in store.conferences().await.unwrap_or_default() {
+    for c in store.forums().await.unwrap_or_default() {
         if may(store, who, c.id).await.read {
             out.push(c);
         }
@@ -107,7 +113,7 @@ pub async fn readable(store: &Store, who: &Who<'_>) -> Vec<Conference> {
     out
 }
 
-/// Unread messages in every conference the caller may read
+/// Unread messages in every forum the member may read
 /// (`user.new.messages`).
 pub async fn unread(store: &Store, who: &Who<'_>) -> i64 {
     let ids: Vec<i64> = readable(store, who).await.iter().map(|c| c.id).collect();
@@ -117,7 +123,7 @@ pub async fn unread(store: &Store, who: &Who<'_>) -> i64 {
 fn topic_info(t: &TopicRow) -> TopicInfo {
     TopicInfo {
         id: t.id,
-        conference: t.conference_id,
+        forum: t.forum_id,
         title: t.title.clone(),
         started_by: t
             .created_by
@@ -133,9 +139,9 @@ fn topic_info(t: &TopicRow) -> TopicInfo {
     }
 }
 
-async fn conference_info(store: &Store, who: &Who<'_>, c: &Conference) -> ConferenceInfo {
+async fn forum_info(store: &Store, who: &Who<'_>, c: &Forum) -> ForumInfo {
     let topics = store.topics(c.id, who.user).await.unwrap_or_default();
-    ConferenceInfo {
+    ForumInfo {
         id: c.id,
         name: c.name.clone(),
         title: c.title.clone(),
@@ -171,30 +177,30 @@ async fn addressee(store: &Store, to: Option<&str>) -> Result<Option<i64>, Strin
     let Some(h) = to.map(str::trim).filter(|h| !h.is_empty()) else {
         return Ok(None);
     };
-    match store.user_by_handle(h).await {
+    match store.user_by_username(h).await {
         Ok(Some(u)) => Ok(Some(u.id)),
         Ok(None) => Err(format!("There is no member called {h}.")),
         Err(e) => Err(format!("{e}")),
     }
 }
 
-/// The conferences list and one conference's topics.
-pub async fn opening(store: &Store, who: &Who<'_>, conference: i64) -> Vec<ForumNews> {
-    let mut out = vec![conferences(store, who).await];
-    out.extend(topics(store, who, conference).await);
+/// The forums list and one forum's topics.
+pub async fn opening(store: &Store, who: &Who<'_>, forum: i64) -> Vec<ForumNews> {
+    let mut out = vec![forums(store, who).await];
+    out.extend(topics(store, who, forum).await);
     out
 }
 
-async fn conferences(store: &Store, who: &Who<'_>) -> ForumNews {
+async fn forums(store: &Store, who: &Who<'_>) -> ForumNews {
     let mut list = Vec::new();
     for c in readable(store, who).await {
-        list.push(conference_info(store, who, &c).await);
+        list.push(forum_info(store, who, &c).await);
     }
-    ForumNews::Conferences(list)
+    ForumNews::Forums(list)
 }
 
-async fn topics(store: &Store, who: &Who<'_>, conference: i64) -> Vec<ForumNews> {
-    let Ok(Some(c)) = store.conference(conference).await else {
+async fn topics(store: &Store, who: &Who<'_>, forum: i64) -> Vec<ForumNews> {
+    let Ok(Some(c)) = store.forum(forum).await else {
         return refused("That forum is no longer there.");
     };
     let may = may(store, who, c.id).await;
@@ -203,18 +209,18 @@ async fn topics(store: &Store, who: &Who<'_>, conference: i64) -> Vec<ForumNews>
     }
     let list = store.topics(c.id, who.user).await.unwrap_or_default();
     vec![ForumNews::Topics {
-        conference: conference_info(store, who, &c).await,
+        forum: forum_info(store, who, &c).await,
         topics: list.iter().map(topic_info).collect(),
         rights: may.rights(),
     }]
 }
 
-/// A topic the caller may read, with what they may do in its conference.
+/// A topic the member may read, with what they may do in its forum.
 async fn open_topic(store: &Store, who: &Who<'_>, topic: i64) -> Result<(TopicRow, May), Vec<ForumNews>> {
     let Ok(Some(t)) = store.topic(topic, who.user).await else {
         return Err(refused(GONE));
     };
-    let may = may(store, who, t.conference_id).await;
+    let may = may(store, who, t.forum_id).await;
     if !may.read {
         return Err(refused(NOT_OPEN));
     }
@@ -282,11 +288,11 @@ async fn show_topic(store: &Store, who: &Who<'_>, topic: i64) -> Vec<ForumNews> 
     }]
 }
 
-/// After a change: say so, then the topic and its conference afresh.
+/// After a change: say so, then the topic and its forum afresh.
 async fn after(
     store: &Store,
     who: &Who<'_>,
-    conference: i64,
+    forum: i64,
     topic: Option<i64>,
     message: Option<i64>,
 ) -> Vec<ForumNews> {
@@ -294,7 +300,7 @@ async fn after(
     if let Some(t) = topic {
         out.extend(show_topic(store, who, t).await);
     }
-    out.extend(topics(store, who, conference).await);
+    out.extend(topics(store, who, forum).await);
     out
 }
 
@@ -316,21 +322,24 @@ pub type Addressed = Option<(i64, String)>;
 pub struct Outcome {
     /// A member to tell of a message addressed to them.
     pub note: Addressed,
-    /// A message was posted: its conference and topic (for add-ons'
+    /// A message was posted: its forum and topic (for add-ons'
     /// events, M7 step 7.4).
     pub posted: Option<(i64, String)>,
 }
 
 /// Who a new message was addressed to, and what to tell them.
-async fn addressed(store: &Store, who: &Who<'_>, to: Option<i64>, conference: i64, title: &str) -> Addressed {
+async fn addressed(store: &Store, who: &Who<'_>, to: Option<i64>, forum: i64, title: &str) -> Addressed {
     let to = to.filter(|t| *t != who.user)?;
-    let place = match store.conference(conference).await {
+    let place = match store.forum(forum).await {
         Ok(Some(c)) => c.title,
         _ => "the forums".to_string(),
     };
     Some((
         to,
-        format!("{} wrote to you in {place}: \u{201c}{title}\u{201d}", who.handle),
+        format!(
+            "{} wrote to you in {place}: \u{201c}{title}\u{201d}",
+            who.username
+        ),
     ))
 }
 
@@ -338,43 +347,43 @@ async fn addressed(store: &Store, who: &Who<'_>, to: Option<i64>, conference: i6
 /// to someone.
 pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outcome) -> Vec<ForumNews> {
     match ask {
-        ForumAsk::Conferences => vec![conferences(store, who).await],
-        ForumAsk::Topics { conference } => topics(store, who, conference).await,
+        ForumAsk::Forums => vec![forums(store, who).await],
+        ForumAsk::Topics { forum } => topics(store, who, forum).await,
         ForumAsk::Topic { topic } => show_topic(store, who, topic).await,
-        ForumAsk::NextUnread { conference } => {
-            if !may(store, who, conference).await.read {
+        ForumAsk::NextUnread { forum } => {
+            if !may(store, who, forum).await.read {
                 return refused(NOT_OPEN);
             }
-            match store.first_unread_topic(who.user, conference).await {
+            match store.first_unread_topic(who.user, forum).await {
                 Ok(Some(t)) => {
                     let mut out = show_topic(store, who, t).await;
-                    out.extend(topics(store, who, conference).await);
+                    out.extend(topics(store, who, forum).await);
                     out
                 }
                 Ok(None) => vec![ForumNews::AllRead],
                 Err(e) => failed(&e),
             }
         }
-        ForumAsk::MarkAllRead { conference } => {
-            if !may(store, who, conference).await.read {
+        ForumAsk::MarkAllRead { forum } => {
+            if !may(store, who, forum).await.read {
                 return refused(NOT_OPEN);
             }
             if !who.guest
-                && let Err(e) = store.mark_conference_read(who.user, conference).await
+                && let Err(e) = store.mark_forum_read(who.user, forum).await
             {
                 return failed(&e);
             }
-            let mut out = vec![conferences(store, who).await];
-            out.extend(topics(store, who, conference).await);
+            let mut out = vec![forums(store, who).await];
+            out.extend(topics(store, who, forum).await);
             out
         }
         ForumAsk::NewTopic {
-            conference,
+            forum,
             title,
             body,
             to,
         } => {
-            let may = may(store, who, conference).await;
+            let may = may(store, who, forum).await;
             if !may.add_topic {
                 return refused("You may not start topics in this forum.");
             }
@@ -385,13 +394,13 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
                 Ok(to) => to,
                 Err(why) => return refused(&why),
             };
-            match store.new_topic(conference, who.user, &title, &body, to).await {
+            match store.new_topic(forum, who.user, &title, &body, to).await {
                 Ok((t, m)) => {
-                    info!(user = %who.handle, topic = t, "new topic");
+                    info!(user = %who.username, topic = t, "new topic");
                     log(store, who, Kind::Post, format!("new topic \"{title}\""), t).await;
-                    out.note = addressed(store, who, to, conference, &title).await;
-                    out.posted = Some((conference, title.clone()));
-                    after(store, who, conference, Some(t), Some(m)).await
+                    out.note = addressed(store, who, to, forum, &title).await;
+                    out.posted = Some((forum, title.clone()));
+                    after(store, who, forum, Some(t), Some(m)).await
                 }
                 Err(e) => failed(&e),
             }
@@ -422,9 +431,9 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
             match store.reply(t.id, parent, who.user, &body, to).await {
                 Ok(m) => {
                     log(store, who, Kind::Reply, format!("reply in \"{}\"", t.title), t.id).await;
-                    out.note = addressed(store, who, to, t.conference_id, &t.title).await;
-                    out.posted = Some((t.conference_id, t.title.clone()));
-                    after(store, who, t.conference_id, Some(t.id), Some(m)).await
+                    out.note = addressed(store, who, to, t.forum_id, &t.title).await;
+                    out.posted = Some((t.forum_id, t.title.clone()));
+                    after(store, who, t.forum_id, Some(t.id), Some(m)).await
                 }
                 Err(e) => failed(&e),
             }
@@ -445,7 +454,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
                 return refused(why);
             }
             match store.edit_message(m.id, &body).await {
-                Ok(()) => after(store, who, t.conference_id, Some(t.id), Some(m.id)).await,
+                Ok(()) => after(store, who, t.forum_id, Some(t.id), Some(m.id)).await,
                 Err(e) => failed(&e),
             }
         }
@@ -463,9 +472,9 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
             }
             match store.delete_message(m.id).await {
                 Ok(gone) => {
-                    info!(user = %who.handle, message = m.id, "message deleted");
+                    info!(user = %who.username, message = m.id, "message deleted");
                     let topic = (!gone).then_some(t.id);
-                    after(store, who, t.conference_id, topic, None).await
+                    after(store, who, t.forum_id, topic, None).await
                 }
                 Err(e) => failed(&e),
             }
@@ -478,14 +487,14 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
             if !may.moderate {
                 return refused("Only moderators can do that.");
             }
-            let mut conference = t.conference_id;
+            let mut forum = t.forum_id;
             let done = match &change {
                 TopicChange::Lock(on) => store.set_topic_marks(t.id, None, Some(*on)).await,
                 TopicChange::Sticky(on) => store.set_topic_marks(t.id, Some(*on), None).await,
                 TopicChange::Rename(title) => store.rename_topic(t.id, title).await,
-                TopicChange::Move(to) => match store.conference(*to).await {
+                TopicChange::Move(to) => match store.forum(*to).await {
                     Ok(Some(c)) => {
-                        conference = c.id;
+                        forum = c.id;
                         store.move_topic(t.id, c.id).await
                     }
                     Ok(None) => return refused("That forum is no longer there."),
@@ -495,11 +504,11 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
             if let Err(e) = done {
                 return failed(&e);
             }
-            info!(user = %who.handle, topic = t.id, ?change, "topic moderated");
+            info!(user = %who.username, topic = t.id, ?change, "topic moderated");
             let mut out = show_topic(store, who, t.id).await;
-            out.extend(topics(store, who, t.conference_id).await);
-            if conference != t.conference_id {
-                out.push(conferences(store, who).await);
+            out.extend(topics(store, who, t.forum_id).await);
+            if forum != t.forum_id {
+                out.push(forums(store, who).await);
             }
             out
         }

@@ -122,13 +122,13 @@ async fn install_grant_run_reload_and_remove() {
             admin: false,
         }),
     };
-    let caller = bob.clone();
+    let visitor = bob.clone();
     // As the board does: the window is noted open before the add-on draws.
     b.addons.window("hello", 7, true);
     let out = b
         .addons
         .call(&b, "hello", move |i| {
-            i.open(&caller, "").expect("open");
+            i.open(&visitor, "").expect("open");
             i.take_out()
         })
         .await
@@ -159,7 +159,7 @@ async fn install_grant_run_reload_and_remove() {
     b.addons.window("hello", 7, false);
     until("0.2.0", async || version(&b).as_deref() == Some("0.2.0")).await;
 
-    // One that asks for more waits for the sysop; the old one runs on.
+    // One that asks for more waits for the admin; the old one runs on.
     let more = addons::install(
         store,
         config,
@@ -248,7 +248,7 @@ async fn install_grant_run_reload_and_remove() {
     assert!(addons::remove(store, config, "hello").await.is_err());
 }
 
-/// Events reach an add-on that hears them; its jobs get rows the sysop
+/// Events reach an add-on that hears them; its jobs get rows the admin
 /// can see, run when due or when asked, and leave with it (M7 step 7.4).
 #[tokio::test(flavor = "multi_thread")]
 async fn events_and_jobs() {
@@ -278,16 +278,16 @@ async fn events_and_jobs() {
         &b,
         thea_addon::Event::Post(bob.clone(), "General".into(), "Hi all".into()),
     );
-    let caller = Visitor {
+    let visitor = Visitor {
         session: 1,
         member: Some(bob),
     };
     let ask = |name: &'static str| {
-        let caller = caller.clone();
+        let visitor = visitor.clone();
         let b = b.clone();
         async move {
             b.addons
-                .call(&b, "hello", move |i| i.value(&caller, name).expect("value"))
+                .call(&b, "hello", move |i| i.value(&visitor, name).expect("value"))
                 .await
                 .expect("running")
         }

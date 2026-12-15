@@ -107,7 +107,7 @@ fn worth_checking(w: &str) -> bool {
     if w.chars().any(|c| c.is_alphabetic() && c > '\u{024f}') {
         return false;
     }
-    // Capitals after the first letter: SYSOP, TheaBBS, iPhone.
+    // Capitals after the first letter: ADMIN, TheaBBS, iPhone.
     let mut cs = w.chars().filter(|c| c.is_alphabetic());
     cs.next();
     !cs.any(char::is_uppercase)

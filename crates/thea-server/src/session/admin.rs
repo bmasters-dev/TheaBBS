@@ -1,4 +1,4 @@
-//! The Sysop menu's windows on the board (plan-m6.md 6.4, D-64): who is
+//! The Admin menu's windows on the board (plan-m6.md 6.4, D-64): who is
 //! on (disconnect, send a message), the activity log following new rows,
 //! what waits for approval, and broadcasts. Each window needs its power
 //! (accounts.md §4.2), checked again for every request.
@@ -8,13 +8,13 @@ use super::moderate::Verdict;
 use crate::activity::{self, Entry, Kind};
 use crate::board::Live;
 use crate::facts;
+use thea_proto::admin::{
+    AdminAsk, AdminNews, AdminPage, LOG_ROWS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, WaitingFile,
+    WaitingMember,
+};
 use thea_proto::live::{Notice, NoticeKind};
 use thea_proto::moderation::{Reportable, ReportedLine};
 use thea_proto::msg::{CONTROL, SlotKind, ToTerminal};
-use thea_proto::sysop::{
-    LOG_ROWS, LogRow, MAX_DAYS, MAX_REASON, MAX_TEXT, SysopAsk, SysopNews, SysopPage, WaitingFile,
-    WaitingMember,
-};
 use thea_store::activity::Filter;
 use thea_store::moderation::What;
 use tracing::info;
@@ -36,8 +36,8 @@ const FILES: &str = "user.may.admin.files";
 const CHAT: &str = "user.may.admin.chat";
 
 impl Session {
-    /// The Sysop windows this caller may open now.
-    pub(super) async fn sysop_pages(&self) -> Vec<SysopPage> {
+    /// The Admin windows this member may open now.
+    pub(super) async fn admin_pages(&self) -> Vec<AdminPage> {
         if self.guest || self.user().is_none() {
             return Vec::new();
         }
@@ -45,28 +45,28 @@ impl Session {
         let may = |p: &str| facts::condition(&t, p);
         let mut pages = Vec::new();
         if may(MONITOR) {
-            pages.extend([SysopPage::Who, SysopPage::Log]);
+            pages.extend([AdminPage::Who, AdminPage::Log]);
         }
         if may(USERS) || may(FILES) {
-            pages.push(SysopPage::Waiting);
+            pages.push(AdminPage::Waiting);
         }
         if may(CHAT) {
-            pages.push(SysopPage::Broadcast);
+            pages.push(AdminPage::Broadcast);
         }
         pages
     }
 
-    /// Tells the terminal which Sysop windows it may offer, when that
-    /// changed; closes those the caller may no longer use.
+    /// Tells the terminal which Admin windows it may offer, when that
+    /// changed; closes those the member may no longer use.
     pub(super) async fn send_powers(&mut self) {
-        let pages = self.sysop_pages().await;
+        let pages = self.admin_pages().await;
         if self.powers_sent.as_ref() == Some(&pages) {
             return;
         }
         let gone: Vec<u32> = self
             .slots
             .iter()
-            .filter(|(_, s)| s.sysop.is_some_and(|p| !pages.contains(&p)))
+            .filter(|(_, s)| s.admin.is_some_and(|p| !pages.contains(&p)))
             .map(|(c, _)| *c)
             .collect();
         for c in gone {
@@ -76,76 +76,80 @@ impl Session {
         self.powers_sent = Some(pages);
     }
 
-    fn sysop_channels(&self, page: SysopPage) -> Vec<u32> {
+    fn admin_channels(&self, page: AdminPage) -> Vec<u32> {
         self.slots
             .iter()
-            .filter(|(_, s)| s.sysop == Some(page))
+            .filter(|(_, s)| s.admin == Some(page))
             .map(|(c, _)| *c)
             .collect()
     }
 
-    fn tell(&mut self, channel: u32, news: SysopNews) {
-        self.out.push((channel, ToTerminal::Sysop(news)));
+    fn tell(&mut self, channel: u32, news: AdminNews) {
+        self.out.push((channel, ToTerminal::Admin(news)));
     }
 
-    pub(super) async fn open_sysop(&mut self, page: SysopPage) {
-        if !self.sysop_pages().await.contains(&page) {
+    pub(super) async fn open_admin(&mut self, page: AdminPage) {
+        if !self.admin_pages().await.contains(&page) {
             return self.message("That window is for the admin.");
         }
-        if let Some(&channel) = self.sysop_channels(page).first() {
+        if let Some(&channel) = self.admin_channels(page).first() {
             self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
             // Raised, and brought up to date.
-            if page == SysopPage::Waiting {
+            if page == AdminPage::Waiting {
                 self.send_waiting(channel).await;
             }
             return;
         }
-        let Some(channel) = self.open_slot(SlotKind::Sysop, page.title()) else {
+        let Some(channel) = self.open_slot(SlotKind::Admin, page.title()) else {
             return;
         };
         if let Some(s) = self.slots.get_mut(&channel) {
-            s.sysop = Some(page);
+            s.admin = Some(page);
         }
-        self.tell(channel, SysopNews::Opened(page));
+        self.tell(channel, AdminNews::Opened(page));
         match page {
-            SysopPage::Who => self.send_sysop_who(channel),
-            SysopPage::Log => self.sysop_log(channel, None, "", 1).await,
-            SysopPage::Waiting => self.send_waiting(channel).await,
-            SysopPage::Broadcast => {}
+            AdminPage::Who => self.send_admin_who(channel),
+            AdminPage::Log => self.admin_log(channel, None, "", 1).await,
+            AdminPage::Waiting => self.send_waiting(channel).await,
+            AdminPage::Broadcast => {}
         }
     }
 
-    fn send_sysop_who(&mut self, channel: u32) {
-        let list = self.board.sysop_who(self.node());
-        self.tell(channel, SysopNews::Who(list));
+    fn send_admin_who(&mut self, channel: u32) {
+        let list = self.board.admin_who(self.connection());
+        self.tell(channel, AdminNews::Who(list));
     }
 
     /// Someone came, went or moved: open Who windows follow.
-    pub(super) fn sysop_who_changed(&mut self) {
-        for c in self.sysop_channels(SysopPage::Who) {
-            self.send_sysop_who(c);
+    pub(super) fn admin_who_changed(&mut self) {
+        for c in self.admin_channels(AdminPage::Who) {
+            self.send_admin_who(c);
         }
     }
 
-    pub(super) async fn sysop_ask(&mut self, channel: u32, ask: SysopAsk) {
-        let Some(page) = self.slots.get(&channel).and_then(|s| s.sysop) else {
+    pub(super) async fn admin_ask(&mut self, channel: u32, ask: AdminAsk) {
+        let Some(page) = self.slots.get(&channel).and_then(|s| s.admin) else {
             return self.hostile(&format!(
                 "an admin request on channel {channel}, not an Admin window"
             ));
         };
-        if !self.sysop_pages().await.contains(&page) {
+        if !self.admin_pages().await.contains(&page) {
             return self.tell(
                 channel,
-                SysopNews::Refused("You no longer hold that power.".into()),
+                AdminNews::Refused("You no longer hold that power.".into()),
             );
         }
         let t = self.table().await;
         let may = |p: &str| facts::condition(&t, p);
         let (users, files) = (may(USERS), may(FILES));
         let done = match (page, ask) {
-            (SysopPage::Who, SysopAsk::Disconnect { node, reason }) => self.disconnect(node, &reason).await,
-            (SysopPage::Who, SysopAsk::Message { node, text }) => self.sysop_message(node, &text).await,
-            (SysopPage::Log, SysopAsk::Log { kind, handle, days }) => {
+            (AdminPage::Who, AdminAsk::Disconnect { connection, reason }) => {
+                self.disconnect(connection, &reason).await
+            }
+            (AdminPage::Who, AdminAsk::Message { connection, text }) => {
+                self.admin_message(connection, &text).await
+            }
+            (AdminPage::Log, AdminAsk::Log { kind, username, days }) => {
                 let kind = match kind {
                     None => None,
                     Some(k) => match Kind::from_name(&k) {
@@ -153,24 +157,26 @@ impl Session {
                         None => {
                             return self.tell(
                                 channel,
-                                SysopNews::Refused(format!("{k} is not a kind of entry.")),
+                                AdminNews::Refused(format!("{k} is not a kind of entry.")),
                             );
                         }
                     },
                 };
-                return self.sysop_log(channel, kind, &handle, days).await;
+                return self.admin_log(channel, kind, &username, days).await;
             }
-            (SysopPage::Waiting, SysopAsk::OpenFile { file }) if files => {
+            (AdminPage::Waiting, AdminAsk::OpenFile { file }) if files => {
                 if let Err(why) = self.open_found_file(file).await {
-                    self.tell(channel, SysopNews::Refused(why.into()));
+                    self.tell(channel, AdminNews::Refused(why.into()));
                 }
                 return;
             }
-            (SysopPage::Waiting, SysopAsk::Approve { handle }) if users => self.approve_member(&handle).await,
-            (SysopPage::Waiting, SysopAsk::TurnAway { handle }) if users => self.turn_away(&handle).await,
+            (AdminPage::Waiting, AdminAsk::Approve { username }) if users => {
+                self.approve_member(&username).await
+            }
+            (AdminPage::Waiting, AdminAsk::TurnAway { username }) if users => self.turn_away(&username).await,
             (
-                SysopPage::Waiting,
-                SysopAsk::File {
+                AdminPage::Waiting,
+                AdminAsk::File {
                     file,
                     approve,
                     reason,
@@ -186,108 +192,117 @@ impl Session {
                 };
                 self.judge(file, verdict).await
             }
-            (SysopPage::Waiting, SysopAsk::LooksFine(what)) if users => self.looks_fine(what).await,
-            (SysopPage::Waiting, SysopAsk::Hide(what)) if users => self.hide(what).await,
-            (SysopPage::Waiting, SysopAsk::RemovePicture { handle }) if users => {
-                self.remove_picture_of(&handle).await
+            (AdminPage::Waiting, AdminAsk::LooksFine(what)) if users => self.looks_fine(what).await,
+            (AdminPage::Waiting, AdminAsk::Hide(what)) if users => self.hide(what).await,
+            (AdminPage::Waiting, AdminAsk::RemovePicture { username }) if users => {
+                self.remove_picture_of(&username).await
             }
-            (SysopPage::Waiting, SysopAsk::ClearWords { handle }) if users => {
-                self.clear_words_of(&handle).await
+            (AdminPage::Waiting, AdminAsk::ClearWords { username }) if users => {
+                self.clear_words_of(&username).await
             }
-            (SysopPage::Waiting, _) => Err("You do not hold the power for that.".into()),
-            (SysopPage::Broadcast, SysopAsk::Broadcast { text }) => self.sysop_broadcast(&text).await,
+            (AdminPage::Waiting, _) => Err("You do not hold the power for that.".into()),
+            (AdminPage::Broadcast, AdminAsk::Broadcast { text }) => self.admin_broadcast(&text).await,
             _ => return self.hostile("an admin request for another window"),
         };
         let news = match done {
-            Ok(text) => SysopNews::Done(text),
-            Err(why) => SysopNews::Refused(why),
+            Ok(text) => AdminNews::Done(text),
+            Err(why) => AdminNews::Refused(why),
         };
         self.tell(channel, news);
-        if page == SysopPage::Waiting {
-            for c in self.sysop_channels(SysopPage::Waiting) {
+        if page == AdminPage::Waiting {
+            for c in self.admin_channels(AdminPage::Waiting) {
                 self.send_waiting(c).await;
             }
         }
     }
 
-    // ----- Who is on -------------------------------------------------------
+    // ----- Who's online -------------------------------------------------------
 
-    async fn disconnect(&mut self, node: u32, reason: &str) -> Result<String, String> {
+    async fn disconnect(&mut self, connection: u32, reason: &str) -> Result<String, String> {
         let reason = reason.trim();
         if reason.chars().count() > MAX_REASON {
             return Err(format!("A reason is at most {MAX_REASON} characters."));
         }
-        if Some(node) == self.node() {
+        if Some(connection) == self.connection() {
             return Err("That is your own call: use Disconnect in the Terminal menu.".into());
         }
-        let Some(callee) = self.board.callee(node) else {
-            return Err(format!("Nobody is on connection {node} now."));
+        let Some(callee) = self.board.callee(connection) else {
+            return Err(format!("Nobody is on connection {connection} now."));
         };
-        // A helper watching the board cannot hang up on a sysop (C5).
-        let sysop = |flags: &[String]| flags.iter().any(|f| f == thea_store::templates::ADMIN_FLAG);
-        let i_am = self.user().is_some_and(|u| sysop(&u.flags));
+        // A helper watching the board cannot hang up on an admin (C5).
+        let admin = |flags: &[String]| flags.iter().any(|f| f == thea_store::templates::ADMIN_FLAG);
+        let i_am = self.user().is_some_and(|u| admin(&u.flags));
         if !i_am && !callee.guest {
-            let theirs = self.board.store.user_by_handle(&callee.handle).await;
-            if theirs.ok().flatten().is_some_and(|u| sysop(&u.flags)) {
+            let theirs = self.board.store.user_by_username(&callee.username).await;
+            if theirs.ok().flatten().is_some_and(|u| admin(&u.flags)) {
                 return Err(format!(
                     "{} is an admin: only another admin can disconnect them.",
-                    callee.handle
+                    callee.username
                 ));
             }
         }
-        let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
+        let by = self.user().map(|u| u.username.clone()).unwrap_or_default();
         let reason = if reason.is_empty() {
             "no reason given".to_string()
         } else {
             reason.to_string()
         };
         if !self.board.post(
-            node,
+            connection,
             Live::Kicked {
                 by: by.clone(),
                 reason: reason.clone(),
             },
         ) {
-            return Err(format!("Nobody is on connection {node} now."));
+            return Err(format!("Nobody is on connection {connection} now."));
         }
-        info!(%by, node, handle = %callee.handle, %reason, "disconnected a member");
+        info!(%by, connection, username = %callee.username, %reason, "disconnected a member");
         self.log(
             Kind::Kicked,
-            format!("disconnected {} on connection {node}: {reason}", callee.handle),
+            format!(
+                "disconnected {} on connection {connection}: {reason}",
+                callee.username
+            ),
             None,
         )
         .await;
-        Ok(format!("{} on connection {node} is disconnected.", callee.handle))
+        Ok(format!(
+            "{} on connection {connection} is disconnected.",
+            callee.username
+        ))
     }
 
-    async fn sysop_message(&mut self, node: u32, text: &str) -> Result<String, String> {
+    async fn admin_message(&mut self, connection: u32, text: &str) -> Result<String, String> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > MAX_TEXT {
             return Err(format!("A message is 1 to {MAX_TEXT} characters."));
         }
-        let Some(callee) = self.board.callee(node) else {
-            return Err(format!("Nobody is on connection {node} now."));
+        let Some(callee) = self.board.callee(connection) else {
+            return Err(format!("Nobody is on connection {connection} now."));
         };
-        // Shown as "From the sysop: …", as a broadcast is.
+        // Shown as "From the admin: …", as a broadcast is.
         let notice = Notice::new(NoticeKind::Broadcast, text);
-        if !self.board.post(node, Live::Notice(notice)) {
-            return Err(format!("Nobody is on connection {node} now."));
+        if !self.board.post(connection, Live::Notice(notice)) {
+            return Err(format!("Nobody is on connection {connection} now."));
         }
         self.log(
             Kind::ChatRequest,
-            format!("sent {} on connection {node} a message: {text}", callee.handle),
+            format!(
+                "sent {} on connection {connection} a message: {text}",
+                callee.username
+            ),
             None,
         )
         .await;
-        Ok(format!("Sent to {}.", callee.handle))
+        Ok(format!("Sent to {}.", callee.username))
     }
 
-    /// Another session's sysop ended this call (from `deliver`).
+    /// Another session's admin ended this call (from `deliver`).
     pub(super) async fn kicked(&mut self) {
         let Some((by, reason)) = self.kicked.take() else {
             return;
         };
-        info!(address = %self.caller.address, %by, "disconnected by an admin");
+        info!(address = %self.visitor.address, %by, "disconnected by an admin");
         self.log(Kind::Kicked, format!("disconnected by {by}: {reason}"), None)
             .await;
         self.end(&format!("The admin disconnected you: {reason}"));
@@ -295,18 +310,18 @@ impl Session {
 
     // ----- the activity log ------------------------------------------------
 
-    async fn sysop_log(&mut self, channel: u32, kind: Option<Kind>, handle: &str, days: u32) {
+    async fn admin_log(&mut self, channel: u32, kind: Option<Kind>, username: &str, days: u32) {
         let store = self.board.store.clone();
-        let handle = handle.trim();
-        let user = if handle.is_empty() {
+        let username = username.trim();
+        let user = if username.is_empty() {
             None
         } else {
-            match store.user_by_handle(handle).await {
+            match store.user_by_username(username).await {
                 Ok(Some(u)) => Some(u.id),
                 _ => {
                     return self.tell(
                         channel,
-                        SysopNews::Refused(format!("No member is called {handle}.")),
+                        AdminNews::Refused(format!("No member is called {username}.")),
                     );
                 }
             }
@@ -325,7 +340,7 @@ impl Session {
             Err(e) => {
                 return self.tell(
                     channel,
-                    SysopNews::Refused(format!("The log could not be read: {e}")),
+                    AdminNews::Refused(format!("The log could not be read: {e}")),
                 );
             }
         };
@@ -348,7 +363,7 @@ impl Session {
         let rows = rows.into_iter().map(log_row).collect();
         self.tell(
             channel,
-            SysopNews::Log {
+            AdminNews::Log {
                 rows,
                 fresh: true,
                 more,
@@ -358,10 +373,10 @@ impl Session {
 
     /// The log grew: open Activity log windows get the new rows that match.
     pub async fn activity_grew(&mut self) {
-        // What was changed may close a chat room to this caller.
+        // What was changed may close a chat room to this member.
         self.recheck_rooms().await;
         self.moderated().await;
-        // An upload decided in thea-conf: a letter may wait for this caller.
+        // An upload decided in thea-conf: a letter may wait for this member.
         self.deliver_mail().await;
         // "Forget the others" on another computer may have meant this one.
         self.check_token().await;
@@ -390,7 +405,7 @@ impl Session {
             let rows = rows.into_iter().map(log_row).collect();
             self.tell(
                 channel,
-                SysopNews::Log {
+                AdminNews::Log {
                     rows,
                     fresh: false,
                     more: false,
@@ -399,7 +414,7 @@ impl Session {
         }
     }
 
-    /// Tells the caller when the sysop, here or in thea-conf, removed their
+    /// Tells the member when the admin, here or in thea-conf, removed their
     /// picture or cleared what they wrote (the guide test's C7).
     async fn moderated(&mut self) {
         let Some(me) = self.user().filter(|_| !self.guest).map(|u| u.id) else {
@@ -416,7 +431,7 @@ impl Session {
             self.seen_activity = newest;
         }
         self.tell_of_reports(&rows, me).await;
-        // Credits given or taken by the sysop: a balance on screen follows.
+        // Credits given or taken by the admin: a balance on screen follows.
         let credit = Kind::Credit.name();
         if rows.iter().any(|r| r.kind == credit && r.user == Some(me)) {
             self.reshow_if_changed().await;
@@ -437,7 +452,7 @@ impl Session {
         ]
         .map(Kind::name);
         if rows.iter().any(|r| listed.contains(&r.kind.as_str())) {
-            for c in self.sysop_channels(SysopPage::Waiting) {
+            for c in self.admin_channels(AdminPage::Waiting) {
                 self.send_waiting(c).await;
             }
         }
@@ -456,7 +471,7 @@ impl Session {
         }
     }
 
-    /// Tells a caller who may look after members of reports made since
+    /// Tells a member who may look after members of reports made since
     /// the last look, by anyone, anywhere (the guide test's A16).
     async fn tell_of_reports(&mut self, rows: &[thea_store::activity::Row], me: i64) {
         let (report, expired) = (Kind::Report.name(), Kind::Expired.name());
@@ -464,8 +479,8 @@ impl Session {
             .iter()
             .filter(|r| r.kind == report || r.kind == expired)
             .filter_map(|r| {
-                let who = r.handle.as_deref().unwrap_or("a former member");
-                // A member turned away at login has no other way to ask (C19).
+                let who = r.username.as_deref().unwrap_or("a former member");
+                // A member turned away at sign-in has no other way to ask (C19).
                 if r.kind == expired {
                     return r.text.contains("refused at sign-in").then(|| {
                         format!(
@@ -514,7 +529,7 @@ impl Session {
                 .unwrap_or_default()
                 .into_iter()
                 .map(|w| WaitingMember {
-                    handle: w.handle,
+                    username: w.username,
                     real_name: w.real_name.unwrap_or_default(),
                     joined: w.joined,
                     address: w.address,
@@ -557,7 +572,7 @@ impl Session {
         };
         self.tell(
             channel,
-            SysopNews::Waiting {
+            AdminNews::Waiting {
                 members,
                 files,
                 reports,
@@ -568,18 +583,18 @@ impl Session {
 
     // ----- reports ---------------------------------------------------------
 
-    async fn member_named(&self, handle: &str) -> Result<thea_store::User, String> {
+    async fn member_named(&self, username: &str) -> Result<thea_store::User, String> {
         self.board
             .store
-            .user_by_handle(handle)
+            .user_by_username(username)
             .await
             .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("No member is called {handle}."))
+            .ok_or_else(|| format!("No member is called {username}."))
     }
 
     async fn looks_fine(&mut self, what: Reportable) -> Result<String, String> {
-        let Reportable::Profile(handle) = what;
-        let u = self.member_named(&handle).await?;
+        let Reportable::Profile(username) = what;
+        let u = self.member_named(&username).await?;
         let n = self
             .board
             .store
@@ -590,7 +605,7 @@ impl Session {
             Kind::Report,
             format!(
                 "looked at {}'s profile: fine ({} cleared)",
-                u.handle,
+                u.username,
                 thea_store::moderation::reports_words(n)
             ),
             Some(u.id),
@@ -598,25 +613,25 @@ impl Session {
         .await;
         Ok(format!(
             "{}'s profile is shown again; its reports are cleared.",
-            u.handle
+            u.username
         ))
     }
 
     async fn hide(&mut self, what: Reportable) -> Result<String, String> {
-        let Reportable::Profile(handle) = what;
-        let u = self.member_named(&handle).await?;
+        let Reportable::Profile(username) = what;
+        let u = self.member_named(&username).await?;
         self.board
             .store
             .hide(What::Profile, u.id)
             .await
             .map_err(|e| e.to_string())?;
-        self.log(Kind::Report, format!("hid {}'s profile", u.handle), Some(u.id))
+        self.log(Kind::Report, format!("hid {}'s profile", u.username), Some(u.id))
             .await;
-        Ok(format!("{}'s profile is hidden from members.", u.handle))
+        Ok(format!("{}'s profile is hidden from members.", u.username))
     }
 
-    async fn remove_picture_of(&mut self, handle: &str) -> Result<String, String> {
-        let u = self.member_named(handle).await?;
+    async fn remove_picture_of(&mut self, username: &str) -> Result<String, String> {
+        let u = self.member_named(username).await?;
         if !self
             .board
             .store
@@ -624,19 +639,19 @@ impl Session {
             .await
             .map_err(|e| e.to_string())?
         {
-            return Err(format!("{} has no picture.", u.handle));
+            return Err(format!("{} has no picture.", u.username));
         }
         self.log(
             Kind::Picture,
-            format!("removed {}'s picture", u.handle),
+            format!("removed {}'s picture", u.username),
             Some(u.id),
         )
         .await;
-        Ok(format!("{}'s picture is gone.", u.handle))
+        Ok(format!("{}'s picture is gone.", u.username))
     }
 
-    async fn clear_words_of(&mut self, handle: &str) -> Result<String, String> {
-        let u = self.member_named(handle).await?;
+    async fn clear_words_of(&mut self, username: &str) -> Result<String, String> {
+        let u = self.member_named(username).await?;
         self.board
             .store
             .clear_profile(u.id)
@@ -644,67 +659,70 @@ impl Session {
             .map_err(|e| e.to_string())?;
         self.log(
             Kind::Report,
-            format!("cleared what {} wrote about themselves", u.handle),
+            format!("cleared what {} wrote about themselves", u.username),
             Some(u.id),
         )
         .await;
-        Ok(format!("What {} wrote about themselves is cleared.", u.handle))
+        Ok(format!("What {} wrote about themselves is cleared.", u.username))
     }
 
-    async fn approve_member(&mut self, handle: &str) -> Result<String, String> {
+    async fn approve_member(&mut self, username: &str) -> Result<String, String> {
         let store = self.board.store.clone();
         let u = store
-            .user_by_handle(handle)
+            .user_by_username(username)
             .await
             .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("No member is called {handle}."))?;
+            .ok_or_else(|| format!("No member is called {username}."))?;
         let Some(a) = crate::join::approve(&store, &u).await? else {
-            return Ok(format!("{} was already approved.", u.handle));
+            return Ok(format!("{} was already approved.", u.username));
         };
-        let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
+        let by = self.user().map(|u| u.username.clone()).unwrap_or_default();
         activity::log(
             &store,
             Entry::new(
                 Kind::Approved,
                 Some(u.id),
-                format!("{} approved by {by}, now on {}", u.handle, a.template),
+                format!("{} approved by {by}, now on {}", u.username, a.template),
             ),
-            // No node: the sysop's node is not the member's.
+            // No connection: the admin's connection is not the member's.
         )
         .await;
-        Ok(format!("Approved {}: they are now on {}.", u.handle, a.template))
+        Ok(format!(
+            "Approved {}: they are now on {}.",
+            u.username, a.template
+        ))
     }
 
-    async fn turn_away(&mut self, handle: &str) -> Result<String, String> {
+    async fn turn_away(&mut self, username: &str) -> Result<String, String> {
         let store = self.board.store.clone();
         let u = store
-            .user_by_handle(handle)
+            .user_by_username(username)
             .await
             .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("No member is called {handle}."))?;
+            .ok_or_else(|| format!("No member is called {username}."))?;
         if u.approved {
             return Err(format!(
                 "{} is approved already: removing a member is done in thea-conf.",
-                u.handle
+                u.username
             ));
         }
         let r = crate::removal::remove(&store, &self.board.config, u.id, crate::removal::How::Remove).await?;
-        let by = self.user().map(|u| u.handle.clone()).unwrap_or_default();
+        let by = self.user().map(|u| u.username.clone()).unwrap_or_default();
         self.log(
             Kind::NewMember,
-            format!("turned away {}, who was waiting ({by})", r.handle),
+            format!("turned away {}, who was waiting ({by})", r.username),
             None,
         )
         .await;
         Ok(format!(
             "Turned {} away: the account is gone, and the username held for a while.",
-            r.handle
+            r.username
         ))
     }
 
     // ----- broadcasts ------------------------------------------------------
 
-    async fn sysop_broadcast(&mut self, text: &str) -> Result<String, String> {
+    async fn admin_broadcast(&mut self, text: &str) -> Result<String, String> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > MAX_TEXT {
             return Err(format!("A broadcast is 1 to {MAX_TEXT} characters."));
@@ -724,7 +742,7 @@ impl Session {
 }
 
 fn log_row(r: thea_store::activity::Row) -> LogRow {
-    let who = match (&r.handle, r.node) {
+    let who = match (&r.username, r.connection) {
         (Some(h), Some(n)) => format!("{h} (connection {n})"),
         (Some(h), None) => h.clone(),
         (None, Some(n)) => format!("connection {n}"),
@@ -771,6 +789,6 @@ mod tests {
     #[test]
     fn the_terminal_knows_every_kind() {
         let board: Vec<&str> = crate::activity::Kind::ALL.iter().map(|k| k.name()).collect();
-        assert_eq!(board, thea_proto::sysop::LOG_KINDS);
+        assert_eq!(board, thea_proto::admin::LOG_KINDS);
     }
 }

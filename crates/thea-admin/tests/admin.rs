@@ -191,7 +191,7 @@ fn init_then_users() {
         ok && out.contains("flags:    admin, chat, games, vip") && !out.contains("allowed"),
         "unlimited beats 120 minutes: {out}"
     );
-    // Ann is the only sysop: she can't be put on a template without it.
+    // Ann is the only admin: she can't be put on a template without it.
     let (ok, out) = admin(&["--config", b, "user", "template", "ann", "restricted"], "");
     assert!(!ok && out.contains("no admin"), "{out}");
     let (ok, out) = admin(
@@ -311,7 +311,7 @@ fn init_then_users() {
 }
 
 #[test]
-fn conferences_and_their_permissions() {
+fn forums_and_their_permissions() {
     let d = tempfile::tempdir().expect("dir");
     let board = d.path().join("board");
     let b = board.to_str().expect("utf-8");
@@ -395,7 +395,7 @@ fn conferences_and_their_permissions() {
 }
 
 #[test]
-fn broadcasts_paging_hours_and_sysop_messages() {
+fn broadcasts_paging_hours_and_admin_messages() {
     let d = tempfile::tempdir().expect("dir");
     let board = d.path().join("board");
     let b = board.to_str().expect("utf-8");
@@ -850,7 +850,7 @@ fn credits_prices_and_starting_balances() {
     assert!(admin(&["--config", b, "join", "approval"], "").0);
     assert!(admin(&["--config", b, "user", "create", "Cal"], pw).0);
     assert!(admin(&["--config", b, "user", "wait", "cal"], "").0);
-    let new_user = "\"Rich\"";
+    let new_member = "\"Rich\"";
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -860,7 +860,7 @@ fn credits_prices_and_starting_balances() {
                 .await
                 .expect("open");
             store
-                .set_setting(thea_server::session::NEW_USER_TEMPLATE, new_user)
+                .set_setting(thea_server::session::NEW_MEMBER_TEMPLATE, new_member)
                 .await
                 .expect("setting");
         });
@@ -908,9 +908,9 @@ fn removing_a_member() {
     let (ok, out) = admin(&["init", b], "");
     assert!(ok, "{out}");
     let pw = "a good password\na good password\n";
-    for (who, sysop) in [("Sam", true), ("Ann", false)] {
+    for (who, is_admin) in [("Sam", true), ("Ann", false)] {
         let mut args = vec!["--config", b, "user", "create", who];
-        if sysop {
+        if is_admin {
             args.push("--sysop");
         }
         let (ok, out) = admin(&args, pw);

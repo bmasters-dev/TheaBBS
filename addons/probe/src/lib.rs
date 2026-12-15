@@ -3,11 +3,11 @@
 //! that each capability reaches the board, and is refused where it should
 //! be. Commands:
 //!
-//! - `who <handle>`, `who #<id>`
-//! - `has <handle> <flag>`, `flag <handle> <flag> on|off`
-//! - `balance <handle>`, `give <handle> <amount> <reason>`
-//! - `mail <handle> <subject> | <body>`
-//! - `tell me <text>`, `tell <handle> <text>`, `tell all <text>`
+//! - `who <username>`, `who #<id>`
+//! - `has <username> <flag>`, `flag <username> <flag> on|off`
+//! - `balance <username>`, `give <username> <amount> <reason>`
+//! - `mail <username> <subject> | <body>`
+//! - `tell me <text>`, `tell <username> <text>`, `tell all <text>`
 //! - `go <screen>` (the visitor), `note <text>` (the activity log)
 
 thea_addon_sdk::wit_bindgen::generate!({

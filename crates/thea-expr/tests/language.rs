@@ -20,23 +20,23 @@ impl Schema for WithTrivia {
 }
 
 #[derive(Default)]
-struct Caller {
+struct Visitor {
     values: HashMap<String, Value>,
     flags: Vec<String>,
 }
 
-impl Caller {
-    fn with(mut self, name: &str, v: Value) -> Caller {
+impl Visitor {
+    fn with(mut self, name: &str, v: Value) -> Visitor {
         self.values.insert(name.into(), v);
         self
     }
-    fn flag(mut self, f: &str) -> Caller {
+    fn flag(mut self, f: &str) -> Visitor {
         self.flags.push(f.into());
         self
     }
 }
 
-impl Env for Caller {
+impl Env for Visitor {
     fn value(&self, name: &str) -> Value {
         self.values.get(name).cloned().unwrap_or(Value::Blank)
     }
@@ -52,7 +52,7 @@ impl Env for Caller {
     }
 }
 
-fn holds(src: &str, env: &Caller) -> bool {
+fn holds(src: &str, env: &Visitor) -> bool {
     let e = Expression::condition(src, &WithTrivia).unwrap_or_else(|e| panic!("{src}: {e}"));
     let (b, err) = e.holds(env);
     assert_eq!(err, None, "{src}");
@@ -66,7 +66,7 @@ fn day(y: i64, m: u32, d: u32) -> i64 {
 #[test]
 fn section_1_examples() {
     let today = day(2027, 1, 20);
-    let ann = Caller::default()
+    let ann = Visitor::default()
         .flag("games")
         .with("session.local", Value::Bool(false))
         .with("user.visits", Value::Int(51))
@@ -81,10 +81,10 @@ fn section_1_examples() {
         .with("user.left.download_files.day", Value::Int(0));
 
     assert!(!holds("admin", &ann));
-    assert!(holds("admin", &Caller::default().flag("admin")));
+    assert!(holds("admin", &Visitor::default().flag("admin")));
     // The old words still read as the new ones (D-83).
-    assert!(holds("sysop", &Caller::default().flag("admin")));
-    assert!(holds("flag.Sysop", &Caller::default().flag("admin")));
+    assert!(holds("sysop", &Visitor::default().flag("admin")));
+    assert!(holds("flag.Sysop", &Visitor::default().flag("admin")));
     assert!(holds("user.calls > 50", &ann));
     assert!(holds("flag.games and not session.local", &ann));
     assert!(holds("user.visits > 50 or user.age >= 21", &ann));
@@ -107,11 +107,11 @@ fn section_1_examples() {
     ));
     assert!(holds(
         "trivia.score(user.username) > 100",
-        &Caller::default().with("user.username", Value::Text("Ann".into()))
+        &Visitor::default().with("user.username", Value::Text("Ann".into()))
     ));
 
     // No expiry: blank, and the `and` stops before comparing it.
-    let forever = Caller::default().with("date.today", Value::Time(today));
+    let forever = Visitor::default().with("date.today", Value::Time(today));
     assert!(!holds(
         "user.expires_at != blank and user.expires_at < date.today + days(7)",
         &forever
@@ -141,17 +141,17 @@ fn section_4_conversions_parse() {
 fn run_time_mistakes_are_false() {
     // An unknown age compared with `>=` cannot be answered: false, reported.
     let e = Expression::condition("user.age >= 21", &Builtin).unwrap();
-    let (b, err) = e.holds(&Caller::default());
+    let (b, err) = e.holds(&Visitor::default());
     assert!(!b);
     assert!(err.is_some());
     // ...but `not` of a failure is still a failure, never true.
     let e = Expression::condition("not (user.age >= 21)", &Builtin).unwrap();
-    assert!(!e.holds(&Caller::default()).0);
+    assert!(!e.holds(&Visitor::default()).0);
 }
 
 #[test]
 fn values_and_blank() {
-    let c = Caller::default()
+    let c = Visitor::default()
         .with("user.field.town", Value::Text("  ".into()))
         .with("user.flags", Value::List(vec![]));
     assert!(holds("user.field.town == blank", &c));
@@ -284,7 +284,7 @@ fn fuzz() {
             .wrapping_add(1_442_695_040_888_963_407);
         (seed >> 33) as usize
     };
-    let env = Caller::default().with("user.visits", Value::Int(i64::MAX));
+    let env = Visitor::default().with("user.visits", Value::Int(i64::MAX));
     for _ in 0..20_000 {
         let n = next() % 12;
         let src: Vec<&str> = (0..n).map(|_| BITS[next() % BITS.len()]).collect();

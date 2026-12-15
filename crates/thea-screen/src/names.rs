@@ -1,6 +1,6 @@
 //! Screen and handler names from before D-83, still accepted: a board's
-//! `login.screen` is its sign-in screen, `Goto("whoison")` goes to
-//! `whos_online`, and `Submit(to: "newuser")` joins.
+//! `sign_in.screen` is its sign-in screen, `Goto("whos_online")` goes to
+//! `whos_online`, and `Submit(to: "new_member")` joins.
 
 /// Old built-in screen names and the names they now read as.
 pub const OLD_SCREENS: [(&str, &str); 4] = [

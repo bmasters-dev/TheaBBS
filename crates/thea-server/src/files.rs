@@ -66,7 +66,7 @@ pub fn new_folder(config: &Config, libraries: &[Library], id: i64, path: &str) -
     Ok(wanted)
 }
 
-/// The folder a new library gets when the sysop names none.
+/// The folder a new library gets when the admin names none.
 pub fn default_path(name: &str) -> String {
     format!("files/{}", name.to_lowercase())
 }
@@ -102,7 +102,7 @@ pub fn hash_file(path: &Path) -> std::io::Result<[u8; 32]> {
 }
 
 /// Brings a library's records in line with its folder: new files are
-/// added as approved (the sysop put them there), changed ones rehashed,
+/// added as approved (the admin put them there), changed ones rehashed,
 /// gone ones marked missing. Only the folder itself is read, not folders
 /// inside it, and links are not followed.
 /// Whether [`describe`] has anything to do for a file of this name.
@@ -131,7 +131,7 @@ pub async fn describe(
             .await
             .unwrap_or_else(|e| Err(e.to_string()));
         // A list that cannot be read is kept too, saying why, so a scan
-        // does not try it again and the caller is told.
+        // does not try it again and the member is told.
         let listing = listed.unwrap_or_else(|why| thea_proto::files::Listing {
             problem: Some(format!("The list of what it holds could not be read: {why}.")),
             ..Default::default()
@@ -304,7 +304,7 @@ pub struct Who<'a> {
     pub table: &'a Table,
 }
 
-/// What the caller may do in a library (accounts.md §4.1, D-53).
+/// What the member may do in a library (accounts.md §4.1, D-53).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct May {
     pub view: bool,
@@ -336,12 +336,12 @@ impl May {
     }
 }
 
-/// Whether the caller meets a permission the sysop set for the library
-/// (or its conference, or the board); `None` if nobody set it.
+/// Whether the member meets a permission the admin set for the library
+/// (or its forum, or the board); `None` if nobody set it.
 async fn set(store: &Store, who: &Who<'_>, library: &Library, p: &str) -> Option<bool> {
     let scope = Scope::Library {
         id: library.id,
-        conference: library.conference_id,
+        forum: library.forum_id,
     };
     match store.permission_set(scope, p).await {
         Ok(e) => e.map(|e| condition(who.table, &e)),
@@ -352,11 +352,11 @@ async fn set(store: &Store, who: &Who<'_>, library: &Library, p: &str) -> Option
     }
 }
 
-/// What the caller may do in a library. A permission the sysop set gives
+/// What the member may do in a library. A permission the admin set gives
 /// the ones it implies (`download` gives `view`); an unset `download`
 /// follows `view`, so closing `view` closes the library (as D-44 does for
 /// forums). Unset `view` and `upload` follow a `read` that the library's
-/// conference sets, so a staff-only conference keeps its libraries to
+/// forum sets, so a staff-only forum keeps its libraries to
 /// itself too (the guide test's A4). `view_new`, `download_new` and `replace` are closed until set
 /// (D-16, D-53). Downloads and uploads need an account (D-57); uploads
 /// also a writable library.
@@ -374,8 +374,8 @@ pub async fn may(store: &Store, who: &Who<'_>, library: &Library) -> May {
             member: true,
         };
     }
-    let conference = match store
-        .permission_here(Scope::Conference(library.conference_id), "read")
+    let forum = match store
+        .permission_here(Scope::Forum(library.forum_id), "read")
         .await
     {
         Ok(e) => e.map(|e| condition(who.table, &e)),
@@ -384,11 +384,11 @@ pub async fn may(store: &Store, who: &Who<'_>, library: &Library) -> May {
             Some(false)
         }
     };
-    let view = set(store, who, library, "view").await.or(conference);
+    let view = set(store, who, library, "view").await.or(forum);
     let download = set(store, who, library, "download").await;
     let view_new = set(store, who, library, "view_new").await == Some(true);
     let download_new = set(store, who, library, "download_new").await == Some(true);
-    let upload = set(store, who, library, "upload").await.or(conference);
+    let upload = set(store, who, library, "upload").await.or(forum);
     let replace = set(store, who, library, "replace").await == Some(true);
     let view_new = view_new || download_new;
     let view = view.unwrap_or(true) || download == Some(true) || view_new;
@@ -407,7 +407,7 @@ pub async fn may(store: &Store, who: &Who<'_>, library: &Library) -> May {
     }
 }
 
-/// Whether the caller sees `file` (of `library`) in the Files window.
+/// Whether the member sees `file` (of `library`) in the Files window.
 pub async fn sees(store: &Store, who: &Who<'_>, library: &Library, file: &FileRow) -> bool {
     if !who.guest && file.uploaded_by == Some(who.user) {
         return true;
@@ -416,7 +416,7 @@ pub async fn sees(store: &Store, who: &Who<'_>, library: &Library, file: &FileRo
     may.view && (file.status == FileStatus::Approved || may.view_new)
 }
 
-/// Approved files the caller may see, in every library (`bbs.files`): a
+/// Approved files the member may see, in every library (`bbs.files`): a
 /// hidden library's are not counted.
 pub async fn file_count(store: &Store, table: &Table, user: i64, guest: bool) -> i64 {
     let who = Who { user, guest, table };
@@ -429,7 +429,7 @@ pub async fn file_count(store: &Store, table: &Table, user: i64, guest: bool) ->
     n
 }
 
-/// New approved files since the caller's last look, in every library they
+/// New approved files since the member's last look, in every library they
 /// may see (`user.new.files`).
 pub async fn new_files(store: &Store, table: &Table, user: i64, guest: bool) -> i64 {
     let who = Who { user, guest, table };
@@ -523,7 +523,7 @@ fn summary(f: &FileRow) -> String {
     }
 }
 
-/// The files of a library the caller sees: approved ones (if they may
+/// The files of a library the member sees: approved ones (if they may
 /// view), pending ones if they may see those, and always their own.
 async fn visible_files(store: &Store, who: &Who<'_>, library: &Library, may: May) -> Vec<FileRow> {
     let own = (!who.guest).then_some(who.user);
@@ -571,17 +571,17 @@ async fn library_info(store: &Store, who: &Who<'_>, library: &Library, may: May)
     }
 }
 
-/// Whether the caller's uploads into `library` skip moderation: they
-/// moderate it, the sysop switched moderation off there, or they hold the
+/// Whether the member's uploads into `library` skip moderation: they
+/// moderate it, the admin switched moderation off there, or they hold the
 /// trusted flag (D-62).
 pub fn straight_in(who: &Who<'_>, library: &Library, may: May) -> bool {
     may.manage || !library.moderated || who.table.flags.contains(TRUSTED)
 }
 
-/// The libraries of a conference the caller may see.
-pub async fn libraries(store: &Store, who: &Who<'_>, conference: i64) -> Vec<LibraryInfo> {
+/// The libraries of a forum the member may see.
+pub async fn libraries(store: &Store, who: &Who<'_>, forum: i64) -> Vec<LibraryInfo> {
     let mut out = Vec::new();
-    for l in store.libraries(Some(conference)).await.unwrap_or_default() {
+    for l in store.libraries(Some(forum)).await.unwrap_or_default() {
         let may = may(store, who, &l).await;
         if may.visible() {
             out.push(library_info(store, who, &l, may).await);
@@ -593,10 +593,10 @@ pub async fn libraries(store: &Store, who: &Who<'_>, conference: i64) -> Vec<Lib
 const NOT_THERE: &str = "That library is not on this board, or not open to you.";
 const NO_FILE: &str = "That file is not on this board, or not open to you.";
 
-/// Answers what a Files window asked. `conference` is the window's.
-pub async fn answer(store: &Store, who: &Who<'_>, conference: i64, ask: FileAsk) -> FileNews {
+/// Answers what a Files window asked. `forum` is the window's.
+pub async fn answer(store: &Store, who: &Who<'_>, forum: i64, ask: FileAsk) -> FileNews {
     match ask {
-        FileAsk::Libraries => FileNews::Libraries(libraries(store, who, conference).await),
+        FileAsk::Libraries => FileNews::Libraries(libraries(store, who, forum).await),
         FileAsk::Library { library } => {
             let Ok(Some(l)) = store.library(library).await else {
                 return FileNews::Refused(NOT_THERE.into());
@@ -765,7 +765,7 @@ pub async fn looks_like(store: &Store, config: &Config, f: &FileRow) -> Vec<Stri
 /// The most look-alikes named.
 const LOOK_LIST: usize = 5;
 
-/// Uploads waiting for approval in the libraries the caller moderates,
+/// Uploads waiting for approval in the libraries the member moderates,
 /// oldest first.
 pub async fn waiting(store: &Store, who: &Who<'_>) -> Vec<FileInfo> {
     let mut titles = std::collections::HashMap::new();

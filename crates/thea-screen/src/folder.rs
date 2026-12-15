@@ -3,7 +3,7 @@
 //! Shared by `thea-view` and `thea-server`; safe to use from many threads.
 //!
 //! `<dir>/welcome.screen` (a folder or a zip) is the screen `welcome`;
-//! `<dir>/sysop/console.screen` is `sysop/console`. Board-wide assets for
+//! `<dir>/admin/console.screen` is `admin/console`. Board-wide assets for
 //! `shared:` links live in `<dir>/shared/`.
 
 use crate::check::Board;
@@ -39,7 +39,7 @@ impl Folder {
 
     /// The package path for a screen name, if the name is a safe relative
     /// path. A built-in screen renamed by D-83 is found under its old name
-    /// too (`login.screen` for `sign_in`) when there is none of the new.
+    /// too (`sign_in.screen` for `sign_in`) when there is none of the new.
     fn path(&self, name: &str) -> Option<PathBuf> {
         let rel = Path::new(name);
         let safe = !name.is_empty()

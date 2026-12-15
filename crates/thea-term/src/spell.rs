@@ -1,5 +1,5 @@
 //! The terminal's spell checking (D-42, D-43): on or off, which spelling,
-//! and the caller's own words. All of it stays on the caller's machine.
+//! and the member's own words. All of it stays on the member's machine.
 
 use crate::boards::write_private;
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,7 @@ impl Spell {
         }
     }
 
-    /// Adds a word to the caller's own list, kept in `my-words.txt`.
+    /// Adds a word to the member's own list, kept in `my-words.txt`.
     pub fn add(&mut self, word: &str) {
         if self.checker.add(word) {
             self.version += 1;

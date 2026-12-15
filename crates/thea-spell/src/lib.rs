@@ -2,7 +2,7 @@
 //! American by default, British or both by choice), our own word
 //! splitting, and suggestions by
 //! weighted edit distance. No I/O and no outside spell-checking library:
-//! the terminal runs it, so drafts never leave the caller's machine.
+//! the terminal runs it, so drafts never leave the member's machine.
 
 mod words;
 
@@ -193,7 +193,7 @@ pub fn english(spelling: Spelling) -> &'static Dictionary {
     cell.get_or_init(|| Dictionary::from_words(COMMON.lines().chain(extra.iter().flat_map(|l| l.lines()))))
 }
 
-/// A caller's checker: the dictionary, their own words, and words they
+/// A member's checker: the dictionary, their own words, and words they
 /// chose to ignore in this message.
 #[derive(Debug)]
 pub struct Checker {
@@ -218,7 +218,7 @@ impl Checker {
     }
 
     /// Changes the dictionary (American, British or both), keeping the
-    /// caller's own words.
+    /// member's own words.
     pub fn set_dictionary(&mut self, dict: &'static Dictionary) {
         self.dict = dict;
     }
@@ -243,7 +243,7 @@ impl Checker {
         s
     }
 
-    /// Adds a word to the caller's own list. `false` if it is not a
+    /// Adds a word to the member's own list. `false` if it is not a
     /// plausible word or the list is full.
     pub fn add(&mut self, word: &str) -> bool {
         let w = normalize(word.trim());
@@ -290,7 +290,7 @@ impl Checker {
         words(text).filter(|r| !self.knows(&text[r.clone()])).collect()
     }
 
-    /// Suggestions for a word, with the caller's own words considered too.
+    /// Suggestions for a word, with the member's own words considered too.
     pub fn suggest(&self, word: &str, max: usize) -> Vec<String> {
         let mut out = Vec::new();
         let lower = normalize(word).to_lowercase();

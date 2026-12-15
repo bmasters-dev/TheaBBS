@@ -1,6 +1,6 @@
 //! Checking a submitted form against the screen on display.
 //!
-//! The terminal checks fields too, for the caller's sake; the server checks
+//! The terminal checks fields too, for the member's sake; the server checks
 //! again because it trusts nothing the terminal sends (protocol.md §1).
 
 use std::collections::BTreeMap;
@@ -48,7 +48,7 @@ pub enum Refusal {
     /// The message was not something this terminal could have sent:
     /// ignored and logged.
     Hostile(String),
-    /// A field breaks its own rules: the caller is told.
+    /// A field breaks its own rules: the member is told.
     Field(String),
 }
 
@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn caller_mistakes_are_explained() {
+    fn visitor_mistakes_are_explained() {
         let r = screen();
         let field = |fields: &[(u32, FieldValue)]| match check(&r, fields) {
             Err(Refusal::Field(why)) => why,

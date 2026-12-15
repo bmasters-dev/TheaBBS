@@ -35,7 +35,7 @@ pub struct Config {
 pub struct BoardSection {
     /// `{bbs.name}`.
     pub name: String,
-    /// `{bbs.admin}`: the name members know the admin by (`sysop` in
+    /// `{bbs.admin}`: the name members know the admin by (`admin` in
     /// settings files made before D-83).
     #[serde(default, alias = "sysop")]
     pub admin: String,
@@ -47,11 +47,11 @@ pub struct ServerSection {
     pub listen: Vec<SocketAddr>,
     /// Names the self-signed certificate is made for.
     pub names: Vec<String>,
-    /// Sent to callers who are not using the terminal, then the line drops.
+    /// Sent to members who are not using the terminal, then the line drops.
     pub greeting: String,
     /// Terminals older than this get `client.current` = false (protocol.md §5).
     pub min_terminal: String,
-    /// The first screen after logging in, and where `Home` goes.
+    /// The first screen after signing in, and where `Home` goes.
     pub home: String,
 }
 
@@ -70,7 +70,7 @@ impl Default for ServerSection {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct ForumsSection {
-    /// How long after posting a caller may still edit their message.
+    /// How long after posting a member may still edit their message.
     pub edit_minutes: u32,
 }
 
@@ -84,10 +84,10 @@ impl Default for ForumsSection {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct TimeSection {
-    /// Minutes a caller whose time runs out keeps, to finish what they
+    /// Minutes a member whose time runs out keeps, to finish what they
     /// are doing, before the `out_of_time` screen.
     pub finish_minutes: u32,
-    /// Stop the clock while the caller is uploading.
+    /// Stop the clock while the member is uploading.
     pub stop_for_uploads: bool,
 }
 

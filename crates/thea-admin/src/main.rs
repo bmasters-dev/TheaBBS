@@ -1,4 +1,4 @@
-//! `thea-admin`: the sysop's tool on the board's own machine
+//! `thea-admin`: the admin's tool on the board's own machine
 //! (docs/sysop.md, plan-m2.md §2.5).
 //!
 //! M2 talks to the database directly; the admin socket comes with M6.
@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use thea_server::access::LOCAL_ONLY;
 use thea_server::facts::{TIME_ZONE, json_string, known_time_zone};
 use thea_server::join::{self, JoinMode};
-use thea_server::live::{PAGING_HOURS, PagingHours};
+use thea_server::live::{CHAT_HOURS, ChatHours};
 use thea_server::twostep::{self, Required};
 use thea_store::activity::{Entry, Filter, Kind};
 use thea_store::files::{FileRow, FileStatus, Library};
@@ -437,13 +437,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         })
         .transpose()?;
     let top = option(&mut args, "--top")?;
-    // `--sysop` and `--conference` are the words before D-83.
-    let sysop = switch(&mut args, "--admin") | switch(&mut args, "--sysop");
+    // `--admin` and `--forum` are the words before D-83.
+    let admin = switch(&mut args, "--admin") | switch(&mut args, "--sysop");
     let minimum = switch(&mut args, "--minimum");
     let settable = switch(&mut args, "--screen-settable");
     let everyone = switch(&mut args, "--everyone");
     let replace = switch(&mut args, "--replace");
-    let conference = match option(&mut args, "--forum")? {
+    let forum = match option(&mut args, "--forum")? {
         Some(f) => Some(f),
         None => option(&mut args, "--conference")?,
     };
@@ -481,17 +481,17 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             .await
         }
         ["init"] => Err("the system board (/etc, /var/lib) comes with packaging in M8: give a folder".into()),
-        ["user", "create", handle] => {
+        ["user", "create", username] => {
             let store = open(config.as_deref()).await?;
-            let password = ask_twice(&format!("Password for {handle}"))?;
+            let password = ask_twice(&format!("Password for {username}"))?;
             let u = store
-                .create_user(handle, &password, sysop)
+                .create_user(username, &password, admin)
                 .await
                 .map_err(words_of)?;
-            println!("Made {}{}.", u.handle, if u.sysop { ", an admin" } else { "" });
-            let what = format!("{} made{}", u.handle, if u.sysop { ", an admin" } else { "" });
+            println!("Made {}{}.", u.username, if u.admin { ", an admin" } else { "" });
+            let what = format!("{} made{}", u.username, if u.admin { ", an admin" } else { "" });
             note(&store, Kind::NewMember, Some(u.id), what).await;
-            if u.sysop {
+            if u.admin {
                 let board = thea_server::config::Config::load(&config_path(config.as_deref()))?
                     .board
                     .name;
@@ -499,35 +499,35 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     .await
                     .map_err(words_of)?
                 {
-                    println!("Posted a welcome topic in General, signed by {}.", u.handle);
+                    println!("Posted a welcome topic in General, signed by {}.", u.username);
                 }
             }
             Ok(())
         }
-        ["user", "password", handle] => {
+        ["user", "password", username] => {
             let store = open(config.as_deref()).await?;
             let u = store
-                .user_by_handle(handle)
+                .user_by_username(username)
                 .await
                 .map_err(words_of)?
-                .ok_or_else(|| format!("no user called {handle:?}"))?;
-            let password = ask_twice(&format!("Temporary password for {}", u.handle))?;
+                .ok_or_else(|| format!("no user called {username:?}"))?;
+            let password = ask_twice(&format!("Temporary password for {}", u.username))?;
             store
                 .set_password(u.id, &password, true)
                 .await
                 .map_err(words_of)?;
             println!(
                 "{} must choose a new password at the next sign-in. Remembered computers ask for it again; a visit already under way carries on.",
-                u.handle
+                u.username
             );
             Ok(())
         }
-        ["user", "show", handle] => {
+        ["user", "show", username] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let own = store.own_flags(u.id).await.map_err(words_of)?;
             let allowances = store.allowances(u.id).await.map_err(words_of)?;
-            println!("{} (#{})", u.handle, u.id);
+            println!("{} (#{})", u.username, u.id);
             if let Some(n) = u.real_name.as_deref().filter(|n| !n.is_empty()) {
                 println!("  name:     {n}");
             }
@@ -535,7 +535,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  template: {}", u.template.as_deref().unwrap_or("none"));
             println!("  flags:    {}", list(&u.flags));
             println!("  own:      {}", list(&own));
-            println!("  visits:   {}", u.calls);
+            println!("  visits:   {}", u.visits);
             println!("  two-step: {}", if u.two_step { "on" } else { "off" });
             println!("  credits:  {}", store.balance(u.id).await.map_err(words_of)?);
             let (location, about) = store.profile(u.id).await.map_err(words_of)?;
@@ -605,9 +605,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["user", "flag", handle, changes @ ..] if !changes.is_empty() => {
+        ["user", "flag", username, changes @ ..] if !changes.is_empty() => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             for c in changes {
                 let (add, flag) = match c.split_at_checked(1) {
                     Some(("+", f)) => (true, f),
@@ -628,44 +628,44 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 let flag = flag.to_ascii_lowercase();
                 if changed {
                     let text = if add {
-                        format!("gave the flag {flag} to {}", u.handle)
+                        format!("gave the flag {flag} to {}", u.username)
                     } else {
-                        format!("took the flag {flag} from {}", u.handle)
+                        format!("took the flag {flag} from {}", u.username)
                     };
                     note_about(&store, Kind::Setting, None, Some(u.id), text).await;
                 }
                 println!(
                     "{}",
                     match (add, changed) {
-                        (true, true) => format!("{} now has {flag}.", u.handle),
-                        (true, false) => format!("{} already had {flag}.", u.handle),
-                        (false, true) => format!("{} no longer has {flag}.", u.handle),
+                        (true, true) => format!("{} now has {flag}.", u.username),
+                        (true, false) => format!("{} already had {flag}.", u.username),
+                        (false, true) => format!("{} no longer has {flag}.", u.username),
                         (false, false) => format!(
                             "{} does not hold {flag} themselves (a flag from their template stays).",
-                            u.handle
+                            u.username
                         ),
                     }
                 );
             }
             Ok(())
         }
-        ["user", "template", handle, template] => {
+        ["user", "template", username, template] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let t = find_template(&store, template).await?;
             let own = store.own_flags(u.id).await.map_err(words_of)?;
             let how = if minimum { Apply::Minimum } else { Apply::Absolute };
             store.apply_template(u.id, t.id, how).await.map_err(words_of)?;
             let text = if minimum {
-                format!("gave {} at least what {} gives", u.handle, t.name)
+                format!("gave {} at least what {} gives", u.username, t.name)
             } else {
-                format!("put {} on {}", u.handle, t.name)
+                format!("put {} on {}", u.username, t.name)
             };
             note_about(&store, Kind::Setting, None, Some(u.id), text).await;
             if minimum {
-                println!("{} has at least what {} gives.", u.handle, t.name);
+                println!("{} has at least what {} gives.", u.username, t.name);
             } else {
-                println!("{} is now on {}.", u.handle, t.name);
+                println!("{} is now on {}.", u.username, t.name);
                 if !own.is_empty() {
                     println!("Their own flags were removed: {}.", own.join(", "));
                 }
@@ -850,31 +850,37 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note(&store, Kind::Setting, None, format!("join mode set to {m}")).await;
             Ok(())
         }
-        ["user", "expires", handle, when] => {
+        ["user", "expires", username, when] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
             let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
             let at = thea_server::facts::last_day(when, &tz)?;
             store.set_expires(u.id, at).await.map_err(words_of)?;
             let what = at.map_or("never expires".to_string(), |_| format!("works through {when}"));
-            println!("{} {what}.", u.handle);
-            note(&store, Kind::Setting, Some(u.id), format!("{}: {what}", u.handle)).await;
+            println!("{} {what}.", u.username);
+            note(
+                &store,
+                Kind::Setting,
+                Some(u.id),
+                format!("{}: {what}", u.username),
+            )
+            .await;
             Ok(())
         }
-        ["user", "wait", handle] => {
+        ["user", "wait", username] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             store.set_awaiting_approval(u.id, true).await.map_err(words_of)?;
             println!(
                 "{} is back in the waiting room until `user approve {}`.",
-                u.handle, u.handle
+                u.username, u.username
             );
             note(
                 &store,
                 Kind::Setting,
                 Some(u.id),
-                format!("{} back in the waiting room", u.handle),
+                format!("{} back in the waiting room", u.username),
             )
             .await;
             Ok(())
@@ -930,15 +936,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
             let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
             for m in list {
-                let last = m.last_call_at.map_or("never visited".to_string(), |t| {
+                let last = m.last_visit_at.map_or("never visited".to_string(), |t| {
                     format!("last visit {}", thea_server::live::when(t, &tz))
                 });
                 let waiting = if m.approved { "" } else { ", waiting for approval" };
                 println!(
                     "  {:<20} {:<12} {:>5} visits, {last}{waiting}",
-                    m.handle,
+                    m.username,
                     m.template.as_deref().unwrap_or("-"),
-                    m.calls
+                    m.visits
                 );
             }
             Ok(())
@@ -954,18 +960,18 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["user", "approve", handle] => {
+        ["user", "approve", username] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let Some(a) = join::approve(&store, &u).await? else {
-                println!("{} is already approved.", u.handle);
+                println!("{} is already approved.", u.username);
                 return Ok(());
             };
-            println!("Approved {}: they are now on {}.", u.handle, a.template);
+            println!("Approved {}: they are now on {}.", u.username, a.template);
             if a.credits > 0 {
                 println!("They start with {}.", credits_words(a.credits));
             }
-            let what = format!("{} approved, now on {}", u.handle, a.template);
+            let what = format!("{} approved, now on {}", u.username, a.template);
             note(&store, Kind::Approved, Some(u.id), what).await;
             Ok(())
         }
@@ -1031,15 +1037,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 Err(format!("there is no invitation #{id}"))
             }
         }
-        ["user", "remove", handle] => {
+        ["user", "remove", username] => {
             use thea_server::removal::{self, How};
             let store = open(config.as_deref()).await?;
             let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
             let u = store
-                .user_by_handle(handle)
+                .user_by_username(username)
                 .await
                 .map_err(words_of)?
-                .ok_or_else(|| format!("no user called {handle:?}"))?;
+                .ok_or_else(|| format!("no user called {username:?}"))?;
             let how = if erase { How::Erase } else { How::Remove };
             if erase && !yes {
                 sure_to_erase(&store, &u).await?;
@@ -1049,17 +1055,17 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note(&store, Kind::Setting, None, r.log).await;
             Ok(())
         }
-        ["user", "two-step", handle, "off"] => {
+        ["user", "two-step", username, "off"] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             if !u.two_step {
-                println!("Two-step sign-in is already off for {}.", u.handle);
+                println!("Two-step sign-in is already off for {}.", u.username);
                 return Ok(());
             }
             store.set_totp_secret(u.id, None).await.map_err(words_of)?;
             println!(
                 "Two-step sign-in is off for {}: the password alone logs them in. Computers they told to remember them still log them in.",
-                u.handle
+                u.username
             );
             Ok(())
         }
@@ -1086,9 +1092,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["permission"] | ["permission", "list"] if conference.is_some() => {
+        ["permission"] | ["permission", "list"] if forum.is_some() => {
             let store = open(config.as_deref()).await?;
-            let scope = permission_scope(&store, conference.as_deref(), None).await?;
+            let scope = permission_scope(&store, forum.as_deref(), None).await?;
             for p in FORUM_PERMISSIONS {
                 let e = store.permission(scope, p).await.map_err(words_of)?;
                 println!("{p:<15} {e}");
@@ -1113,12 +1119,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             thea_expr::Expression::condition(expression, &thea_expr::check::Builtin)
                 .map_err(|e| format!("{expression:?}: {e}"))?;
             let store = open(config.as_deref()).await?;
-            let scope = permission_scope(&store, conference.as_deref(), library.as_deref()).await?;
+            let scope = permission_scope(&store, forum.as_deref(), library.as_deref()).await?;
             store
                 .set_permission(scope, p, expression)
                 .await
                 .map_err(words_of)?;
-            let place = scope_words(conference.as_deref(), library.as_deref());
+            let place = scope_words(forum.as_deref(), library.as_deref());
             note(
                 &store,
                 Kind::Setting,
@@ -1134,9 +1140,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Err(format!("{p:?} is not a permission (see: permission list)"));
             }
             let store = open(config.as_deref()).await?;
-            let scope = permission_scope(&store, conference.as_deref(), library.as_deref()).await?;
+            let scope = permission_scope(&store, forum.as_deref(), library.as_deref()).await?;
             store.clear_permission(scope, p).await.map_err(words_of)?;
-            let place = scope_words(conference.as_deref(), library.as_deref());
+            let place = scope_words(forum.as_deref(), library.as_deref());
             note(&store, Kind::Setting, None, format!("cleared {p} {place}")).await;
             match store.permission_set(scope, p).await.map_err(words_of)? {
                 Some(e) => println!("{p}: {e}  (from the whole board)"),
@@ -1146,7 +1152,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["forum"] | ["forum", "list"] => {
             let store = open(config.as_deref()).await?;
-            let list = store.conferences().await.map_err(words_of)?;
+            let list = store.forums().await.map_err(words_of)?;
             if list.is_empty() {
                 println!("No forums yet: forum create <name> <title>");
             }
@@ -1166,10 +1172,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["forum", "create", name, title] => {
             let store = open(config.as_deref()).await?;
-            let c = store.create_conference(name, title).await.map_err(words_of)?;
+            let c = store.create_forum(name, title).await.map_err(words_of)?;
             if let Some(d) = &description {
                 store
-                    .rename_conference(&c.name, &c.title, Some(d))
+                    .rename_forum(&c.name, &c.title, Some(d))
                     .await
                     .map_err(words_of)?;
             }
@@ -1183,7 +1189,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["forum", "rename", name, title] => {
             let store = open(config.as_deref()).await?;
             store
-                .rename_conference(name, title, description.as_deref())
+                .rename_forum(name, title, description.as_deref())
                 .await
                 .map_err(words_of)?;
             println!("{name} is now called {}.", title.trim());
@@ -1196,9 +1202,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["forum", "order", names @ ..] if !names.is_empty() => {
             let store = open(config.as_deref()).await?;
-            store.order_conferences(names).await.map_err(words_of)?;
+            store.order_forums(names).await.map_err(words_of)?;
             let list: Vec<String> = store
-                .conferences()
+                .forums()
                 .await
                 .map_err(words_of)?
                 .into_iter()
@@ -1215,11 +1221,11 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             if list.is_empty() {
                 println!("No libraries yet: library create <name> <title>");
             }
-            let conferences = store.conferences().await.map_err(words_of)?;
+            let forums = store.forums().await.map_err(words_of)?;
             for l in list {
-                let conf = conferences
+                let conf = forums
                     .iter()
-                    .find(|c| c.id == l.conference_id)
+                    .find(|c| c.id == l.forum_id)
                     .map_or("?", |c| c.name.as_str());
                 let files = store.files(l.id, true, None).await.map_err(words_of)?.len();
                 println!(
@@ -1238,8 +1244,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["library", "create", name, title] => {
             let (cfg, store) = open_board(config.as_deref()).await?;
-            let conf = conference.as_deref().unwrap_or("main");
-            let Some(c) = store.conference_by_name(conf).await.map_err(words_of)? else {
+            let conf = forum.as_deref().unwrap_or("main");
+            let Some(c) = store.forum_by_name(conf).await.map_err(words_of)? else {
                 return Err(format!("there is no forum called {conf:?} (see: forum list)"));
             };
             let path = folder
@@ -1315,7 +1321,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             );
             let scope = Scope::Library {
                 id: l.id,
-                conference: l.conference_id,
+                forum: l.forum_id,
             };
             println!("  who may (permission set ... --library {}):", l.name);
             for p in LIBRARY_PERMISSIONS {
@@ -1628,19 +1634,19 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             .await;
             Ok(())
         }
-        ["file", "uploader", lib, name, handle] => {
+        ["file", "uploader", lib, name, username] => {
             let store = open(config.as_deref()).await?;
             let (_, f) = find_file(&store, lib, name).await?;
-            let user = if *handle == "nobody" {
+            let user = if *username == "nobody" {
                 None
             } else {
-                Some(find_user(&store, handle).await?)
+                Some(find_user(&store, username).await?)
             };
             store
                 .set_uploader(f.id, user.as_ref().map(|u| u.id))
                 .await
                 .map_err(words_of)?;
-            let who = user.map_or("nobody".to_string(), |u| u.handle);
+            let who = user.map_or("nobody".to_string(), |u| u.username);
             note_about(
                 &store,
                 Kind::Setting,
@@ -1652,12 +1658,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("{} counts as uploaded by {who}.", f.name);
             Ok(())
         }
-        ["credits", handle] => {
+        ["credits", username] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             println!(
                 "{} has {}.",
-                u.handle,
+                u.username,
                 credits_words(store.balance(u.id).await.map_err(words_of)?)
             );
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
@@ -1673,9 +1679,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["credits", verb @ ("give" | "take"), handle, n] => {
+        ["credits", verb @ ("give" | "take"), username, n] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let n = whole(n)?;
             let amount = if *verb == "give" { n } else { -n };
             let why = reason.as_deref().unwrap_or("from the admin");
@@ -1689,15 +1695,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             if *verb == "take" && taken < n {
                 println!(
                     "{} had only {}: that much was taken.",
-                    u.handle,
+                    u.username,
                     credits_words(before)
                 );
             }
-            println!("{} now has {}.", u.handle, credits_words(now));
+            println!("{} now has {}.", u.username, credits_words(now));
             let text = if *verb == "give" {
-                format!("gave {} to {} ({why})", credits_words(n), u.handle)
+                format!("gave {} to {} ({why})", credits_words(n), u.username)
             } else {
-                format!("took {} from {} ({why})", credits_words(taken), u.handle)
+                format!("took {} from {} ({why})", credits_words(taken), u.username)
             };
             note(&store, Kind::Credit, Some(u.id), text).await;
             Ok(())
@@ -1800,7 +1806,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             };
             let of = match rest {
                 [] => stats::Of::Board,
-                ["user", handle] => stats::Of::Member(handle),
+                ["user", username] => stats::Of::Member(username),
                 ["file", lib, name] => stats::Of::File(lib, name),
                 _ => return Err(not_understood(&words, "stats")),
             };
@@ -1985,7 +1991,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["usernames"] => {
             let store = open(config.as_deref()).await?;
             println!("Nobody may join as: {}.", join::reserved(&store).await.join(", "));
-            let held = store.held_handles().await.map_err(words_of)?;
+            let held = store.held_usernames().await.map_err(words_of)?;
             if !held.is_empty() {
                 let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
                 let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
@@ -1998,34 +2004,34 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["usernames", verb @ ("reserve" | "allow"), handle] => {
+        ["usernames", verb @ ("reserve" | "allow"), username] => {
             let store = open(config.as_deref()).await?;
             let mut list = join::reserved(&store).await;
-            let key = thea_store::handle::key(handle);
+            let key = thea_store::username::key(username);
             let had = list.len();
-            list.retain(|h| thea_store::handle::key(h) != key);
+            list.retain(|h| thea_store::username::key(h) != key);
             if *verb == "reserve" {
-                thea_store::handle::check(handle).map_err(|e| e.to_string())?;
-                if let Ok(Some(u)) = store.user_by_handle(handle).await {
+                thea_store::username::check(username).map_err(|e| e.to_string())?;
+                if let Ok(Some(u)) = store.user_by_username(username).await {
                     println!(
                         "Note: {} is already a member's username. Reserving it only stops anyone new from joining with it.",
-                        u.handle
+                        u.username
                     );
                 }
-                list.push(handle.to_string());
+                list.push(username.to_string());
             } else if list.len() == had {
-                if store.release_handle(handle).await.map_err(words_of)? {
+                if store.release_username(username).await.map_err(words_of)? {
                     note(
                         &store,
                         Kind::Setting,
                         None,
-                        format!("let the username {handle} go"),
+                        format!("let the username {username} go"),
                     )
                     .await;
-                    println!("{handle} was a removed member's username: anyone may join with it now.");
+                    println!("{username} was a removed member's username: anyone may join with it now.");
                     return Ok(());
                 }
-                return Err(format!("{handle} was not reserved."));
+                return Err(format!("{username} was not reserved."));
             }
             join::set_reserved(&store, &list).await.map_err(words_of)?;
             let did = if *verb == "reserve" { "reserved" } else { "allowed" };
@@ -2033,7 +2039,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 &store,
                 Kind::Setting,
                 None,
-                format!("{did} the username {handle}"),
+                format!("{did} the username {username}"),
             )
             .await;
             println!("Nobody may join as: {}.", list.join(", "));
@@ -2174,8 +2180,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             let (who, user) = match to.as_deref() {
                 None => ("everyone who's online".to_string(), None),
-                Some(h) => match store.user_by_handle(h).await.map_err(words_of)? {
-                    Some(u) => (u.handle.clone(), Some(u.id)),
+                Some(h) => match store.user_by_username(h).await.map_err(words_of)? {
+                    Some(u) => (u.username.clone(), Some(u.id)),
                     None => return Err(format!("there is no user called {h}")),
                 },
             };
@@ -2192,28 +2198,28 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["chat-hours"] => {
             let store = open(config.as_deref()).await?;
-            let v = store.setting(PAGING_HOURS).await.map_err(words_of)?;
-            println!("{}", paging_line(PagingHours::from_setting(v.as_deref())));
+            let v = store.setting(CHAT_HOURS).await.map_err(words_of)?;
+            println!("{}", chat_hours_line(ChatHours::from_setting(v.as_deref())));
             Ok(())
         }
         ["chat-hours", hours] => {
-            let Some(h) = PagingHours::parse(hours) else {
+            let Some(h) = ChatHours::parse(hours) else {
                 return Err(format!(
                     "{hours:?} is not chat hours: use always, never, or a range such as 18:00-23:00"
                 ));
             };
             let store = open(config.as_deref()).await?;
             store
-                .set_setting(PAGING_HOURS, &format!("\"{h}\""))
+                .set_setting(CHAT_HOURS, &format!("\"{h}\""))
                 .await
                 .map_err(words_of)?;
-            println!("{}", paging_line(h));
+            println!("{}", chat_hours_line(h));
             note(&store, Kind::Setting, None, format!("chat hours set to {h}")).await;
             Ok(())
         }
         ["admin-messages"] => {
             let store = open(config.as_deref()).await?;
-            let list = store.sysop_messages().await.map_err(words_of)?;
+            let list = store.admin_messages().await.map_err(words_of)?;
             if list.is_empty() {
                 println!("No messages for the admin.");
             }
@@ -2224,7 +2230,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     "{}. {} from {}:",
                     m.id,
                     thea_server::live::when(m.created_at, &tz),
-                    m.from_handle
+                    m.from_username
                 );
                 for l in m.body.lines() {
                     println!("    {l}");
@@ -2235,7 +2241,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["admin-messages", "delete", n] => {
             let n: i64 = n.parse().map_err(|_| format!("{n:?} is not a message number"))?;
             let store = open(config.as_deref()).await?;
-            if store.delete_sysop_message(n).await.map_err(words_of)? {
+            if store.delete_admin_message(n).await.map_err(words_of)? {
                 println!("Message {n} deleted.");
                 Ok(())
             } else {
@@ -2247,9 +2253,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["profile-field", rest @ ..] => {
             profile_field(config.as_deref(), rest, choices.as_deref(), shown_to.as_deref()).await
         }
-        ["user", "field", handle, key] => {
+        ["user", "field", username, key] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let fields = store.profile_fields().await.map_err(words_of)?;
             let Some(f) = fields.iter().find(|f| f.key == *key) else {
                 return Err(format!(
@@ -2258,48 +2264,48 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             };
             let values = store.user_fields(u.id).await.map_err(words_of)?;
             match values.iter().find(|(k, _)| k == key) {
-                Some((_, v)) if !v.is_empty() => println!("{}'s {}: {v}", u.handle, f.label),
-                _ => println!("{} has not answered {}.", u.handle, f.label),
+                Some((_, v)) if !v.is_empty() => println!("{}'s {}: {v}", u.username, f.label),
+                _ => println!("{} has not answered {}.", u.username, f.label),
             }
             Ok(())
         }
-        ["user", "field", handle, key, value @ ..] => {
+        ["user", "field", username, key, value @ ..] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let value = value.join(" ");
             store
                 .set_profile_values(u.id, &[(key.to_string(), value.clone())])
                 .await
                 .map_err(words_of)?;
             let said = if value.is_empty() {
-                format!("cleared {}'s {key}", u.handle)
+                format!("cleared {}'s {key}", u.username)
             } else {
-                format!("set {}'s {key}", u.handle)
+                format!("set {}'s {key}", u.username)
             };
             note(&store, Kind::Setting, Some(u.id), said.clone()).await;
             println!("{}.", capitalized(&said));
             Ok(())
         }
-        ["user", "picture", handle, "remove"] => {
+        ["user", "picture", username, "remove"] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             if !store.remove_picture(u.id).await.map_err(words_of)? {
-                return Err(format!("{} has no picture", u.handle));
+                return Err(format!("{} has no picture", u.username));
             }
             note_about(
                 &store,
                 Kind::Picture,
                 None,
                 Some(u.id),
-                format!("removed {}'s picture", u.handle),
+                format!("removed {}'s picture", u.username),
             )
             .await;
-            println!("Removed {}'s picture.", u.handle);
+            println!("Removed {}'s picture.", u.username);
             Ok(())
         }
-        ["user", "picture", handle, file] => {
+        ["user", "picture", username, file] => {
             let store = open(config.as_deref()).await?;
-            let u = find_user(&store, handle).await?;
+            let u = find_user(&store, username).await?;
             let bytes = std::fs::read(file).map_err(|e| format!("cannot read {file}: {e}"))?;
             if bytes.len() > thea_store::pictures::MAX_SENT {
                 return Err(format!(
@@ -2313,10 +2319,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 &store,
                 Kind::Picture,
                 Some(u.id),
-                format!("gave {} a new picture", u.handle),
+                format!("gave {} a new picture", u.username),
             )
             .await;
-            println!("{} has a new picture.", u.handle);
+            println!("{} has a new picture.", u.username);
             Ok(())
         }
         ["report", rest @ ..] => report(config.as_deref(), rest).await,
@@ -2355,7 +2361,7 @@ fn expired_line(v: Option<&str>) -> String {
 }
 
 /// An activity-log entry for something done here (M6 step 6.1). The log
-/// is the sysop's record, so a failure to write it is only reported.
+/// is the admin's record, so a failure to write it is only reported.
 /// Prints the backups in `dir`, newest first.
 fn list_backups(dir: &Path) {
     let found = thea_server::backup::list(dir);
@@ -2458,8 +2464,8 @@ async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
             }
             Ok(())
         }
-        ["fine", handle] => {
-            let u = find_user(&store, handle).await?;
+        ["fine", username] => {
+            let u = find_user(&store, username).await?;
             let n = store.clear_reports(What::Profile, u.id).await.map_err(words_of)?;
             note(
                 &store,
@@ -2467,29 +2473,29 @@ async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
                 Some(u.id),
                 format!(
                     "looked at {}'s profile: fine ({} cleared)",
-                    u.handle,
+                    u.username,
                     thea_store::moderation::reports_words(n)
                 ),
             )
             .await;
             println!(
                 "{}'s profile is shown again; {} cleared.",
-                u.handle,
+                u.username,
                 thea_store::moderation::reports_words(n)
             );
             Ok(())
         }
-        ["hide", handle] => {
-            let u = find_user(&store, handle).await?;
+        ["hide", username] => {
+            let u = find_user(&store, username).await?;
             store.hide(What::Profile, u.id).await.map_err(words_of)?;
             note(
                 &store,
                 Kind::Report,
                 Some(u.id),
-                format!("hid {}'s profile", u.handle),
+                format!("hid {}'s profile", u.username),
             )
             .await;
-            println!("{}'s profile is hidden from members.", u.handle);
+            println!("{}'s profile is hidden from members.", u.username);
             Ok(())
         }
         ["limit"] => {
@@ -2964,11 +2970,11 @@ async fn activity(
     let store = open(config).await?;
     let user = match rest {
         [] => None,
-        ["user", handle] => match find_user(&store, handle).await {
+        ["user", username] => match find_user(&store, username).await {
             Ok(u) => Some(u.id),
-            Err(e) if store.handle_held(handle).await.unwrap_or(false) => {
+            Err(e) if store.username_held(username).await.unwrap_or(false) => {
                 return Err(format!(
-                    "{e}: {handle} was removed, and their entries now show as \"{}\"",
+                    "{e}: {username} was removed, and their entries now show as \"{}\"",
                     thea_store::removal::FORMER_MEMBER
                 ));
             }
@@ -3076,10 +3082,12 @@ async fn activity(
     let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
     let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
     for r in rows {
-        let who = r.handle.as_deref().unwrap_or("-");
-        let node = r.node.map_or(String::new(), |n| format!(" (connection {n})"));
+        let who = r.username.as_deref().unwrap_or("-");
+        let connection = r
+            .connection
+            .map_or(String::new(), |n| format!(" (connection {n})"));
         println!(
-            "{}  {:<15} {who}{node}: {}",
+            "{}  {:<15} {who}{connection}: {}",
             thea_server::live::when(r.at, &tz),
             r.kind,
             r.text
@@ -3137,13 +3145,11 @@ fn room_line(r: &thea_store::chat::Room) -> String {
     s
 }
 
-fn paging_line(h: PagingHours) -> String {
+fn chat_hours_line(h: ChatHours) -> String {
     match h {
-        PagingHours::Always => "Members may ask the admin to chat at any hour.".into(),
-        PagingHours::Never => {
-            "Chat requests to the admin are off: members may leave a message instead.".into()
-        }
-        PagingHours::Between(..) => format!(
+        ChatHours::Always => "Members may ask the admin to chat at any hour.".into(),
+        ChatHours::Never => "Chat requests to the admin are off: members may leave a message instead.".into(),
+        ChatHours::Between(..) => format!(
             "Members may ask the admin to chat from {} (the board's time zone); outside those hours they may leave a message.",
             h.to_string().replace('-', " to ")
         ),
@@ -3182,12 +3188,12 @@ fn list(items: &[String]) -> String {
     }
 }
 
-async fn find_user(store: &Store, handle: &str) -> Result<thea_store::User, String> {
+async fn find_user(store: &Store, username: &str) -> Result<thea_store::User, String> {
     store
-        .user_by_handle(handle)
+        .user_by_username(username)
         .await
         .map_err(words_of)?
-        .ok_or_else(|| format!("no user called {handle:?}"))
+        .ok_or_else(|| format!("no user called {username:?}"))
 }
 
 async fn find_template(store: &Store, name: &str) -> Result<thea_store::Template, String> {
@@ -3315,7 +3321,7 @@ async fn sure_to_erase(store: &Store, u: &thea_store::User) -> Result<(), String
     }
     println!(
         "Erasing {} deletes their posts, chat lines and activity-log entries, and {}.",
-        u.handle,
+        u.username,
         if files.is_empty() {
             "they uploaded no files".to_string()
         } else {
@@ -3325,14 +3331,14 @@ async fn sure_to_erase(store: &Store, u: &thea_store::User) -> Result<(), String
             )
         }
     );
-    print!("This can't be undone. Type {} to go on: ", u.handle);
+    print!("This can't be undone. Type {} to go on: ", u.username);
     std::io::Write::flush(&mut std::io::stdout()).map_err(|e| e.to_string())?;
     let mut line = String::new();
     std::io::stdin()
         .lock()
         .read_line(&mut line)
         .map_err(|e| e.to_string())?;
-    if line.trim() == u.handle {
+    if line.trim() == u.username {
         Ok(())
     } else {
         Err("nothing was erased".into())
@@ -3340,8 +3346,8 @@ async fn sure_to_erase(store: &Store, u: &thea_store::User) -> Result<(), String
 }
 
 /// Where a permission was set, for the activity log.
-fn scope_words(conference: Option<&str>, library: Option<&str>) -> String {
-    match (conference, library) {
+fn scope_words(forum: Option<&str>, library: Option<&str>) -> String {
+    match (forum, library) {
         (_, Some(l)) => format!("for the library {l}"),
         (Some(c), None) => format!("for the forum {c}"),
         (None, None) => "for the whole board".to_string(),
@@ -3422,7 +3428,7 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
     }
     // The sample add-ons beside the starter screens (a release has them;
     // in the source tree scripts/build-addons.sh makes them): installed,
-    // off until the sysop grants them.
+    // off until the admin grants them.
     let mut samples = Vec::new();
     if let Some(dir) = from.parent().map(|p| p.join("addons"))
         && let Ok(entries) = std::fs::read_dir(&dir)
@@ -3468,28 +3474,28 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
     Ok(())
 }
 
-/// System scope, a conference's with --forum, or a library's with
+/// System scope, a forum's with --forum, or a library's with
 /// --library.
 async fn permission_scope(
     store: &Store,
-    conference: Option<&str>,
+    forum: Option<&str>,
     library: Option<&str>,
 ) -> Result<Scope, String> {
     if let Some(name) = library {
-        if conference.is_some() {
+        if forum.is_some() {
             return Err("give --forum or --library, not both".into());
         }
         let l = find_library(store, name).await?;
         return Ok(Scope::Library {
             id: l.id,
-            conference: l.conference_id,
+            forum: l.forum_id,
         });
     }
-    let Some(name) = conference else {
+    let Some(name) = forum else {
         return Ok(Scope::System);
     };
-    match store.conference_by_name(name).await.map_err(words_of)? {
-        Some(c) => Ok(Scope::Conference(c.id)),
+    match store.forum_by_name(name).await.map_err(words_of)? {
+        Some(c) => Ok(Scope::Forum(c.id)),
         None => Err(format!("there is no forum called {name:?} (see: forum list)")),
     }
 }

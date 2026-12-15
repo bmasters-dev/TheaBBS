@@ -16,11 +16,11 @@ pub struct Invite {
     pub uses_left: i64,
 }
 
-/// An account waiting for approval, as the sysop judges it (the guide
+/// An account waiting for approval, as the admin judges it (the guide
 /// test's C6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Waiter {
-    pub handle: String,
+    pub username: String,
     pub real_name: Option<String>,
     /// When the account was made, Unix seconds.
     pub joined: i64,
@@ -44,13 +44,13 @@ impl Store {
     /// Marks an account as waiting for (or no longer waiting for) approval.
     pub async fn set_awaiting_approval(&self, user_id: i64, waiting: bool) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
-        let before = crate::templates::sysops(&mut tx).await?;
+        let before = crate::templates::admins(&mut tx).await?;
         sqlx::query("UPDATE users SET awaiting_approval = ? WHERE id = ?")
             .bind(waiting)
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
-        crate::templates::keep_a_sysop(&mut tx, &before).await?;
+        crate::templates::keep_a_admin(&mut tx, &before).await?;
         crate::templates::bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())
@@ -66,7 +66,7 @@ impl Store {
     }
 
     /// The accounts waiting for approval, oldest first, with what the
-    /// sysop needs to judge them.
+    /// admin needs to judge them.
     pub async fn waiters(&self) -> Result<Vec<Waiter>, StoreError> {
         let rows = sqlx::query(
             "SELECT username, real_name, created_at, \
@@ -79,7 +79,7 @@ impl Store {
         Ok(rows
             .iter()
             .map(|r| Waiter {
-                handle: r.get("username"),
+                username: r.get("username"),
                 real_name: r.get("real_name"),
                 joined: r.get("created_at"),
                 address: r.get("address"),

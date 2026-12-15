@@ -10,7 +10,7 @@
 //! Either way the handle is held for [`HOLD_DAYS`], so nobody can join as
 //! them at once and pass for them.
 
-use crate::{Store, StoreError, handle, now};
+use crate::{Store, StoreError, now, username};
 
 /// How long a removed member's handle stays held.
 pub const HOLD_DAYS: i64 = 90;
@@ -22,7 +22,7 @@ pub enum How {
     /// Close the account; keep what they wrote for others.
     Remove,
     /// Close the account and erase what they wrote (their uploads are
-    /// removed first by the caller, with their files: see
+    /// removed first by the member, with their files: see
     /// [`Store::uploads_by`]).
     Erase,
 }
@@ -30,7 +30,7 @@ pub enum How {
 /// What a removal did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Removed {
-    pub handle: String,
+    pub username: String,
     /// Sealed mail attachments no letter needs any more: their files can go.
     pub unused_attachments: Vec<Vec<u8>>,
     /// Their own copies of letters, deleted.
@@ -50,12 +50,12 @@ fn like_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
-/// `text` with every whole-word `handle` (any case) put as
+/// `text` with every whole-word `username` (any case) put as
 /// [`FORMER_MEMBER`]; `None` if it names nobody.
-pub fn unname(text: &str, handle: &str) -> Option<String> {
+pub fn unname(text: &str, username: &str) -> Option<String> {
     let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
     let lower = text.to_lowercase();
-    let key = handle.to_lowercase();
+    let key = username.to_lowercase();
     if key.is_empty() || lower.len() != text.len() {
         return None;
     }
@@ -87,7 +87,7 @@ impl Store {
         )
     }
 
-    /// Removes the member `user`. Refused for the board's only sysop.
+    /// Removes the member `user`. Refused for the board's only admin.
     pub async fn remove_user(&self, user: i64, how: How) -> Result<Removed, StoreError> {
         let mut tx = self.pool.begin().await?;
         let row: Option<(String, String)> =
@@ -95,19 +95,19 @@ impl Store {
                 .bind(user)
                 .fetch_optional(&mut *tx)
                 .await?;
-        let Some((handle, key)) = row else {
+        let Some((username, key)) = row else {
             return Err(refused("there is no such member"));
         };
-        let sysops: Vec<i64> = sqlx::query_scalar(concat!(
+        let admins: Vec<i64> = sqlx::query_scalar(concat!(
             "SELECT user_id FROM user_flags WHERE flag = 'admin'",
             " UNION SELECT u.id FROM users u JOIN template_flags tf ON tf.template_id = u.template_id",
             " WHERE tf.flag = 'admin'"
         ))
         .fetch_all(&mut *tx)
         .await?;
-        if sysops == [user] {
+        if admins == [user] {
             return Err(refused(format!(
-                "{handle} is the board's only admin: make someone else an admin first"
+                "{username} is the board's only admin: make someone else an admin first"
             )));
         }
 
@@ -187,16 +187,16 @@ impl Store {
             ] {
                 sqlx::query(sql).bind(user).execute(&mut *tx).await?;
             }
-            // Other entries that name them (a sysop's "kicked Cat", a
+            // Other entries that name them (an admin's "kicked Cat", a
             // job's "Moved Cat to lapsed") keep what happened, not who.
-            let pattern = format!("%{}%", like_escape(&handle));
+            let pattern = format!("%{}%", like_escape(&username));
             let named: Vec<(i64, String)> =
                 sqlx::query_as("SELECT id, text FROM activity_log WHERE text LIKE ? ESCAPE '\\'")
                     .bind(&pattern)
                     .fetch_all(&mut *tx)
                     .await?;
             for (id, text) in named {
-                if let Some(new) = unname(&text, &handle) {
+                if let Some(new) = unname(&text, &username) {
                     sqlx::query("UPDATE activity_log SET text = ? WHERE id = ?")
                         .bind(new)
                         .bind(id)
@@ -210,7 +210,7 @@ impl Store {
                     .fetch_all(&mut *tx)
                     .await?;
             for (name, text) in jobs {
-                if let Some(new) = unname(&text, &handle) {
+                if let Some(new) = unname(&text, &username) {
                     sqlx::query("UPDATE jobs SET last_text = ? WHERE name = ?")
                         .bind(new)
                         .bind(name)
@@ -272,7 +272,7 @@ impl Store {
                 .await;
         }
         Ok(Removed {
-            handle,
+            username,
             unused_attachments,
             letters,
             posts,
@@ -280,13 +280,13 @@ impl Store {
         })
     }
 
-    /// Whether `handle` belonged to a member removed in the last
+    /// Whether `username` belonged to a member removed in the last
     /// [`HOLD_DAYS`]: nobody may join with it yet.
-    pub async fn handle_held(&self, handle: &str) -> Result<bool, StoreError> {
+    pub async fn username_held(&self, username: &str) -> Result<bool, StoreError> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM retired_usernames WHERE username_key = ? AND until > ?)",
         )
-        .bind(handle::key(handle))
+        .bind(username::key(username))
         .bind(now())
         .fetch_one(&self.pool)
         .await?)
@@ -294,7 +294,7 @@ impl Store {
 
     /// Handles held after removals, with when each hold ends, soonest
     /// first. Held handles are kept as their keys (lowercase).
-    pub async fn held_handles(&self) -> Result<Vec<(String, i64)>, StoreError> {
+    pub async fn held_usernames(&self) -> Result<Vec<(String, i64)>, StoreError> {
         Ok(sqlx::query_as(
             "SELECT username_key, until FROM retired_usernames WHERE until > ? ORDER BY until, username_key",
         )
@@ -303,11 +303,11 @@ impl Store {
         .await?)
     }
 
-    /// Lets `handle` be joined with again before its hold ends.
-    pub async fn release_handle(&self, handle: &str) -> Result<bool, StoreError> {
+    /// Lets `username` be joined with again before its hold ends.
+    pub async fn release_username(&self, username: &str) -> Result<bool, StoreError> {
         Ok(
             sqlx::query("DELETE FROM retired_usernames WHERE username_key = ?")
-                .bind(handle::key(handle))
+                .bind(username::key(username))
                 .execute(&self.pool)
                 .await?
                 .rows_affected()
@@ -321,7 +321,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_handle_is_unnamed_as_a_whole_word_only() {
+    fn a_username_is_unnamed_as_a_whole_word_only() {
         assert_eq!(
             unname("kicked Sam: disconnected Cat on connection 4, sorry cat", "Cat").as_deref(),
             Some("kicked Sam: disconnected a former member on connection 4, sorry a former member")

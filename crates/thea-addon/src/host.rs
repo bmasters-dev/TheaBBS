@@ -3,7 +3,7 @@
 //! fuel, so a runaway loop stops instead of stalling the board.
 //!
 //! An add-on is loaded only if every interface it imports is a capability
-//! the sysop granted (and its manifest names), so no call is refused at
+//! the admin granted (and its manifest names), so no call is refused at
 //! run time. WASI is there because Rust's standard library needs it, but
 //! with nothing behind it: no files, no network, no environment, no
 //! arguments, and output that goes nowhere.
@@ -119,11 +119,11 @@ pub enum Event {
     Chat(Member, String),
 }
 
-/// What an add-on asked the board to do for callers; the board does it
+/// What an add-on asked the board to do for members; the board does it
 /// after the call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Out {
-    /// Show this screen (RON, checked) in a caller's window.
+    /// Show this screen (RON, checked) in a member's window.
     Show {
         session: u64,
         screen: String,
@@ -198,11 +198,11 @@ pub trait Services: Send {
     fn member(&mut self, _id: i64) -> Option<Member> {
         None
     }
-    /// Whether that caller has the add-on's window open.
+    /// Whether that member has the add-on's window open.
     fn window_open(&mut self, _session: u64) -> bool {
         true
     }
-    fn by_username(&mut self, _handle: &str) -> Option<Member> {
+    fn by_username(&mut self, _username: &str) -> Option<Member> {
         None
     }
     fn has_flag(&mut self, _member: i64, _flag: &str) -> bool {
@@ -313,7 +313,7 @@ impl Host {
     }
 
     /// Reads, compiles and checks the add-on in `dir`, with the
-    /// capabilities the sysop `granted`.
+    /// capabilities the admin `granted`.
     pub fn load(&self, dir: &Path, granted: &[Capability]) -> Result<Loaded, Error> {
         let manifest = Manifest::load(dir).map_err(Error::Manifest)?;
         let file = dir.join(&manifest.wasm);
@@ -346,7 +346,7 @@ impl Host {
             return Err(Error::NotAsked(not_asked));
         }
         // Granting is all or nothing: what the manifest asks for, used yet
-        // or not, so a new version asking more waits for the sysop.
+        // or not, so a new version asking more waits for the admin.
         let not_granted: Vec<_> = manifest
             .capabilities
             .iter()
@@ -442,7 +442,7 @@ impl Host {
     }
 }
 
-/// A running add-on: one instance serves every caller.
+/// A running add-on: one instance serves every member.
 pub struct Instance {
     store: Store<State>,
     ex: Exports,
@@ -593,11 +593,11 @@ impl Instance {
         self.ex.window.as_ref().ok_or(Error::NoHook("window"))
     }
 
-    /// A caller opens the add-on's window with `args`.
-    pub fn open(&mut self, caller: &Visitor, args: &str) -> Result<(), Error> {
+    /// A member opens the add-on's window with `args`.
+    pub fn open(&mut self, visitor: &Visitor, args: &str) -> Result<(), Error> {
         self.window()?;
-        let caller = to_visitor(caller);
-        let r = self.call(|ex, s| ex.window.as_ref().expect("window").call_open(s, &caller, args))?;
+        let visitor = to_visitor(visitor);
+        let r = self.call(|ex, s| ex.window.as_ref().expect("window").call_open(s, &visitor, args))?;
         r.map_err(Error::Said)
     }
 
@@ -626,57 +626,57 @@ impl Instance {
     }
 
     /// A value for screens: `{name.value}`. Nothing when it has none.
-    pub fn value(&mut self, caller: &Visitor, name: &str) -> Result<Option<Value>, Error> {
+    pub fn value(&mut self, visitor: &Visitor, name: &str) -> Result<Option<Value>, Error> {
         if self.ex.values.is_none() {
             return Ok(None);
         }
-        let caller = to_visitor(caller);
-        let v = self.call(|ex, s| ex.values.as_ref().expect("values").call_get(s, &caller, name))?;
+        let visitor = to_visitor(visitor);
+        let v = self.call(|ex, s| ex.values.as_ref().expect("values").call_get(s, &visitor, name))?;
         Ok(v.map(from_value))
     }
 
     /// An add-on function in an expression: `name.f(args)`.
-    pub fn function(&mut self, caller: &Visitor, name: &str, args: &[Value]) -> Result<Value, Error> {
+    pub fn function(&mut self, visitor: &Visitor, name: &str, args: &[Value]) -> Result<Value, Error> {
         if self.ex.values.is_none() {
             return Err(Error::NoHook("values"));
         }
-        let caller = to_visitor(caller);
+        let visitor = to_visitor(visitor);
         let args: Vec<_> = args.iter().map(to_value).collect();
         let r = self.call(|ex, s| {
             ex.values
                 .as_ref()
                 .expect("values")
-                .call_call(s, &caller, name, &args)
+                .call_call(s, &visitor, name, &args)
         })?;
         r.map(from_value).map_err(Error::Said)
     }
 
     /// Items for `Generated(plugin, args)`, as RON.
-    pub fn generate(&mut self, caller: &Visitor, args: &str) -> Result<String, Error> {
+    pub fn generate(&mut self, visitor: &Visitor, args: &str) -> Result<String, Error> {
         if self.ex.generator.is_none() {
             return Err(Error::NoHook("generator"));
         }
-        let caller = to_visitor(caller);
+        let visitor = to_visitor(visitor);
         let r = self.call(|ex, s| {
             ex.generator
                 .as_ref()
                 .expect("generator")
-                .call_generate(s, &caller, args)
+                .call_generate(s, &visitor, args)
         })?;
         r.map_err(Error::Said)
     }
 
     /// A form sent with `Submit(to: name)`.
-    pub fn submit(&mut self, caller: &Visitor, fields: &[(String, String)]) -> Result<Reply, Error> {
+    pub fn submit(&mut self, visitor: &Visitor, fields: &[(String, String)]) -> Result<Reply, Error> {
         if self.ex.form_handler.is_none() {
             return Err(Error::NoHook("form handler"));
         }
-        let caller = to_visitor(caller);
+        let visitor = to_visitor(visitor);
         let r = self.call(|ex, s| {
             ex.form_handler
                 .as_ref()
                 .expect("form handler")
-                .call_submit(s, &caller, fields)
+                .call_submit(s, &visitor, fields)
         })?;
         match r {
             Ok(ex::form_handler::Reply::Goto(screen)) => Ok(Reply::Goto(screen)),
@@ -835,8 +835,8 @@ impl ab::users_read::Host for State {
     fn by_id(&mut self, id: i64) -> Option<ab::types::Member> {
         self.services.member(id).map(from_member)
     }
-    fn by_username(&mut self, handle: String) -> Option<ab::types::Member> {
-        self.services.by_username(&handle).map(from_member)
+    fn by_username(&mut self, username: String) -> Option<ab::types::Member> {
+        self.services.by_username(&username).map(from_member)
     }
 }
 

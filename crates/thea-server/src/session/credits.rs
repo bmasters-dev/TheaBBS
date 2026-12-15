@@ -1,6 +1,6 @@
 //! Credits on a call (M6 step 6.3): `Purchase` on screens, and paying a
 //! file's price before it downloads (Q7, D-73). Nothing is spent without
-//! the caller's yes, and a balance that does not cover the price is
+//! the member's yes, and a balance that does not cover the price is
 //! refused before anything changes.
 
 use super::{Pending, Session};
@@ -17,7 +17,7 @@ pub(super) fn credits(n: i64) -> String {
 }
 
 impl Session {
-    /// Asks the caller to confirm a purchase they can afford.
+    /// Asks the member to confirm a purchase they can afford.
     pub(super) async fn purchase(&mut self, item: String, price: i64, then: Vec<Action>) {
         if !self.sellable(&then).await {
             return self.message(&not_ready(&item));
@@ -44,9 +44,9 @@ impl Session {
         self.dialogs.insert(id, Pending::Purchase { item, price, then });
     }
 
-    /// The caller said yes: spend, then run what the purchase gives.
+    /// The member said yes: spend, then run what the purchase gives.
     pub(super) async fn buy(&mut self, item: &str, price: i64, then: Vec<Action>) {
-        // Checked again: the sysop may have changed it while the caller
+        // Checked again: the admin may have changed it while the member
         // was deciding.
         if !self.sellable(&then).await {
             return self.message(&not_ready(item));
@@ -60,7 +60,7 @@ impl Session {
             .await
         {
             Ok(Some(left)) => {
-                info!(user = %user.handle, item, price, left, "purchase");
+                info!(user = %user.username, item, price, left, "purchase");
                 let text = format!("bought {item} for {}", credits(price));
                 self.log(Kind::Credit, text, None).await;
                 if let Some(m) = self.me_member() {
@@ -100,7 +100,7 @@ impl Session {
     /// Whether what a purchase gives can be given: every template it
     /// applies may be applied by screens, and every flag it changes may be
     /// changed by screens. Otherwise nothing is spent (the guide test's
-    /// A10), and the sysop's log says why.
+    /// A10), and the admin's log says why.
     async fn sellable(&self, then: &[Action]) -> bool {
         let store = &self.board.store;
         for a in then {
@@ -160,7 +160,7 @@ impl Session {
         true
     }
 
-    /// The caller answered the price: pay and start, or let it go.
+    /// The member answered the price: pay and start, or let it go.
     pub(super) async fn pay_file(&mut self, channel: u32, file: i64, from: u64, yes: bool) {
         if !yes {
             return self.refuse_download(channel, file, "Not downloaded: nothing was spent.");
@@ -174,7 +174,7 @@ impl Session {
         let share = self.board.config.files.credit_share_percent;
         match store.pay_for_file(user.id, file, price, share, &f.name).await {
             Ok(Paid::Now { price, share }) => {
-                info!(user = %user.handle, file = %f.name, price, "paid for a file");
+                info!(user = %user.username, file = %f.name, price, "paid for a file");
                 let text = format!("paid {} for {}", credits(price), f.name);
                 self.log(Kind::Credit, text, Some(file)).await;
                 if let Some(m) = self.me_member() {
@@ -210,7 +210,7 @@ impl Session {
     }
 
     /// A file's price: its own, else its library's.
-    /// Whether everything a purchase gives, the caller has: only flags they
+    /// Whether everything a purchase gives, the member has: only flags they
     /// hold and the template they are on (anything else may be new each
     /// time, so it can be bought again).
     async fn has_already(&self, then: &[Action]) -> bool {
@@ -245,7 +245,7 @@ impl Session {
     }
 }
 
-/// What a caller is told when a purchase can't be given.
+/// What a member is told when a purchase can't be given.
 fn not_ready(item: &str) -> String {
     format!("{item} can't be bought just now: the admin hasn't finished setting it up. Nothing was spent.")
 }

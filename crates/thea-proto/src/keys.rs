@@ -14,10 +14,10 @@ pub struct PublicKeys {
     pub sign: Vec<u8>,
 }
 
-/// The caller's own keys as the board has them.
+/// The member's own keys as the board has them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MyKeys {
-    /// Guests and callers not logged in have no keys.
+    /// Guests and members not signed in have no keys.
     pub allowed: bool,
     pub keys: Option<PublicKeys>,
     /// The locked backup, when there is one.

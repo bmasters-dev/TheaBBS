@@ -2,7 +2,7 @@
 //! `&` hot keys in captions (§6.3).
 //!
 //! Text is split into literal pieces and placeholders **before** any value is
-//! filled in, so a value (a caller's handle, say) can never add a hot key or
+//! filled in, so a value (a member's handle, say) can never add a hot key or
 //! another placeholder.
 
 use serde::{Deserialize, Serialize};

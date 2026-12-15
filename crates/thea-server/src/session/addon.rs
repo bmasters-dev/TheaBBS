@@ -2,7 +2,7 @@
 //! one with `Plugin`, showing what the add-on draws, handing clicks back to
 //! it, and telling it when the window closes.
 //!
-//! One instance of each add-on serves every caller, so what one caller
+//! One instance of each add-on serves every member, so what one member
 //! does can show in another's window: the add-on draws in any session's
 //! window, and that arrives here as a live event.
 
@@ -59,8 +59,8 @@ fn fits(v: &thea_expr::Value, t: &thea_expr::Type) -> bool {
 const MINOR: u16 = 1;
 const TOO_OLD: &str = "This terminal is too old for add-ons. Please update it.";
 
-/// How many screens add-ons may move a caller through before the
-/// caller does something themselves.
+/// How many screens add-ons may move a member through before the
+/// member does something themselves.
 const MAX_HOPS: u8 = 3;
 
 /// What an add-on window shows now.
@@ -71,12 +71,12 @@ pub(super) struct Drawn {
 }
 
 impl Session {
-    /// The add-on's session number for this call: its node.
+    /// The add-on's session number for this call: its connection.
     fn addon_session(&self) -> Option<u64> {
-        self.node().map(u64::from)
+        self.connection().map(u64::from)
     }
 
-    /// Who asks an add-on for values: before logging in, nobody (session 0).
+    /// Who asks an add-on for values: before signing in, nobody (session 0).
     fn asker(&self) -> Visitor {
         self.addon_visitor().unwrap_or(Visitor {
             session: 0,
@@ -84,12 +84,12 @@ impl Session {
         })
     }
 
-    /// The caller as add-ons know members; none for a guest.
+    /// The member as add-ons know members; none for a guest.
     pub(super) fn me_member(&self) -> Option<Member> {
         self.user().filter(|_| !self.guest).map(|u| Member {
             id: u.id,
-            username: u.handle.clone(),
-            admin: u.sysop,
+            username: u.username.clone(),
+            admin: u.admin,
         })
     }
 
@@ -102,13 +102,13 @@ impl Session {
         let session = self.addon_session()?;
         let member = self.user().filter(|_| !self.guest).map(|u| Member {
             id: u.id,
-            username: u.handle.clone(),
-            admin: u.sysop,
+            username: u.username.clone(),
+            admin: u.admin,
         });
         Some(Visitor { session, member })
     }
 
-    /// The channel of this caller's window on `addon`, if open.
+    /// The channel of this member's window on `addon`, if open.
     fn addon_channel(&self, addon: &str) -> Option<u32> {
         self.slots
             .iter()
@@ -117,16 +117,16 @@ impl Session {
     }
 
     /// `Plugin(name, args)`: opens the add-on's window, or brings it
-    /// forward when open already (one window per add-on per caller).
+    /// forward when open already (one window per add-on per member).
     pub(super) async fn open_addon(&mut self, name: &str, args: &str) {
-        if self.caller.minor < MINOR {
+        if self.visitor.minor < MINOR {
             return self.message(TOO_OLD);
         }
         if let Some(channel) = self.addon_channel(name) {
             self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
             return;
         }
-        let Some(caller) = self.addon_visitor() else {
+        let Some(visitor) = self.addon_visitor() else {
             return;
         };
         let Some(title) = self.board.addons.window_title(name) else {
@@ -142,12 +142,12 @@ impl Session {
         if let Some(slot) = self.slots.get_mut(&channel) {
             slot.addon = Some(name.to_string());
         }
-        self.board.addons.window(name, caller.session, true);
+        self.board.addons.window(name, visitor.session, true);
         let args = args.to_string();
         let r = self
             .board
             .addons
-            .act(&self.board, name, move |i| i.open(&caller, &args))
+            .act(&self.board, name, move |i| i.open(&visitor, &args))
             .await;
         let said = match r {
             Some(Ok(())) => return,
@@ -158,23 +158,23 @@ impl Session {
         self.message(&said);
     }
 
-    /// The caller (or the board) closed an add-on's window: the add-on
+    /// The member (or the board) closed an add-on's window: the add-on
     /// hears of it. Also called when the session goes, so it never waits.
     pub(super) fn leave_addon(&self, addon: &str) {
         let Some(session) = self.addon_session() else {
             return;
         };
         self.board.addons.window(addon, session, false);
-        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
         let (board, addon) = (self.board.clone(), addon.to_string());
-        handle.spawn(async move {
+        runtime.spawn(async move {
             let _ = board.addons.act(&board, &addon, move |i| i.close(session)).await;
         });
     }
 
-    /// What add-ons asked for this caller's windows (from `deliver`).
+    /// What add-ons asked for this member's windows (from `deliver`).
     pub(super) async fn addon_news(&mut self) {
         for (addon, out) in std::mem::take(&mut self.addon_news) {
             if let Out::Goto { screen, .. } = &out {
@@ -203,12 +203,12 @@ impl Session {
         }
     }
 
-    /// Sends the caller to a screen for an add-on (`screens.navigate`):
-    /// only once they are logged in and have time left, and never to the
-    /// screens of logging in or of running out of time, to a shared part
+    /// Sends the member to a screen for an add-on (`screens.navigate`):
+    /// only once they are signed in and have time left, and never to the
+    /// screens of signing in or of running out of time, to a shared part
     /// (`parts/`), or to one that is not there; and at most
-    /// [`MAX_HOPS`] times before the caller does something themselves, so
-    /// a screen whose add-on sends the caller to it again cannot trap
+    /// [`MAX_HOPS`] times before the member does something themselves, so
+    /// a screen whose add-on sends the member to it again cannot trap
     /// them. Refused, it is only logged.
     async fn addon_goto(&mut self, addon: &str, screen: &str) {
         let screen = thea_screen::names::modern_screen(screen);
@@ -238,7 +238,7 @@ impl Session {
     }
 
     /// Shows an add-on's screen (checked when it was drawn) in its window,
-    /// resolved for this caller like any screen.
+    /// resolved for this member like any screen.
     async fn draw_addon(&mut self, channel: u32, addon: &str, source: String) {
         let screen = match thea_screen::package::parse(std::path::Path::new("add-on screen"), &source) {
             Ok(s) => s,
@@ -396,11 +396,11 @@ impl Session {
                 break;
             }
             let navigate = manifest.capabilities.contains(&Capability::ScreensNavigate);
-            let (caller, a) = (self.asker(), args.clone());
+            let (visitor, a) = (self.asker(), args.clone());
             let made = self
                 .board
                 .addons
-                .act(&self.board, &plugin, move |i| i.generate(&caller, &a))
+                .act(&self.board, &plugin, move |i| i.generate(&visitor, &a))
                 .await;
             match made {
                 Some(Ok(text)) => match thea_addon::items::check_generated(&text, &plugin, navigate) {
@@ -450,7 +450,7 @@ impl Session {
             if *asks > MAX_ASKS {
                 return;
             }
-            let caller = self.asker();
+            let visitor = self.asker();
             let got = self
                 .board
                 .addons
@@ -458,7 +458,7 @@ impl Session {
                     names
                         .into_iter()
                         .map(|n| {
-                            let v = i.value(&caller, &n).ok().flatten();
+                            let v = i.value(&visitor, &n).ok().flatten();
                             (n, v)
                         })
                         .collect::<Vec<_>>()
@@ -501,11 +501,11 @@ impl Session {
                     return;
                 }
                 let (addon, short) = name.split_once('.').unwrap_or_default();
-                let (caller, short) = (self.asker(), short.to_string());
+                let (visitor, short) = (self.asker(), short.to_string());
                 let got = self
                     .board
                     .addons
-                    .act(&self.board, addon, move |i| i.function(&caller, &short, &sent))
+                    .act(&self.board, addon, move |i| i.function(&visitor, &short, &sent))
                     .await;
                 match got.map(|r| r.map(to_expr)) {
                     Some(Ok(v)) if fits(&v, returns) => {
@@ -528,11 +528,11 @@ impl Session {
                 .iter()
                 .map(|(k, on)| (k.clone(), if *on { "yes" } else { "no" }.to_string())),
         );
-        let caller = self.asker();
+        let visitor = self.asker();
         let r = self
             .board
             .addons
-            .act(&self.board, addon, move |i| i.submit(&caller, &fields))
+            .act(&self.board, addon, move |i| i.submit(&visitor, &fields))
             .await;
         match r {
             Some(Ok(Reply::Goto(screen))) => self.addon_goto(addon, &screen).await,

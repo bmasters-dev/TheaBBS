@@ -1,5 +1,5 @@
 //! Reports (community moderation), for the Members page: what members
-//! reported, how many reports hide a profile, and the sysop's answers.
+//! reported, how many reports hide a profile, and the admin's answers.
 
 use crate::board::Board;
 use thea_server::activity::Kind as LogKind;
@@ -36,19 +36,19 @@ pub fn set_limit(board: &Board, n: i64) -> Result<String, String> {
 }
 
 /// The member's handle, for the log and the answer.
-fn handle(board: &Board, user: i64) -> Result<String, String> {
+fn username(board: &Board, user: i64) -> Result<String, String> {
     Ok(board
         .run(board.store.user(user))
         .map_err(words)?
-        .map_or_else(|| format!("member {user}"), |u| u.handle))
+        .map_or_else(|| format!("member {user}"), |u| u.username))
 }
 
-/// The sysop has looked and it is fine: shown again, reports cleared.
+/// The admin has looked and it is fine: shown again, reports cleared.
 pub fn fine(board: &Board, user: i64) -> Result<String, String> {
     let n = board
         .run(board.store.clear_reports(What::Profile, user))
         .map_err(words)?;
-    let h = handle(board, user)?;
+    let h = username(board, user)?;
     board.note(
         LogKind::Report,
         Some(user),
@@ -62,7 +62,7 @@ pub fn fine(board: &Board, user: i64) -> Result<String, String> {
 
 pub fn hide(board: &Board, user: i64) -> Result<String, String> {
     board.run(board.store.hide(What::Profile, user)).map_err(words)?;
-    let h = handle(board, user)?;
+    let h = username(board, user)?;
     board.note(LogKind::Report, Some(user), format!("hid {h}'s profile"));
     Ok(format!("{h}'s profile is hidden from members."))
 }
@@ -83,7 +83,7 @@ pub fn picture(board: &Board, user: i64) -> Result<Option<Vec<u8>>, String> {
 }
 
 pub fn remove_picture(board: &Board, user: i64) -> Result<String, String> {
-    let h = handle(board, user)?;
+    let h = username(board, user)?;
     if !board.run(board.store.remove_picture(user)).map_err(words)? {
         return Err(format!("{h} has no picture."));
     }
@@ -99,7 +99,7 @@ pub fn remove_picture(board: &Board, user: i64) -> Result<String, String> {
 /// Clears where they are, their line and their fields.
 pub fn clear_words(board: &Board, user: i64) -> Result<String, String> {
     board.run(board.store.clear_profile(user)).map_err(words)?;
-    let h = handle(board, user)?;
+    let h = username(board, user)?;
     board.note_about(
         LogKind::Report,
         None,

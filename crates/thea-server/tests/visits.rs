@@ -236,11 +236,11 @@ impl Term {
         .await;
     }
 
-    async fn login(&mut self, handle: &str, password: &str, remember: bool) {
+    async fn sign_in(&mut self, username: &str, password: &str, remember: bool) {
         self.submit(
             "S",
             vec![
-                ("Your username", FieldValue::Text(handle.into())),
+                ("Your username", FieldValue::Text(username.into())),
                 ("Your password", FieldValue::Text(password.into())),
                 ("Remember this computer", FieldValue::On(remember)),
             ],
@@ -248,11 +248,11 @@ impl Term {
         .await;
     }
 
-    /// Fills in and sends the starter `newuser` form (the two password
+    /// Fills in and sends the starter `new_member` form (the two password
     /// fields share nothing but their position).
-    async fn join(&mut self, handle: &str, password2: &str, code: Option<&str>, agree: bool) {
+    async fn join(&mut self, username: &str, password2: &str, code: Option<&str>, agree: bool) {
         let mut fields = vec![
-            (self.field("Username"), text(handle)),
+            (self.field("Username"), text(username)),
             (self.field("Only if you want"), text("")),
             (self.passwords()[0], text("a good password")),
             (self.passwords()[1], text(password2)),
@@ -309,9 +309,9 @@ fn text(s: &str) -> FieldValue {
 /// The activity log's entries of one kind, as "handle: text", waiting up
 /// to a second for `want` of them (logoffs and lost lines are written as
 /// the session ends).
-/// A second sysop, so a test may take Night Owl's away (the board always
+/// A second admin, so a test may take Night Owl's away (the board always
 /// keeps one, the guide test's A6).
-async fn second_sysop(b: &TestBoard) {
+async fn second_admin(b: &TestBoard) {
     b.running
         .board
         .store
@@ -340,22 +340,22 @@ async fn logged(b: &TestBoard, kind: &str, want: usize) -> Vec<String> {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     rows.into_iter()
-        .map(|r| format!("{}: {}", r.handle.as_deref().unwrap_or("-"), r.text))
+        .map(|r| format!("{}: {}", r.username.as_deref().unwrap_or("-"), r.text))
         .collect()
 }
 
 #[tokio::test]
-async fn log_in_click_through_and_log_off() {
+async fn sign_in_click_through_and_sign_out() {
     let b = board().await;
     let (mut t, welcome) = Term::dial(b.port, None, None).await;
     assert!(matches!(welcome, ToTerminal::Welcome { ref board, .. } if board == "Test Board"));
     assert!(matches!(t.next().await, ToTerminal::OpenSlot { channel: 1, .. }));
     assert_eq!(t.screen().await, "Sign in");
     assert!(t.texts().contains(&"Test Board".to_string()), "{:?}", t.texts());
-    let login_hash = t.hash.expect("hash");
+    let sign_in_hash = t.hash.expect("hash");
 
-    // A wrong password: the login screen again, with the error and the handle kept.
-    t.login("Night Owl", "not the password", false).await;
+    // A wrong password: the sign-in screen again, with the error and the handle kept.
+    t.sign_in("Night Owl", "not the password", false).await;
     assert_eq!(t.screen().await, "Sign in");
     assert!(
         t.texts().iter().any(|s| s == "Wrong username or password."),
@@ -369,9 +369,9 @@ async fn log_in_click_through_and_log_off() {
         t.sync().await;
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    let handle_field = t.field("Your username");
+    let username_field = t.field("Your username");
     assert!(
-        t.values.contains(&(handle_field, text("Night Owl"))),
+        t.values.contains(&(username_field, text("Night Owl"))),
         "{:?}",
         t.values
     );
@@ -381,13 +381,13 @@ async fn log_in_click_through_and_log_off() {
     );
 
     // An unknown handle reads the same.
-    t.login("Nobody", "whatever it is", false).await;
+    t.sign_in("Nobody", "whatever it is", false).await;
     t.screen().await;
     assert!(t.texts().iter().any(|s| s == "Wrong username or password."));
 
     // The right one, remembered.
-    t.login("night owl", "correct horse battery", true).await;
-    let ToTerminal::LoggedIn { user, token, .. } = t.next_main().await else {
+    t.sign_in("night owl", "correct horse battery", true).await;
+    let ToTerminal::SignedIn { user, token, .. } = t.next_main().await else {
         panic!("expected LoggedIn")
     };
     assert_eq!(user, "Night Owl");
@@ -401,7 +401,7 @@ async fn log_in_click_through_and_log_off() {
 
     // Buttons from a screen no longer on display are ignored.
     t.send(ToServer::Pressed {
-        hash: login_hash,
+        hash: sign_in_hash,
         control: 3,
     })
     .await;
@@ -439,11 +439,11 @@ async fn log_in_click_through_and_log_off() {
         .running
         .board
         .store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db");
-    assert_eq!(n.expect("user").calls, 1);
-    // The activity log (M6 6.1): one login, one logoff, and the two
+    assert_eq!(n.expect("user").visits, 1);
+    // The activity log (M6 6.1): one sign-in, one sign-out, and the two
     // wrong tries, which name no member.
     assert_eq!(logged(&b, "sign_in", 1).await, ["Night Owl: from 127.0.0.1"]);
     assert_eq!(logged(&b, "sign_out", 1).await, ["Night Owl: signed out"]);
@@ -453,12 +453,12 @@ async fn log_in_click_through_and_log_off() {
 }
 
 #[tokio::test]
-async fn tokens_log_in_once_each() {
+async fn tokens_sign_in_once_each() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", true).await;
-    let ToTerminal::LoggedIn {
+    t.sign_in("Night Owl", "correct horse battery", true).await;
+    let ToTerminal::SignedIn {
         token: Some(token), ..
     } = t.next_main().await
     else {
@@ -468,7 +468,7 @@ async fn tokens_log_in_once_each() {
 
     let (mut t, _) = Term::dial(b.port, Some(token.clone()), None).await;
     t.next().await; // OpenSlot
-    let ToTerminal::LoggedIn {
+    let ToTerminal::SignedIn {
         token: Some(fresh), ..
     } = t.next_main().await
     else {
@@ -479,10 +479,10 @@ async fn tokens_log_in_once_each() {
     drop(t);
 
     // "Call again" after the board forgot the session: the resume token
-    // is stale, and the remembered computer still logs in without asking.
+    // is stale, and the remembered computer still signs in without asking.
     let (mut t, _) = Term::dial(b.port, Some(fresh), Some("stale".into())).await;
     t.next().await; // OpenSlot
-    let ToTerminal::LoggedIn { token: Some(_), .. } = t.next_main().await else {
+    let ToTerminal::SignedIn { token: Some(_), .. } = t.next_main().await else {
         panic!("expected a token sign-in after a stale resume")
     };
 
@@ -495,8 +495,8 @@ async fn a_dropped_line_resumes_within_the_minute() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
-    let ToTerminal::LoggedIn {
+    t.sign_in("Night Owl", "correct horse battery", false).await;
+    let ToTerminal::SignedIn {
         resume, token: None, ..
     } = t.next_main().await
     else {
@@ -519,7 +519,7 @@ async fn a_dropped_line_resumes_within_the_minute() {
     drop(t);
     tokio::time::sleep(Duration::from_millis(200)).await;
 
-    // The old token does not work twice; the caller gets a fresh login.
+    // The old token does not work twice; the member gets a fresh sign-in.
     let (mut t, _) = Term::dial(b.port, None, Some(resume)).await;
     assert_eq!(t.screen().await, "Sign in");
 
@@ -574,13 +574,13 @@ async fn joining_checks_the_form() {
     );
     assert!(t.patches().await.contains(&Patch::KeepSecrets));
     t.join("Ann", "a good password", None, true).await;
-    assert!(matches!(t.next_main().await, ToTerminal::LoggedIn { ref user, .. } if user == "Ann"));
+    assert!(matches!(t.next_main().await, ToTerminal::SignedIn { ref user, .. } if user == "Ann"));
     assert_eq!(t.screen().await, "Welcome");
     let ann = b
         .running
         .board
         .store
-        .user_by_handle("Ann")
+        .user_by_username("Ann")
         .await
         .expect("db")
         .expect("Ann");
@@ -640,18 +640,18 @@ async fn a_kind_switched_off_is_not_written() {
         .expect("kinds");
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "wrong wrong wrong", false).await;
+    t.sign_in("Night Owl", "wrong wrong wrong", false).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.screen().await;
     assert_eq!(logged(&b, "sign_in", 1).await, ["Night Owl: from 127.0.0.1"]);
     assert!(logged(&b, "bad_sign_in", 0).await.is_empty());
 }
 
 #[tokio::test]
-async fn time_runs_out_with_two_warnings_then_logoff() {
+async fn time_runs_out_with_two_warnings_then_sign_out() {
     let b = board().await;
-    second_sysop(&b).await;
+    second_admin(&b).await;
     // A fast clock: a board minute every 100 ms.
     b.running.board.set_minute(Duration::from_millis(100));
     let store = &b.running.board.store;
@@ -664,7 +664,7 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
         .await
         .expect("allowance");
     let owl = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("read")
         .expect("owl");
@@ -674,7 +674,7 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
         .expect("apply");
 
     let (mut term, _) = Term::dial(b.port, None, None).await;
-    term.log_in_to_main("Night Owl", "correct horse battery").await;
+    term.sign_in_to_main("Night Owl", "correct horse battery").await;
     let mut notices = Vec::new();
     loop {
         match term.next().await {
@@ -696,7 +696,7 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
             "Your time is up. You have 2 minutes to finish."
         ]
     );
-    // Nowhere to go but logoff.
+    // Nowhere to go but sign-out.
     term.send(ToServer::Navigate(Nav::Back)).await;
     assert_eq!(term.screen().await, "Out of time");
     let bye = loop {
@@ -716,14 +716,14 @@ async fn time_runs_out_with_two_warnings_then_logoff() {
         .expect("allowance");
     let (mut term, _) = Term::dial(b.port, None, None).await;
     term.screen().await;
-    term.login("Night Owl", "correct horse battery", false).await;
+    term.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(term.screen().await, "Out of time");
 }
 
 #[tokio::test]
-async fn a_caller_starting_with_little_time_is_told_at_once() {
+async fn a_visitor_starting_with_little_time_is_told_at_once() {
     let b = board().await;
-    second_sysop(&b).await;
+    second_admin(&b).await;
     let store = &b.running.board.store;
     let t = store
         .create_template("Short", "one minute")
@@ -734,7 +734,7 @@ async fn a_caller_starting_with_little_time_is_told_at_once() {
         .await
         .expect("allowance");
     let owl = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("read")
         .expect("owl");
@@ -744,8 +744,8 @@ async fn a_caller_starting_with_little_time_is_told_at_once() {
         .expect("apply");
     let (mut term, _) = Term::dial(b.port, None, None).await;
     term.screen().await;
-    term.login("Night Owl", "correct horse battery", false).await;
-    // The board's minute is a real one here: this comes from the login.
+    term.sign_in("Night Owl", "correct horse battery", false).await;
+    // The board's minute is a real one here: this comes from the sign-in.
     let said = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             if let ToTerminal::Notify(n) = term.next().await {
@@ -759,7 +759,7 @@ async fn a_caller_starting_with_little_time_is_told_at_once() {
 }
 
 #[tokio::test]
-async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
+async fn out_of_time_closes_the_windows_and_a_chat_with_the_admin_goes_on() {
     let b = board().await;
     member(&b, "Pat").await;
     // A fast clock: a board minute every 100 ms.
@@ -773,16 +773,16 @@ async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
         .set_template_allowance(t.id, "minutes", "call", Some(10_000))
         .await
         .expect("allowance");
-    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
     store
         .apply_template(pat_id, t.id, thea_store::Apply::Absolute)
         .await
         .expect("apply");
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     owl.make_keys().await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     pat.make_keys().await;
     let search = pat.open_search().await;
     // Now the time is up.
@@ -813,11 +813,11 @@ async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
     };
     assert!(said.starts_with("Your time is up"), "{said}");
 
-    // Pat pages the sysop from the screen; the sysop takes it.
+    // Pat pages the admin from the screen; the admin takes it.
     let (hash, control) = (pat.hash.expect("screen"), pat.button("A"));
     pat.send(ToServer::Pressed { hash, control }).await;
-    let (page, ..) = owl.paged().await;
-    owl.answer_page(page, PageAnswer::Accept).await;
+    let (page, ..) = owl.chat_requested().await;
+    owl.answer_chat_request(page, ChatAnswer::Accept).await;
     let (_, peer, ..) = pat.private_window().await;
     assert_eq!(peer, "Night Owl");
     let (oc, ..) = owl.private_window().await;
@@ -833,7 +833,7 @@ async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
     .await;
     assert!(early.is_err(), "hung up during the chat: {early:?}");
 
-    // The sysop closes the chat: the call ends a minute later.
+    // The admin closes the chat: the call ends a minute later.
     owl.control(ToServer::CloseSlot { channel: oc }).await;
     let bye = loop {
         if let ToTerminal::Bye { reason } = pat.next().await {
@@ -846,9 +846,13 @@ async fn out_of_time_closes_the_windows_and_a_chat_with_the_sysop_goes_on() {
 #[tokio::test]
 async fn an_expired_account_gets_the_boards_template_or_is_refused() {
     let b = board().await;
-    second_sysop(&b).await;
+    second_admin(&b).await;
     let store = &b.running.board.store;
-    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    let owl = store
+        .user_by_username("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl");
     store
         .create_template("Lapsed", "after the end date")
         .await
@@ -860,17 +864,17 @@ async fn an_expired_account_gets_the_boards_template_or_is_refused() {
 
     // Unset: the account carries on; screens can tell.
     let (mut t, _) = Term::dial(b.port, None, None).await;
-    t.log_in_to_main("Night Owl", "correct horse battery").await;
+    t.sign_in_to_main("Night Owl", "correct horse battery").await;
     drop(t);
 
-    // A template: put on it at login, told so, and no longer expiring.
+    // A template: put on it at sign-in, told so, and no longer expiring.
     store
         .set_setting(thea_server::session::EXPIRED, "\"Lapsed\"")
         .await
         .expect("setting");
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     let told = t
         .until(|m| match m {
             ToTerminal::Notify(n) => Some(n.text.clone()),
@@ -896,16 +900,16 @@ async fn an_expired_account_gets_the_boards_template_or_is_refused() {
         .set_setting(thea_server::session::EXPIRED, "\"refuse\"")
         .await
         .expect("setting");
-    // A sysop on hears of the refused call (C19): it has no other way.
+    // An admin on hears of the refused call (C19): it has no other way.
     let (mut keeper, _) = Term::dial(b.port, None, None).await;
-    keeper.log_in_to_main("Keeper", "correct horse battery").await;
+    keeper.sign_in_to_main("Keeper", "correct horse battery").await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     let bye = loop {
         match t.next().await {
             ToTerminal::Bye { reason } => break reason,
-            ToTerminal::LoggedIn { .. } => panic!("an expired account got in"),
+            ToTerminal::SignedIn { .. } => panic!("an expired account got in"),
             _ => {}
         }
     };
@@ -957,7 +961,7 @@ async fn shop_screen(b: &TestBoard) {
 async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() {
     use thea_proto::msg::DialogKind;
     let b = board().await;
-    second_sysop(&b).await;
+    second_admin(&b).await;
     shop_screen(&b).await;
     let store = &b.running.board.store;
     for name in ["VIP", "Gold"] {
@@ -967,7 +971,11 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
             .await
             .expect("screens");
     }
-    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    let owl = store
+        .user_by_username("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl");
     store
         .add_credits(owl.id, 120, thea_store::credits::Source::Grant, "test")
         .await
@@ -975,7 +983,7 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(t.screen().await, "Welcome");
     assert!(t.texts().contains(&"balance=120".to_string()), "{:?}", t.texts());
 
@@ -1041,7 +1049,7 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
     );
     assert_eq!(store.balance(owl.id).await.expect("balance"), 70);
 
-    // Credits the sysop gives show on the screen at once (C2).
+    // Credits the admin gives show on the screen at once (C2).
     store
         .add_credits(owl.id, 10, thea_store::credits::Source::Grant, "gift")
         .await
@@ -1085,10 +1093,10 @@ async fn too_many_wrong_passwords_wait() {
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
     for _ in 0..5 {
-        t.login("Night Owl", "wrong wrong wrong", false).await;
+        t.sign_in("Night Owl", "wrong wrong wrong", false).await;
         t.screen().await;
     }
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.screen().await;
     assert!(
         t.texts().iter().any(|s| s.starts_with("Too many tries")),
@@ -1098,7 +1106,7 @@ async fn too_many_wrong_passwords_wait() {
 }
 
 #[tokio::test]
-async fn plain_callers_get_the_greeting() {
+async fn plain_visitors_get_the_greeting() {
     let b = board().await;
     let mut tcp = TcpStream::connect(("127.0.0.1", b.port)).await.expect("connect");
     tcp.write_all(b"GET / HTTP/1.0\r\n\r\n").await.expect("write");
@@ -1111,15 +1119,15 @@ async fn plain_callers_get_the_greeting() {
 }
 
 #[tokio::test]
-async fn saved_screens_reach_callers_and_timers_run() {
+async fn saved_screens_reach_visitors_and_timers_run() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.next_main().await;
     assert_eq!(t.screen().await, "Welcome");
 
-    // The sysop saves a new welcome screen while the caller is on it.
+    // The admin saves a new welcome screen while the member is on it.
     tokio::time::sleep(Duration::from_millis(1100)).await; // a newer mtime
     let file = b._dir.path().join("screens/welcome.screen/screen.ron");
     std::fs::write(
@@ -1137,7 +1145,7 @@ async fn a_temporary_password_must_be_changed_first() {
     let b = board().await;
     let store = &b.running.board.store;
     let u = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("user");
@@ -1148,7 +1156,7 @@ async fn a_temporary_password_must_be_changed_first() {
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "temporary pass", true).await;
+    t.sign_in("Night Owl", "temporary pass", true).await;
     assert_eq!(t.screen().await, "New password");
     // Keeping the temporary password is refused.
     let pw = t.passwords();
@@ -1175,7 +1183,7 @@ async fn a_temporary_password_must_be_changed_first() {
         fields: vec![(pw[0], text("my own new one")), (pw[1], text("my own new one"))],
     })
     .await;
-    let ToTerminal::LoggedIn { token, .. } = t.next_main().await else {
+    let ToTerminal::SignedIn { token, .. } = t.next_main().await else {
         panic!("expected LoggedIn")
     };
     assert!(
@@ -1184,7 +1192,7 @@ async fn a_temporary_password_must_be_changed_first() {
     );
     assert_eq!(t.screen().await, "Welcome");
     let u = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("user");
@@ -1264,7 +1272,7 @@ async fn every_name_reaches_a_screen() {
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.next_main().await;
     assert_eq!(t.screen().await, "Welcome");
     let texts = t.texts();
@@ -1286,7 +1294,7 @@ async fn every_name_reaches_a_screen() {
 }
 
 #[tokio::test]
-async fn flags_change_what_an_online_caller_sees() {
+async fn flags_change_what_an_online_visitor_sees() {
     let b = board().await;
     let store = &b.running.board.store;
     store
@@ -1318,7 +1326,7 @@ async fn flags_change_what_an_online_caller_sees() {
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.next_main().await;
     assert_eq!(t.screen().await, "Welcome");
     assert!(t.texts().contains(&"games off".to_string()), "{:?}", t.texts());
@@ -1347,19 +1355,19 @@ async fn flags_change_what_an_online_caller_sees() {
         "{before:?}"
     );
     let u = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("user");
     assert!(!u.flags.contains(&"vip".to_string()));
 
-    // The sysop gives the flag (as thea-admin would): it shows at once.
+    // The admin gives the flag (as thea-admin would): it shows at once.
     store.add_flag(u.id, "vip").await.expect("add");
     assert_eq!(t.screen().await, "Welcome");
     assert!(t.texts().contains(&"a vip".to_string()), "{:?}", t.texts());
 }
 
-/// Joins as `handle` on a fresh connection; returns the terminal and
+/// Joins as `username` on a fresh connection; returns the terminal and
 /// whatever came after the form was sent (the first main message).
 /// Writes a board screen and waits until the board has read it: the
 /// screen watcher reloads within a second or so, and a reload that came
@@ -1377,11 +1385,11 @@ async fn put_screen(b: &TestBoard, name: &str, text: &str) {
     board.screens.forget();
 }
 
-async fn try_join(b: &TestBoard, handle: &str, code: Option<&str>) -> (Term, ToTerminal) {
+async fn try_join(b: &TestBoard, username: &str, code: Option<&str>) -> (Term, ToTerminal) {
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
     assert_eq!(t.press("N").await, "Join");
-    t.join(handle, "a good password", code, true).await;
+    t.join(username, "a good password", code, true).await;
     let m = t.next_main().await;
     (t, m)
 }
@@ -1402,8 +1410,8 @@ async fn each_join_mode() {
     // Open: the new-user template, at once.
     set_join_mode(store, JoinMode::Open).await.expect("mode");
     let (_t, m) = try_join(&b, "Olive", None).await;
-    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
-    let u = store.user_by_handle("Olive").await.expect("db").expect("Olive");
+    assert!(matches!(m, ToTerminal::SignedIn { .. }), "{m:?}");
+    let u = store.user_by_username("Olive").await.expect("db").expect("Olive");
     assert_eq!(u.template.as_deref(), Some("new member"));
     assert!(u.approved);
 
@@ -1429,7 +1437,7 @@ async fn each_join_mode() {
     let code = store.create_invite(1, Some(7), None).await.expect("invite");
     t.join("Ivy", "a good password", Some(&code.to_lowercase()), true)
         .await;
-    assert!(matches!(t.next_main().await, ToTerminal::LoggedIn { .. }));
+    assert!(matches!(t.next_main().await, ToTerminal::SignedIn { .. }));
     let (t2, m) = try_join(&b, "Ivan", Some(&code)).await;
     assert!(
         matches!(m, ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. }),
@@ -1449,7 +1457,7 @@ async fn each_join_mode() {
         "{:?}",
         t.texts()
     );
-    assert!(store.user_by_handle("Ivan").await.expect("db").is_none());
+    assert!(store.user_by_username("Ivan").await.expect("db").is_none());
 
     // Reserved handles are a setting.
     set_join_mode(store, JoinMode::Open).await.expect("mode");
@@ -1457,17 +1465,17 @@ async fn each_join_mode() {
         .await
         .expect("reserve");
     let (t, m) = try_join(&b, "olga", None).await;
-    assert!(!matches!(m, ToTerminal::LoggedIn { .. }));
+    assert!(!matches!(m, ToTerminal::SignedIn { .. }));
     assert!(error_on(&t).contains("kept for the board"), "{:?}", t.texts());
     let (_t, m) = try_join(&b, "Admin", None).await;
     assert!(
-        matches!(m, ToTerminal::LoggedIn { .. }),
+        matches!(m, ToTerminal::SignedIn { .. }),
         "no longer reserved: {m:?}"
     );
 }
 
 #[tokio::test]
-async fn approval_opens_the_board_while_the_caller_is_on() {
+async fn approval_opens_the_board_while_the_visitor_is_on() {
     let b = board().await;
     let store = &b.running.board.store;
     let text_item = |t: &str| {
@@ -1484,7 +1492,7 @@ async fn approval_opens_the_board_while_the_caller_is_on() {
     );
     put_screen(&b, "welcome", &screen).await;
     let (mut t, m) = try_join(&b, "Pat", None).await;
-    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert!(matches!(m, ToTerminal::SignedIn { .. }), "{m:?}");
     assert_eq!(t.screen().await, "Welcome");
     assert!(
         t.texts().contains(&"waiting for the admin".to_string()),
@@ -1494,10 +1502,10 @@ async fn approval_opens_the_board_while_the_caller_is_on() {
     assert_eq!(store.awaiting_approval().await.expect("list"), ["Pat"]);
 
     // What `thea-admin user approve` does.
-    let u = store.user_by_handle("Pat").await.expect("db").expect("Pat");
-    let new_user = store.template("new member").await.expect("db").expect("template");
+    let u = store.user_by_username("Pat").await.expect("db").expect("Pat");
+    let new_member = store.template("new member").await.expect("db").expect("template");
     store
-        .apply_template(u.id, new_user.id, thea_store::Apply::Absolute)
+        .apply_template(u.id, new_member.id, thea_store::Apply::Absolute)
         .await
         .expect("apply");
     store.set_awaiting_approval(u.id, false).await.expect("approve");
@@ -1535,7 +1543,7 @@ async fn guests_when_the_board_takes_them() {
     );
     t.send(ToServer::Pressed { hash, control }).await;
     let m = t.next_main().await;
-    let ToTerminal::LoggedIn { user, token, .. } = m else {
+    let ToTerminal::SignedIn { user, token, .. } = m else {
         panic!("expected LoggedIn, got {m:?} and dialogs {:?}", t.dialogs)
     };
     assert_eq!(user, "Guest");
@@ -1551,10 +1559,10 @@ async fn guests_when_the_board_takes_them() {
     t2.screen().await;
     let (hash, control) = (t2.hash.expect("screen"), t2.button("G"));
     t2.send(ToServer::Pressed { hash, control }).await;
-    assert!(matches!(t2.next_main().await, ToTerminal::LoggedIn { ref user, .. } if user == "Guest"));
+    assert!(matches!(t2.next_main().await, ToTerminal::SignedIn { ref user, .. } if user == "Guest"));
 }
 
-// ----- two-step login (plan-m3.md §3.6) ---------------------------------
+// ----- two-step sign-in (plan-m3.md §3.6) ---------------------------------
 
 use thea_server::twostep;
 
@@ -1587,12 +1595,12 @@ fn wrong_code(secret: &[u8]) -> String {
         .expect("a wrong code")
 }
 
-/// Turns two-step login on for a user, as set-up would; returns the secret.
-async fn give_two_step(b: &TestBoard, handle: &str) -> Vec<u8> {
+/// Turns two-step sign-in on for a user, as set-up would; returns the secret.
+async fn give_two_step(b: &TestBoard, username: &str) -> Vec<u8> {
     let board = &b.running.board;
     let u = board
         .store
-        .user_by_handle(handle)
+        .user_by_username(username)
         .await
         .expect("db")
         .expect("user");
@@ -1629,7 +1637,7 @@ async fn compulsory_two_step_set_up() {
         .expect("setting");
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", true).await;
+    t.sign_in("Night Owl", "correct horse battery", true).await;
     assert_eq!(t.screen().await, "Set up two-step sign-in");
     assert!(
         t.has_button("S"),
@@ -1671,7 +1679,7 @@ async fn compulsory_two_step_set_up() {
         after_home, "Sign in",
         "Home before sign-in is done is the sign-in screen"
     );
-    t.login("Night Owl", "correct horse battery", true).await;
+    t.sign_in("Night Owl", "correct horse battery", true).await;
     assert_eq!(t.screen().await, "Set up two-step sign-in");
     let line2 = t
         .texts()
@@ -1698,7 +1706,7 @@ async fn compulsory_two_step_set_up() {
     );
 
     t.code("T", &code_now(&secret, 0)).await;
-    let ToTerminal::LoggedIn {
+    let ToTerminal::SignedIn {
         token: Some(token), ..
     } = t.next_main().await
     else {
@@ -1707,7 +1715,7 @@ async fn compulsory_two_step_set_up() {
     assert_eq!(t.screen().await, "Welcome");
     let u = board
         .store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("user");
@@ -1719,10 +1727,10 @@ async fn compulsory_two_step_set_up() {
     );
     drop(t);
 
-    // The token was issued after a two-step login: a trusted device.
+    // The token was issued after a two-step sign-in: a trusted device.
     let (mut t, _) = Term::dial(b.port, Some(token), None).await;
     t.next().await; // OpenSlot
-    assert!(matches!(t.next_main().await, ToTerminal::LoggedIn { .. }));
+    assert!(matches!(t.next_main().await, ToTerminal::SignedIn { .. }));
     assert_eq!(t.screen().await, "Welcome");
 }
 
@@ -1734,7 +1742,7 @@ async fn two_step_codes_after_the_password() {
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", true).await;
+    t.sign_in("Night Owl", "correct horse battery", true).await;
     assert_eq!(t.screen().await, "Two-step sign-in");
 
     // A wrong code.
@@ -1749,7 +1757,7 @@ async fn two_step_codes_after_the_password() {
     // The right one.
     let first = code_now(&secret, 0);
     t.code("C", &first).await;
-    let ToTerminal::LoggedIn {
+    let ToTerminal::SignedIn {
         token: Some(trusted), ..
     } = t.next_main().await
     else {
@@ -1761,7 +1769,7 @@ async fn two_step_codes_after_the_password() {
     // The same code again: used.
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(t.screen().await, "Two-step sign-in");
     t.code("C", &first).await;
     assert_eq!(t.screen().await, "Two-step sign-in");
@@ -1772,7 +1780,7 @@ async fn two_step_codes_after_the_password() {
     );
     // The next one works.
     t.code("C", &code_now(&secret, 1)).await;
-    let ToTerminal::LoggedIn { token, .. } = t.next_main().await else {
+    let ToTerminal::SignedIn { token, .. } = t.next_main().await else {
         panic!("expected LoggedIn")
     };
     assert!(token.is_none(), "not remembered this time");
@@ -1781,14 +1789,14 @@ async fn two_step_codes_after_the_password() {
     // A trusted device skips the code.
     let (mut t, _) = Term::dial(b.port, Some(trusted), None).await;
     t.next().await; // OpenSlot
-    assert!(matches!(t.next_main().await, ToTerminal::LoggedIn { .. }));
+    assert!(matches!(t.next_main().await, ToTerminal::SignedIn { .. }));
     assert_eq!(t.screen().await, "Welcome");
     drop(t);
 
-    // A token from before two-step login was on does not.
+    // A token from before two-step sign-in was on does not.
     let u = board
         .store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("user");
@@ -1802,20 +1810,20 @@ async fn two_step_codes_after_the_password() {
     board.store.set_totp_secret(u.id, None).await.expect("off");
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
-    assert!(matches!(t.next_main().await, ToTerminal::LoggedIn { .. }));
+    t.sign_in("Night Owl", "correct horse battery", false).await;
+    assert!(matches!(t.next_main().await, ToTerminal::SignedIn { .. }));
     drop(t);
     let (_, trusted) = board.store.use_token(&fresh).await.expect("db").expect("token");
     assert!(!trusted);
 }
 
 #[tokio::test]
-async fn wrong_codes_count_toward_the_login_limit() {
+async fn wrong_codes_count_toward_the_sign_in_limit() {
     let b = board().await;
     let secret = give_two_step(&b, "Night Owl").await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(t.screen().await, "Two-step sign-in");
     for _ in 0..5 {
         t.code("C", &wrong_code(&secret)).await;
@@ -1849,18 +1857,18 @@ async fn powers_screen(b: &TestBoard) {
     put_screen(b, "welcome", &screen).await;
 }
 
-async fn powers_of(b: &TestBoard, handle: &str, password: &str) -> (Term, Vec<String>) {
+async fn powers_of(b: &TestBoard, username: &str, password: &str) -> (Term, Vec<String>) {
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login(handle, password, false).await;
-    assert!(matches!(t.next_main().await, ToTerminal::LoggedIn { .. }));
+    t.sign_in(username, password, false).await;
+    assert!(matches!(t.next_main().await, ToTerminal::SignedIn { .. }));
     assert_eq!(t.screen().await, "Welcome");
     let texts = t.texts();
     (t, texts)
 }
 
 #[tokio::test]
-async fn a_fresh_board_gives_admin_powers_only_to_sysops() {
+async fn a_fresh_board_gives_admin_powers_only_to_admins() {
     let b = board().await;
     let store = &b.running.board.store;
     store
@@ -1881,9 +1889,9 @@ async fn a_fresh_board_gives_admin_powers_only_to_sysops() {
     }
     assert!(owl.contains(&"session.address=127.0.0.1".to_string()), "{owl:#?}");
 
-    // A co-sysop trusted with the monitor: it reaches Ann while she is on.
+    // A co-admin trusted with the monitor: it reaches Ann while she is on.
     let (mut t, _) = powers_of(&b, "Ann", "a good password").await;
-    let ann_id = store.user_by_handle("Ann").await.expect("db").expect("Ann").id;
+    let ann_id = store.user_by_username("Ann").await.expect("db").expect("Ann").id;
     store.add_flag(ann_id, "coadmin").await.expect("flag");
     store
         .set_permission(
@@ -1917,7 +1925,7 @@ async fn the_settings_screen_turns_games_on_and_off() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.next_main().await;
     assert_eq!(t.screen().await, "Welcome");
     assert_eq!(t.press("C").await, "Main menu");
@@ -1939,7 +1947,7 @@ async fn the_settings_screen_turns_games_on_and_off() {
     assert_eq!(t.press("F2").await, "Main menu");
     let store = &b.running.board.store;
     let u = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("user");
@@ -1979,20 +1987,20 @@ async fn the_settings_screen_turns_games_on_and_off() {
 async fn new_members_see_the_restricted_menu_until_approved() {
     let b = board().await;
     let (mut t, m) = try_join(&b, "Pat", None).await;
-    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert!(matches!(m, ToTerminal::SignedIn { .. }), "{m:?}");
     assert_eq!(t.screen().await, "Welcome");
     assert_eq!(t.press("C").await, "Main menu");
     assert!(!t.has_button("I") && !t.has_button("M") && !t.has_button("C"));
     assert!(t.texts().contains(&"after approval".to_string()));
     let store = &b.running.board.store;
-    let u = store.user_by_handle("Pat").await.expect("db").expect("Pat");
-    let new_user = store.template("new member").await.expect("db").expect("template");
+    let u = store.user_by_username("Pat").await.expect("db").expect("Pat");
+    let new_member = store.template("new member").await.expect("db").expect("template");
     store
-        .apply_template(u.id, new_user.id, thea_store::Apply::Absolute)
+        .apply_template(u.id, new_member.id, thea_store::Apply::Absolute)
         .await
         .expect("apply");
     store.set_awaiting_approval(u.id, false).await.expect("approve");
-    // The member is told (#61), and the tiles open without logging in again.
+    // The member is told (#61), and the tiles open without signing in again.
     let said = t
         .until(|m| match m {
             ToTerminal::Notify(n) => Some(n.text.clone()),
@@ -2035,8 +2043,8 @@ async fn members_awaiting_approval_have_no_mail_chat_or_paging() {
         .await;
     assert!(said.contains("when the admin approves"), "{said}");
 
-    // F5 offers a message for the sysop instead of a chat.
-    t.page_sysop().await;
+    // F5 offers a message for the admin instead of a chat.
+    t.ask_admin_to_chat().await;
     let (_, kind) = t.dialog().await;
     let thea_proto::msg::DialogKind::Ask { text, .. } = kind else {
         panic!("expected a question, got {kind:?}")
@@ -2045,7 +2053,7 @@ async fn members_awaiting_approval_have_no_mail_chat_or_paging() {
 }
 
 #[tokio::test]
-async fn locked_tiles_grayed_or_hidden_as_the_sysop_likes() {
+async fn locked_tiles_grayed_or_hidden_as_the_admin_likes() {
     let b = board().await;
     let store = &b.running.board.store;
     let (mut t, _) = try_join(&b, "Pat", None).await;
@@ -2083,7 +2091,7 @@ async fn locked_tiles_grayed_or_hidden_as_the_sysop_likes() {
 
 // ----- slot windows (plan-m4.md §4.1) -----------------------------------
 
-use thea_proto::msg::{OnlineCaller, SlotKind};
+use thea_proto::msg::{OnlineVisitor, SlotKind};
 
 impl Term {
     /// Reads until `want` picks a message out; panics on `Bye`.
@@ -2099,10 +2107,10 @@ impl Term {
         }
     }
 
-    /// Reads until a who-is-on list that satisfies `ok`.
-    async fn who_until(&mut self, ok: impl Fn(&[OnlineCaller]) -> bool) -> Vec<OnlineCaller> {
+    /// Reads until a who's-online list that satisfies `ok`.
+    async fn who_until(&mut self, ok: impl Fn(&[OnlineVisitor]) -> bool) -> Vec<OnlineVisitor> {
         self.until(|m| match m {
-            ToTerminal::OnlineList { callers } if ok(callers) => Some(callers.clone()),
+            ToTerminal::OnlineList { visitors } if ok(visitors) => Some(visitors.clone()),
             _ => None,
         })
         .await
@@ -2112,11 +2120,11 @@ impl Term {
         self.conn.send(CONTROL, &m, false).await.expect("send");
     }
 
-    /// Logs in and opens the who-is-on window from the whoison screen.
-    async fn open_who(&mut self, handle: &str, password: &str) -> (u32, String) {
+    /// Signs in and opens the who's-online window from the whoison screen.
+    async fn open_who(&mut self, username: &str, password: &str) -> (u32, String) {
         self.screen().await;
-        self.login(handle, password, false).await;
-        let ToTerminal::LoggedIn { resume, .. } = self.next_main().await else {
+        self.sign_in(username, password, false).await;
+        let ToTerminal::SignedIn { resume, .. } = self.next_main().await else {
             panic!("expected LoggedIn")
         };
         assert_eq!(self.screen().await, "Welcome");
@@ -2127,7 +2135,7 @@ impl Term {
             .until(|m| match m {
                 ToTerminal::OpenSlot {
                     channel,
-                    kind: SlotKind::WhoIsOn,
+                    kind: SlotKind::WhosOnline,
                     ..
                 } => Some(*channel),
                 _ => None,
@@ -2139,7 +2147,7 @@ impl Term {
 }
 
 #[tokio::test]
-async fn who_is_on_opens_in_its_own_window_and_follows_callers() {
+async fn whos_online_opens_in_its_own_window_and_follows_visitors() {
     let b = board().await;
     b.running
         .board
@@ -2150,16 +2158,16 @@ async fn who_is_on_opens_in_its_own_window_and_follows_callers() {
     let (mut owl, _) = Term::dial(b.port, None, None).await;
     let (channel, _) = owl.open_who("Night Owl", "correct horse battery").await;
     let list = owl
-        .who_until(|c| c.len() == 1 && c[0].doing.contains(&SlotKind::WhoIsOn))
+        .who_until(|c| c.len() == 1 && c[0].doing.contains(&SlotKind::WhosOnline))
         .await;
-    assert_eq!(list[0].node, 1);
-    assert_eq!(list[0].handle, "Night Owl");
+    assert_eq!(list[0].connection, 1);
+    assert_eq!(list[0].username, "Night Owl");
 
-    // Ann calls: Owl's window follows, and Ann gets the next node.
+    // Ann calls: Owl's window follows, and Ann gets the next connection.
     let (mut ann, _) = Term::dial(b.port, None, None).await;
     let (ann_channel, _) = ann.open_who("Ann", "a good password").await;
     let list = owl.who_until(|c| c.len() == 2).await;
-    assert_eq!((list[1].node, list[1].handle.as_str()), (2, "Ann"));
+    assert_eq!((list[1].connection, list[1].username.as_str()), (2, "Ann"));
 
     // A second "open" brings the same window forward.
     let (hash, control) = (owl.hash.expect("screen"), owl.button("S"));
@@ -2177,7 +2185,7 @@ async fn who_is_on_opens_in_its_own_window_and_follows_callers() {
     owl.control(ToServer::CloseSlot { channel }).await;
     ann.who_until(|c| {
         c.iter()
-            .any(|x| x.handle == "Night Owl" && x.doing == [SlotKind::Screen])
+            .any(|x| x.username == "Night Owl" && x.doing == [SlotKind::Screen])
     })
     .await;
     // A closed channel is no longer open: closing it again is refused quietly.
@@ -2193,7 +2201,7 @@ async fn who_is_on_opens_in_its_own_window_and_follows_callers() {
     // keep him on for the minute a session waits to be resumed.)
     owl.control(ToServer::Bye { reason: "bye".into() }).await;
     let list = ann.who_until(|c| c.len() == 1).await;
-    assert_eq!(list[0].handle, "Ann");
+    assert_eq!(list[0].username, "Ann");
     assert!(ann_channel > SCREEN);
 }
 
@@ -2211,7 +2219,7 @@ async fn a_resumed_session_opens_its_windows_again() {
         .until(|m| match m {
             ToTerminal::OpenSlot {
                 channel,
-                kind: SlotKind::WhoIsOn,
+                kind: SlotKind::WhosOnline,
                 ..
             } => Some(*channel),
             _ => None,
@@ -2222,11 +2230,11 @@ async fn a_resumed_session_opens_its_windows_again() {
 }
 
 impl Term {
-    /// Logs in and goes to the main menu.
-    async fn log_in_to_main(&mut self, handle: &str, password: &str) {
+    /// Signs in and goes to the main menu.
+    async fn sign_in_to_main(&mut self, username: &str, password: &str) {
         self.screen().await;
-        self.login(handle, password, false).await;
-        let ToTerminal::LoggedIn { .. } = self.next_main().await else {
+        self.sign_in(username, password, false).await;
+        let ToTerminal::SignedIn { .. } = self.next_main().await else {
             panic!("expected LoggedIn")
         };
         assert_eq!(self.screen().await, "Welcome");
@@ -2263,7 +2271,7 @@ impl Term {
 async fn documents_open_in_windows_up_to_the_limit() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
-    t.log_in_to_main("Night Owl", "correct horse battery").await;
+    t.sign_in_to_main("Night Owl", "correct horse battery").await;
 
     // The house rules, with the placeholders filled in.
     let (first, title, doc) = t.open_doc("R").await;
@@ -2346,7 +2354,7 @@ async fn documents_open_in_windows_up_to_the_limit() {
     assert!(said.contains("Too many windows"), "{said}");
 
     // Closing from the terminal frees a window; the server closes the
-    // rest when the caller says goodbye.
+    // rest when the member says goodbye.
     t.control(ToServer::CloseSlot { channel: first }).await;
     t.send(ToServer::Pressed { hash, control }).await;
     let again = t
@@ -2413,7 +2421,7 @@ async fn documents_bring_their_pictures_and_the_picker_lists_them() {
     std::fs::write(docs.join("announcements.rtext"), doc.to_ron()).expect("write");
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
-    t.log_in_to_main("Night Owl", "correct horse battery").await;
+    t.sign_in_to_main("Night Owl", "correct horse battery").await;
     let (hash, control) = (t.hash.expect("screen"), t.button("N"));
     t.send(ToServer::Pressed { hash, control }).await;
     // Only the picture that is there and inside the folder, once.
@@ -2490,9 +2498,9 @@ impl Term {
         .await
     }
 
-    async fn conferences(&mut self) -> Vec<thea_proto::forum::ConferenceInfo> {
+    async fn forums(&mut self) -> Vec<thea_proto::forum::ForumInfo> {
         self.news(|n| match n {
-            ForumNews::Conferences(c) => Some(c.clone()),
+            ForumNews::Forums(c) => Some(c.clone()),
             _ => None,
         })
         .await
@@ -2523,20 +2531,20 @@ impl Term {
     }
 }
 
-async fn member(b: &TestBoard, handle: &str) {
+async fn member(b: &TestBoard, username: &str) {
     b.running
         .board
         .store
-        .create_user(handle, "correct horse battery", false)
+        .create_user(username, "correct horse battery", false)
         .await
         .expect("user");
 }
 
 /// Gives a member keys for private messages (stand-ins: the board only
 /// checks that there are some).
-async fn keys_for(b: &TestBoard, handle: &str) {
+async fn keys_for(b: &TestBoard, username: &str) {
     let store = &b.running.board.store;
-    let u = store.user_by_handle(handle).await.expect("db").expect("user");
+    let u = store.user_by_username(username).await.expect("db").expect("user");
     store
         .put_keys(u.id, "age1standin", &[7u8; 32])
         .await
@@ -2544,13 +2552,13 @@ async fn keys_for(b: &TestBoard, handle: &str) {
 }
 
 #[tokio::test]
-async fn forums_post_reply_and_count_unread_for_two_callers() {
+async fn forums_post_reply_and_count_unread_for_two_visitors() {
     let b = board().await;
     member(&b, "Pat").await;
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let lc = owl.open_forums().await;
-    let confs = owl.conferences().await;
+    let confs = owl.forums().await;
     assert_eq!(confs.len(), 1);
     assert_eq!(
         (confs[0].name.as_str(), confs[0].title.as_str()),
@@ -2563,7 +2571,7 @@ async fn forums_post_reply_and_count_unread_for_two_callers() {
     owl.forum(
         lc,
         ForumAsk::NewTopic {
-            conference: general,
+            forum: general,
             title: "Welcome".into(),
             body: body("Hello, everyone."),
             to: Some("pat".into()),
@@ -2600,16 +2608,16 @@ async fn forums_post_reply_and_count_unread_for_two_callers() {
 
     // Pat sees one unread message, reads it, and replies to it.
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pc = pat.open_forums().await;
-    assert_eq!(pat.conferences().await[0].unread, 1);
+    assert_eq!(pat.forums().await[0].unread, 1);
     assert_eq!(pat.topics().await[0].unread, 1);
-    pat.forum(pc, ForumAsk::NextUnread { conference: general }).await;
+    pat.forum(pc, ForumAsk::NextUnread { forum: general }).await;
     let (_, msgs) = pat.topic().await;
     assert!(msgs[0].new, "new to Pat");
     assert!(!msgs[0].editable && !msgs[0].deletable, "not Pat's to change");
     assert_eq!(pat.topics().await[0].unread, 0, "read now");
-    pat.forum(pc, ForumAsk::NextUnread { conference: general }).await;
+    pat.forum(pc, ForumAsk::NextUnread { forum: general }).await;
     pat.news(|n| matches!(n, ForumNews::AllRead).then_some(())).await;
     pat.forum(
         pc,
@@ -2627,10 +2635,10 @@ async fn forums_post_reply_and_count_unread_for_two_callers() {
     assert_eq!(msgs[1].author, "Pat");
 
     // Owl has one unread now; marking all read clears it.
-    owl.forum(lc, ForumAsk::Topics { conference: general }).await;
+    owl.forum(lc, ForumAsk::Topics { forum: general }).await;
     assert_eq!(owl.topics().await[0].unread, 1);
-    owl.forum(lc, ForumAsk::MarkAllRead { conference: general }).await;
-    assert_eq!(owl.conferences().await[0].unread, 0);
+    owl.forum(lc, ForumAsk::MarkAllRead { forum: general }).await;
+    assert_eq!(owl.forums().await[0].unread, 0);
 
     // Pat edits the reply (inside the 15 minutes) but cannot delete
     // Owl's message (delete_any is off by default).
@@ -2655,39 +2663,27 @@ async fn forums_post_reply_and_count_unread_for_two_callers() {
 }
 
 #[tokio::test]
-async fn a_conference_closed_by_permission_is_hidden_and_a_moderator_locks_topics() {
+async fn a_forum_closed_by_permission_is_hidden_and_a_moderator_locks_topics() {
     let b = board().await;
     member(&b, "Pat").await;
     let store = &b.running.board.store;
-    let staff = store
-        .create_conference("staff", "Staff room")
-        .await
-        .expect("conf");
+    let staff = store.create_forum("staff", "Staff room").await.expect("conf");
     store
-        .set_permission(
-            thea_store::permissions::Scope::Conference(staff.id),
-            "read",
-            "sysop",
-        )
+        .set_permission(thea_store::permissions::Scope::Forum(staff.id), "read", "sysop")
         .await
         .expect("perm");
 
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let lc = owl.open_forums().await;
-    assert_eq!(owl.conferences().await.len(), 2, "the admin sees both");
+    assert_eq!(owl.forums().await.len(), 2, "the admin sees both");
     let general = owl.topics().await;
     assert!(general.is_empty());
-    let main = store
-        .conference_by_name("main")
-        .await
-        .expect("db")
-        .expect("main")
-        .id;
+    let main = store.forum_by_name("main").await.expect("db").expect("main").id;
     owl.forum(
         lc,
         ForumAsk::NewTopic {
-            conference: main,
+            forum: main,
             title: "Rules".into(),
             body: body("Be kind."),
             to: None,
@@ -2697,17 +2693,17 @@ async fn a_conference_closed_by_permission_is_hidden_and_a_moderator_locks_topic
     let (topic, _) = owl.topic().await;
 
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pc = pat.open_forums().await;
-    let confs = pat.conferences().await;
+    let confs = pat.forums().await;
     assert_eq!(confs.len(), 1, "Pat never sees the staff room");
     assert_eq!(confs[0].name, "main");
-    pat.forum(pc, ForumAsk::Topics { conference: staff.id }).await;
+    pat.forum(pc, ForumAsk::Topics { forum: staff.id }).await;
     assert_eq!(pat.refused().await, "That forum is not open to you.");
     pat.forum(
         pc,
         ForumAsk::NewTopic {
-            conference: staff.id,
+            forum: staff.id,
             title: "Hi".into(),
             body: body("x"),
             to: None,
@@ -2761,12 +2757,12 @@ async fn a_conference_closed_by_permission_is_hidden_and_a_moderator_locks_topic
     assert_eq!(msgs.len(), 2);
 
     // A forum request on a channel that is not a Forums window is ignored
-    // (and counted against the caller).
-    pat.forum(SCREEN, ForumAsk::Conferences).await;
-    pat.forum(pc, ForumAsk::Topics { conference: main }).await;
+    // (and counted against the member).
+    pat.forum(SCREEN, ForumAsk::Forums).await;
+    pat.forum(pc, ForumAsk::Topics { forum: main }).await;
     let first = pat
         .news(|n| match n {
-            ForumNews::Conferences(_) => Some(false),
+            ForumNews::Forums(_) => Some(false),
             ForumNews::Topics { .. } => Some(true),
             _ => None,
         })
@@ -2776,7 +2772,7 @@ async fn a_conference_closed_by_permission_is_hidden_and_a_moderator_locks_topic
 
 // ----- live events (M4 step 4.5) ---------------------------------------
 
-use thea_proto::live::{NoticeKind, PageAnswer};
+use thea_proto::live::{ChatAnswer, NoticeKind};
 
 impl Term {
     /// Reads until a notice of `kind`; its text.
@@ -2788,34 +2784,34 @@ impl Term {
         .await
     }
 
-    /// Reads until a page arrives: (page, from, note, sysop).
-    async fn paged(&mut self) -> (u64, String, String, bool) {
+    /// Reads until a page arrives: (page, from, note, admin).
+    async fn chat_requested(&mut self) -> (u64, String, String, bool) {
         self.until(|m| match m {
-            ToTerminal::Paged {
+            ToTerminal::ChatRequested {
                 page,
                 from,
                 note,
-                sysop,
-            } => Some((*page, from.clone(), note.clone(), *sysop)),
+                admin,
+            } => Some((*page, from.clone(), note.clone(), *admin)),
             _ => None,
         })
         .await
     }
 
-    async fn page(&mut self, node: u32, note: &str) {
-        self.control(ToServer::Page {
-            node,
+    async fn page(&mut self, connection: u32, note: &str) {
+        self.control(ToServer::ChatRequest {
+            connection,
             note: note.into(),
         })
         .await;
     }
 
-    async fn answer_page(&mut self, page: u64, answer: PageAnswer) {
-        self.control(ToServer::PageAnswer { page, answer }).await;
+    async fn answer_chat_request(&mut self, page: u64, answer: ChatAnswer) {
+        self.control(ToServer::ChatAnswer { page, answer }).await;
     }
 
-    /// Presses F5 ("Page sysop" in the footer).
-    async fn page_sysop(&mut self) {
+    /// Presses F5 ("Page admin" in the footer).
+    async fn ask_admin_to_chat(&mut self) {
         let hash = self.hash.expect("screen");
         self.send(ToServer::Key {
             hash,
@@ -2840,63 +2836,66 @@ async fn pages_are_accepted_refused_and_blocked_by_do_not_disturb() {
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     let who = b.running.board.who(Some(2));
     assert_eq!(
-        (who[1].handle.as_str(), who[1].you, who[0].you),
+        (who[1].username.as_str(), who[1].you, who[0].you),
         ("Ann", true, false)
     );
 
     // Without keys on both sides a private chat could never connect.
     pat.page(2, "").await;
-    let told = pat.notice(NoticeKind::Page).await;
+    let told = pat.notice(NoticeKind::ChatRequest).await;
     assert!(told.contains("Private chats need your keys"), "{told}");
     keys_for(&b, "Pat").await;
     pat.page(2, "").await;
-    let told = pat.notice(NoticeKind::Page).await;
+    let told = pat.notice(NoticeKind::ChatRequest).await;
     assert!(told.contains("Ann has not set up keys"), "{told}");
     keys_for(&b, "Ann").await;
 
     // Accepted: a private chat opens on both sides.
     pat.page(2, "chess?\u{7}").await;
-    assert_eq!(pat.notice(NoticeKind::Page).await, "Asking Ann to chat…");
-    let (page, from, note, sysop) = ann.paged().await;
-    assert_eq!((from.as_str(), note.as_str(), sysop), ("Pat", "chess?", false));
-    ann.answer_page(page, PageAnswer::Accept).await;
-    let told = pat.notice(NoticeKind::Page).await;
+    assert_eq!(pat.notice(NoticeKind::ChatRequest).await, "Asking Ann to chat…");
+    let (page, from, note, admin) = ann.chat_requested().await;
+    assert_eq!((from.as_str(), note.as_str(), admin), ("Pat", "chess?", false));
+    ann.answer_chat_request(page, ChatAnswer::Accept).await;
+    let told = pat.notice(NoticeKind::ChatRequest).await;
     assert_eq!(told, "Ann accepted your chat request.");
     ann.private_window().await;
     // The same page cannot be answered twice.
-    ann.answer_page(page, PageAnswer::Refuse).await;
+    ann.answer_chat_request(page, ChatAnswer::Refuse).await;
 
     // Refused.
     pat.page(2, "").await;
-    pat.notice(NoticeKind::Page).await;
-    let (page, ..) = ann.paged().await;
-    ann.answer_page(page, PageAnswer::Refuse).await;
-    assert_eq!(pat.notice(NoticeKind::Page).await, "Ann can't chat right now.");
+    pat.notice(NoticeKind::ChatRequest).await;
+    let (page, ..) = ann.chat_requested().await;
+    ann.answer_chat_request(page, ChatAnswer::Refuse).await;
+    assert_eq!(
+        pat.notice(NoticeKind::ChatRequest).await,
+        "Ann can't chat right now."
+    );
 
     // "Do not disturb" from the page itself...
     pat.page(2, "").await;
-    pat.notice(NoticeKind::Page).await;
-    let (page, ..) = ann.paged().await;
-    ann.answer_page(page, PageAnswer::DoNotDisturb).await;
+    pat.notice(NoticeKind::ChatRequest).await;
+    let (page, ..) = ann.chat_requested().await;
+    ann.answer_chat_request(page, ChatAnswer::DoNotDisturb).await;
     ann.until(|m| matches!(m, ToTerminal::DoNotDisturb(true)).then_some(()))
         .await;
     let busy = "Ann does not want to be disturbed right now.";
-    assert_eq!(pat.notice(NoticeKind::Page).await, busy);
+    assert_eq!(pat.notice(NoticeKind::ChatRequest).await, busy);
     assert!(b.running.board.who(None)[1].busy, "who's-online shows it");
 
     // ...turns the next page away before it rings.
     pat.page(2, "please").await;
-    assert_eq!(pat.notice(NoticeKind::Page).await, busy);
+    assert_eq!(pat.notice(NoticeKind::ChatRequest).await, busy);
     assert!(
         ann.sync()
             .await
             .iter()
-            .all(|m| !matches!(m, ToTerminal::Paged { .. }))
+            .all(|m| !matches!(m, ToTerminal::ChatRequested { .. }))
     );
 
     // Off again; a page that rings while its pager leaves goes away.
@@ -2905,15 +2904,15 @@ async fn pages_are_accepted_refused_and_blocked_by_do_not_disturb() {
         .await;
     pat.page(1, "").await;
     assert_eq!(
-        pat.notice(NoticeKind::Page).await,
+        pat.notice(NoticeKind::ChatRequest).await,
         "You can't ask yourself to chat."
     );
     pat.page(2, "").await;
-    let (page, ..) = ann.paged().await;
+    let (page, ..) = ann.chat_requested().await;
     pat.control(ToServer::Bye { reason: "bye".into() }).await;
     let over = ann
         .until(|m| match m {
-            ToTerminal::PageOver { page } => Some(*page),
+            ToTerminal::ChatRequestOver { page } => Some(*page),
             _ => None,
         })
         .await;
@@ -2922,7 +2921,7 @@ async fn pages_are_accepted_refused_and_blocked_by_do_not_disturb() {
 }
 
 #[tokio::test]
-async fn paging_the_sysop_follows_paging_hours() {
+async fn paging_the_admin_follows_paging_hours() {
     let b = board().await;
     let store = &b.running.board.store;
     member(&b, "Pat").await;
@@ -2933,18 +2932,21 @@ async fn paging_the_sysop_follows_paging_hours() {
         .await
         .expect("zone");
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
 
-    // Any hour by default: the sysop's terminal rings.
-    pat.page_sysop().await;
-    assert_eq!(pat.notice(NoticeKind::Page).await, "Asking the admin to chat…");
-    let (page, from, _, sysop) = owl.paged().await;
-    assert_eq!((from.as_str(), sysop), ("Pat", true));
-    owl.answer_page(page, PageAnswer::Accept).await;
+    // Any hour by default: the admin's terminal rings.
+    pat.ask_admin_to_chat().await;
+    assert_eq!(
+        pat.notice(NoticeKind::ChatRequest).await,
+        "Asking the admin to chat…"
+    );
+    let (page, from, _, admin) = owl.chat_requested().await;
+    assert_eq!((from.as_str(), admin), ("Pat", true));
+    owl.answer_chat_request(page, ChatAnswer::Accept).await;
     assert!(
-        pat.notice(NoticeKind::Page)
+        pat.notice(NoticeKind::ChatRequest)
             .await
             .starts_with("The admin (Night Owl) accepted your chat request.")
     );
@@ -2954,19 +2956,22 @@ async fn paging_the_sysop_follows_paging_hours() {
     let at = |h: i64| format!("{:02}:00", (i64::from(now.hour()) + h).rem_euclid(24));
     let hours = format!("\"{}-{}\"", at(-1), at(2));
     store.set_setting("chat.hours", &hours).await.expect("hours");
-    pat.page_sysop().await;
-    assert_eq!(pat.notice(NoticeKind::Page).await, "Asking the admin to chat…");
-    let (page, ..) = owl.paged().await;
-    owl.answer_page(page, PageAnswer::Refuse).await;
+    pat.ask_admin_to_chat().await;
     assert_eq!(
-        pat.notice(NoticeKind::Page).await,
+        pat.notice(NoticeKind::ChatRequest).await,
+        "Asking the admin to chat…"
+    );
+    let (page, ..) = owl.chat_requested().await;
+    owl.answer_chat_request(page, ChatAnswer::Refuse).await;
+    assert_eq!(
+        pat.notice(NoticeKind::ChatRequest).await,
         "The admin can't chat right now."
     );
 
     // Outside the hours: an offer to leave a message, which is kept.
     let hours = format!("\"{}-{}\"", at(2), at(4));
     store.set_setting("chat.hours", &hours).await.expect("hours");
-    pat.page_sysop().await;
+    pat.ask_admin_to_chat().await;
     let (id, kind) = pat.dialog().await;
     let thea_proto::msg::DialogKind::Ask { text, .. } = kind else {
         panic!("expected Ask, got {kind:?}")
@@ -2979,14 +2984,14 @@ async fn paging_the_sysop_follows_paging_hours() {
     .await;
     let (_, kind) = pat.dialog().await;
     assert!(format!("{kind:?}").contains("Thanks"), "{kind:?}");
-    let left = store.sysop_messages().await.expect("messages");
+    let left = store.admin_messages().await.expect("messages");
     assert_eq!(left.len(), 1);
     assert_eq!(
-        (left[0].from_handle.as_str(), left[0].body.as_str()),
+        (left[0].from_username.as_str(), left[0].body.as_str()),
         ("Pat", "Could I have upload access?")
     );
 
-    // In hours, but the sysop does not want to be disturbed: nobody rings.
+    // In hours, but the admin does not want to be disturbed: nobody rings.
     store
         .set_setting("chat.hours", "\"always\"")
         .await
@@ -2994,7 +2999,7 @@ async fn paging_the_sysop_follows_paging_hours() {
     owl.control(ToServer::DoNotDisturb(true)).await;
     owl.until(|m| matches!(m, ToTerminal::DoNotDisturb(true)).then_some(()))
         .await;
-    pat.page_sysop().await;
+    pat.ask_admin_to_chat().await;
     let (id, kind) = pat.dialog().await;
     assert!(format!("{kind:?}").contains("not on right now"), "{kind:?}");
     // Cancelled: nothing is kept.
@@ -3004,7 +3009,7 @@ async fn paging_the_sysop_follows_paging_hours() {
     })
     .await;
     pat.sync().await;
-    assert_eq!(store.sysop_messages().await.expect("messages").len(), 1);
+    assert_eq!(store.admin_messages().await.expect("messages").len(), 1);
     assert_eq!(
         logged(&b, "admin_chat_request", 3).await,
         [
@@ -3016,15 +3021,15 @@ async fn paging_the_sysop_follows_paging_hours() {
 }
 
 #[tokio::test]
-async fn a_broadcast_reaches_every_caller() {
+async fn a_broadcast_reaches_every_visitor() {
     let b = board().await;
     let store = &b.running.board.store;
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
 
     store
         .broadcast("Back up in ten minutes.", None)
@@ -3034,7 +3039,12 @@ async fn a_broadcast_reaches_every_caller() {
     assert_eq!(ann.notice(NoticeKind::Broadcast).await, "Back up in ten minutes.");
 
     // To one member only: Pat's next broadcast is the one after it.
-    let ann_id = store.user_by_handle("Ann").await.expect("user").expect("Ann").id;
+    let ann_id = store
+        .user_by_username("Ann")
+        .await
+        .expect("user")
+        .expect("Ann")
+        .id;
     store
         .broadcast("Ann, your upload is in.", Some(ann_id))
         .await
@@ -3050,15 +3060,15 @@ async fn an_addressed_forum_message_tells_its_reader() {
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     let ac = ann.open_forums().await;
-    let general = ann.conferences().await[0].id;
+    let general = ann.forums().await[0].id;
     ann.forum(
         ac,
         ForumAsk::NewTopic {
-            conference: general,
+            forum: general,
             title: "Saturday meet".into(),
             body: body("Are you coming?"),
             to: Some("Pat".into()),
@@ -3134,20 +3144,20 @@ impl Term {
 }
 
 #[tokio::test]
-async fn two_callers_talk_and_a_closed_room_keeps_a_third_out() {
+async fn two_visitors_talk_and_a_closed_room_keeps_a_third_out() {
     let b = board().await;
     let store = &b.running.board.store;
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pc = pat.open_room("L").await;
     assert_eq!(pat.room().await, (vec!["Pat".to_string()], Vec::new()));
     // Whoever comes in sees their own arrival, as everyone else does.
     assert_eq!(pat.line().await.text, "Pat came in.");
 
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     let ac = ann.open_room("L").await;
     assert_eq!(ann.room().await.0, ["Ann", "Pat"]);
     assert_eq!(ann.line().await.text, "Ann came in.");
@@ -3178,7 +3188,7 @@ async fn two_callers_talk_and_a_closed_room_keeps_a_third_out() {
         ("Pat", LineKind::Action, "waves")
     );
 
-    // The games room is for sysops: Ann is kept out, Night Owl comes in.
+    // The games room is for admins: Ann is kept out, Night Owl comes in.
     store
         .set_room_access("games", Some("sysop"))
         .await
@@ -3193,7 +3203,7 @@ async fn two_callers_talk_and_a_closed_room_keeps_a_third_out() {
     pat.say(pc, "this one is kept").await;
     ann.line().await;
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let gc = owl.open_room("G").await;
     assert_eq!(owl.room().await.0, ["Night Owl"]);
     owl.control(ToServer::CloseSlot { channel: gc }).await;
@@ -3221,7 +3231,7 @@ async fn two_callers_talk_and_a_closed_room_keeps_a_third_out() {
     })
     .await;
 
-    // The sysop closes the Lobby to members from the configuration app
+    // The admin closes the Lobby to members from the configuration app
     // (which logs the change): Pat is put out at once, Night Owl stays.
     store
         .set_room_access("lobby", Some("sysop"))
@@ -3264,11 +3274,11 @@ async fn the_flood_limit_holds_back_a_fast_talker() {
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pc = pat.open_room("L").await;
     pat.room().await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     ann.open_room("L").await;
     ann.room().await;
     assert_eq!(ann.line().await.text, "Ann came in.");
@@ -3338,9 +3348,9 @@ async fn keys_are_kept_backed_up_restored_and_checked() {
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
 
-    // A first login: no keys on the board yet.
+    // A first sign-in: no keys on the board yet.
     pat.control(ToServer::GetMyKeys).await;
     let mine = pat.my_keys().await;
     assert!(mine.allowed && mine.keys.is_none() && mine.backup.is_none());
@@ -3383,11 +3393,11 @@ async fn keys_are_kept_backed_up_restored_and_checked() {
     // Ann fetches Pat's keys; both work out the same safety number.
     let ann_id = Identity::generate().expect("keys");
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     ann.control(ToServer::PutKeys(wire(&ann_id.public()))).await;
     ann.my_keys().await;
     let fetch = || ToServer::GetKeys {
-        handles: vec!["pat".into(), "Nobody".into()],
+        usernames: vec!["pat".into(), "Nobody".into()],
     };
     ann.control(fetch()).await;
     let keys = ann
@@ -3475,7 +3485,7 @@ impl Term {
         .await
     }
 
-    /// Asks for and reads the caller's own keys.
+    /// Asks for and reads the member's own keys.
     async fn my_keys_now(&mut self) -> MyKeys {
         self.control(ToServer::GetMyKeys).await;
         self.my_keys().await
@@ -3497,10 +3507,10 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
         member(&b, h).await;
     }
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pat_id = pat.make_keys().await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     let ann_id = ann.make_keys().await;
     // Ann keeps a backup, as her terminal would.
     let backup =
@@ -3508,13 +3518,13 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
     ann.control(ToServer::PutKeyBackup(backup)).await;
     ann.my_keys().await;
     let (mut eve, _) = Term::dial(b.port, None, None).await;
-    eve.log_in_to_main("Eve", "correct horse battery").await;
+    eve.sign_in_to_main("Eve", "correct horse battery").await;
     let eve_id = eve.make_keys().await;
     let bob = b
         .running
         .board
         .store
-        .user_by_handle("Bob")
+        .user_by_username("Bob")
         .await
         .expect("db")
         .expect("Bob");
@@ -3526,7 +3536,7 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
     pat.mail(
         pc,
         MailAsk::Recipients {
-            handles: vec!["ann".into(), "Bob".into(), "Nobody".into(), "Eve".into()],
+            usernames: vec!["ann".into(), "Bob".into(), "Nobody".into(), "Eve".into()],
         },
     )
     .await;
@@ -3696,8 +3706,8 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
     ann.mail_news(|n| matches!(n, MailNews::Refused(_)).then_some(()))
         .await;
 
-    // A message for the sysop outside paging hours becomes system mail.
-    // Bob holds the sysop flag but has no keys: it waits for them.
+    // A message for the admin outside paging hours becomes system mail.
+    // Bob holds the admin flag but has no keys: it waits for them.
     b.running
         .board
         .store
@@ -3710,7 +3720,7 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
         .set_setting("chat.hours", "\"never\"")
         .await
         .expect("hours");
-    pat.page_sysop().await;
+    pat.ask_admin_to_chat().await;
     let (id, _) = pat.dialog().await;
     pat.send(ToServer::Reply {
         dialog: id,
@@ -3719,7 +3729,7 @@ async fn private_mail_is_sealed_delivered_and_unreadable_on_the_board() {
     .await;
     pat.dialog().await;
     let (mut bobt, _) = Term::dial(b.port, None, None).await;
-    bobt.log_in_to_main("Bob", "correct horse battery").await;
+    bobt.sign_in_to_main("Bob", "correct horse battery").await;
     let bob_id = bobt.make_keys().await;
     let bc = bobt.open_mail().await;
     let inbox = bobt.folder(bc, MailFolder::Inbox).await;
@@ -3754,17 +3764,17 @@ impl Term {
                 _ => None,
             })
             .await;
-        let (peer, pager, keys) = self
+        let (peer, requester, keys) = self
             .until(|m| match m {
                 ToTerminal::Private(PrivateNews::Start {
                     peer,
-                    pager,
+                    requester,
                     peer_keys,
-                }) => Some((peer.clone(), *pager, peer_keys.clone())),
+                }) => Some((peer.clone(), *requester, peer_keys.clone())),
                 _ => None,
             })
             .await;
-        (channel, peer, pager, keys)
+        (channel, peer, requester, keys)
     }
 
     async fn relay(&mut self, channel: u32, w: &Wire) {
@@ -3795,20 +3805,20 @@ async fn a_page_accepted_opens_a_private_chat_the_board_cannot_read() {
     member(&b, "Pat").await;
     member(&b, "Ann").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pat_id = pat.make_keys().await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     let ann_id = ann.make_keys().await;
 
     // Pat pages Ann; Ann accepts; a window opens on each side.
     pat.page(2, "").await;
-    let (page, ..) = ann.paged().await;
-    ann.answer_page(page, PageAnswer::Accept).await;
-    let (pc, peer, pager, ann_keys) = pat.private_window().await;
-    assert_eq!((peer.as_str(), pager), ("Ann", true));
-    let (ac, peer, pager, pat_keys) = ann.private_window().await;
-    assert_eq!((peer.as_str(), pager), ("Pat", false));
+    let (page, ..) = ann.chat_requested().await;
+    ann.answer_chat_request(page, ChatAnswer::Accept).await;
+    let (pc, peer, requester, ann_keys) = pat.private_window().await;
+    assert_eq!((peer.as_str(), requester), ("Ann", true));
+    let (ac, peer, requester, pat_keys) = ann.private_window().await;
+    assert_eq!((peer.as_str(), requester), ("Pat", false));
     assert_eq!(ann_keys, Some(wire(&ann_id.public())));
     assert_eq!(pat_keys, Some(wire(&pat_id.public())));
 
@@ -3867,15 +3877,15 @@ async fn a_page_accepted_opens_a_private_chat_the_board_cannot_read() {
         .await;
 }
 
-/// The starter mail screen's "Write to the sysop" (`WriteMail("{bbs.admin}")`)
-/// opens mail with a letter addressed to everyone holding the sysop flag,
-/// since the board's sysop name ("Sysop") is nobody's handle (#34).
+/// The starter mail screen's "Write to the admin" (`WriteMail("{bbs.admin}")`)
+/// opens mail with a letter addressed to everyone holding the admin flag,
+/// since the board's admin name ("Admin") is nobody's handle (#34).
 #[tokio::test]
-async fn write_to_the_sysop_starts_a_letter_to_the_sysops() {
+async fn write_to_the_admin_starts_a_letter_to_the_admins() {
     let b = board().await;
     member(&b, "Pat").await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     assert_eq!(pat.press("M").await, "Mail");
     let (hash, control) = (pat.hash.expect("screen"), pat.button("A"));
     pat.send(ToServer::Pressed { hash, control }).await;
@@ -3998,7 +4008,7 @@ async fn members_get_thumbnails_and_guests_only_the_list() {
         .expect("view");
 
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_files().await;
     let FileNews::Files { files, library, .. } = pat.files(ch, FileAsk::Library { library: main.id }).await
     else {
@@ -4053,7 +4063,7 @@ async fn members_get_thumbnails_and_guests_only_the_list() {
     };
     assert!(listing.is_none(), "not an archive");
 
-    // A hash this caller was never shown is not served.
+    // A hash this member was never shown is not served.
     let other = thea_screen::AssetHash([9; 32]);
     pat.send(ToServer::GetAsset { hash: other }).await;
     pat.until(|m| matches!(m, ToTerminal::AssetMissing { hash } if *hash == other).then_some(()))
@@ -4065,7 +4075,7 @@ async fn members_get_thumbnails_and_guests_only_the_list() {
     g.screen().await;
     let (hash, control) = (g.hash.expect("screen"), g.button("G"));
     g.send(ToServer::Pressed { hash, control }).await;
-    assert!(matches!(g.next_main().await, ToTerminal::LoggedIn { .. }));
+    assert!(matches!(g.next_main().await, ToTerminal::SignedIn { .. }));
     assert_eq!(g.screen().await, "Welcome");
     assert_eq!(g.press("F2").await, "Main menu");
     let ch = g.open_files().await;
@@ -4103,7 +4113,7 @@ async fn viewing_a_picture_counts_once_a_call_against_its_own_allowance() {
         .await
         .expect("scan");
     assert_eq!(done.added, ["dusk.png"]);
-    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
     let lookers = store.create_template("lookers", "").await.expect("template");
     store
         .set_template_allowance(lookers.id, "view_files", "day", Some(1))
@@ -4115,7 +4125,7 @@ async fn viewing_a_picture_counts_once_a_call_against_its_own_allowance() {
         .expect("apply");
 
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_files().await;
     let FileNews::Files { files, .. } = pat.files(ch, FileAsk::Library { library: main.id }).await else {
         panic!("files")
@@ -4160,7 +4170,7 @@ async fn viewing_a_picture_counts_once_a_call_against_its_own_allowance() {
     g.screen().await;
     let (hash, control) = (g.hash.expect("screen"), g.button("G"));
     g.send(ToServer::Pressed { hash, control }).await;
-    assert!(matches!(g.next_main().await, ToTerminal::LoggedIn { .. }));
+    assert!(matches!(g.next_main().await, ToTerminal::SignedIn { .. }));
     assert_eq!(g.screen().await, "Welcome");
     assert_eq!(g.press("F2").await, "Main menu");
     let ch = g.open_files().await;
@@ -4214,7 +4224,7 @@ async fn streams_send_ranges_seek_and_charge_each_byte_once() {
         .expect("db")
         .expect("trip");
     assert_eq!(trip.media, Some(thea_store::files::Media::Video));
-    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
     let watchers = store.create_template("watchers", "").await.expect("template");
     store
         .set_template_allowance(watchers.id, "stream_bytes", "day", Some(1_000_000))
@@ -4226,7 +4236,7 @@ async fn streams_send_ranges_seek_and_charge_each_byte_once() {
         .expect("apply");
 
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_files().await;
     let ask = |a: FileAsk| ToServer::Files(a);
     let window = WINDOW * CHUNK as u64;
@@ -4399,7 +4409,7 @@ async fn the_files_window_lists_libraries_files_and_details() {
     member(&b, "Pat").await;
     let store = &b.running.board.store;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let (ch, libs, first) = pat.open_files_listing().await;
     let names: Vec<(&str, u32, u32)> = libs.iter().map(|l| (l.name.as_str(), l.files, l.new)).collect();
     assert_eq!(names, [("main", 2, 2), ("uploads", 0, 0)]);
@@ -4437,7 +4447,11 @@ async fn the_files_window_lists_libraries_files_and_details() {
     assert!(rights.download);
 
     // Someone else's upload waiting for approval is not Pat's to see.
-    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    let owl = store
+        .user_by_username("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl");
     let uploads = store
         .library_by_name("uploads")
         .await
@@ -4468,12 +4482,12 @@ async fn the_files_window_lists_libraries_files_and_details() {
         FileNews::Refused(_)
     ));
 
-    // The sysop closes Main: it goes from Pat's list, and its files with it.
+    // The admin closes Main: it goes from Pat's list, and its files with it.
     store
         .set_permission(
             thea_store::permissions::Scope::Library {
                 id: main,
-                conference: uploads.conference_id,
+                forum: uploads.forum_id,
             },
             "view",
             "sysop",
@@ -4621,14 +4635,14 @@ async fn downloads_whole_refused_and_resumed_are_charged_once() {
 
     // Whole, in one go; then an empty file.
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_transfers().await;
     let (got, done) = pat.download(ch, file, Vec::new(), None).await;
     assert!(done);
     assert_eq!(got, bytes);
     let (got, done) = pat.download(ch, small, Vec::new(), None).await;
     assert!(done && got == small_bytes);
-    let u = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let u = store.user_by_username("Pat").await.expect("db").expect("pat");
     assert_eq!(store.downloads_since(u.id, 0).await.expect("db"), (1_000_000, 2));
     assert_eq!(
         store.file(file).await.expect("db").expect("file").download_count,
@@ -4663,7 +4677,7 @@ async fn downloads_whole_refused_and_resumed_are_charged_once() {
     let charged = store.downloads_since(u.id, 0).await.expect("db").0 - 1_000_000;
     assert!(charged > 0 && charged < 500_000, "charged {charged}");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_transfers().await;
     let (got, done) = pat.download(ch, file, half, None).await;
     assert!(done && got == bytes);
@@ -4741,7 +4755,7 @@ async fn a_ratio_allows_a_free_start_then_asks_for_approved_uploads() {
     let store = &b.running.board.store;
     let (big, _) = big_file(&b, "big.bin", 1_000_000).await;
     let (next, next_bytes) = big_file(&b, "next.bin", 300_000).await;
-    let pat = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let pat = store.user_by_username("Pat").await.expect("db").expect("pat");
     let t = store.create_template("ratio", "2 to 1").await.expect("template");
     for (r, n) in [("ratio_bytes", 2), ("ratio_free_bytes", 1_000_000)] {
         store
@@ -4755,7 +4769,7 @@ async fn a_ratio_allows_a_free_start_then_asks_for_approved_uploads() {
         .expect("apply");
 
     let (mut term, _) = Term::dial(b.port, None, None).await;
-    term.log_in_to_main("Pat", "correct horse battery").await;
+    term.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = term.open_transfers().await;
     // The free start covers the first megabyte...
     let (_, done) = term.download(ch, big, Vec::new(), None).await;
@@ -4800,8 +4814,8 @@ async fn a_priced_file_is_paid_for_once_with_a_share_for_its_uploader() {
     member(&b, "Ann").await;
     let store = &b.running.board.store;
     let (file, bytes) = big_file(&b, "song.mp3", 50_000).await;
-    let pat = store.user_by_handle("Pat").await.expect("db").expect("pat");
-    let ann = store.user_by_handle("Ann").await.expect("db").expect("ann");
+    let pat = store.user_by_username("Pat").await.expect("db").expect("pat");
+    let ann = store.user_by_username("Ann").await.expect("db").expect("ann");
     // Ann uploaded it; the library charges 10 credits a file.
     let f = store.file(file).await.expect("db").expect("file");
     store.set_library_price(f.library_id, 10).await.expect("price");
@@ -4812,7 +4826,7 @@ async fn a_priced_file_is_paid_for_once_with_a_share_for_its_uploader() {
         .expect("credits");
 
     let (mut term, _) = Term::dial(b.port, None, None).await;
-    term.log_in_to_main("Pat", "correct horse battery").await;
+    term.sign_in_to_main("Pat", "correct horse battery").await;
     // The list says the price before Download asks (C1).
     let files_ch = term.open_files().await;
     let FileNews::Files { files, .. } = term
@@ -4874,13 +4888,13 @@ async fn too_few_credits_refuse_a_priced_file_and_uploaders_earn_their_share() {
     member(&b, "Ann").await;
     let store = &b.running.board.store;
     let (file, _) = big_file(&b, "song.mp3", 1_000).await;
-    let pat = store.user_by_handle("Pat").await.expect("db").expect("pat");
-    let ann = store.user_by_handle("Ann").await.expect("db").expect("ann");
+    let pat = store.user_by_username("Pat").await.expect("db").expect("pat");
+    let ann = store.user_by_username("Ann").await.expect("db").expect("ann");
     store.set_file_price(file, 8).await.expect("price");
     store.set_uploader(file, Some(ann.id)).await.expect("uploader");
 
     let (mut term, _) = Term::dial(b.port, None, None).await;
-    term.log_in_to_main("Pat", "correct horse battery").await;
+    term.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = term.open_transfers().await;
     let why = refused(&mut term, ch, file).await.expect("refused");
     assert_eq!(why, "song.mp3 costs 8 credits, and you have 0 credits.");
@@ -4917,7 +4931,7 @@ async fn an_upload_notice_goes_only_to_its_uploader() {
         .expect("db")
         .expect("uploads");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_transfers().await;
     let bytes = b"Pat's first try".to_vec();
     let TransferNews::UploadFrom { from } = pat.offer(ch, uploads.id, "first.txt", &bytes, None).await else {
@@ -4934,7 +4948,7 @@ async fn an_upload_notice_goes_only_to_its_uploader() {
         .expect("file");
     // Turned down: its number is free again, and Sam's upload gets it.
     assert!(store.reject_file(first.id, None).await.expect("reject"));
-    let sam = store.user_by_handle("Sam").await.expect("db").expect("sam");
+    let sam = store.user_by_username("Sam").await.expect("db").expect("sam");
     let theirs = store
         .add_file(&thea_store::files::NewFile {
             library: uploads.id,
@@ -4981,7 +4995,7 @@ async fn uploads_wait_for_approval_then_others_download_them() {
     let main = store.library_by_name("main").await.expect("db").expect("main");
 
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_transfers().await;
     let bytes: Vec<u8> = (0..150_000u32).map(|i| (i % 253) as u8).collect();
 
@@ -5030,7 +5044,7 @@ async fn uploads_wait_for_approval_then_others_download_them() {
     assert!(matches!(pat.transfer_news().await, TransferNews::Received { .. }));
     drop(pat);
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_transfers().await;
     let TransferNews::UploadFrom { from } = pat.offer(ch, uploads.id, "mine.bin", &bytes, None).await else {
         panic!("go on")
@@ -5046,12 +5060,12 @@ async fn uploads_wait_for_approval_then_others_download_them() {
         .expect("db")
         .expect("file");
     assert_eq!(f.uploader.as_deref(), Some("Pat"));
-    let pat_user = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let pat_user = store.user_by_username("Pat").await.expect("db").expect("pat");
     assert_eq!((pat_user.uploads, pat_user.upload_bytes), (1, 150_000));
 
     // Sam does not see it yet; Pat does.
     let (mut sam, _) = Term::dial(b.port, None, None).await;
-    sam.log_in_to_main("Sam", "correct horse battery").await;
+    sam.sign_in_to_main("Sam", "correct horse battery").await;
     let sch = sam.open_files().await;
     let FileNews::Files { files, .. } = sam.files(sch, FileAsk::Library { library: uploads.id }).await else {
         panic!("files")
@@ -5062,7 +5076,7 @@ async fn uploads_wait_for_approval_then_others_download_them() {
         .await;
     assert!(matches!(sam.transfer_news().await, TransferNews::Refused { .. }));
 
-    // The sysop approves: Pat hears of it, and Sam downloads it.
+    // The admin approves: Pat hears of it, and Sam downloads it.
     assert!(store.approve_file(f.id, 0, None).await.expect("approve"));
     let said = pat
         .until(|m| match m {
@@ -5092,7 +5106,7 @@ async fn the_upload_button_opens_the_library_ready_to_upload() {
         .expect("db")
         .expect("uploads");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     assert_eq!(pat.press("I").await, "File libraries");
     let (hash, control) = (pat.hash.expect("screen"), pat.button("U"));
     pat.send(ToServer::Pressed { hash, control }).await;
@@ -5159,17 +5173,13 @@ impl Term {
 }
 
 #[tokio::test]
-async fn a_library_in_a_conference_closed_by_read_is_closed_too() {
+async fn a_library_in_a_forum_closed_by_read_is_closed_too() {
     let b = board().await;
     member(&b, "Pat").await;
     let store = &b.running.board.store;
-    let games = store.create_conference("games", "Games").await.expect("conf");
+    let games = store.create_forum("games", "Games").await.expect("conf");
     store
-        .set_permission(
-            thea_store::permissions::Scope::Conference(games.id),
-            "read",
-            "sysop",
-        )
+        .set_permission(thea_store::permissions::Scope::Forum(games.id), "read", "sysop")
         .await
         .expect("perm");
     let lib = store
@@ -5192,14 +5202,14 @@ async fn a_library_in_a_conference_closed_by_read_is_closed_too() {
         .await
         .expect("file");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_search().await;
     assert!(
         pat.find(ch, "staffsecret").await.files.is_empty(),
         "Pat finds nothing"
     );
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let ch = owl.open_search().await;
     assert_eq!(owl.find(ch, "staffsecret").await.files.len(), 1, "the admin does");
     // A library's own view still decides when it is set.
@@ -5207,7 +5217,7 @@ async fn a_library_in_a_conference_closed_by_read_is_closed_too() {
         .set_permission(
             thea_store::permissions::Scope::Library {
                 id: lib.id,
-                conference: games.id,
+                forum: games.id,
             },
             "view",
             "true",
@@ -5215,23 +5225,23 @@ async fn a_library_in_a_conference_closed_by_read_is_closed_too() {
         .await
         .expect("perm");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_search().await;
     assert_eq!(pat.find(ch, "staffsecret").await.files.len(), 1);
 }
 
 #[tokio::test]
-async fn a_member_hears_when_the_sysop_clears_their_words_elsewhere() {
+async fn a_member_hears_when_the_admin_clears_their_words_elsewhere() {
     let b = board().await;
     member(&b, "Pat").await;
     let store = &b.running.board.store;
-    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
     store
         .set_profile(pat_id, "Harbor", "Hello there")
         .await
         .expect("profile");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     // As thea-conf does it: the change, then its log entry about Pat.
     let v0 = store.accounts_version().await.expect("version");
     store.clear_profile(pat_id).await.expect("clear");
@@ -5266,9 +5276,9 @@ async fn a_member_without_keys_hears_what_became_of_an_upload() {
     let b = board().await;
     member(&b, "Pat").await;
     let store = &b.running.board.store;
-    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     // Turned down in thea-conf: the letter waits for keys Pat doesn't have.
     store
         .wait_mail(pat_id, "Your upload game.zip was turned down", b"")
@@ -5290,20 +5300,20 @@ async fn a_member_without_keys_hears_what_became_of_an_upload() {
 }
 
 #[tokio::test]
-async fn search_finds_what_the_caller_may_see_and_opens_it() {
+async fn search_finds_what_the_visitor_may_see_and_opens_it() {
     let b = board().await;
     member(&b, "Pat").await;
     let store = &b.running.board.store;
     let main = store.library_by_name("main").await.expect("db").expect("main");
     let staff = store
-        .create_library(main.conference_id, "staff", "Staff files", "files/staff", false)
+        .create_library(main.forum_id, "staff", "Staff files", "files/staff", false)
         .await
         .expect("library");
     store
         .set_permission(
             thea_store::permissions::Scope::Library {
                 id: staff.id,
-                conference: staff.conference_id,
+                forum: staff.forum_id,
             },
             "view",
             "sysop",
@@ -5331,11 +5341,11 @@ async fn search_finds_what_the_caller_may_see_and_opens_it() {
         .await
         .expect("file");
     let owl = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("sysop");
-    let general = store.conference_by_name("main").await.expect("db").expect("main");
+    let general = store.forum_by_name("main").await.expect("db").expect("main");
     let (topic, message) = store
         .new_topic(
             general.id,
@@ -5348,7 +5358,7 @@ async fn search_finds_what_the_caller_may_see_and_opens_it() {
         .expect("topic");
 
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let ch = pat.open_search().await;
     let r = pat.find(ch, "zephyr").await;
     // A file by a word of its description, not one in a library Pat can't
@@ -5378,7 +5388,7 @@ async fn search_finds_what_the_caller_may_see_and_opens_it() {
     );
     assert!(!r.documents[0].title.contains('{'));
     let r = pat.find(ch, "owl").await;
-    let members: Vec<&str> = r.members.iter().map(|m| m.handle.as_str()).collect();
+    let members: Vec<&str> = r.members.iter().map(|m| m.username.as_str()).collect();
     assert_eq!(members, ["Night Owl"]);
     // Nothing to find in nothing.
     assert_eq!(
@@ -5453,7 +5463,7 @@ async fn guests_search_without_members() {
     g.screen().await;
     let (hash, control) = (g.hash.expect("screen"), g.button("G"));
     g.send(ToServer::Pressed { hash, control }).await;
-    assert!(matches!(g.next_main().await, ToTerminal::LoggedIn { .. }));
+    assert!(matches!(g.next_main().await, ToTerminal::SignedIn { .. }));
     assert_eq!(g.screen().await, "Welcome");
     assert_eq!(g.press("F2").await, "Main menu");
     let ch = g.open_search().await;
@@ -5474,10 +5484,10 @@ async fn letters_bring_sealed_attachments_the_board_cannot_read() {
         member(&b, h).await;
     }
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pat_id = pat.make_keys().await;
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     let ann_id = ann.make_keys().await;
 
     // Two files, sealed on Pat's computer with keys of their own.
@@ -5619,7 +5629,7 @@ async fn letters_bring_sealed_attachments_the_board_cannot_read() {
 
     // Eve has no copy: nothing to fetch.
     let (mut eve, _) = Term::dial(b.port, None, None).await;
-    eve.log_in_to_main("Eve", "correct horse battery").await;
+    eve.sign_in_to_main("Eve", "correct horse battery").await;
     let et = eve.open_transfers().await;
     eve.transfer(
         et,
@@ -5676,7 +5686,7 @@ async fn moderators_check_approve_and_reject_uploads() {
 
     // Pat sends two files; both wait.
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pat_id = pat.make_keys().await;
     let pm = pat.open_mail().await;
     assert_eq!(pat.press("M").await, "Main menu");
@@ -5722,9 +5732,9 @@ async fn moderators_check_approve_and_reject_uploads() {
     };
     assert!(none.is_empty(), "Pat moderates no library");
 
-    // The sysop sees both waiting, with the moderator's details.
+    // The admin sees both waiting, with the moderator's details.
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let lf = owl.open_files().await;
     let FileNews::Waiting(waiting) = owl.files(lf, FileAsk::Waiting).await else {
         panic!("waiting")
@@ -5743,7 +5753,11 @@ async fn moderators_check_approve_and_reject_uploads() {
     assert!(file.pending && rights.manage && looks_like.is_empty());
 
     // Checking it is free: nothing charged, nothing counted.
-    let lance_user = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    let lance_user = store
+        .user_by_username("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl");
     let lt = owl.open_transfers().await;
     let (got, done) = owl.download(lt, bars_f.id, Vec::new(), None).await;
     assert!(done && got == bars);
@@ -5767,7 +5781,7 @@ async fn moderators_check_approve_and_reject_uploads() {
         text.contains("Approved good.bin") && text.contains("2.0 MB"),
         "{text}"
     );
-    let pat_user = store.user_by_handle("Pat").await.expect("db").expect("pat");
+    let pat_user = store.user_by_username("Pat").await.expect("db").expect("pat");
     assert_eq!(
         store.downloads_since(pat_user.id, 0).await.expect("db").0,
         -2 * 1024 * 1024
@@ -5878,13 +5892,13 @@ async fn unmoderated_libraries_and_trusted_members_skip_moderation() {
         pending
     }
 
-    // The sysop switches moderation off: Pat's upload is in at once.
+    // The admin switches moderation off: Pat's upload is in at once.
     store
         .set_library_moderated(uploads.id, false)
         .await
         .expect("switch");
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     pat.make_keys().await;
     let pt = pat.open_transfers().await;
     let pf = pat.open_files().await;
@@ -5898,14 +5912,14 @@ async fn unmoderated_libraries_and_trusted_members_skip_moderation() {
         .await
         .expect("switch");
     let (mut quinn, _) = Term::dial(b.port, None, None).await;
-    quinn.log_in_to_main("Quinn", "correct horse battery").await;
+    quinn.sign_in_to_main("Quinn", "correct horse battery").await;
     quinn.make_keys().await;
     let qt = quinn.open_transfers().await;
     let qf = quinn.open_files().await;
     let libs = quinn.libraries(qf).await;
     assert!(libs.iter().any(|l| l.id == uploads.id && !l.straight_in));
     assert!(send(&mut quinn, qt, uploads.id, "first.bin", &bytes[..15_000]).await);
-    let q = store.user_by_handle("Quinn").await.expect("db").expect("quinn");
+    let q = store.user_by_username("Quinn").await.expect("db").expect("quinn");
     store.add_flag(q.id, "trusted_uploader").await.expect("flag");
     let libs = quinn.libraries(qf).await;
     assert!(libs.iter().any(|l| l.id == uploads.id && l.straight_in));
@@ -5932,8 +5946,8 @@ async fn duplicates_and_counts_give_away_nothing_hidden() {
         .expect("db")
         .expect("uploads");
 
-    // A second conference with a library of its own and one new file.
-    let sailing = store.create_conference("sailing", "Sailing").await.expect("conf");
+    // A second forum with a library of its own and one new file.
+    let sailing = store.create_forum("sailing", "Sailing").await.expect("conf");
     let charts = store
         .create_library(sailing.id, "charts", "Charts", "files/charts", false)
         .await
@@ -5948,7 +5962,7 @@ async fn duplicates_and_counts_give_away_nothing_hidden() {
     // "New files" counts every library on the board, as its list does,
     // and drops as Main is opened.
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let pt = pat.open_transfers().await;
     let (ch, _, _) = pat.open_files_listing().await;
     assert_eq!(pat.new_total(ch).await, 1, "Main was opened with the window");
@@ -5962,15 +5976,15 @@ async fn duplicates_and_counts_give_away_nothing_hidden() {
         .set_permission(
             thea_store::permissions::Scope::Library {
                 id: main.id,
-                conference: main.conference_id,
+                forum: main.forum_id,
             },
             "view",
             "sysop",
         )
         .await
         .expect("permission");
-    // `bbs.files` counts only what the caller may see: Charts' one file.
-    let pat_id = store.user_by_handle("Pat").await.expect("db").expect("pat").id;
+    // `bbs.files` counts only what the member may see: Charts' one file.
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
     let table = thea_server::facts::Table::default();
     assert_eq!(store.file_count().await.expect("db"), 3);
     assert_eq!(
@@ -6001,7 +6015,7 @@ async fn duplicates_and_counts_give_away_nothing_hidden() {
     };
     assert!(why.contains("as mine.bin in"), "{why}");
     let (mut quinn, _) = Term::dial(b.port, None, None).await;
-    quinn.log_in_to_main("Quinn", "correct horse battery").await;
+    quinn.sign_in_to_main("Quinn", "correct horse battery").await;
     quinn.make_keys().await;
     let qt = quinn.open_transfers().await;
     let TransferNews::UploadRefused { why } = quinn.offer(qt, uploads.id, "same.bin", &mine, None).await
@@ -6012,14 +6026,14 @@ async fn duplicates_and_counts_give_away_nothing_hidden() {
 }
 
 #[tokio::test]
-async fn a_removed_member_is_logged_off_and_their_handle_held() {
+async fn a_removed_member_is_logged_off_and_their_username_held() {
     use thea_server::removal::{self, How};
     let b = board().await;
     let store = &b.running.board.store;
     let (mut t, m) = try_join(&b, "Pat", None).await;
-    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert!(matches!(m, ToTerminal::SignedIn { .. }), "{m:?}");
     assert_eq!(t.screen().await, "Welcome");
-    let pat = store.user_by_handle("Pat").await.expect("db").expect("Pat");
+    let pat = store.user_by_username("Pat").await.expect("db").expect("Pat");
 
     let r = removal::remove(store, &b.running.board.config, pat.id, How::Remove)
         .await
@@ -6036,15 +6050,19 @@ async fn a_removed_member_is_logged_off_and_their_handle_held() {
 
     // Nobody can join as Pat for a while, and is not told why.
     let (t, m) = try_join(&b, "pat", None).await;
-    assert!(!matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert!(!matches!(m, ToTerminal::SignedIn { .. }), "{m:?}");
     assert!(
         t.texts().iter().any(|s| s.starts_with("That username is taken")),
         "{:?}",
         t.texts()
     );
 
-    // The only sysop stays.
-    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    // The only admin stays.
+    let owl = store
+        .user_by_username("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl");
     let e = removal::remove(store, &b.running.board.config, owl.id, How::Remove)
         .await
         .expect_err("refused");
@@ -6056,14 +6074,14 @@ impl Term {
         self.conn.send(channel, &m, true).await.expect("send");
     }
 
-    /// Opens a Sysop window; its channel.
-    async fn open_sysop(&mut self, page: thea_proto::sysop::SysopPage) -> u32 {
+    /// Opens a Admin window; its channel.
+    async fn open_admin(&mut self, page: thea_proto::admin::AdminPage) -> u32 {
         use thea_proto::msg::SlotKind;
-        self.send(ToServer::OpenSysop(page)).await;
+        self.send(ToServer::OpenAdmin(page)).await;
         self.until(|m| match m {
             ToTerminal::OpenSlot {
                 channel,
-                kind: SlotKind::Sysop,
+                kind: SlotKind::Admin,
                 ..
             } => Some(*channel),
             _ => None,
@@ -6071,9 +6089,9 @@ impl Term {
         .await
     }
 
-    async fn sysop_news(&mut self) -> thea_proto::sysop::SysopNews {
+    async fn admin_news(&mut self) -> thea_proto::admin::AdminNews {
         self.until(|m| match m {
-            ToTerminal::Sysop(n) => Some(n.clone()),
+            ToTerminal::Admin(n) => Some(n.clone()),
             _ => None,
         })
         .await
@@ -6081,17 +6099,17 @@ impl Term {
 }
 
 #[tokio::test]
-async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
-    use thea_proto::sysop::{SysopAsk, SysopNews, SysopPage};
+async fn the_admin_sees_whos_online_reads_the_log_and_disconnects() {
+    use thea_proto::admin::{AdminAsk, AdminNews, AdminPage};
     let b = board().await;
     let (mut bob, m) = try_join(&b, "Bob", None).await;
-    assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
+    assert!(matches!(m, ToTerminal::SignedIn { .. }), "{m:?}");
     bob.screen().await;
     let (mut pat, _) = try_join(&b, "Pat", None).await;
     pat.screen().await;
 
-    // A member without powers gets no Sysop menu, and no window.
-    bob.send(ToServer::OpenSysop(SysopPage::Who)).await;
+    // A member without powers gets no Admin menu, and no window.
+    bob.send(ToServer::OpenAdmin(AdminPage::Who)).await;
     bob.sync().await;
     assert!(
         bob.dialogs.iter().any(|d| d.contains("for the admin")),
@@ -6101,34 +6119,38 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
 
     let (mut owl, _) = Term::dial(b.port, None, None).await;
     owl.screen().await;
-    owl.login("Night Owl", "correct horse battery", false).await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
     let powers = owl
         .until(|m| match m {
             ToTerminal::Powers(p) => Some(p.clone()),
             _ => None,
         })
         .await;
-    assert_eq!(powers, SysopPage::ALL);
+    assert_eq!(powers, AdminPage::ALL);
     owl.screen().await;
 
-    // Who is on: Bob, with where he called from and his screen.
-    let who = owl.open_sysop(SysopPage::Who).await;
-    assert_eq!(owl.sysop_news().await, SysopNews::Opened(SysopPage::Who));
-    let SysopNews::Who(list) = owl.sysop_news().await else {
+    // Who's online: Bob, with where he called from and his screen.
+    let who = owl.open_admin(AdminPage::Who).await;
+    assert_eq!(owl.admin_news().await, AdminNews::Opened(AdminPage::Who));
+    let AdminNews::Who(list) = owl.admin_news().await else {
         panic!("no list")
     };
-    let line = list.iter().find(|l| l.handle == "Bob").expect("Bob is on");
+    let line = list.iter().find(|l| l.username == "Bob").expect("Bob is on");
     assert_eq!(line.screen, "welcome");
     assert!(line.address.contains("127.0.0.1"), "{}", line.address);
-    let pat_node = list.iter().find(|l| l.handle == "Pat").expect("Pat is on").node;
-    assert!(list.iter().any(|l| l.handle == "Night Owl" && l.you));
+    let pat_connection = list
+        .iter()
+        .find(|l| l.username == "Pat")
+        .expect("Pat is on")
+        .connection;
+    assert!(list.iter().any(|l| l.username == "Night Owl" && l.you));
 
     // The log: Bob's arrival.
-    owl.open_sysop(SysopPage::Log).await;
-    assert_eq!(owl.sysop_news().await, SysopNews::Opened(SysopPage::Log));
-    let SysopNews::Log {
+    owl.open_admin(AdminPage::Log).await;
+    assert_eq!(owl.admin_news().await, AdminNews::Opened(AdminPage::Log));
+    let AdminNews::Log {
         rows, fresh: true, ..
-    } = owl.sysop_news().await
+    } = owl.admin_news().await
     else {
         panic!("no log")
     };
@@ -6141,8 +6163,8 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
     // Pat is disconnected and sees why; the log follows.
     owl.send_on(
         who,
-        ToServer::Sysop(SysopAsk::Disconnect {
-            node: pat_node,
+        ToServer::Admin(AdminAsk::Disconnect {
+            connection: pat_connection,
             reason: "testing the admin menu".into(),
         }),
     )
@@ -6156,9 +6178,9 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
     let mut said = None;
     let mut followed = false;
     while said.is_none() || !followed {
-        match owl.sysop_news().await {
-            SysopNews::Done(t) => said = Some(t),
-            SysopNews::Log {
+        match owl.admin_news().await {
+            AdminNews::Done(t) => said = Some(t),
+            AdminNews::Log {
                 rows, fresh: false, ..
             } => {
                 followed |= rows.iter().any(|r| r.kind == "kicked");
@@ -6168,28 +6190,28 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
     }
     assert_eq!(
         said.as_deref(),
-        Some(format!("Pat on connection {pat_node} is disconnected.").as_str())
+        Some(format!("Pat on connection {pat_connection} is disconnected.").as_str())
     );
 
     // Not your own call.
     owl.send_on(
         who,
-        ToServer::Sysop(SysopAsk::Disconnect {
-            node: list.iter().find(|l| l.you).expect("me").node,
+        ToServer::Admin(AdminAsk::Disconnect {
+            connection: list.iter().find(|l| l.you).expect("me").connection,
             reason: String::new(),
         }),
     )
     .await;
     loop {
-        if let SysopNews::Refused(why) = owl.sysop_news().await {
+        if let AdminNews::Refused(why) = owl.admin_news().await {
             assert!(why.contains("your own call"), "{why}");
             break;
         }
     }
 
-    // A helper trusted with the monitor cannot hang up on the sysop (C5).
+    // A helper trusted with the monitor cannot hang up on the admin (C5).
     let store = &b.running.board.store;
-    let bob_id = store.user_by_handle("Bob").await.expect("db").expect("Bob").id;
+    let bob_id = store.user_by_username("Bob").await.expect("db").expect("Bob").id;
     store.add_flag(bob_id, "helper").await.expect("flag");
     store
         .set_permission(
@@ -6199,18 +6221,18 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
         )
         .await
         .expect("set");
-    let owl_node = list.iter().find(|l| l.you).expect("me").node;
-    let bob_who = bob.open_sysop(SysopPage::Who).await;
+    let owl_connection = list.iter().find(|l| l.you).expect("me").connection;
+    let bob_who = bob.open_admin(AdminPage::Who).await;
     bob.send_on(
         bob_who,
-        ToServer::Sysop(SysopAsk::Disconnect {
-            node: owl_node,
+        ToServer::Admin(AdminAsk::Disconnect {
+            connection: owl_connection,
             reason: "mutiny".into(),
         }),
     )
     .await;
     loop {
-        if let SysopNews::Refused(why) = bob.sysop_news().await {
+        if let AdminNews::Refused(why) = bob.admin_news().await {
             assert_eq!(
                 why,
                 "Night Owl is an admin: only another admin can disconnect them."
@@ -6221,8 +6243,8 @@ async fn the_sysop_sees_who_is_on_reads_the_log_and_disconnects() {
 }
 
 #[tokio::test]
-async fn the_sysop_approves_turns_away_and_broadcasts() {
-    use thea_proto::sysop::{SysopAsk, SysopNews, SysopPage};
+async fn the_admin_approves_turns_away_and_broadcasts() {
+    use thea_proto::admin::{AdminAsk, AdminNews, AdminPage};
     let b = board().await;
     let store = &b.running.board.store;
     let (mut bob, _) = try_join(&b, "Bob", None).await;
@@ -6231,17 +6253,17 @@ async fn the_sysop_approves_turns_away_and_broadcasts() {
     pat.screen().await;
     let (mut owl, _) = Term::dial(b.port, None, None).await;
     owl.screen().await;
-    owl.login("Night Owl", "correct horse battery", false).await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
     owl.screen().await;
 
-    let waiting = owl.open_sysop(SysopPage::Waiting).await;
+    let waiting = owl.open_admin(AdminPage::Waiting).await;
     let members = loop {
-        if let SysopNews::Waiting { members, may, .. } = owl.sysop_news().await {
+        if let AdminNews::Waiting { members, may, .. } = owl.admin_news().await {
             assert_eq!(may, [true, true]);
             break members;
         }
     };
-    let names: Vec<&str> = members.iter().map(|m| m.handle.as_str()).collect();
+    let names: Vec<&str> = members.iter().map(|m| m.username.as_str()).collect();
     assert_eq!(names, ["Bob", "Pat"], "approval mode by default");
     // When and where from, to judge them by (the guide test's C6).
     assert_eq!(members[0].address, "127.0.0.1");
@@ -6251,43 +6273,47 @@ async fn the_sysop_approves_turns_away_and_broadcasts() {
     let (mut cal, _) = try_join(&b, "Cal", None).await;
     cal.screen().await;
     loop {
-        if let SysopNews::Waiting { members, .. } = owl.sysop_news().await
-            && members.iter().any(|m| m.handle == "Cal")
+        if let AdminNews::Waiting { members, .. } = owl.admin_news().await
+            && members.iter().any(|m| m.username == "Cal")
         {
             break;
         }
     }
 
-    // What the sysop asks is answered; lists the board sends meanwhile
+    // What the admin asks is answered; lists the board sends meanwhile
     // are skipped.
     async fn done(owl: &mut Term) -> String {
         loop {
-            match owl.sysop_news().await {
-                SysopNews::Done(said) => return said,
-                SysopNews::Waiting { .. } => {}
+            match owl.admin_news().await {
+                AdminNews::Done(said) => return said,
+                AdminNews::Waiting { .. } => {}
                 other => panic!("{other:?}"),
             }
         }
     }
     owl.send_on(
         waiting,
-        ToServer::Sysop(SysopAsk::Approve { handle: "Bob".into() }),
+        ToServer::Admin(AdminAsk::Approve {
+            username: "Bob".into(),
+        }),
     )
     .await;
     let said = done(&mut owl).await;
     assert!(said.starts_with("Approved Bob"), "{said}");
-    let SysopNews::Waiting { members, .. } = owl.sysop_news().await else {
+    let AdminNews::Waiting { members, .. } = owl.admin_news().await else {
         panic!("no list")
     };
     assert_eq!(members.len(), 2, "Pat and Cal still wait");
     owl.send_on(
         waiting,
-        ToServer::Sysop(SysopAsk::TurnAway { handle: "Pat".into() }),
+        ToServer::Admin(AdminAsk::TurnAway {
+            username: "Pat".into(),
+        }),
     )
     .await;
     let said = done(&mut owl).await;
     assert!(said.starts_with("Turned Pat away"), "{said}");
-    assert!(store.user_by_handle("Pat").await.expect("db").is_none());
+    assert!(store.user_by_username("Pat").await.expect("db").is_none());
     let reason = loop {
         if let ToTerminal::Bye { reason } = pat.next().await {
             break reason;
@@ -6295,16 +6321,16 @@ async fn the_sysop_approves_turns_away_and_broadcasts() {
     };
     assert!(reason.contains("closed your account"), "{reason}");
 
-    let cast = owl.open_sysop(SysopPage::Broadcast).await;
+    let cast = owl.open_admin(AdminPage::Broadcast).await;
     owl.send_on(
         cast,
-        ToServer::Sysop(SysopAsk::Broadcast {
+        ToServer::Admin(AdminAsk::Broadcast {
             text: "Back in ten minutes".into(),
         }),
     )
     .await;
     loop {
-        if let SysopNews::Done(said) = owl.sysop_news().await {
+        if let AdminNews::Done(said) = owl.admin_news().await {
             assert!(said.starts_with("Sent to everyone on"), "{said}");
             break;
         }
@@ -6330,12 +6356,12 @@ fn field_value(t: &Term, label: &str) -> String {
         .unwrap_or_else(|| panic!("no field {label}"))
 }
 
-/// Logs in, remembered; returns the token.
-async fn remembered_login(b: &TestBoard) -> (Term, String) {
+/// Signs in, remembered; returns the token.
+async fn remembered_sign_in(b: &TestBoard) -> (Term, String) {
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", true).await;
-    let ToTerminal::LoggedIn {
+    t.sign_in("Night Owl", "correct horse battery", true).await;
+    let ToTerminal::SignedIn {
         token: Some(token), ..
     } = t.next_main().await
     else {
@@ -6348,8 +6374,8 @@ async fn remembered_login(b: &TestBoard) -> (Term, String) {
 #[tokio::test]
 async fn members_say_where_they_are_change_their_password_and_forget_computers() {
     let b = board().await;
-    let (mut a, token_a) = remembered_login(&b).await;
-    let (mut t, token_b) = remembered_login(&b).await;
+    let (mut a, token_a) = remembered_sign_in(&b).await;
+    let (mut t, token_b) = remembered_sign_in(&b).await;
     assert_eq!(t.press("C").await, "Main menu");
     assert_eq!(t.press("E").await, "Your settings");
     let texts = t.texts();
@@ -6397,7 +6423,7 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
     );
     t.answer(dialog, true).await;
     t.screen().await;
-    a.until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
+    a.until(|m| matches!(m, ToTerminal::ForgetSignIn).then_some(()))
         .await;
     let told = a.notice(NoticeKind::Board).await;
     assert!(told.contains("no longer remembers you"), "{told}");
@@ -6405,7 +6431,7 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
     // ...and its old token, tried again, is dropped with a word.
     let (mut others, _) = Term::dial(b.port, Some(token_a), None).await;
     others
-        .until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
+        .until(|m| matches!(m, ToTerminal::ForgetSignIn).then_some(()))
         .await;
     assert_eq!(others.screen().await, "Sign in");
     let said = match others.dialog().await.1 {
@@ -6442,7 +6468,11 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
         "{:?}",
         t.dialogs
     );
-    let owl = store.user_by_handle("Night Owl").await.expect("db").expect("owl");
+    let owl = store
+        .user_by_username("Night Owl")
+        .await
+        .expect("db")
+        .expect("owl");
     assert!(
         store
             .is_password(owl.id, "a brand new password")
@@ -6451,11 +6481,11 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
     );
 
     // Forget this one too: the terminal is told to drop its token, and
-    // the token no longer logs in.
+    // the token no longer signs in.
     assert_eq!(t.shown().title, "Main menu");
     assert_eq!(t.press("E").await, "Your settings");
     t.submit("F", vec![]).await;
-    t.until(|m| matches!(m, ToTerminal::ForgetLogin).then_some(()))
+    t.until(|m| matches!(m, ToTerminal::ForgetSignIn).then_some(()))
         .await;
     assert!(store.remembered(owl.id).await.expect("db").is_empty());
     let (mut again, _) = Term::dial(b.port, Some(token_b), None).await;
@@ -6466,7 +6496,7 @@ async fn members_say_where_they_are_change_their_password_and_forget_computers()
 async fn a_member_found_in_search_gets_a_letter() {
     let b = board().await;
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Night Owl", "correct horse battery").await;
+    pat.sign_in_to_main("Night Owl", "correct horse battery").await;
     let ch = pat.open_search().await;
     pat.conn
         .send(
@@ -6493,7 +6523,7 @@ async fn a_member_found_in_search_gets_a_letter() {
 }
 
 #[tokio::test]
-async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
+async fn members_fill_in_the_admins_fields_and_search_sees_what_it_may() {
     use thea_proto::profile::{FieldKind, ProfileAsk, ProfileNews};
     use thea_store::profile::{Kind, ProfileField, ShownTo};
     let b = board().await;
@@ -6515,9 +6545,9 @@ async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
         store.add_profile_field(&f).await.expect("field");
     }
 
-    // The sysop fills them in from Settings → More about you.
+    // The admin fills them in from Settings → More about you.
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     assert_eq!(owl.press("E").await, "Your settings");
     let (hash, control) = (owl.hash.expect("screen"), owl.button("M"));
     owl.send(ToServer::Pressed { hash, control }).await;
@@ -6547,7 +6577,7 @@ async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
             &FieldKind::Paragraph
         ]
     );
-    assert!(fields[1].sysop_only && !fields[0].sysop_only);
+    assert!(fields[1].admin_only && !fields[0].admin_only);
     let save = |location: &str, birthday: &str| {
         ToServer::Profile(ProfileAsk::Save {
             location: location.into(),
@@ -6592,7 +6622,7 @@ async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
 
     // A member sees and searches the members' fields only.
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let sc = pat.open_search().await;
     let r = pat.find(sc, "amiga").await;
     assert_eq!(r.members.len(), 1);
@@ -6604,7 +6634,7 @@ async fn members_fill_in_the_sysops_fields_and_search_sees_what_it_may() {
         ]
     );
     assert!(pat.find(sc, "1971-03-14").await.members.is_empty());
-    // The sysop sees and searches the sysop's ones too, marked.
+    // The admin sees and searches the admin's ones too, marked.
     owl.send(ToServer::Navigate(Nav::Back)).await;
     assert_eq!(owl.screen().await, "Main menu");
     let sc = owl.open_search().await;
@@ -6630,7 +6660,7 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
     let store = &b.running.board.store;
     store.set_report_limit(2).await.expect("limit");
     let owl_id = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("db")
         .expect("owl")
@@ -6638,7 +6668,7 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
 
     // Night Owl sends a wide PNG from About you; the board keeps a square.
     let (mut owl, _) = Term::dial(b.port, None, None).await;
-    owl.log_in_to_main("Night Owl", "correct horse battery").await;
+    owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     assert_eq!(owl.press("E").await, "Your settings");
     let (hash, control) = (owl.hash.expect("screen"), owl.button("M"));
     owl.send(ToServer::Pressed { hash, control }).await;
@@ -6681,7 +6711,7 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
 
     // Pat sees it in Search at once, small.
     let (mut pat, _) = Term::dial(b.port, None, None).await;
-    pat.log_in_to_main("Pat", "correct horse battery").await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
     let sc = pat.open_search().await;
     let r = pat.find(sc, "owl").await;
     let small = image::load_from_memory(r.members[0].picture.as_deref().expect("small")).expect("jpeg");
@@ -6701,7 +6731,7 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
     assert!(said(pat.dialog().await.1).starts_with("Please say what is wrong"));
     pat.send(report("rude picture")).await;
     assert!(said(pat.dialog().await.1).starts_with("Thank you"));
-    // The sysop, on, is told (the guide test's A16).
+    // The admin, on, is told (the guide test's A16).
     let told = owl.notice(NoticeKind::Board).await;
     assert!(
         told.starts_with("Pat reported Night Owl's profile: rude picture."),
@@ -6715,7 +6745,7 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
 
     // A second member's report hides it: Pat no longer sees or finds it.
     let (mut ann, _) = Term::dial(b.port, None, None).await;
-    ann.log_in_to_main("Ann", "correct horse battery").await;
+    ann.sign_in_to_main("Ann", "correct horse battery").await;
     ann.send(report("not nice")).await;
     assert!(said(ann.dialog().await.1).starts_with("Thank you"));
     assert!(owl.notice(NoticeKind::Board).await.starts_with("Ann reported"));
@@ -6740,7 +6770,7 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
     let r = pat.find(sc, "owl").await;
     let m = &r.members[0];
     assert!(m.hidden && m.picture.is_none() && m.location.is_empty() && m.about.is_empty());
-    // The sysop still sees it all, marked; the log has both reports.
+    // The admin still sees it all, marked; the log has both reports.
     let reported = store.reported().await.expect("db");
     assert_eq!(reported.len(), 1);
     assert_eq!(reported[0].reports.len(), 2);
@@ -6883,7 +6913,7 @@ impl Term {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn two_callers_share_an_addon_window() {
+async fn two_visitors_share_an_addon_window() {
     let b = board().await;
     let store = &b.running.board.store;
     store
@@ -6900,11 +6930,11 @@ async fn two_callers_share_an_addon_window() {
 
     let (mut owl, _) = Term::dial(b.port, None, None).await;
     owl.screen().await;
-    owl.login("Night Owl", "correct horse battery", false).await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(owl.screen().await, "Welcome");
     let (mut bob, _) = Term::dial(b.port, None, None).await;
     bob.screen().await;
-    bob.login("Bob", "a good password", false).await;
+    bob.sign_in("Bob", "a good password", false).await;
     assert_eq!(bob.screen().await, "Welcome");
 
     let at_owl = owl.open_addon("H").await;
@@ -6977,7 +7007,7 @@ async fn two_callers_share_an_addon_window() {
         "{got:?}"
     );
 
-    // Switched off: the open window closes and its caller is told (A7);
+    // Switched off: the open window closes and its member is told (A7);
     // its values show blank, not as {braces} (A8).
     b.running
         .board
@@ -6997,7 +7027,7 @@ async fn two_callers_share_an_addon_window() {
     }
     let (mut ann, _) = Term::dial(b.port, None, None).await;
     ann.screen().await;
-    ann.login("Bob", "a good password", false).await;
+    ann.sign_in("Bob", "a good password", false).await;
     assert_eq!(ann.screen().await, "Welcome");
     assert!(
         ann.texts().contains(&"clicks=[]".to_string()),
@@ -7032,7 +7062,7 @@ async fn addon_values_generated_items_and_forms() {
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(t.screen().await, "Welcome");
     let texts = t.texts();
     assert!(
@@ -7080,17 +7110,19 @@ async fn addon_values_generated_items_and_forms() {
         "{got:?}"
     );
 
-    // Hello heard the login (M7 step 7.4); saying goodbye, it hears that
+    // Hello heard the sign-in (M7 step 7.4); saying goodbye, it hears that
     // too. (A dropped line is held for a while in case they come back.)
     let board = b.running.board.clone();
     let seen = async || {
-        let caller = thea_addon::Visitor {
+        let visitor = thea_addon::Visitor {
             session: 0,
             member: None,
         };
         board
             .addons
-            .call(&board, "hello", move |i| i.value(&caller, "seen").expect("value"))
+            .call(&board, "hello", move |i| {
+                i.value(&visitor, "seen").expect("value")
+            })
             .await
             .expect("running")
     };
@@ -7109,21 +7141,21 @@ async fn addon_values_generated_items_and_forms() {
     }
 }
 
-/// Runs one of `probe`'s commands for the caller on `session`; what it
+/// Runs one of `probe`'s commands for the member on `session`; what it
 /// said, or why not.
 async fn probe(
     board: &std::sync::Arc<thea_server::board::Board>,
     session: u32,
     command: &str,
 ) -> Result<String, String> {
-    let caller = thea_addon::Visitor {
+    let visitor = thea_addon::Visitor {
         session: u64::from(session),
         member: None,
     };
     let command = thea_addon::Value::Text(command.into());
     match board
         .addons
-        .act(board, "probe", move |i| i.function(&caller, "run", &[command]))
+        .act(board, "probe", move |i| i.function(&visitor, "run", &[command]))
         .await
         .expect("running")
     {
@@ -7134,11 +7166,11 @@ async fn probe(
     }
 }
 
-/// A screen whose condition asks an add-on to send the caller to that
-/// same screen moves them a few times, then stops: the caller is not
+/// A screen whose condition asks an add-on to send the member to that
+/// same screen moves them a few times, then stops: the member is not
 /// trapped and the board does not spin (M7 test session, A1).
 #[tokio::test(flavor = "multi_thread")]
-async fn an_addon_cannot_keep_moving_a_caller() {
+async fn an_addon_cannot_keep_moving_a_visitor() {
     let b = board().await;
     let font = r#"font: Font(face: "sans", size: (0, 20)), color: "white""#;
     let trap = format!(
@@ -7152,15 +7184,15 @@ async fn an_addon_cannot_keep_moving_a_caller() {
     let board = b.running.board.clone();
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.screen().await;
-    let node = board
+    let connection = board
         .who(None)
         .into_iter()
-        .find(|c| c.handle == "Night Owl")
+        .find(|c| c.username == "Night Owl")
         .expect("on")
-        .node;
-    assert_eq!(probe(&board, node, "go trap").await, Ok("going".into()));
+        .connection;
+    assert_eq!(probe(&board, connection, "go trap").await, Ok("going".into()));
     let end = std::time::Instant::now() + WAIT;
     while t.screen().await != "Trap" {
         assert!(std::time::Instant::now() < end, "never reached Trap");
@@ -7174,7 +7206,7 @@ async fn an_addon_cannot_keep_moving_a_caller() {
         !got.iter().any(|m| matches!(m, ToTerminal::ShowScreen { .. })),
         "still moving: {got:?}"
     );
-    // And the caller can leave.
+    // And the member can leave.
     assert_ne!(t.press("M").await, "Trap");
 }
 
@@ -7192,21 +7224,21 @@ async fn addons_reach_the_board_through_their_capabilities() {
         .expect("sam");
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     t.screen().await;
-    let node = board
+    let connection = board
         .who(None)
         .into_iter()
-        .find(|c| c.handle == "Night Owl")
+        .find(|c| c.username == "Night Owl")
         .expect("on")
-        .node;
+        .connection;
     let owl = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("read")
         .expect("owl")
         .id;
-    let run = async |command: &str| probe(&board, node, command).await;
+    let run = async |command: &str| probe(&board, connection, command).await;
 
     // users.read
     assert_eq!(run("who Sam").await, Ok(format!("Sam #{} admin=false", sam.id)));
@@ -7222,7 +7254,7 @@ async fn addons_reach_the_board_through_their_capabilities() {
     assert_eq!(run("flag Sam winner off").await, Ok("done".into()));
     assert_eq!(run("has Sam winner").await, Ok("false".into()));
     assert!(run("flag Sam no+good on").await.is_err());
-    // Only the flags its manifest lists, and never sysop.
+    // Only the flags its manifest lists, and never admin.
     assert!(run("flag Sam admin on").await.is_err());
     assert!(run(&format!("flag Sam {} on", "trusted_uploader")).await.is_err());
     assert_eq!(run("has Sam admin").await, Ok("false".into()));
@@ -7237,7 +7269,7 @@ async fn addons_reach_the_board_through_their_capabilities() {
     // mail.send
     assert_eq!(run("mail Sam You won | Well played.").await, Ok("sent".into()));
 
-    // notify: the caller, a member, everyone.
+    // notify: the member, a member, everyone.
     assert_eq!(run("tell me just you").await, Ok("told".into()));
     assert_eq!(t.notice(NoticeKind::Board).await, "Probe: just you");
     assert_eq!(run(&format!("tell #{owl} you by name")).await, Ok("told".into()));
@@ -7245,7 +7277,7 @@ async fn addons_reach_the_board_through_their_capabilities() {
     assert_eq!(run("tell all everybody").await, Ok("told".into()));
     assert_eq!(t.notice(NoticeKind::Board).await, "Probe: everybody");
 
-    // screens.navigate: not to the screens of logging in or running out
+    // screens.navigate: not to the screens of signing in or running out
     // of time, nor to one that is not there; elsewhere, yes.
     for refused in ["login", "out_of_time", "no_such_screen", "parts/footer"] {
         assert_eq!(run(&format!("go {refused}")).await, Ok("going".into()));
@@ -7346,11 +7378,11 @@ async fn two_members_play_a_game_of_trivia() {
 
     let (mut owl, _) = Term::dial(b.port, None, None).await;
     owl.screen().await;
-    owl.login("Night Owl", "correct horse battery", false).await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
     owl.screen().await;
     let (mut bo, _) = Term::dial(b.port, None, None).await;
     bo.screen().await;
-    bo.login("Bob", "a good password", false).await;
+    bo.sign_in("Bob", "a good password", false).await;
     bo.screen().await;
 
     let at_owl = owl.open_addon("T").await;
@@ -7397,7 +7429,7 @@ async fn two_members_play_a_game_of_trivia() {
     );
 
     let owl_id = store
-        .user_by_handle("Night Owl")
+        .user_by_username("Night Owl")
         .await
         .expect("read")
         .expect("owl")
@@ -7405,7 +7437,7 @@ async fn two_members_play_a_game_of_trivia() {
     assert_eq!(store.balance(owl_id).await.expect("balance"), 7);
     assert_eq!(store.balance(bob.id).await.expect("balance"), 0);
     let value = async |member: i64, name: &'static str| {
-        let caller = thea_addon::Visitor {
+        let visitor = thea_addon::Visitor {
             session: 0,
             member: Some(thea_addon::Member {
                 id: member,
@@ -7415,7 +7447,7 @@ async fn two_members_play_a_game_of_trivia() {
         };
         board
             .addons
-            .call(&board, "trivia", move |i| i.value(&caller, name).expect("value"))
+            .call(&board, "trivia", move |i| i.value(&visitor, name).expect("value"))
             .await
             .expect("running")
     };
@@ -7451,7 +7483,7 @@ async fn a_member_votes_in_the_poll() {
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    t.login("Night Owl", "correct horse battery", false).await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(t.screen().await, "Welcome");
     let texts = t.texts();
     assert!(texts.contains(&"Tea or coffee?|0|".to_string()), "{texts:?}");

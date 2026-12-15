@@ -1,5 +1,5 @@
 //! The Members page's work: the list, one member in full, and what the
-//! sysop does to an account. Each change is an activity-log entry marked
+//! admin does to an account. Each change is an activity-log entry marked
 //! as done with thea-conf.
 
 use crate::board::Board;
@@ -28,7 +28,7 @@ pub struct Detail {
     pub allowances: Vec<Allowance>,
     /// When the account ends, in words.
     pub expires: Option<String>,
-    pub last_call: Option<String>,
+    pub last_visit: Option<String>,
 }
 
 fn words(e: thea_store::StoreError) -> String {
@@ -93,7 +93,7 @@ pub fn detail(board: &Board, id: i64) -> Result<Detail, String> {
                 format!("ends {}", when(e))
             }
         }),
-        last_call: user.last_call_at.map(when),
+        last_visit: user.last_visit_at.map(when),
         user,
     })
 }
@@ -107,15 +107,15 @@ fn note(board: &Board, kind: Kind, user: Option<i64>, text: String) {
 pub fn approve(board: &Board, id: i64) -> Result<String, String> {
     let u = detail(board, id)?.user;
     let Some(a) = board.run(thea_server::join::approve(&board.store, &u))? else {
-        return Ok(format!("{} was already approved.", u.handle));
+        return Ok(format!("{} was already approved.", u.username));
     };
     note(
         board,
         Kind::Approved,
         Some(id),
-        format!("{} approved, now on {}", u.handle, a.template),
+        format!("{} approved, now on {}", u.username, a.template),
     );
-    let mut said = format!("Approved {}: they are now on {}.", u.handle, a.template);
+    let mut said = format!("Approved {}: they are now on {}.", u.username, a.template);
     if a.credits > 0 {
         said += &format!(
             " They start with {}.",
@@ -135,15 +135,15 @@ pub fn wait(board: &Board, id: i64) -> Result<String, String> {
         board,
         Kind::Setting,
         Some(id),
-        format!("{} back in the waiting room", u.handle),
+        format!("{} back in the waiting room", u.username),
     );
     Ok(format!(
         "{} is back in the waiting room until approved.",
-        u.handle
+        u.username
     ))
 }
 
-/// Sets a temporary password: the member picks their own at next login.
+/// Sets a temporary password: the member picks their own at next sign-in.
 pub fn temporary_password(board: &Board, id: i64, password: &str) -> Result<String, String> {
     let u = detail(board, id)?.user;
     board
@@ -153,15 +153,15 @@ pub fn temporary_password(board: &Board, id: i64, password: &str) -> Result<Stri
         board,
         Kind::Setting,
         Some(id),
-        format!("temporary password for {}", u.handle),
+        format!("temporary password for {}", u.username),
     );
     Ok(format!(
         "{} must choose a new password at their next sign-in.",
-        u.handle
+        u.username
     ))
 }
 
-/// Turns two-step login off for a member who lost their device.
+/// Turns two-step sign-in off for a member who lost their device.
 pub fn two_step_off(board: &Board, id: i64) -> Result<String, String> {
     let u = detail(board, id)?.user;
     board.run(board.store.set_totp_secret(id, None)).map_err(words)?;
@@ -169,11 +169,11 @@ pub fn two_step_off(board: &Board, id: i64) -> Result<String, String> {
         board,
         Kind::Setting,
         Some(id),
-        format!("two-step sign-in off for {}", u.handle),
+        format!("two-step sign-in off for {}", u.username),
     );
     Ok(format!(
         "Two-step sign-in is off for {}: the password alone logs them in.",
-        u.handle
+        u.username
     ))
 }
 
@@ -192,12 +192,12 @@ pub fn set_template(board: &Board, id: i64, template: &str, minimum: bool) -> Re
         board,
         Kind::Setting,
         Some(id),
-        format!("{} put on {}", u.handle, t.name),
+        format!("{} put on {}", u.username, t.name),
     );
     Ok(if minimum {
-        format!("{} has at least what {} gives.", u.handle, t.name)
+        format!("{} has at least what {} gives.", u.username, t.name)
     } else {
-        format!("{} is now on {}.", u.handle, t.name)
+        format!("{} is now on {}.", u.username, t.name)
     })
 }
 
@@ -217,27 +217,27 @@ pub fn credits(board: &Board, id: i64, amount: i64, reason: &str) -> Result<Stri
         format!(
             "gave {} to {} ({reason})",
             thea_server::words::count(amount, "credit", "credits"),
-            u.handle
+            u.username
         )
     } else {
         format!(
             "took {} from {} ({reason})",
             // A balance never goes below nothing: what was really taken.
             thea_server::words::count(before - now, "credit", "credits"),
-            u.handle
+            u.username
         )
     };
     note(board, Kind::Credit, Some(id), text);
     if amount < 0 && before - now < -amount {
         return Ok(format!(
             "{} had only {}: that much was taken. They now have 0.",
-            u.handle,
+            u.username,
             thea_server::words::count(before, "credit", "credits")
         ));
     }
     Ok(format!(
         "{} now has {}.",
-        u.handle,
+        u.username,
         thea_server::words::count(now, "credit", "credits")
     ))
 }
@@ -251,8 +251,8 @@ pub fn set_last_day(board: &Board, id: i64, text: &str) -> Result<String, String
         None => "never expires".to_string(),
         Some(_) => format!("works through {}", text.trim()),
     };
-    note(board, Kind::Setting, Some(id), format!("{}: {what}", u.handle));
-    Ok(format!("{} {what}.", u.handle))
+    note(board, Kind::Setting, Some(id), format!("{}: {what}", u.username));
+    Ok(format!("{} {what}.", u.username))
 }
 
 /// Sets the flags the member holds themselves (`vip, beta`; empty for
@@ -275,17 +275,17 @@ pub fn set_own_flags(board: &Board, id: i64, text: &str) -> Result<String, Strin
         }
     }
     if changes.is_empty() {
-        return Ok(format!("{}'s flags are as they were.", u.handle));
+        return Ok(format!("{}'s flags are as they were.", u.username));
     }
     note(
         board,
         Kind::Setting,
         Some(id),
-        format!("{} flags {}", u.handle, changes.join(" ")),
+        format!("{} flags {}", u.username, changes.join(" ")),
     );
     let mut said = format!(
         "{} holds: {}.",
-        u.handle,
+        u.username,
         if want.is_empty() {
             "no flags of their own".to_string()
         } else {
@@ -350,7 +350,7 @@ mod tests {
             .expect("bob");
         let all = list(&b, "").expect("list");
         assert_eq!(
-            all.iter().map(|m| m.handle.as_str()).collect::<Vec<_>>(),
+            all.iter().map(|m| m.username.as_str()).collect::<Vec<_>>(),
             ["Ann", "Bob"]
         );
         assert_eq!(list(&b, "an").expect("search").len(), 1);
@@ -429,7 +429,7 @@ mod tests {
         assert!(e.contains("only admin"), "{e}");
         let said = remove(&b, ann.id, false).expect("remove");
         assert!(said.starts_with("Removed Ann."), "{said}");
-        assert!(b.run(b.store.handle_held("Ann")).expect("held"));
+        assert!(b.run(b.store.username_held("Ann")).expect("held"));
         let log = crate::activity::entries(&b, None, "", 1, 0).expect("log");
         assert!(log[0].text.starts_with("removed the member Ann"), "{:?}", log[0]);
 

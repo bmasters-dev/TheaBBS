@@ -20,7 +20,8 @@ pub enum MailAsk {
     Folder(MailFolder),
     /// The public keys to seal a letter to, by handle as typed.
     Recipients {
-        handles: Vec<String>,
+        #[serde(rename = "handles")]
+        usernames: Vec<String>,
     },
     /// A sealed letter (`thea_e2e::letter::seal`), with the sealed
     /// files it brings, uploaded first (`TransferAsk::Upload` with
@@ -32,7 +33,7 @@ pub enum MailAsk {
         #[serde(default)]
         attachments: Vec<AttachmentRef>,
     },
-    /// The caller opened a copy.
+    /// The member opened a copy.
     Read {
         copy: i64,
     },
@@ -45,7 +46,7 @@ pub enum MailAsk {
     },
 }
 
-/// One copy of a letter in the caller's folder.
+/// One copy of a letter in the member's folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailItem {
     pub copy: i64,

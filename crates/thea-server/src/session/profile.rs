@@ -1,5 +1,5 @@
 //! The About you window (accounts.md §2a): where the member is, a line
-//! about them, and the profile fields the sysop defined.
+//! about them, and the profile fields the admin defined.
 
 use super::{PROFILE_ABOUT, PROFILE_LOCATION, Session};
 use crate::{activity, facts};
@@ -17,7 +17,7 @@ use tracing::warn;
 const PICTURE_GAP: Duration = Duration::from_secs(5);
 const TRY_AGAIN: &str = "The board could not do that just now. Please try again.";
 
-/// Members holding this see and search the fields only the sysop sees.
+/// Members holding this see and search the fields only the admin sees.
 pub(super) const SEES_ALL_FIELDS: &str = "user.may.admin.users";
 
 fn kind(f: &ProfileField) -> FieldKind {
@@ -58,7 +58,7 @@ impl Session {
                 label: f.label.clone(),
                 kind: kind(f),
                 help: f.help.clone(),
-                sysop_only: f.shown_to == ShownTo::Admins,
+                admin_only: f.shown_to == ShownTo::Admins,
                 value: values
                     .iter()
                     .find(|(k, _)| *k == f.key)
@@ -184,8 +184,8 @@ impl Session {
         }
     }
 
-    /// A member reports something to the sysop. Enough reports hide it
-    /// from members until the sysop has looked.
+    /// A member reports something to the admin. Enough reports hide it
+    /// from members until the admin has looked.
     pub(super) async fn report(&mut self, what: Reportable, reason: &str) {
         let Some((id, _)) = self.member() else {
             return self.hostile("a report from a guest");
@@ -202,11 +202,11 @@ impl Session {
                 "A reason is one line of at most {MAX_REASON} characters."
             ));
         }
-        let Reportable::Profile(handle) = what;
+        let Reportable::Profile(username) = what;
         let store = self.board.store.clone();
-        let target = match store.user_by_handle(&handle).await {
+        let target = match store.user_by_username(&username).await {
             Ok(Some(u)) if u.approved => u,
-            Ok(_) => return self.message(&format!("No member is called {handle}.")),
+            Ok(_) => return self.message(&format!("No member is called {username}.")),
             Err(e) => {
                 warn!("a report: {e}");
                 return self.message(TRY_AGAIN);
@@ -218,12 +218,12 @@ impl Session {
         match store.report(What::Profile, target.id, id, reason).await {
             Ok(Filed::Already) => self.message(&format!(
                 "You have reported {}'s profile already; the admin will look at it.",
-                target.handle
+                target.username
             )),
             Ok(Filed::Taken { count, hidden }) => {
                 self.log(
                     LogKind::Report,
-                    format!("reported {}'s profile: {reason}", target.handle),
+                    format!("reported {}'s profile: {reason}", target.username),
                     Some(target.id),
                 )
                 .await;
@@ -240,7 +240,7 @@ impl Session {
                 }
                 self.message(&format!(
                     "Thank you. The admin will look at {}'s profile.",
-                    target.handle
+                    target.username
                 ));
             }
             Err(e) => {
@@ -250,18 +250,18 @@ impl Session {
         }
     }
 
-    /// The fields this caller may see of other members, (key, label):
-    /// the members' ones, and for a sysop the sysop's ones too, marked.
+    /// The fields this member may see of other members, (key, label):
+    /// the members' ones, and for an admin the admin's ones too, marked.
     pub(super) async fn visible_fields(&self) -> Vec<(String, String)> {
         let all = self.table().await;
-        let sysop = facts::condition(&all, SEES_ALL_FIELDS);
+        let admin = facts::condition(&all, SEES_ALL_FIELDS);
         self.board
             .store
             .profile_fields()
             .await
             .unwrap_or_default()
             .into_iter()
-            .filter(|f| sysop || f.shown_to == ShownTo::Members)
+            .filter(|f| admin || f.shown_to == ShownTo::Members)
             .map(|f| {
                 let label = if f.shown_to == ShownTo::Admins {
                     format!("{} (admin only)", f.label)

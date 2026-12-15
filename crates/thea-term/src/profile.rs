@@ -1,5 +1,5 @@
 //! The About you window (accounts.md §2): the member's picture, where
-//! they are, a line about them, and the profile fields the sysop defined,
+//! they are, a line about them, and the profile fields the admin defined,
 //! each with the control its kind needs. Saved all at once; the picture
 //! goes on its own.
 
@@ -367,12 +367,12 @@ impl View {
             self.grid.remove(&c);
         }
         let mut y = 0;
-        let mut put = |name: &str, help: &str, sysop_only: bool, w: &gtk::Widget| {
+        let mut put = |name: &str, help: &str, admin_only: bool, w: &gtk::Widget| {
             let names = column(2);
             let n = label(name, &[]);
             n.set_xalign(1.0);
             names.append(&n);
-            if sysop_only {
+            if admin_only {
                 let only = label("admin only", &["dim-label", "caption"]);
                 only.set_xalign(1.0);
                 names.append(&only);
@@ -438,7 +438,7 @@ impl View {
                     .upcast(),
                 Control::Pick(d, _) => d.clone().upcast(),
             };
-            put(&f.label, &f.help, f.sysop_only, &widget);
+            put(&f.label, &f.help, f.admin_only, &widget);
             controls.push((f.key.clone(), control));
         }
         if s.fields.is_empty() {

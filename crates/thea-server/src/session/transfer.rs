@@ -1,6 +1,6 @@
 //! Downloads for one session (M5 step 5.3, protocol.md §8): the file on
 //! its way, a window of chunks ahead of what the terminal confirmed, and
-//! the charge against the caller's allowances as bytes are confirmed.
+//! the charge against the member's allowances as bytes are confirmed.
 
 use super::Session;
 use crate::activity::Kind;
@@ -37,7 +37,7 @@ pub(super) struct Outgoing {
 
 pub(super) const GONE: &str = "That file is not on this board, or not open to you.";
 
-/// A number from the caller's facts; `None` when blank (unlimited).
+/// A number from the member's facts; `None` when blank (unlimited).
 fn left(t: &crate::facts::Table, name: &str) -> Option<i64> {
     match t.values.get(name) {
         Some(Value::Int(n)) => Some(*n),
@@ -112,7 +112,7 @@ impl Session {
         self.download_checked(channel, file, from, false).await;
     }
 
-    /// After the caller agreed to a file's price and paid it.
+    /// After the member agreed to a file's price and paid it.
     pub(super) async fn start_download_paid(&mut self, channel: u32, file: i64, from: u64) {
         self.download_checked(channel, file, from, true).await;
     }
@@ -404,7 +404,7 @@ impl Session {
             self.log(Kind::Download, name, Some(file)).await;
             self.out
                 .push((channel, ToTerminal::Transfer(TransferNews::Done { file })));
-            // What is left of the caller's allowances shows on screens.
+            // What is left of the member's allowances shows on screens.
             self.refresh().await;
             return;
         }

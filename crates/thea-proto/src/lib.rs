@@ -4,6 +4,7 @@
 //! server and the terminal bring their own sockets, and every rule can be
 //! tested without a network.
 
+pub mod admin;
 pub mod chat;
 pub mod files;
 pub mod forum;
@@ -15,7 +16,6 @@ pub mod moderation;
 pub mod msg;
 pub mod profile;
 pub mod search;
-pub mod sysop;
 pub mod transfer;
 
 pub use frame::{FrameError, Inbox, Outbox};

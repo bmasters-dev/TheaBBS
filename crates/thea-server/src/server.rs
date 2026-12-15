@@ -3,7 +3,7 @@
 
 use crate::activity;
 use crate::board::Board;
-use crate::session::{Caller, Session};
+use crate::session::{Session, Visitor};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,7 +17,7 @@ use tracing::{debug, info, warn};
 
 /// A TLS handshake starts with this byte (a handshake record).
 const TLS_HANDSHAKE: u8 = 0x16;
-/// Silence before the greeter speaks to a caller.
+/// Silence before the greeter speaks to a member.
 const GREETER_WAIT: Duration = Duration::from_secs(3);
 const HANDSHAKE_WAIT: Duration = Duration::from_secs(10);
 /// Either side pings after this much silence (§10)...
@@ -25,7 +25,7 @@ const PING_AFTER: Duration = Duration::from_secs(30);
 /// ...and drops the line after this much.
 const DROP_AFTER: Duration = Duration::from_secs(120);
 
-/// Accepts callers until the listener fails.
+/// Accepts members until the listener fails.
 pub async fn serve(board: Arc<Board>, listener: TcpListener) {
     loop {
         match listener.accept().await {
@@ -99,7 +99,7 @@ async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
     if conn.send(CONTROL, &welcome, false).await.is_err() {
         return;
     }
-    let caller = Caller {
+    let visitor = Visitor {
         address: peer.ip().to_string(),
         terminal: terminal.chars().take(80).collect(),
         os: os.chars().take(40).collect(),
@@ -107,12 +107,12 @@ async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
         local: peer.ip().is_loopback(),
         minor: msg::agreed_minor(protocol),
     };
-    info!(%peer, terminal = %caller.terminal, "call");
+    info!(%peer, terminal = %visitor.terminal, "call");
 
     let mut session = None;
     if let Some(r) = resume {
         if let Some(mut s) = board.unpark(&r) {
-            if s.resumed(caller.clone()).await {
+            if s.resumed(visitor.clone()).await {
                 session = Some(s);
             }
         } else {
@@ -122,7 +122,7 @@ async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
     let session = match session {
         Some(s) => s,
         None => {
-            let mut s = Session::new(board.clone(), caller);
+            let mut s = Session::new(board.clone(), visitor);
             s.start(token).await;
             s
         }
@@ -161,7 +161,7 @@ where
         for (channel, m) in std::mem::take(&mut session.out) {
             let compress = channel != CONTROL && !m.secret();
             if let Err(e) = conn.send(channel, &m, compress).await {
-                debug!(address = %session.caller.address, "send: {e}");
+                debug!(address = %session.visitor.address, "send: {e}");
                 return lost(&board, session);
             }
             said = Instant::now();
@@ -171,8 +171,8 @@ where
                 activity::log(&board.store, e).await;
             }
             info!(
-                address = %session.caller.address,
-                user = session.user().map_or("-", |u| u.handle.as_str()),
+                address = %session.visitor.address,
+                user = session.user().map_or("-", |u| u.username.as_str()),
                 "session ended"
             );
             conn.shutdown().await;
@@ -196,14 +196,14 @@ where
                 }
                 Ok(None) => return lost(&board, session),
                 Err(e) => {
-                    info!(address = %session.caller.address, "connection: {e}");
+                    info!(address = %session.visitor.address, "connection: {e}");
                     return lost(&board, session);
                 }
             },
             _ = sleep_until(timer) => session.fire_timers().await,
             _ = sleep_until(said + PING_AFTER) => session.out.push((CONTROL, ToTerminal::Ping)),
             _ = sleep_until(heard + DROP_AFTER) => {
-                info!(address = %session.caller.address, "silent for two minutes");
+                info!(address = %session.visitor.address, "silent for two minutes");
                 return lost(&board, session);
             }
             Ok(()) = reload.changed() => session.reshow().await,
@@ -219,11 +219,11 @@ where
 }
 
 /// The line dropped without a goodbye: keep the session for a minute if
-/// someone was logged in.
+/// someone was signed in.
 fn lost(board: &Board, session: Session) {
     if session.can_resume() {
         board.park(session);
     } else {
-        debug!(address = %session.caller.address, "connection closed");
+        debug!(address = %session.visitor.address, "connection closed");
     }
 }

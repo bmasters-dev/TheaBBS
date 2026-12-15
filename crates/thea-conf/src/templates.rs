@@ -1,6 +1,6 @@
 //! The Templates and flags page's work: templates (flags, allowances,
 //! starting credits, whether screens may apply them), flag definitions,
-//! and the whole board's permissions and sysop powers
+//! and the whole board's permissions and admin powers
 //! (docs/accounts.md §3 to §5). Each change is an activity-log entry.
 
 use crate::board::Board;
@@ -234,7 +234,7 @@ pub fn permission_help(p: &str) -> &'static str {
     }
 }
 
-/// The sysop powers, then the area permissions, for the whole board.
+/// The admin powers, then the area permissions, for the whole board.
 pub fn permissions(board: &Board) -> Result<Vec<Permission>, String> {
     let rows = board.run(board.store.permissions()).map_err(words)?;
     Ok(ADMIN_POWERS

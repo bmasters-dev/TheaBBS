@@ -82,7 +82,7 @@ const RESOURCES: [&str; 5] = [
     "view_files",
 ];
 const PERIODS: [&str; 5] = ["visit", "day", "week", "month", "ever"];
-/// The sysop's powers, `admin.<power>` (accounts.md §4.2).
+/// The admin's powers, `admin.<power>` (accounts.md §4.2).
 const POWERS: [&str; 7] = [
     "users", "files", "forums", "screens", "settings", "chat", "monitor",
 ];

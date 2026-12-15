@@ -98,7 +98,7 @@ impl Board {
         if let Some(id) = file {
             e = e.about(id);
         }
-        // The log is the sysop's record: a failure to write it changes nothing.
+        // The log is the admin's record: a failure to write it changes nothing.
         let _ = self.run(self.store.log_activity(&e));
     }
 

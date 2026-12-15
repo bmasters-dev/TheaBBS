@@ -15,7 +15,7 @@ use gtk4 as gtk;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use thea_proto::msg::{OnlineCaller, SlotKind};
+use thea_proto::msg::{OnlineVisitor, SlotKind};
 
 /// One open slot.
 #[derive(Debug)]
@@ -24,8 +24,8 @@ pub struct SlotWin {
     pub title: String,
     /// Bring the window to the front on the next frame.
     pub focus: bool,
-    /// For `WhoIsOn`.
-    pub who: Vec<OnlineCaller>,
+    /// For `WhosOnline`.
+    pub who: Vec<OnlineVisitor>,
     /// When `who` came: "On for" counts on from there (B5).
     pub who_at: std::time::Instant,
     /// For `Document`, once its text has come.
@@ -45,11 +45,11 @@ pub struct SlotWin {
     /// For `Search`.
     pub search: Option<crate::search::SearchWin>,
     pub profile: Option<crate::profile::ProfileWin>,
-    /// For `Sysop`.
-    pub sysop: Option<crate::sysop::SysopWin>,
+    /// For `Admin`.
+    pub admin: Option<crate::admin::AdminWin>,
     /// For `AddOn`: the screen it shows, once drawn.
     pub addon: Option<(thea_proto::msg::ScreenHash, thea_screen::resolve::ResolvedScreen)>,
-    /// For `WhoIsOn`: the node to page, once a Page button is pressed,
+    /// For `WhosOnline`: the connection to page, once a Page button is pressed,
     /// and the note to send with it.
     pub page: Option<u32>,
     pub note: String,
@@ -73,7 +73,7 @@ enum Body {
     Who(WhoView),
     Search(crate::search::View),
     Profile(crate::profile::View),
-    Sysop(crate::sysop::View),
+    Admin(crate::admin::View),
     Document(crate::reader::ReaderView),
     Transfers(crate::transfers::View),
     Chat(crate::chat::View),
@@ -111,7 +111,7 @@ impl SlotWin {
             private: None,
             search: None,
             profile: None,
-            sysop: None,
+            admin: None,
             addon: None,
             page: None,
             note: String::new(),
@@ -142,7 +142,7 @@ impl SlotWin {
             frame.window.present();
         }
         match self.kind {
-            SlotKind::WhoIsOn => {
+            SlotKind::WhosOnline => {
                 if !matches!(frame.body, Body::Who(_)) {
                     let (view, root) = WhoView::new(crate::App::slot_here(channel));
                     frame.overlay.set_child(Some(&root));
@@ -280,15 +280,15 @@ impl SlotWin {
                 (None, Some(why)) => frame.words(&format!("This document cannot be shown: {why}")),
                 (None, None) => frame.words("Opening…"),
             },
-            SlotKind::Sysop => match self.sysop.as_mut().and_then(|s| s.page().map(|p| (s, p))) {
+            SlotKind::Admin => match self.admin.as_mut().and_then(|s| s.page().map(|p| (s, p))) {
                 Some((s, page)) => {
-                    if !matches!(frame.body, Body::Sysop(_)) {
-                        let here = crate::App::slot_part(channel, |w| w.sysop.as_mut());
-                        let (view, root) = crate::sysop::View::new(here, page);
+                    if !matches!(frame.body, Body::Admin(_)) {
+                        let here = crate::App::slot_part(channel, |w| w.admin.as_mut());
+                        let (view, root) = crate::admin::View::new(here, page);
                         frame.overlay.set_child(Some(&root));
-                        frame.body = Body::Sysop(view);
+                        frame.body = Body::Admin(view);
                     }
-                    if let Body::Sysop(v) = &mut frame.body {
+                    if let Body::Admin(v) = &mut frame.body {
                         v.refresh(s);
                     }
                 }
@@ -427,7 +427,7 @@ impl AddOnView {
     }
 }
 
-/// Who is on: a note to send with a page, and the callers.
+/// Who's online: a note to send with a page, and the members.
 #[derive(Debug)]
 struct WhoView {
     here: Here<SlotWin>,
@@ -474,16 +474,16 @@ impl WhoView {
         (v, root.upcast())
     }
 
-    fn refresh(&mut self, callers: &[OnlineCaller], at: std::time::Instant, note: &str) {
+    fn refresh(&mut self, visitors: &[OnlineVisitor], at: std::time::Instant, note: &str) {
         set_text(&self.note, note);
         let since = (at.elapsed().as_secs() / 60) as u32;
-        let drawn = format!("{callers:?} {since}");
+        let drawn = format!("{visitors:?} {since}");
         if drawn == self.drawn {
             return;
         }
         self.drawn = drawn;
         crate::gtk_ui::empty(&self.list);
-        if callers.is_empty() {
+        if visitors.is_empty() {
             self.list.append(&label("Nobody is on.", &[]));
             return;
         }
@@ -494,25 +494,25 @@ impl WhoView {
         {
             grid.attach(&label(h, &["heading"]), x as i32, 0, 1, 1);
         }
-        for (i, c) in callers.iter().enumerate() {
+        for (i, c) in visitors.iter().enumerate() {
             let y = i as i32 + 1;
-            grid.attach(&label(&c.node.to_string(), &[]), 0, y, 1, 1);
-            let handle = if c.you {
-                format!("{} (you)", c.handle)
+            grid.attach(&label(&c.connection.to_string(), &[]), 0, y, 1, 1);
+            let username = if c.you {
+                format!("{} (you)", c.username)
             } else {
-                c.handle.clone()
+                c.username.clone()
             };
-            grid.attach(&label(&handle, &[]), 1, y, 1, 1);
+            grid.attach(&label(&username, &[]), 1, y, 1, 1);
             // The button comes before the long "doing" text, so a
             // narrow window never pushes it out of sight.
             if !c.you {
-                let (here, node) = (self.here.clone(), c.node);
+                let (here, connection) = (self.here.clone(), c.connection);
                 let tip = if c.busy {
-                    format!("{} does not want to be disturbed", c.handle)
+                    format!("{} does not want to be disturbed", c.username)
                 } else {
-                    format!("Ask {} to chat", c.handle)
+                    format!("Ask {} to chat", c.username)
                 };
-                let b = button("Invite", &tip, move || here.run(|w| w.page = Some(node)));
+                let b = button("Invite", &tip, move || here.run(|w| w.page = Some(connection)));
                 b.set_sensitive(!c.busy);
                 // A grayed-out button still shows why.
                 b.set_has_tooltip(true);
@@ -563,10 +563,10 @@ fn minutes(m: u32) -> String {
 /// A sensible first size for a kind of window, in points.
 pub fn default_size(kind: SlotKind) -> [f32; 2] {
     match kind {
-        SlotKind::WhoIsOn => [520.0, 360.0],
+        SlotKind::WhosOnline => [520.0, 360.0],
         SlotKind::Chat => [640.0, 480.0],
         SlotKind::Forums => [1100.0, 760.0],
-        SlotKind::Sysop => [900.0, 560.0],
+        SlotKind::Admin => [900.0, 560.0],
         SlotKind::Libraries => [1000.0, 720.0],
         SlotKind::Mail => [1000.0, 720.0],
         SlotKind::Transfers => [620.0, 420.0],
@@ -598,7 +598,18 @@ impl Sizes {
             .ok()
             .and_then(|t| ron::from_str::<SizesFile>(&t).ok())
             .map(|f| f.windows)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .into_iter()
+            // Sizes saved before the D-83 names keep working.
+            .map(|(k, v)| {
+                let k = match k.rsplit_once(' ') {
+                    Some((board, "WhoIsOn")) => format!("{board} WhosOnline"),
+                    Some((board, "Sysop")) => format!("{board} Admin"),
+                    _ => k,
+                };
+                (k, v)
+            })
+            .collect();
         Sizes {
             map,
             path: path.to_path_buf(),
@@ -667,17 +678,17 @@ mod tests {
         let path = dir.path().join("windows.ron");
         let mut s = Sizes::load(&path);
         assert_eq!(
-            s.get("castle:28800", SlotKind::WhoIsOn),
-            default_size(SlotKind::WhoIsOn)
+            s.get("castle:28800", SlotKind::WhosOnline),
+            default_size(SlotKind::WhosOnline)
         );
-        s.set("castle:28800", SlotKind::WhoIsOn, [600.4, 400.0]);
+        s.set("castle:28800", SlotKind::WhosOnline, [600.4, 400.0]);
         s.set("castle:28800", SlotKind::Chat, [10.0, 10.0]); // too small: ignored
         s.save();
         let s = Sizes::load(&path);
-        assert_eq!(s.get("castle:28800", SlotKind::WhoIsOn), [600.0, 400.0]);
+        assert_eq!(s.get("castle:28800", SlotKind::WhosOnline), [600.0, 400.0]);
         assert_eq!(
-            s.get("other:28800", SlotKind::WhoIsOn),
-            default_size(SlotKind::WhoIsOn)
+            s.get("other:28800", SlotKind::WhosOnline),
+            default_size(SlotKind::WhosOnline)
         );
         assert_eq!(
             s.get("castle:28800", SlotKind::Chat),

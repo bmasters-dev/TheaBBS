@@ -1,5 +1,5 @@
 //! Add-ons (M7, `docs/addons.md`): WebAssembly components the board runs in
-//! a sandbox, with only the capabilities the sysop granted.
+//! a sandbox, with only the capabilities the admin granted.
 
 pub mod capability;
 pub mod host;

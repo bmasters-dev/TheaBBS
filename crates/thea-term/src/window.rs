@@ -4,7 +4,7 @@
 //! pages). GTK4 (D-65).
 
 use crate::gtk_ui::{act, button, buttons, column, empty, label, line, modal, pad, row, set_label, text_of};
-use crate::live::{PAGE_ANSWERS, kind_label, page_words};
+use crate::live::{CHAT_ANSWERS, chat_request_words, kind_label};
 use crate::{App, Entry, ago, board_problem};
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -40,7 +40,7 @@ struct MenuFacts {
     screen: Vec<RMenu>,
     windows: Vec<(u32, String)>,
     keys: bool,
-    sysop: Vec<thea_proto::sysop::SysopPage>,
+    admin: Vec<thea_proto::admin::AdminPage>,
 }
 
 impl MainUi {
@@ -141,14 +141,14 @@ impl MainUi {
                 screen: app.view.borrow().menus().to_vec(),
                 windows: o.slots.iter().map(|(c, w)| (*c, w.title.clone())).collect(),
                 keys: o.keys.is_some(),
-                sysop: app.sysop_pages(),
+                admin: app.admin_pages(),
             },
             None => MenuFacts {
                 online: false,
                 screen: Vec::new(),
                 windows: Vec::new(),
                 keys: false,
-                sysop: Vec::new(),
+                admin: Vec::new(),
             },
         };
         if self.drawn_menus.as_ref() == Some(&facts) {
@@ -165,16 +165,16 @@ impl MainUi {
             go.append(Some("_Home"), Some("win.home"));
             bar.append_submenu(Some("_Go"), &go);
         }
-        if !facts.sysop.is_empty() {
-            let sysop = gio::Menu::new();
-            for (i, p) in thea_proto::sysop::SysopPage::ALL.iter().enumerate() {
-                if facts.sysop.contains(p) {
+        if !facts.admin.is_empty() {
+            let admin = gio::Menu::new();
+            for (i, p) in thea_proto::admin::AdminPage::ALL.iter().enumerate() {
+                if facts.admin.contains(p) {
                     let item = gio::MenuItem::new(Some(p.title()), None);
                     item.set_action_and_target_value(Some("win.sysop"), Some(&(i as u32).to_variant()));
-                    sysop.append_item(&item);
+                    admin.append_item(&item);
                 }
             }
-            bar.append_submenu(Some("_Admin"), &sysop);
+            bar.append_submenu(Some("_Admin"), &admin);
         }
         let windows = gio::Menu::new();
         let tools = gio::Menu::new();
@@ -260,7 +260,7 @@ impl MainUi {
             if let Some(p) = o.live.page().cloned() {
                 wanted.push((
                     format!("page {}", p.page),
-                    Box::new(move |parent| page_window(parent, &p)),
+                    Box::new(move |parent| chat_request_window(parent, &p)),
                 ));
             }
         }
@@ -309,7 +309,7 @@ fn actions(window: &gtk::ApplicationWindow) {
     };
     with_number("screen-menu", App::menu_chosen);
     with_number("raise", |a, c| a.raise(Some(c)));
-    with_number("sysop", App::open_sysop);
+    with_number("sysop", App::open_admin);
 }
 
 // ----- the board list --------------------------------------------------------
@@ -827,19 +827,19 @@ fn not_sent(parent: &gtk::Window, what: &str, title: &str, doing: &str) -> gtk::
     w
 }
 
-fn page_window(parent: &gtk::Window, p: &crate::live::PageAsk) -> gtk::Window {
-    let (title, lines) = page_words(p);
+fn chat_request_window(parent: &gtk::Window, p: &crate::live::ChatAsk) -> gtk::Window {
+    let (title, lines) = chat_request_words(p);
     let page = p.page;
-    let list: Vec<gtk::Button> = PAGE_ANSWERS
+    let list: Vec<gtk::Button> = CHAT_ANSWERS
         .iter()
         .map(|(text, tip, answer)| {
             let answer = *answer;
-            button(text, tip, move || act(|a| a.answer_page(page, answer)))
+            button(text, tip, move || act(|a| a.answer_chat_request(page, answer)))
         })
         .collect();
     let lines: Vec<gtk::Widget> = lines.iter().map(|l| label(l, &[]).upcast()).collect();
     let w = question(parent, title, &lines, buttons(list), || {});
-    // A page does not stop the caller using the board meanwhile.
+    // A page does not stop the member using the board meanwhile.
     w.set_modal(false);
     w
 }

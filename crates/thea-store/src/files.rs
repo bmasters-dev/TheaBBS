@@ -1,9 +1,9 @@
 //! File libraries (data-model.md §3.7, M5 step 5.1): libraries, the files
-//! in them, who downloaded what, and what each caller has seen. The bytes
+//! in them, who downloaded what, and what each member has seen. The bytes
 //! live in each library's folder; the store keeps the records. Who may see
 //! or download is the server's business (permissions at library scope).
 
-use crate::forums::{MAX_TITLE, check_title, valid_conference_name};
+use crate::forums::{MAX_TITLE, check_title, valid_forum_name};
 use crate::{Store, StoreError, now};
 use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
@@ -25,17 +25,17 @@ pub const MAX_FILE_NAME: usize = 255;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Library {
     pub id: i64,
-    pub conference_id: i64,
+    pub forum_id: i64,
     /// The short name screens and the admin tool use.
     pub name: String,
     pub title: String,
     pub description: String,
-    /// The folder, as the sysop gave it (relative ones are under the board
+    /// The folder, as the admin gave it (relative ones are under the board
     /// folder).
     pub path: String,
-    /// Callers may upload into it.
+    /// Members may upload into it.
     pub writable: bool,
-    /// Callers' uploads wait for a moderator (D-61, D-62).
+    /// Members' uploads wait for a moderator (D-61, D-62).
     pub moderated: bool,
     pub sort_order: i64,
     /// How it shows at first: a list, or a gallery (D-54).
@@ -85,7 +85,7 @@ impl Media {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileStatus {
-    /// Waiting for the sysop (shown with a "new" mark).
+    /// Waiting for the admin (shown with a "new" mark).
     Pending,
     Approved,
 }
@@ -174,13 +174,13 @@ impl Store {
 
     pub async fn create_library(
         &self,
-        conference: i64,
+        forum: i64,
         name: &str,
         title: &str,
         path: &str,
         writable: bool,
     ) -> Result<Library, StoreError> {
-        if !valid_conference_name(name) {
+        if !valid_forum_name(name) {
             return Err(refused(format!(
                 "{name:?} is not a library name: up to 32 letters, digits, _ and -"
             )));
@@ -195,7 +195,7 @@ impl Store {
         sqlx::query(
             "INSERT INTO libraries (forum_id, name, title, path, writable, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
         )
-        .bind(conference)
+        .bind(forum)
         .bind(name)
         .bind(&title)
         .bind(path)
@@ -215,11 +215,11 @@ impl Store {
             .ok_or_else(|| refused("the library vanished"))
     }
 
-    /// Libraries in the sysop's order: all, or one conference's.
-    pub async fn libraries(&self, conference: Option<i64>) -> Result<Vec<Library>, StoreError> {
+    /// Libraries in the admin's order: all, or one forum's.
+    pub async fn libraries(&self, forum: Option<i64>) -> Result<Vec<Library>, StoreError> {
         let rows =
             sqlx::query("SELECT * FROM libraries WHERE ?1 IS NULL OR forum_id = ?1 ORDER BY sort_order, id")
-                .bind(conference)
+                .bind(forum)
                 .fetch_all(&self.pool)
                 .await?;
         Ok(rows.iter().map(library_row).collect())
@@ -242,7 +242,7 @@ impl Store {
     }
 
     /// Changes what is given of a library's title, description, folder and
-    /// whether callers may upload.
+    /// whether members may upload.
     pub async fn set_library(
         &self,
         id: i64,
@@ -282,7 +282,7 @@ impl Store {
         Ok(())
     }
 
-    /// Whether callers' uploads into a library wait for a moderator (D-62).
+    /// Whether members' uploads into a library wait for a moderator (D-62).
     pub async fn set_library_moderated(&self, id: i64, moderated: bool) -> Result<(), StoreError> {
         let done = sqlx::query("UPDATE libraries SET moderated = ? WHERE id = ?")
             .bind(moderated)
@@ -523,7 +523,7 @@ impl Store {
     }
 
     /// Turns down a pending upload (D-61): forgets its record and leaves
-    /// the uploader `letter`. The bytes on disk are the caller's to remove.
+    /// the uploader `letter`. The bytes on disk are the member's to remove.
     /// Returns whether it was pending.
     pub async fn reject_file(&self, id: i64, letter: Option<(&str, &[u8])>) -> Result<bool, StoreError> {
         let mut tx = self.pool.begin().await?;
@@ -553,7 +553,7 @@ impl Store {
     /// Credit for a finished download of an approved file (D-61): the
     /// uploader earns `percent` of its size, once per downloading member,
     /// for at most `cap` members. Nothing for the uploader's own downloads,
-    /// for members still waiting for approval, or for files the sysop put
+    /// for members still waiting for approval, or for files the admin put
     /// in the folder. Returns the uploader and the bytes credited.
     pub async fn earn_credit(
         &self,
@@ -689,7 +689,7 @@ impl Store {
         Ok(())
     }
 
-    /// Forgets a file's record (the bytes on disk are the caller's to
+    /// Forgets a file's record (the bytes on disk are the member's to
     /// remove).
     pub async fn remove_file(&self, id: i64) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
@@ -708,7 +708,7 @@ impl Store {
         Ok(())
     }
 
-    /// Files waiting for the sysop, oldest first.
+    /// Files waiting for the admin, oldest first.
     pub async fn pending_files(&self) -> Result<Vec<FileRow>, StoreError> {
         let rows = sqlx::query(file_select!(
             "WHERE f.status = 'pending' ORDER BY f.uploaded_at, f.id"
@@ -737,9 +737,9 @@ impl Store {
         .await?)
     }
 
-    // ----- what each caller has seen ---------------------------------------
+    // ----- what each member has seen ---------------------------------------
 
-    /// Approved files in a library added since the caller last opened it
+    /// Approved files in a library added since the member last opened it
     /// (all of them, the first time).
     pub async fn new_files(&self, user: i64, library: i64) -> Result<i64, StoreError> {
         Ok(sqlx::query_scalar(
@@ -852,7 +852,7 @@ impl Store {
         )
     }
 
-    /// Charges what a caller confirmed of a download up to `offset`:
+    /// Charges what a member confirmed of a download up to `offset`:
     /// only bytes past what was confirmed before, on this call's row
     /// (`row`, made when `None`). Returns the row and the bytes charged.
     pub async fn charge_download(
@@ -956,7 +956,7 @@ impl Store {
         Ok(())
     }
 
-    /// When the caller last opened the library (0: never).
+    /// When the member last opened the library (0: never).
     pub async fn library_seen_until(&self, user: i64, library: i64) -> Result<i64, StoreError> {
         Ok(
             sqlx::query_scalar("SELECT seen_until FROM library_seen WHERE user_id = ? AND library_id = ?")
@@ -968,7 +968,7 @@ impl Store {
         )
     }
 
-    /// The caller has seen the library as it is now.
+    /// The member has seen the library as it is now.
     pub async fn mark_library_seen(&self, user: i64, library: i64) -> Result<(), StoreError> {
         sqlx::query(
             "INSERT INTO library_seen (user_id, library_id, seen_until) VALUES (?, ?, ?)
@@ -990,7 +990,7 @@ fn refused(s: impl Into<String>) -> StoreError {
 fn library_row(r: &SqliteRow) -> Library {
     Library {
         id: r.get("id"),
-        conference_id: r.get("forum_id"),
+        forum_id: r.get("forum_id"),
         name: r.get("name"),
         title: r.get("title"),
         description: r.get("description"),

@@ -97,7 +97,7 @@ impl Board for KnowingBoard {
             Named::Room => name == "lobby",
             Named::Document => name == "rules",
             Named::Library => name == "uploads",
-            Named::Conference => name == "main",
+            Named::Forum => name == "main",
             Named::Field => name == "town",
             Named::AddOn => name == "weather",
         })
@@ -492,12 +492,12 @@ fn hostile_zips_are_refused() {
 
 // ---------------------------------------------------------------- resolving
 
-struct Caller {
+struct Visitor {
     flags: BTreeSet<&'static str>,
     lang: Option<&'static str>,
 }
 
-impl Values for Caller {
+impl Values for Visitor {
     fn value(&self, name: &str, _format: Option<&str>) -> Option<String> {
         match name {
             "user.username" => Some("Ann & Co".into()),
@@ -507,7 +507,7 @@ impl Values for Caller {
     }
 }
 
-impl Env for Caller {
+impl Env for Visitor {
     /// Dotted names in `flags` (`session.new_member`) are true booleans.
     fn value(&self, name: &str) -> Value {
         if self.flags.contains(name) {
@@ -523,7 +523,7 @@ impl Env for Caller {
     }
 }
 
-impl Facts for Caller {
+impl Facts for Visitor {
     fn language(&self) -> Option<&str> {
         self.lang
     }
@@ -554,11 +554,11 @@ fn generated_buttons_come_after_the_screens_own() {
         source: text.into(),
         assets: Default::default(),
     });
-    let caller = Caller {
+    let visitor = Visitor {
         flags: BTreeSet::new(),
         lang: None,
     };
-    let r = resolve("t", &p, &caller, &NoLibrary);
+    let r = resolve("t", &p, &visitor, &NoLibrary);
     let kinds: Vec<&str> = r
         .screen
         .items
@@ -577,18 +577,18 @@ fn generated_buttons_come_after_the_screens_own() {
 }
 
 #[test]
-fn appendix_a_resolves_per_caller() {
+fn appendix_a_resolves_per_visitor() {
     let mut p = pkg(appendix_a(), &[]);
     p.assets.insert("img/castle.jpg".into(), b"castle".to_vec());
     let p = Arc::new(p);
 
-    let newbie = Caller {
+    let newbie = Visitor {
         flags: ["session.new_member"].into(),
         lang: None,
     };
     let r = resolve("welcome", &p, &newbie, &NoLibrary);
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
-    // Text + one button (new user) = 2 items; no mail, not sysop.
+    // Text + one button (new member) = 2 items; no mail, not admin.
     assert_eq!(r.screen.items.len(), 2);
     match &r.screen.items[0] {
         RItem::Text { text, .. } => assert_eq!(text, "Welcome back, Ann & Co!"),
@@ -609,12 +609,12 @@ fn appendix_a_resolves_per_caller() {
     assert_eq!(r.assets.len(), 1, "the background image travels by hash");
     assert_eq!(r.timers.len(), 1, "timers stay on the server");
 
-    let sysop = Caller {
+    let admin = Visitor {
         flags: ["session.new_mail", "admin"].into(),
         lang: None,
     };
-    let r = resolve("welcome", &p, &sysop, &NoLibrary);
-    // Text + mail + continue + sysop = 4, controls numbered in order.
+    let r = resolve("welcome", &p, &admin, &NoLibrary);
+    // Text + mail + continue + admin = 4, controls numbered in order.
     assert_eq!(r.screen.items.len(), 4);
     let controls: Vec<u32> = r
         .screen
@@ -655,7 +655,7 @@ fn includes_use_their_own_package_and_stop_at_cycles() {
             Text(rect: (0,0,1,1), text: "Hi", lang: {"de": "Hallo"}, font: Font(face: "sans", size: (0, 10)), color: "white")])"##,
         &[],
     ));
-    let german = Caller {
+    let german = Visitor {
         flags: BTreeSet::new(),
         lang: Some("de"),
     };
@@ -678,7 +678,7 @@ fn passwords_are_marked_secret() {
     let r = resolve(
         "login",
         &p,
-        &Caller {
+        &Visitor {
             flags: BTreeSet::new(),
             lang: None,
         },
@@ -716,7 +716,7 @@ fn british_keywords_from_older_files_still_load() {
 }
 
 #[test]
-fn buttons_and_menu_items_that_log_off_are_marked() {
+fn buttons_and_menu_items_that_sign_out_are_marked() {
     let source = r##"Screen(
     format: 1,
     background: Solid("black"),
@@ -734,14 +734,14 @@ fn buttons_and_menu_items_that_log_off_are_marked() {
     ],
 )"##;
     let p = Arc::new(pkg(source, &[]));
-    let caller = Caller {
+    let visitor = Visitor {
         flags: BTreeSet::new(),
         lang: None,
     };
-    let r = resolve("test", &p, &caller, &NoLibrary);
+    let r = resolve("test", &p, &visitor, &NoLibrary);
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
     let s = &r.screen;
-    // Menu items are numbered first: Home 0, Log off 1; then the buttons.
+    // Menu items are numbered first: Home 0, Sign out 1; then the buttons.
     let leaves: Vec<bool> = (0..5).map(|c| s.leaves(c)).collect();
     assert_eq!(leaves, [false, true, false, true, true]);
 }
@@ -760,11 +760,11 @@ fn text_with_the_clock_or_minutes_on_is_kept_for_ticking() {
     ],
 )"##;
     let p = Arc::new(pkg(source, &[]));
-    let caller = Caller {
+    let visitor = Visitor {
         flags: BTreeSet::new(),
         lang: None,
     };
-    let r = resolve("test", &p, &caller, &NoLibrary);
+    let r = resolve("test", &p, &visitor, &NoLibrary);
     assert_eq!(
         r.ticking,
         [
@@ -796,11 +796,11 @@ Screen(format: 1, background: Solid("black"), items: [
     );
     // Resolved, an icon carries its picture; one too big is drawn at the most.
     let p = Arc::new(pkg(source, &["img/files.png", "img/mail.ico"]));
-    let caller = Caller {
+    let visitor = Visitor {
         flags: BTreeSet::new(),
         lang: None,
     };
-    let r = resolve("test", &p, &caller, &NoLibrary);
+    let r = resolve("test", &p, &visitor, &NoLibrary);
     let icons: Vec<Option<u32>> = r
         .screen
         .items
@@ -815,7 +815,7 @@ Screen(format: 1, background: Solid("black"), items: [
 
 #[test]
 fn a_board_from_before_the_new_names_keeps_working() {
-    // D-83: `login.screen` is the sign-in screen when there is no
+    // D-83: `sign_in.screen` is the sign-in screen when there is no
     // `sign_in.screen`, old action names still read, and an old Goto
     // finds a screen kept under its new name.
     let tmp = tempfile::tempdir().unwrap();

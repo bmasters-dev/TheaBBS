@@ -4,7 +4,7 @@
 //! A user's flags are their own (`user_flags`), their template's
 //! (`template_flags`) and those defined as granted to all. Every change
 //! here bumps [`ACCOUNTS_VERSION`], so a running server, even one in
-//! another process from `thea-admin`, shows the change to a caller who
+//! another process from `thea-admin`, shows the change to a member who
 //! is online within a second.
 
 use crate::{Store, StoreError};
@@ -40,7 +40,7 @@ pub const RATIOS: [&str; 4] = [
 /// Expression keywords, which cannot be flags (docs/expressions.md §2).
 const KEYWORDS: [&str; 7] = ["and", "or", "not", "in", "true", "false", "blank"];
 
-/// The flag that holds every admin power by default (D-19; `sysop`
+/// The flag that holds every admin power by default (D-19; `admin`
 /// before D-83, still read as this one). Screens may
 /// never hand it out: it cannot be everyone's or screen-settable, and a
 /// template giving it cannot be applied by screens (D-41).
@@ -137,9 +137,9 @@ pub(crate) async fn bump(tx: &mut Transaction<'_, Sqlite>) -> Result<(), StoreEr
     Ok(())
 }
 
-/// The board's working sysops: active accounts, not waiting for approval,
-/// holding `sysop` themselves or through their template.
-pub(crate) async fn sysops(tx: &mut Transaction<'_, Sqlite>) -> Result<Vec<i64>, StoreError> {
+/// The board's working admins: active accounts, not waiting for approval,
+/// holding `admin` themselves or through their template.
+pub(crate) async fn admins(tx: &mut Transaction<'_, Sqlite>) -> Result<Vec<i64>, StoreError> {
     Ok(sqlx::query_scalar(
         "SELECT u.id FROM users u WHERE u.status = 'active' AND u.awaiting_approval = 0 AND (
              EXISTS (SELECT 1 FROM user_flags f WHERE f.user_id = u.id AND f.flag = 'admin')
@@ -150,10 +150,10 @@ pub(crate) async fn sysops(tx: &mut Transaction<'_, Sqlite>) -> Result<Vec<i64>,
     .await?)
 }
 
-/// Refuses a change that leaves a board that had a sysop with none (the
-/// guide test's A6): `before` is [`sysops`] at the start of the change.
-pub(crate) async fn keep_a_sysop(tx: &mut Transaction<'_, Sqlite>, before: &[i64]) -> Result<(), StoreError> {
-    if !before.is_empty() && sysops(tx).await?.is_empty() {
+/// Refuses a change that leaves a board that had an admin with none (the
+/// guide test's A6): `before` is [`admins`] at the start of the change.
+pub(crate) async fn keep_a_admin(tx: &mut Transaction<'_, Sqlite>, before: &[i64]) -> Result<(), StoreError> {
+    if !before.is_empty() && admins(tx).await?.is_empty() {
         return Err(StoreError::Refused(
             "that would leave the board with no admin: make someone else an admin first".into(),
         ));
@@ -238,7 +238,7 @@ impl Store {
     pub async fn remove_flag(&self, user_id: i64, flag: &str) -> Result<bool, StoreError> {
         let flag = check_flag(flag)?;
         let mut tx = self.pool.begin().await?;
-        let before = sysops(&mut tx).await?;
+        let before = admins(&mut tx).await?;
         let n = sqlx::query("DELETE FROM user_flags WHERE user_id = ? AND flag = ?")
             .bind(user_id)
             .bind(&flag)
@@ -246,7 +246,7 @@ impl Store {
             .await?
             .rows_affected();
         if n > 0 {
-            keep_a_sysop(&mut tx, &before).await?;
+            keep_a_admin(&mut tx, &before).await?;
             bump(&mut tx).await?;
         }
         tx.commit().await?;
@@ -407,7 +407,7 @@ impl Store {
             return refuse_admin_flag("a template screens may apply cannot give it");
         }
         let mut tx = self.pool.begin().await?;
-        let before = sysops(&mut tx).await?;
+        let before = admins(&mut tx).await?;
         sqlx::query("DELETE FROM template_flags WHERE template_id = ?")
             .bind(id)
             .execute(&mut *tx)
@@ -419,7 +419,7 @@ impl Store {
                 .execute(&mut *tx)
                 .await?;
         }
-        keep_a_sysop(&mut tx, &before).await?;
+        keep_a_admin(&mut tx, &before).await?;
         bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())
@@ -515,7 +515,7 @@ impl Store {
             .ok_or_else(|| StoreError::Refused("no such template".into()))?;
         let before = self.allowances(user_id).await?;
         let mut tx = self.pool.begin().await?;
-        let sysops_before = sysops(&mut tx).await?;
+        let admins_before = admins(&mut tx).await?;
         match how {
             Apply::Absolute => {
                 sqlx::query("UPDATE users SET template_id = ? WHERE id = ?")
@@ -562,7 +562,7 @@ impl Store {
                 }
             }
         }
-        keep_a_sysop(&mut tx, &sysops_before).await?;
+        keep_a_admin(&mut tx, &admins_before).await?;
         bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())

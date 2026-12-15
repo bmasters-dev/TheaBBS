@@ -40,7 +40,7 @@ pub struct ChatWin {
 }
 
 /// A line that looks like a command but is not one ("/me" alone,
-/// "/nick"): said to the caller instead of sent to the room.
+/// "/nick"): said to the member instead of sent to the room.
 pub(crate) fn not_a_command(typed: &str) -> Option<&'static str> {
     let t = typed.trim();
     let me = t.strip_prefix("/me ").is_some_and(|rest| !rest.trim().is_empty());
@@ -58,7 +58,7 @@ pub(crate) fn own_note(text: &str) -> ChatLine {
     }
 }
 
-/// "14:05" in the caller's local time.
+/// "14:05" in the member's local time.
 fn clock(at: i64) -> String {
     jiff::Timestamp::from_second(at)
         .map(|t| {
@@ -131,7 +131,7 @@ fn markup(l: &ChatLine) -> String {
 }
 
 /// A chat's lines, scrolled to the newest as they come (unless the
-/// caller scrolled up to read).
+/// member scrolled up to read).
 #[derive(Debug)]
 pub struct Lines {
     pub scroll: gtk::ScrolledWindow,

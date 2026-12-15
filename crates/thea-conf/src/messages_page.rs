@@ -1,5 +1,5 @@
-//! The Messages page: a broadcast to callers who are on, and the
-//! messages callers left for the sysop.
+//! The Messages page: a broadcast to members who are on, and the
+//! messages members left for the admin.
 
 use crate::{Shared, ui};
 use gtk::prelude::*;

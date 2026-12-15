@@ -118,19 +118,19 @@ pub fn build(state: &Shared) -> gtk::Widget {
         "Days, weeks and months of allowances start by it. A name such as America/Chicago; empty for the server's.",
         &zone,
     );
-    let paging = ui::entry(&cur.paging.to_string(), "always", 14);
+    let chat_request = ui::entry(&cur.chat_request.to_string(), "always", 14);
     {
         let state = state.clone();
-        ui::on_commit(&paging, move |e| {
+        ui::on_commit(&chat_request, move |e| {
             let text = e.text().to_string();
-            change(&state, |b| bs::set_paging(b, &text));
+            change(&state, |b| bs::set_chat_hours(b, &text));
         });
     }
     ui::row(
         &time,
         "Paging hours",
         "When “Ask the admin to chat” reaches you: always, never, or 18:00-23:00.",
-        &paging,
+        &chat_request,
     );
     let templates = state
         .borrow()

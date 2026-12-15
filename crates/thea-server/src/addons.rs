@@ -1,6 +1,6 @@
 //! Add-ons on the board (M7 step 7.1, D-80): installing one from a folder
 //! or a `.theaaddon` file, granting it what it asks for, and keeping the
-//! running add-ons the same as what the sysop set.
+//! running add-ons the same as what the admin set.
 //!
 //! Each running add-on has a thread of its own holding its instance; the
 //! board hands it calls and waits for the answers. Every second the board
@@ -8,10 +8,10 @@
 //! an add-on switched on, granted or changed is (re)started, one switched
 //! off or removed is stopped. A changed add-on waits until nobody has its
 //! window open. One that cannot start keeps the version that ran, and the
-//! reason is written for the sysop.
+//! reason is written for the admin.
 //!
-//! What an add-on asks the board to do for callers (draw in a window,
-//! notify) goes to the callers' sessions as live events (M7 step 7.2);
+//! What an add-on asks the board to do for members (draw in a window,
+//! notify) goes to the members' sessions as live events (M7 step 7.2);
 //! add-ons with a window open somewhere hear `tick` once a second.
 
 use crate::activity::{self, Entry, Kind};
@@ -53,7 +53,7 @@ pub struct Installed {
     pub replaced: Option<(String, String)>,
 }
 
-/// What a capability lets an add-on do, as the sysop reads it:
+/// What a capability lets an add-on do, as the admin reads it:
 /// "give or take members' credits (users.credits)".
 pub fn asks(manifest: &Manifest) -> Vec<String> {
     manifest
@@ -525,7 +525,7 @@ struct Running {
     /// What it does beyond starting and stopping.
     hooks: Vec<Hook>,
     manifest: Arc<Manifest>,
-    /// Callers with its window open.
+    /// Members with its window open.
     windows: BTreeSet<u64>,
     /// A tick is under way: the next waits for it.
     ticking: Arc<AtomicBool>,
@@ -535,7 +535,7 @@ struct Running {
     done: std::sync::mpsc::Receiver<()>,
 }
 
-/// One running add-on, as the sysop sees it.
+/// One running add-on, as the admin sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunningAddon {
     pub name: String,
@@ -658,16 +658,16 @@ impl Runtime {
             if let Some((title, windows)) = stopped {
                 // Its windows close: what they showed is gone with it.
                 for session in windows {
-                    let node = session as u32;
+                    let connection = session as u32;
                     board.post(
-                        node,
+                        connection,
                         Live::AddOn {
                             addon: name.to_string(),
                             out: Out::Close { session },
                         },
                     );
                     let text = format!("{title} stopped working. Please try again in a minute.");
-                    board.post(node, Live::Notice(Notice::new(NoticeKind::Board, text)));
+                    board.post(connection, Live::Notice(Notice::new(NoticeKind::Board, text)));
                 }
                 let text = sentence(&why);
                 warn!(addon = name, "{text}");
@@ -687,7 +687,7 @@ impl Runtime {
     }
 
     /// Runs `f` on the add-on's instance, then does what the add-on asked
-    /// for callers meanwhile. `None` if it is not running, or stopped.
+    /// for members meanwhile. `None` if it is not running, or stopped.
     pub async fn act<R: Send + 'static>(
         &self,
         board: &Board,
@@ -713,7 +713,7 @@ impl Runtime {
             .filter(|(_, r)| r.broken.is_none() && r.hooks.contains(&Hook::Events))
             .map(|(n, _)| n.clone())
             .collect();
-        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
         for name in names {
@@ -725,7 +725,7 @@ impl Runtime {
                 continue;
             };
             let board = board.clone();
-            handle.spawn(async move {
+            runtime.spawn(async move {
                 if let Some((r, out)) = board.addons.finish(&board, &name, rx).await {
                     if let Err(e) = r {
                         warn!(addon = %name, "an event: {e}");
@@ -776,7 +776,7 @@ impl Runtime {
         (r.broken.is_none() && r.hooks.contains(&hook)).then(|| r.manifest.clone())
     }
 
-    /// The title of a running add-on with a window, for a caller to open.
+    /// The title of a running add-on with a window, for a member to open.
     pub fn window_title(&self, name: &str) -> Option<String> {
         let running = lock(&self.running);
         let r = running.get(name)?;
@@ -802,7 +802,7 @@ impl Runtime {
         }
     }
 
-    /// A caller opened (or closed) an add-on's window.
+    /// A member opened (or closed) an add-on's window.
     pub fn window(&self, name: &str, session: u64, open: bool) {
         if let Some(r) = lock(&self.running).get_mut(name) {
             if open {
@@ -862,18 +862,18 @@ impl Runtime {
         };
         for (name, r) in gone {
             let title = r.title.clone();
-            // Its windows close, and their callers are told why (A7).
+            // Its windows close, and their members are told why (A7).
             for &session in &r.windows {
-                let node = session as u32;
+                let connection = session as u32;
                 board.post(
-                    node,
+                    connection,
                     Live::AddOn {
                         addon: name.clone(),
                         out: Out::Close { session },
                     },
                 );
                 let text = format!("{title} was switched off on this board.");
-                board.post(node, Live::Notice(Notice::new(NoticeKind::Board, text)));
+                board.post(connection, Live::Notice(Notice::new(NoticeKind::Board, text)));
             }
             stop(r).await;
             info!(addon = %name, "stopped");
@@ -882,7 +882,7 @@ impl Runtime {
         let Ok(host) = &self.host else {
             return;
         };
-        // What waits for windows to close, said where the sysop looks
+        // What waits for windows to close, said where the admin looks
         // (`addon list`, thea-conf), not left to look in force (A9, A13).
         let mut waiting: Vec<(String, usize)> = Vec::new();
         for row in rows.iter().filter(|r| r.enabled) {
@@ -1026,7 +1026,7 @@ impl Runtime {
             flags: Vec::new(),
             recent: BTreeMap::new(),
             board: Arc::downgrade(board),
-            handle: tokio::runtime::Handle::current(),
+            runtime: tokio::runtime::Handle::current(),
         };
         let name = name.to_string();
         tokio::task::spawn_blocking(move || {
@@ -1062,8 +1062,8 @@ pub async fn run(board: Weak<Board>) {
 /// The most a notice from an add-on may say, in characters.
 const MAX_NOTICE: usize = 500;
 
-/// Does what an add-on asked for callers: its windows' changes go to the
-/// callers' sessions, notices to whom they are for.
+/// Does what an add-on asked for members: its windows' changes go to the
+/// members' sessions, notices to whom they are for.
 fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
     // Signed with the add-on's title, so a member can tell who speaks (C2).
     let title = board.addons.title(name).unwrap_or_else(|| name.to_string());
@@ -1121,7 +1121,7 @@ struct BoardServices {
     /// When it last did each limited thing ([`LIMITS`]).
     recent: BTreeMap<&'static str, std::collections::VecDeque<Instant>>,
     board: Weak<Board>,
-    handle: tokio::runtime::Handle,
+    runtime: tokio::runtime::Handle,
 }
 
 /// How often an add-on may do each thing that reaches people or the
@@ -1162,15 +1162,15 @@ fn within(
 impl BoardServices {
     fn on<T>(&self, f: impl AsyncFnOnce(&Board) -> T) -> Option<T> {
         let b = self.board.upgrade()?;
-        Some(self.handle.block_on(f(&b)))
+        Some(self.runtime.block_on(f(&b)))
     }
 }
 
 fn member_of(u: thea_store::User) -> Member {
     Member {
         id: u.id,
-        username: u.handle,
-        admin: u.sysop,
+        username: u.username,
+        admin: u.admin,
     }
 }
 
@@ -1256,9 +1256,16 @@ impl Services for BoardServices {
             .flatten()
     }
 
-    fn by_username(&mut self, handle: &str) -> Option<Member> {
-        self.on(async |b| b.store.user_by_handle(handle).await.ok().flatten().map(member_of))
-            .flatten()
+    fn by_username(&mut self, username: &str) -> Option<Member> {
+        self.on(async |b| {
+            b.store
+                .user_by_username(username)
+                .await
+                .ok()
+                .flatten()
+                .map(member_of)
+        })
+        .flatten()
     }
 
     fn has_flag(&mut self, member: i64, flag: &str) -> bool {
@@ -1370,13 +1377,13 @@ impl Services for BoardServices {
                 .ok_or("there is no such member")?;
             let body = crate::mail::body(&format!("{body}\n\n— {title}"));
             let subject: String = subject.chars().take(120).collect();
-            crate::mail::system_mail(b, u.id, &u.handle, &subject, &body).await;
+            crate::mail::system_mail(b, u.id, &u.username, &subject, &body).await;
             activity::log(
                 &b.store,
                 Entry::new(
                     Kind::Addon,
                     Some(u.id),
-                    format!("{title} mailed {}: {subject}", u.handle),
+                    format!("{title} mailed {}: {subject}", u.username),
                 ),
             )
             .await;

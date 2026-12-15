@@ -1,35 +1,35 @@
 //! How people join the board (docs/accounts.md §1, D-17): the join mode,
 //! guests and reserved handles, all board settings in the database so the
-//! sysop can change them while the server runs.
+//! admin can change them while the server runs.
 
 use std::fmt;
-use thea_store::{Store, handle};
+use thea_store::{Store, username};
 
 /// Setting: `"open"`, `"approval"`, `"invite"` or `"closed"` (JSON string).
 pub const JOIN_MODE: &str = "board.join_mode";
-/// Setting: whether callers may log in as a guest (JSON `true`/`false`).
+/// Setting: whether members may sign in as a guest (JSON `true`/`false`).
 pub const GUESTS: &str = "board.guests";
-/// Setting: what callers see of things they may not use yet: grayed out
+/// Setting: what members see of things they may not use yet: grayed out
 /// (false, the default) or nothing at all (true). JSON boolean.
 pub const HIDE_LOCKED: &str = "board.hide_locked";
 /// Setting: handles nobody may join with (JSON list of strings).
-pub const RESERVED_HANDLES: &str = "board.reserved_usernames";
+pub const RESERVED_USERNAMES: &str = "board.reserved_usernames";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinMode {
     /// The account works at once, with the new-user template.
     Open,
-    /// The account works with the restricted template until a sysop
+    /// The account works with the restricted template until an admin
     /// approves it.
     Approval,
     /// Joining needs an invitation code.
     Invite,
-    /// Only the sysop makes accounts.
+    /// Only the admin makes accounts.
     Closed,
 }
 
 impl JoinMode {
-    /// D-17: sysop approval unless the board says otherwise.
+    /// D-17: admin approval unless the board says otherwise.
     pub const DEFAULT: JoinMode = JoinMode::Approval;
     pub const ALL: [JoinMode; 4] = [
         JoinMode::Open,
@@ -51,7 +51,7 @@ impl JoinMode {
         JoinMode::ALL.into_iter().find(|m| m.word() == s.trim())
     }
 
-    /// What it means, for the sysop.
+    /// What it means, for the admin.
     pub fn explain(self) -> &'static str {
         match self {
             JoinMode::Open => "anyone may join, and the account works at once",
@@ -86,26 +86,26 @@ pub async fn guests(store: &Store) -> bool {
 
 /// The reserved handles: the setting, or the built-in list.
 pub async fn reserved(store: &Store) -> Vec<String> {
-    match setting(store, RESERVED_HANDLES).await {
+    match setting(store, RESERVED_USERNAMES).await {
         Some(serde_json::Value::Array(items)) => items
             .into_iter()
             .filter_map(|v| v.as_str().map(str::to_string))
             .collect(),
-        _ => handle::RESERVED.iter().map(|s| s.to_string()).collect(),
+        _ => username::RESERVED.iter().map(|s| s.to_string()).collect(),
     }
 }
 
 pub async fn set_reserved(store: &Store, list: &[String]) -> Result<(), thea_store::StoreError> {
     // Something that could never be a handle reserves nothing (A19).
     for h in list {
-        if let Err(why) = thea_store::handle::check(h) {
+        if let Err(why) = thea_store::username::check(h) {
             return Err(thea_store::StoreError::Refused(format!(
                 "{h:?} could never be a username: {why}"
             )));
         }
     }
     let json = serde_json::to_string(list).unwrap_or_else(|_| "[]".into());
-    store.set_setting(RESERVED_HANDLES, &json).await
+    store.set_setting(RESERVED_USERNAMES, &json).await
 }
 
 pub async fn set_join_mode(store: &Store, mode: JoinMode) -> Result<(), thea_store::StoreError> {
@@ -141,7 +141,7 @@ pub struct Approved {
 
 /// Approves a member waiting for it (accounts.md §1): the board's
 /// new-user template, out of the waiting room, and its starting balance.
-/// `None` if they were approved already. The caller writes the activity
+/// `None` if they were approved already. The member writes the activity
 /// entry, saying which tool did it.
 pub async fn approve(store: &Store, user: &thea_store::User) -> Result<Option<Approved>, String> {
     if user.approved {
@@ -165,12 +165,12 @@ pub async fn approve(store: &Store, user: &thea_store::User) -> Result<Option<Ap
     }
     let name = crate::facts::json_string(
         store
-            .setting(crate::session::NEW_USER_TEMPLATE)
+            .setting(crate::session::NEW_MEMBER_TEMPLATE)
             .await
             .map_err(words)?
             .as_deref(),
     )
-    .unwrap_or_else(|| crate::session::DEFAULT_NEW_USER_TEMPLATE.into());
+    .unwrap_or_else(|| crate::session::DEFAULT_NEW_MEMBER_TEMPLATE.into());
     let t = store
         .template(&name)
         .await

@@ -98,7 +98,7 @@ impl Outbox {
     }
 
     /// Queues one encoded message. Messages over [`COMPRESS_OVER`] bytes on
-    /// channels other than 0 are compressed when `compress` is set; callers
+    /// channels other than 0 are compressed when `compress` is set; members
     /// leave it unset for messages that carry secrets.
     pub fn push(&mut self, channel: u32, message: &[u8], compress: bool) -> Result<(), FrameError> {
         check_channel(channel)?;

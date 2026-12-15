@@ -170,7 +170,7 @@ pub fn dial(host: String, port: u16, pin: Option<Pin>, hello: ToServer, wake: Wa
     Link { tx, rx }
 }
 
-/// A network library's error in words a caller can use: no library
+/// A network library's error in words a member can use: no library
 /// jargon, no links to its manual (#47).
 fn plain(text: &str) -> String {
     let t = text.to_lowercase();

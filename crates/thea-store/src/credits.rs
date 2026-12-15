@@ -10,7 +10,7 @@ use sqlx::Row;
 pub enum Source {
     /// A template's starting balance.
     Start,
-    /// Given (or taken) by the sysop.
+    /// Given (or taken) by the admin.
     Grant,
     /// A `Purchase` on a screen.
     Purchase,
@@ -47,7 +47,7 @@ pub struct LedgerRow {
 
 impl LedgerRow {
     /// What the row was, for people: "given" and "taken" for the
-    /// sysop's grants, otherwise the source's name.
+    /// admin's grants, otherwise the source's name.
     pub fn kind_words(&self) -> &str {
         match (self.kind.as_str(), self.amount < 0) {
             ("grant", false) => "given",

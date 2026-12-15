@@ -1,5 +1,5 @@
 //! What every session shares: settings, database, screens, limits, and the
-//! sessions waiting for their caller to come back.
+//! sessions waiting for their member to come back.
 
 use crate::config::Config;
 use crate::session::Session;
@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
-use thea_proto::live::{Notice, PageAnswer};
-use thea_proto::msg::{OnlineCaller, SlotKind};
+use thea_proto::live::{ChatAnswer, Notice};
+use thea_proto::msg::{OnlineVisitor, SlotKind};
 use thea_screen::Folder;
 use thea_store::Store;
 use thea_store::limiter::{Limiter, Limits};
@@ -16,10 +16,10 @@ use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
 use tracing::{info, warn};
 
-/// Sessions waiting for their caller, by BLAKE3 of the resume token.
+/// Sessions waiting for their member, by BLAKE3 of the resume token.
 type Parked = HashMap<[u8; 32], (Instant, Box<Session>)>;
 
-/// How long a dropped session waits for its caller (D-12).
+/// How long a dropped session waits for its member (D-12).
 pub const RESUME_WINDOW: Duration = Duration::from_secs(60);
 
 #[derive(Debug)]
@@ -32,7 +32,7 @@ pub struct Board {
     pub secret_key: crate::twostep::SecretKey,
     limiter: Mutex<Limiter>,
     online: Arc<Who>,
-    /// Only callers on the local network may connect (D-40).
+    /// Only members on the local network may connect (D-40).
     local_only: AtomicBool,
     parked: Mutex<Parked>,
     /// Goes up when the screen files change.
@@ -47,12 +47,12 @@ pub struct Board {
     pages: AtomicU64,
     /// The newest broadcast delivered (`None` until the first look).
     broadcasts: Mutex<Option<i64>>,
-    /// Who is in each chat room: room → node → handle.
+    /// Who is in each chat room: room → connection → handle.
     rooms: Mutex<BTreeMap<i64, BTreeMap<u32, String>>>,
     /// The board is stopping: no more file bytes go out, so what was sent
     /// is charged before the database closes.
     stopping: AtomicBool,
-    /// How long a minute of callers' time is, in milliseconds: 60 000,
+    /// How long a minute of members' time is, in milliseconds: 60 000,
     /// except in tests that run a fast clock.
     minute_ms: AtomicU64,
     /// The add-ons running (M7).
@@ -64,30 +64,30 @@ pub mod rustls_config {
     pub use tokio_rustls::rustls::ServerConfig;
 }
 
-/// Who is on: one entry per logged-in session, by node number.
+/// Who's online: one entry per logged-in session, by connection number.
 #[derive(Debug, Default)]
 pub struct Who {
-    nodes: Mutex<BTreeMap<u32, WhoEntry>>,
-    /// Goes up on every change, so who-is-on windows can follow.
+    connections: Mutex<BTreeMap<u32, WhoEntry>>,
+    /// Goes up on every change, so who's-online windows can follow.
     pub changed: watch::Sender<u64>,
 }
 
 #[derive(Debug, Clone)]
 struct WhoEntry {
-    handle: String,
+    username: String,
     /// The account (the guest account for guests).
     user: i64,
     guest: bool,
     doing: Vec<SlotKind>,
     since: Instant,
-    /// Holds `admin.chat`: "Page the sysop" rings here.
+    /// Holds `admin.chat`: "Page the admin" rings here.
     chat_admin: bool,
     /// "Do not disturb": pages are refused.
     busy: bool,
     mailbox: Arc<Mailbox>,
-    /// Where they called from, for the sysop.
+    /// Where they called from, for the admin.
     address: String,
-    /// The screen in their main window, for the sysop.
+    /// The screen in their main window, for the admin.
     screen: String,
     /// Minutes left on the board; `None`: unlimited.
     left: Option<u32>,
@@ -97,52 +97,52 @@ struct WhoEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Live {
     Notice(Notice),
-    /// A page for this caller from the caller on `from_node`.
-    Paged {
+    /// A page for this member from the member on `from_connection`.
+    ChatRequested {
         page: u64,
-        from_node: u32,
+        from_connection: u32,
         from: String,
         note: String,
-        sysop: bool,
+        admin: bool,
     },
-    /// The answer to a page this caller sent.
+    /// The answer to a page this member sent.
     Answered {
         page: u64,
-        node: u32,
+        connection: u32,
         by: String,
-        answer: PageAnswer,
+        answer: ChatAnswer,
     },
-    /// A page this caller was asked is over.
+    /// A page this member was asked is over.
     Over {
         page: u64,
     },
-    /// A private chat with the caller on `from_node` begins: this caller
+    /// A private chat with the member on `from_connection` begins: this member
     /// accepted their page.
     PrivateOpen {
         chat: u64,
-        from_node: u32,
+        from_connection: u32,
         from: String,
     },
-    /// News for this caller's window on a private chat.
+    /// News for this member's window on a private chat.
     Private {
         chat: u64,
         news: thea_proto::chat::PrivateNews,
     },
-    /// A letter arrived for this caller.
+    /// A letter arrived for this member.
     Mail {
         from: String,
     },
-    /// News for this caller's window on a chat room.
+    /// News for this member's window on a chat room.
     Chat {
         room: i64,
         news: thea_proto::chat::ChatNews,
     },
-    /// A sysop ends this call (plan-m6.md 6.4); the caller sees why.
+    /// An admin ends this call (plan-m6.md 6.4); the member sees why.
     Kicked {
         by: String,
         reason: String,
     },
-    /// Something an add-on asked for this caller's window on it.
+    /// Something an add-on asked for this member's window on it.
     AddOn {
         addon: String,
         out: thea_addon::Out,
@@ -178,17 +178,17 @@ impl Mailbox {
     }
 }
 
-/// Another caller as paging sees them.
+/// Another member as paging sees them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Callee {
-    pub handle: String,
+    pub username: String,
     pub busy: bool,
     pub guest: bool,
 }
 
 impl Who {
-    fn nodes(&self) -> MutexGuard<'_, BTreeMap<u32, WhoEntry>> {
-        self.nodes.lock().unwrap_or_else(|e| e.into_inner())
+    fn connections(&self) -> MutexGuard<'_, BTreeMap<u32, WhoEntry>> {
+        self.connections.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn bump(&self) {
@@ -196,71 +196,74 @@ impl Who {
     }
 }
 
-/// A logged-in session's place in the who-is-on list, given up when the
+/// A logged-in session's place in the who's-online list, given up when the
 /// session ends.
 #[derive(Debug)]
 pub struct Online {
     who: Arc<Who>,
-    pub node: u32,
+    pub connection: u32,
     pub mailbox: Arc<Mailbox>,
 }
 
 impl Online {
-    /// Whether this caller holds `admin.chat` (from their latest facts).
+    /// Whether this member holds `admin.chat` (from their latest facts).
     pub fn chat_admin(&self, on: bool) {
-        if let Some(e) = self.who.nodes().get_mut(&self.node) {
+        if let Some(e) = self.who.connections().get_mut(&self.connection) {
             e.chat_admin = on;
         }
     }
 
     /// Turns "do not disturb" on or off.
     pub fn busy(&self, on: bool) {
-        let mut nodes = self.who.nodes();
-        if let Some(e) = nodes.get_mut(&self.node)
+        let mut connections = self.who.connections();
+        if let Some(e) = connections.get_mut(&self.connection)
             && e.busy != on
         {
             e.busy = on;
-            drop(nodes);
+            drop(connections);
             self.who.bump();
         }
     }
 
     pub fn is_busy(&self) -> bool {
-        self.who.nodes().get(&self.node).is_some_and(|e| e.busy)
+        self.who
+            .connections()
+            .get(&self.connection)
+            .is_some_and(|e| e.busy)
     }
 
-    /// The screen in the caller's main window, for the sysop's list.
+    /// The screen in the member's main window, for the admin's list.
     pub fn at(&self, screen: &str) {
-        let mut nodes = self.who.nodes();
-        if let Some(e) = nodes.get_mut(&self.node)
+        let mut connections = self.who.connections();
+        if let Some(e) = connections.get_mut(&self.connection)
             && e.screen != screen
         {
             e.screen = screen.to_string();
-            drop(nodes);
+            drop(connections);
             self.who.bump();
         }
     }
 
-    /// The caller's minutes left, for the sysop's list.
+    /// The member's minutes left, for the admin's list.
     pub fn left(&self, minutes: Option<u32>) {
-        let mut nodes = self.who.nodes();
-        if let Some(e) = nodes.get_mut(&self.node)
+        let mut connections = self.who.connections();
+        if let Some(e) = connections.get_mut(&self.connection)
             && e.left != minutes
         {
             e.left = minutes;
-            drop(nodes);
+            drop(connections);
             self.who.bump();
         }
     }
 
-    /// The kinds of window the caller has open (never what is in them).
+    /// The kinds of window the member has open (never what is in them).
     pub fn doing(&self, kinds: Vec<SlotKind>) {
-        let mut nodes = self.who.nodes();
-        if let Some(e) = nodes.get_mut(&self.node)
+        let mut connections = self.who.connections();
+        if let Some(e) = connections.get_mut(&self.connection)
             && e.doing != kinds
         {
             e.doing = kinds;
-            drop(nodes);
+            drop(connections);
             self.who.bump();
         }
     }
@@ -268,7 +271,7 @@ impl Online {
 
 impl Drop for Online {
     fn drop(&mut self) {
-        self.who.nodes().remove(&self.node);
+        self.who.connections().remove(&self.connection);
         self.who.bump();
     }
 }
@@ -303,12 +306,12 @@ impl Board {
         }
     }
 
-    /// How long a minute of callers' time is (accounts.md §5).
+    /// How long a minute of members' time is (accounts.md §5).
     pub fn minute(&self) -> Duration {
         Duration::from_millis(self.minute_ms.load(Ordering::Relaxed))
     }
 
-    /// Runs callers' clocks faster, for tests: calls that start after
+    /// Runs members' clocks faster, for tests: calls that start after
     /// this count a minute every `minute`.
     pub fn set_minute(&self, minute: Duration) {
         let ms = u64::try_from(minute.as_millis()).unwrap_or(u64::MAX).max(1);
@@ -316,7 +319,7 @@ impl Board {
     }
 
     /// Stops sending file bytes (downloads, streams) before the board
-    /// stops; callers' terminals resume them later.
+    /// stops; members' terminals resume them later.
     pub fn stop_sending(&self) {
         self.stopping.store(true, Ordering::Relaxed);
     }
@@ -346,15 +349,15 @@ impl Board {
         self.limiter.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Puts a logged-in caller on the lowest free node.
-    pub fn online(&self, handle: &str, user: i64, guest: bool, address: &str) -> Online {
+    /// Puts a logged-in member on the lowest free connection.
+    pub fn online(&self, username: &str, user: i64, guest: bool, address: &str) -> Online {
         let mailbox = Arc::new(Mailbox::default());
-        let mut nodes = self.online.nodes();
-        let node = (1..).find(|n| !nodes.contains_key(n)).unwrap_or(u32::MAX);
-        nodes.insert(
-            node,
+        let mut connections = self.online.connections();
+        let connection = (1..).find(|n| !connections.contains_key(n)).unwrap_or(u32::MAX);
+        connections.insert(
+            connection,
             WhoEntry {
-                handle: handle.to_string(),
+                username: username.to_string(),
                 user,
                 guest,
                 doing: vec![SlotKind::Screen],
@@ -367,33 +370,36 @@ impl Board {
                 left: None,
             },
         );
-        drop(nodes);
+        drop(connections);
         self.online.bump();
         Online {
             who: self.online.clone(),
-            node,
+            connection,
             mailbox,
         }
     }
 
-    /// The caller on `node`, if anyone is.
-    pub fn callee(&self, node: u32) -> Option<Callee> {
-        self.online.nodes().get(&node).map(|e| Callee {
-            handle: e.handle.clone(),
+    /// The member on `connection`, if anyone is.
+    pub fn callee(&self, connection: u32) -> Option<Callee> {
+        self.online.connections().get(&connection).map(|e| Callee {
+            username: e.username.clone(),
             busy: e.busy,
             guest: e.guest,
         })
     }
 
-    /// Callers holding `admin.chat` who are not busy, other than `except`.
-    /// Whether the caller on `node` holds `admin.chat` (busy or not).
-    pub fn is_chat_admin(&self, node: u32) -> bool {
-        self.online.nodes().get(&node).is_some_and(|e| e.chat_admin)
+    /// Members holding `admin.chat` who are not busy, other than `except`.
+    /// Whether the member on `connection` holds `admin.chat` (busy or not).
+    pub fn is_chat_admin(&self, connection: u32) -> bool {
+        self.online
+            .connections()
+            .get(&connection)
+            .is_some_and(|e| e.chat_admin)
     }
 
     pub fn chat_admins(&self, except: Option<u32>) -> Vec<u32> {
         self.online
-            .nodes()
+            .connections()
             .iter()
             .filter(|(n, e)| e.chat_admin && !e.busy && !e.guest && Some(**n) != except)
             .map(|(n, _)| *n)
@@ -416,22 +422,22 @@ impl Board {
         people
     }
 
-    /// Puts the caller on `node` in a room; whether they were not in it.
-    pub fn enter_room(&self, room: i64, node: u32, handle: &str) -> bool {
+    /// Puts the member on `connection` in a room; whether they were not in it.
+    pub fn enter_room(&self, room: i64, connection: u32, username: &str) -> bool {
         self.rooms()
             .entry(room)
             .or_default()
-            .insert(node, handle.to_string())
+            .insert(connection, username.to_string())
             .is_none()
     }
 
-    /// Takes the caller on `node` out of a room; whether they were in it.
-    pub fn leave_room(&self, room: i64, node: u32) -> bool {
+    /// Takes the member on `connection` out of a room; whether they were in it.
+    pub fn leave_room(&self, room: i64, connection: u32) -> bool {
         let mut rooms = self.rooms();
         let Some(m) = rooms.get_mut(&room) else {
             return false;
         };
-        let was = m.remove(&node).is_some();
+        let was = m.remove(&connection).is_some();
         if m.is_empty() {
             rooms.remove(&room);
         }
@@ -440,12 +446,12 @@ impl Board {
 
     /// Tells everyone in a room.
     pub fn tell_room(&self, room: i64, news: &thea_proto::chat::ChatNews) {
-        let nodes: Vec<u32> = self
+        let connections: Vec<u32> = self
             .rooms()
             .get(&room)
             .map(|m| m.keys().copied().collect())
             .unwrap_or_default();
-        for n in nodes {
+        for n in connections {
             self.post(
                 n,
                 Live::Chat {
@@ -456,14 +462,14 @@ impl Board {
         }
     }
 
-    /// The nodes of callers whose handle `text` mentions as `@handle`
+    /// The connections of members whose handle `text` mentions as `@username`
     /// (any case, not part of a longer word), other than `except`.
     pub fn mentioned(&self, text: &str, except: u32) -> Vec<u32> {
         let lower = text.to_lowercase();
         self.online
-            .nodes()
+            .connections()
             .iter()
-            .filter(|(n, e)| **n != except && !e.guest && mentions(&lower, &e.handle.to_lowercase()))
+            .filter(|(n, e)| **n != except && !e.guest && mentions(&lower, &e.username.to_lowercase()))
             .map(|(n, _)| *n)
             .collect()
     }
@@ -473,9 +479,13 @@ impl Board {
         self.pages.fetch_add(1, Ordering::Relaxed) + 1
     }
 
-    /// Tells the caller on `node`; whether anyone is there.
-    pub fn post(&self, node: u32, l: Live) -> bool {
-        let mailbox = self.online.nodes().get(&node).map(|e| e.mailbox.clone());
+    /// Tells the member on `connection`; whether anyone is there.
+    pub fn post(&self, connection: u32, l: Live) -> bool {
+        let mailbox = self
+            .online
+            .connections()
+            .get(&connection)
+            .map(|e| e.mailbox.clone());
         mailbox.map(|m| m.post(l)).is_some()
     }
 
@@ -483,7 +493,7 @@ impl Board {
     pub fn post_user(&self, user: Option<i64>, l: &Live) -> usize {
         let boxes: Vec<Arc<Mailbox>> = self
             .online
-            .nodes()
+            .connections()
             .values()
             .filter(|e| user.is_none_or(|u| e.user == u && !e.guest))
             .map(|e| e.mailbox.clone())
@@ -511,7 +521,7 @@ impl Board {
                 for b in list {
                     let notice = Notice::new(thea_proto::live::NoticeKind::Broadcast, b.text);
                     let n = self.post_user(b.to_user_id, &Live::Notice(notice));
-                    info!(broadcast = b.id, callers = n, "broadcast delivered");
+                    info!(broadcast = b.id, visitors = n, "broadcast delivered");
                     *self.broadcasts.lock().unwrap_or_else(|e| e.into_inner()) = Some(b.id);
                 }
             }
@@ -520,33 +530,33 @@ impl Board {
     }
 
     pub fn online_count(&self) -> usize {
-        self.online.nodes().len()
+        self.online.connections().len()
     }
 
-    /// The who-is-on list, by node, as the caller on `you` sees it.
-    pub fn who(&self, you: Option<u32>) -> Vec<OnlineCaller> {
+    /// The who's-online list, by connection, as the member on `you` sees it.
+    pub fn who(&self, you: Option<u32>) -> Vec<OnlineVisitor> {
         self.online
-            .nodes()
+            .connections()
             .iter()
-            .map(|(node, e)| OnlineCaller {
-                node: *node,
-                handle: e.handle.clone(),
+            .map(|(connection, e)| OnlineVisitor {
+                connection: *connection,
+                username: e.username.clone(),
                 doing: e.doing.clone(),
                 minutes_on: (e.since.elapsed().as_secs() / 60).min(u64::from(u32::MAX)) as u32,
                 busy: e.busy,
-                you: Some(*node) == you,
+                you: Some(*connection) == you,
             })
             .collect()
     }
 
-    /// The who-is-on list as a sysop sees it (plan-m6.md 6.4).
-    pub fn sysop_who(&self, you: Option<u32>) -> Vec<thea_proto::sysop::NodeLine> {
+    /// The who's-online list as an admin sees it (plan-m6.md 6.4).
+    pub fn admin_who(&self, you: Option<u32>) -> Vec<thea_proto::admin::ConnectionLine> {
         self.online
-            .nodes()
+            .connections()
             .iter()
-            .map(|(node, e)| thea_proto::sysop::NodeLine {
-                node: *node,
-                handle: e.handle.clone(),
+            .map(|(connection, e)| thea_proto::admin::ConnectionLine {
+                connection: *connection,
+                username: e.username.clone(),
                 guest: e.guest,
                 address: e.address.clone(),
                 screen: e.screen.clone(),
@@ -554,7 +564,7 @@ impl Board {
                 minutes_on: (e.since.elapsed().as_secs() / 60).min(u64::from(u32::MAX)) as u32,
                 minutes_left: e.left,
                 busy: e.busy,
-                you: Some(*node) == you,
+                you: Some(*connection) == you,
             })
             .collect()
     }
@@ -571,7 +581,7 @@ impl Board {
     /// Keeps a session whose connection dropped, for [`RESUME_WINDOW`].
     pub fn park(&self, session: Session) {
         if let Some(h) = session.resume_hash {
-            info!(address = %session.caller.address, "connection lost; session kept for a minute");
+            info!(address = %session.visitor.address, "connection lost; session kept for a minute");
             self.parked()
                 .insert(h, (Instant::now() + RESUME_WINDOW, Box::new(session)));
         }
@@ -602,8 +612,8 @@ impl Board {
                     crate::activity::log_later(self.store.clone(), e);
                 }
                 info!(
-                    address = %s.caller.address,
-                    user = s.user().map_or("-", |u| u.handle.as_str()),
+                    address = %s.visitor.address,
+                    user = s.user().map_or("-", |u| u.username.as_str()),
                     "session ended: member did not come back"
                 );
             }
@@ -612,10 +622,10 @@ impl Board {
     }
 
     /// Checks every screen against the board and logs what is wrong, so
-    /// a broken screen shows in the log before a caller meets it.
+    /// a broken screen shows in the log before a member meets it.
     pub(crate) async fn check_screens(self: Arc<Board>) {
         let known = crate::screen_check::Known::read(&self.store, &self.config).await;
-        // A folder of its own: the board's cache is what callers are
+        // A folder of its own: the board's cache is what members are
         // served from, and stays as the board loads it.
         let folder = Folder::new(self.screens.root());
         let Ok(checked) =
@@ -689,9 +699,9 @@ pub fn access_words(local_only: bool) -> &'static str {
     }
 }
 
-/// Whether lower-cased `text` has `@handle` not followed by a letter or digit.
-fn mentions(text: &str, handle: &str) -> bool {
-    let at = format!("@{handle}");
+/// Whether lower-cased `text` has `@username` not followed by a letter or digit.
+fn mentions(text: &str, username: &str) -> bool {
+    let at = format!("@{username}");
     text.match_indices(&at).any(|(i, m)| {
         text[i + m.len()..]
             .chars()
@@ -705,7 +715,7 @@ mod tests {
     use super::mentions;
 
     #[test]
-    fn mentions_need_the_whole_handle() {
+    fn mentions_need_the_whole_username() {
         assert!(mentions("hi @pat!", "pat"));
         assert!(mentions("@night owl, hello", "night owl"));
         assert!(!mentions("hi @patrick", "pat"));

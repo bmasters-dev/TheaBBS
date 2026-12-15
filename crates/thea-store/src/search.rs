@@ -1,6 +1,6 @@
 //! Search (plan-m5.md 5.6, content.md §7): forum messages and files
 //! through SQLite's full-text search (FTS5), members by their profile.
-//! What the caller may see is decided by the board; these take the lists
+//! What the member may see is decided by the board; these take the lists
 //! of what is open to them.
 
 use crate::files::{FileRow, file_row};
@@ -12,7 +12,7 @@ pub const MAX_TERMS: usize = 8;
 
 /// A search's words as an FTS5 query: every word must be there, the last
 /// one may be the start of a word. Only letters and digits count, so
-/// nothing a caller types is taken as FTS5's own syntax. `None` when no
+/// nothing a member types is taken as FTS5's own syntax. `None` when no
 /// word is left.
 pub fn fts_query(words: &str) -> Option<String> {
     let terms = terms(words);
@@ -53,8 +53,8 @@ pub struct MessageFound {
     pub id: i64,
     pub topic_id: i64,
     pub topic: String,
-    pub conference_id: i64,
-    pub conference: String,
+    pub forum_id: i64,
+    pub forum: String,
     pub author: Option<String>,
     pub at: i64,
     pub snippet: String,
@@ -70,12 +70,12 @@ pub struct FileFound {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemberFound {
     pub id: i64,
-    pub handle: String,
+    pub username: String,
     pub location: String,
     pub about: String,
     pub since: i64,
-    pub last_call: Option<i64>,
-    pub calls: i64,
+    pub last_visit: Option<i64>,
+    pub visits: i64,
     /// The profile fields this searcher may see, filled in: (label, value).
     pub fields: Vec<(String, String)>,
     /// Hidden by reports: for a searcher who may not see it, nothing of
@@ -127,11 +127,11 @@ impl Store {
         Ok(())
     }
 
-    /// Messages with all of `words`, in the conferences given, best first.
+    /// Messages with all of `words`, in the forums given, best first.
     pub async fn search_messages(
         &self,
         words: &str,
-        conferences: &[i64],
+        forums: &[i64],
         limit: usize,
     ) -> Result<Vec<MessageFound>, StoreError> {
         let Some(query) = fts_query(words) else {
@@ -151,7 +151,7 @@ impl Store {
              ORDER BY rank LIMIT ?3",
         )
         .bind(query)
-        .bind(json_ids(conferences))
+        .bind(json_ids(forums))
         .bind(i64::try_from(limit).unwrap_or(i64::MAX))
         .fetch_all(&self.pool)
         .await?;
@@ -161,8 +161,8 @@ impl Store {
                 id: r.get("id"),
                 topic_id: r.get("topic_id"),
                 topic: r.get("topic"),
-                conference_id: r.get("forum_id"),
-                conference: r.get("conference"),
+                forum_id: r.get("forum_id"),
+                forum: r.get("conference"),
                 author: r.get("author"),
                 at: r.get("created_at"),
                 snippet: r.get("snippet"),
@@ -248,7 +248,7 @@ impl Store {
             let id: i64 = r.get("id");
             let mut m = MemberFound {
                 id,
-                handle: r.get("username"),
+                username: r.get("username"),
                 location: r.get::<Option<String>, _>("location").unwrap_or_default(),
                 about: r
                     .get::<Option<String>, _>("about")
@@ -258,8 +258,8 @@ impl Store {
                     .unwrap_or_default()
                     .to_string(),
                 since: r.get("created_at"),
-                last_call: r.get("last_visit_at"),
-                calls: r.get("visits"),
+                last_visit: r.get("last_visit_at"),
+                visits: r.get("visits"),
                 fields: {
                     fields
                         .iter()
@@ -283,14 +283,14 @@ impl Store {
                 rest.push(' ');
                 rest.push_str(v);
             }
-            let (handle, rest) = (m.handle.to_lowercase(), rest.to_lowercase());
-            if terms.iter().all(|t| handle.contains(t) || rest.contains(t)) {
-                let by_handle = terms.iter().all(|t| handle.contains(t));
-                found.push((by_handle, m));
+            let (username, rest) = (m.username.to_lowercase(), rest.to_lowercase());
+            if terms.iter().all(|t| username.contains(t) || rest.contains(t)) {
+                let by_username = terms.iter().all(|t| username.contains(t));
+                found.push((by_username, m));
             }
         }
         // Stable: handles that match come first, each part by name.
-        found.sort_by_key(|(by_handle, _)| !*by_handle);
+        found.sort_by_key(|(by_username, _)| !*by_username);
         Ok(found.into_iter().take(limit).map(|(_, m)| m).collect())
     }
 }

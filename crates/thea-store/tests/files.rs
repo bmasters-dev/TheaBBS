@@ -29,7 +29,7 @@ fn new_file<'a>(library: i64, name: &'a str, hash: u8) -> NewFile<'a> {
 #[tokio::test]
 async fn libraries_are_named_and_kept_in_order() {
     let (_d, s) = fresh().await;
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let a = s
         .create_library(c.id, "main", "Main files", "files/main", false)
         .await
@@ -87,7 +87,7 @@ async fn bad_file_names_are_refused() {
         assert!(file_name_problem(good).is_none(), "{good:?} should pass");
     }
     let (_d, s) = fresh().await;
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let l = s
         .create_library(c.id, "main", "Main", "files", false)
         .await
@@ -99,7 +99,7 @@ async fn bad_file_names_are_refused() {
 async fn files_are_listed_approved_and_counted() {
     let (_d, s) = fresh().await;
     let bob = s.create_user("Bob", "a good password", false).await.unwrap();
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let l = s
         .create_library(c.id, "main", "Main", "files", true)
         .await
@@ -162,7 +162,7 @@ async fn files_are_listed_approved_and_counted() {
 async fn new_files_count_since_the_last_visit() {
     let (_d, s) = fresh().await;
     let ann = s.create_user("Ann", "a good password", true).await.unwrap();
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let l = s
         .create_library(c.id, "main", "Main", "files", false)
         .await
@@ -178,7 +178,7 @@ async fn new_files_count_since_the_last_visit() {
 async fn downloads_are_charged_once_and_counted_at_the_end() {
     let (_d, s) = fresh().await;
     let pat = s.create_user("Pat", "a good password", false).await.unwrap();
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let l = s
         .create_library(c.id, "main", "Main", "files", false)
         .await
@@ -209,7 +209,7 @@ async fn downloads_are_charged_once_and_counted_at_the_end() {
 async fn galleries_keep_a_view_media_and_their_own_charges() {
     let (_d, s) = fresh().await;
     let pat = s.create_user("Pat", "a good password", false).await.unwrap();
-    let c = s.create_conference("main", "General").await.unwrap();
+    let c = s.create_forum("main", "General").await.unwrap();
     let l = s
         .create_library(c.id, "pictures", "Pictures", "files/pictures", false)
         .await

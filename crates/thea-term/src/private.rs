@@ -1,6 +1,6 @@
-//! Private chat windows (M4 step 4.9, e2e.md §5): one caller to one
+//! Private chat windows (M4 step 4.9, e2e.md §5): one member to one
 //! other, sealed end to end. The board only passes the sealed lines along;
-//! the history is kept on this computer, sealed to the caller's own keys.
+//! the history is kept on this computer, sealed to the member's own keys.
 
 use crate::chat::SpellLine;
 use crate::editor::Env;
@@ -28,10 +28,10 @@ struct Said {
 /// Where the handshake is.
 #[derive(Debug, Default)]
 enum Step {
-    /// Waiting for the board's `Start`, or for the caller's own keys.
+    /// Waiting for the board's `Start`, or for the member's own keys.
     #[default]
     Starting,
-    /// The pager, waiting for the other caller's offer.
+    /// The pager, waiting for the other member's offer.
     WaitingOffer(PublicKeys),
     /// The answerer, waiting for the pager to open the chat.
     Offered(Box<Answerer>, PublicKeys),
@@ -43,14 +43,14 @@ enum Step {
 pub struct PrivateWin {
     peer: String,
     step: Step,
-    /// News not yet acted on (it waits while the caller's keys are locked).
+    /// News not yet acted on (it waits while the member's keys are locked).
     inbox: VecDeque<PrivateNews>,
     lines: Vec<ChatLine>,
     history: Option<PathBuf>,
     left: bool,
     input: SpellLine,
     stick: bool,
-    /// The caller pressed Send or Enter: sealed at the next tick, which
+    /// The member pressed Send or Enter: sealed at the next tick, which
     /// has the keys.
     send_now: bool,
     /// What the window asks the board, sent after drawing.
@@ -85,9 +85,9 @@ impl PrivateWin {
             match n {
                 PrivateNews::Start {
                     peer,
-                    pager,
+                    requester,
                     peer_keys,
-                } => self.start(keys, peer, pager, peer_keys),
+                } => self.start(keys, peer, requester, peer_keys),
                 PrivateNews::Relay(bytes) => self.relayed(keys, &bytes),
                 PrivateNews::Left => {
                     self.left = true;
@@ -102,7 +102,7 @@ impl PrivateWin {
         &mut self,
         keys: &mut Keys,
         peer: String,
-        pager: bool,
+        requester: bool,
         board_keys: Option<thea_proto::keys::PublicKeys>,
     ) {
         self.peer = peer.clone();
@@ -133,7 +133,7 @@ impl PrivateWin {
             return self.fail(format!("{peer} has no keys for private messages yet."));
         };
         let Some(me) = &keys.id else { return };
-        if pager {
+        if requester {
             self.step = Step::WaitingOffer(their);
         } else {
             let (answerer, offer) = Answerer::new(me);
@@ -242,7 +242,7 @@ impl PrivateWin {
         self.stick = true;
     }
 
-    /// Seals the history to the caller's own keys and saves it.
+    /// Seals the history to the member's own keys and saves it.
     fn keep(&self, keys: &Keys) {
         let (Some(file), Some(me)) = (&self.history, &keys.id) else {
             return;
@@ -271,7 +271,7 @@ impl PrivateWin {
         }
         let Ok(sealed) = talk.seal(&plain) else { return };
         self.send(&Wire::Line(sealed));
-        self.add(keys.handle().to_string(), said);
+        self.add(keys.username().to_string(), said);
     }
 
     /// Acts on news and what was typed, with the keys; keeps the history.

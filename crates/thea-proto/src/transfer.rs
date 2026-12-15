@@ -29,7 +29,7 @@ pub enum TransferAsk {
     Cancel {
         file: i64,
     },
-    /// The caller wants to send a file into a library. One upload at a
+    /// The member wants to send a file into a library. One upload at a
     /// time; answered by `UploadFrom` or `UploadRefused`.
     Upload {
         library: i64,
@@ -87,7 +87,7 @@ pub enum TransferNews {
     Uploaded {
         name: String,
         library: String,
-        /// Waiting for the sysop before others see it.
+        /// Waiting for the admin before others see it.
         pending: bool,
     },
     /// The upload cannot go ahead or on; said in plain words.

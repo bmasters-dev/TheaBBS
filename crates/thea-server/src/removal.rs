@@ -1,4 +1,4 @@
-//! Removing a member (#62, accounts.md §8) for the sysop's tools: the
+//! Removing a member (#62, accounts.md §8) for the admin's tools: the
 //! store's removal, plus the files it leaves behind on disk (their uploads,
 //! when erasing; sealed mail attachments no letter needs any more).
 
@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use thea_store::Store;
 pub use thea_store::removal::{FORMER_MEMBER, HOLD_DAYS, How};
 
-/// What a removal did, in words for the sysop.
+/// What a removal did, in words for the admin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    pub handle: String,
+    pub username: String,
     /// "Removed Ann: …".
     pub text: String,
     /// For the activity log: no handle when erasing.
@@ -40,7 +40,7 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         return Err("there is no such member".into());
     };
     if store
-        .sysops()
+        .admins()
         .await
         .map_err(words)?
         .iter()
@@ -50,7 +50,7 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
     {
         return Err(format!(
             "{} is the board's only admin: make someone else an admin first",
-            u.handle
+            u.username
         ));
     }
     let mut files = 0;
@@ -74,7 +74,7 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         if !problems.is_empty() {
             return Err(format!(
                 "some of {}'s uploads could not be deleted, so the account is kept: {}",
-                u.handle,
+                u.username,
                 problems.join("; ")
             ));
         }
@@ -85,24 +85,24 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         // the scheduler's clean-up (6.6) takes any that stay.
         let _ = delete(&attachment_path(config, h));
     }
-    let held = format!("No one can join as {} for {HOLD_DAYS} days", r.handle);
+    let held = format!("No one can join as {} for {HOLD_DAYS} days", r.username);
     let (text, log) = match how {
         How::Remove => (
             format!(
                 "Removed {}. Their posts and uploads stay, shown as by {FORMER_MEMBER}; their mail{} is deleted. {held}.",
-                r.handle,
+                r.username,
                 match r.letters {
                     0 => String::new(),
                     1 => " (1 letter)".into(),
                     n => format!(" ({n} letters)"),
                 }
             ),
-            format!("removed the member {}", r.handle),
+            format!("removed the member {}", r.username),
         ),
         How::Erase => (
             format!(
                 "Removed {} and erased what they wrote: {}, {}, {}, their mail and their activity-log entries. {held}.",
-                r.handle,
+                r.username,
                 count(r.posts, "post", "posts"),
                 count(files, "upload", "uploads"),
                 count(r.chat_lines, "chat line", "chat lines"),
@@ -115,7 +115,7 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         ),
     };
     Ok(Report {
-        handle: r.handle,
+        username: r.username,
         text,
         log,
     })

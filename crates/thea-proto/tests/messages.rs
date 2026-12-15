@@ -105,7 +105,7 @@ fn every_message_round_trips() {
             min_terminal: "0.1.0".into(),
             update_hint: None,
         },
-        ToTerminal::LoggedIn {
+        ToTerminal::SignedIn {
             user: "Ann".into(),
             token: Some("x".into()),
             resume: "r".into(),
@@ -222,7 +222,7 @@ fn secrets_are_marked() {
     );
     assert!(!ToServer::Ping.secret());
     assert!(
-        ToTerminal::LoggedIn {
+        ToTerminal::SignedIn {
             user: "a".into(),
             token: None,
             resume: "r".into()

@@ -1,5 +1,5 @@
-//! The Messages page's work: broadcasts to callers who are on, and the
-//! messages callers leave for the sysop when nobody answers a page.
+//! The Messages page's work: broadcasts to members who are on, and the
+//! messages members leave for the admin when nobody answers a page.
 
 use crate::board::Board;
 use thea_server::facts;
@@ -9,7 +9,7 @@ fn words(e: thea_store::StoreError) -> String {
     e.to_string()
 }
 
-/// A message left for the sysop, ready to show.
+/// A message left for the admin, ready to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Left {
     pub id: i64,
@@ -19,7 +19,7 @@ pub struct Left {
     pub body: String,
 }
 
-/// Shows `text` to everyone who is on, or to one member (by handle).
+/// Shows `text` to everyone who's online, or to one member (by handle).
 pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> {
     let text = text.trim();
     if text.is_empty() || text.chars().count() > MAX_BROADCAST {
@@ -30,10 +30,10 @@ pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> 
         ("everyone who's online".to_string(), None)
     } else {
         let u = board
-            .run(board.store.user_by_handle(to))
+            .run(board.store.user_by_username(to))
             .map_err(words)?
             .ok_or_else(|| format!("there is no member called {to}"))?;
-        (u.handle, Some(u.id))
+        (u.username, Some(u.id))
     };
     board.run(board.store.broadcast(text, user)).map_err(words)?;
     board.note(
@@ -46,7 +46,7 @@ pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> 
     ))
 }
 
-/// The messages callers left, oldest first.
+/// The messages members left, oldest first.
 pub fn left(board: &Board) -> Result<Vec<Left>, String> {
     let board_tz = facts::json_string(
         board
@@ -57,12 +57,12 @@ pub fn left(board: &Board) -> Result<Vec<Left>, String> {
     );
     let tz = facts::time_zone(None, board_tz.as_deref());
     Ok(board
-        .run(board.store.sysop_messages())
+        .run(board.store.admin_messages())
         .map_err(words)?
         .into_iter()
         .map(|m| Left {
             id: m.id,
-            from: m.from_handle,
+            from: m.from_username,
             at: when(m.created_at, &tz),
             body: m.body,
         })
@@ -70,7 +70,7 @@ pub fn left(board: &Board) -> Result<Vec<Left>, String> {
 }
 
 pub fn delete(board: &Board, id: i64) -> Result<String, String> {
-    if board.run(board.store.delete_sysop_message(id)).map_err(words)? {
+    if board.run(board.store.delete_admin_message(id)).map_err(words)? {
         board.note(
             thea_server::activity::Kind::Setting,
             None,
@@ -115,7 +115,7 @@ mod tests {
 
         assert!(left(&b).expect("none").is_empty());
         let id = b
-            .run(b.store.leave_sysop_message(None, "Ann", "Are you there?"))
+            .run(b.store.leave_admin_message(None, "Ann", "Are you there?"))
             .expect("leave");
         let l = left(&b).expect("one");
         assert_eq!(

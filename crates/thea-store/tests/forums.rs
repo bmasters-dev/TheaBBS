@@ -1,4 +1,4 @@
-//! Forums: conferences, topics, the reply tree and unread counts.
+//! Forums: forums, topics, the reply tree and unread counts.
 #![allow(clippy::unwrap_used)]
 
 use thea_store::Store;
@@ -10,37 +10,31 @@ async fn fresh() -> (tempfile::TempDir, Store) {
 }
 
 #[tokio::test]
-async fn conferences_are_named_titled_and_ordered() {
+async fn forums_are_named_titled_and_ordered() {
     let (_d, s) = fresh().await;
-    let main = s.create_conference("main", "General").await.unwrap();
-    s.create_conference("games", "Games").await.unwrap();
-    s.create_conference("help", "Help desk").await.unwrap();
+    let main = s.create_forum("main", "General").await.unwrap();
+    s.create_forum("games", "Games").await.unwrap();
+    s.create_forum("help", "Help desk").await.unwrap();
     assert!(
-        s.create_conference("MAIN", "Again").await.is_err(),
+        s.create_forum("MAIN", "Again").await.is_err(),
         "names ignore case"
     );
-    assert!(s.create_conference("no spaces", "x").await.is_err());
-    assert!(s.create_conference("ok", "").await.is_err());
-    assert_eq!(s.conference_by_name("Main").await.unwrap().unwrap().id, main.id);
+    assert!(s.create_forum("no spaces", "x").await.is_err());
+    assert!(s.create_forum("ok", "").await.is_err());
+    assert_eq!(s.forum_by_name("Main").await.unwrap().unwrap().id, main.id);
 
-    s.order_conferences(&["help", "main"]).await.unwrap();
-    let names: Vec<String> = s
-        .conferences()
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
+    s.order_forums(&["help", "main"]).await.unwrap();
+    let names: Vec<String> = s.forums().await.unwrap().into_iter().map(|c| c.name).collect();
     assert_eq!(names, ["help", "main", "games"]);
-    s.rename_conference("games", "Games and puzzles", Some("Play here"))
+    s.rename_forum("games", "Games and puzzles", Some("Play here"))
         .await
         .unwrap();
-    let g = s.conference_by_name("games").await.unwrap().unwrap();
+    let g = s.forum_by_name("games").await.unwrap().unwrap();
     assert_eq!(
         (g.title.as_str(), g.description.as_str()),
         ("Games and puzzles", "Play here")
     );
-    assert!(s.rename_conference("nope", "x", None).await.is_err());
+    assert!(s.rename_forum("nope", "x", None).await.is_err());
 }
 
 #[tokio::test]
@@ -48,7 +42,7 @@ async fn posting_replying_and_unread_counts() {
     let (_d, s) = fresh().await;
     let sam = s.create_user("Sam", "a good password", true).await.unwrap().id;
     let pat = s.create_user("Pat", "a good password", false).await.unwrap().id;
-    let c = s.create_conference("main", "General").await.unwrap().id;
+    let c = s.create_forum("main", "General").await.unwrap().id;
 
     let (t, first) = s
         .new_topic(c, sam, "  Hello  ", b"body", Some(pat))
@@ -83,7 +77,7 @@ async fn posting_replying_and_unread_counts() {
     assert_eq!(s.unread(pat, &[c]).await.unwrap(), 0);
     assert_eq!(s.first_unread_topic(pat, c).await.unwrap(), None);
     assert_eq!(s.unread(sam, &[c]).await.unwrap(), 1);
-    s.mark_conference_read(sam, c).await.unwrap();
+    s.mark_forum_read(sam, c).await.unwrap();
     assert_eq!(s.unread(sam, &[c]).await.unwrap(), 0);
 
     // A reply's parent must be in the same topic.
@@ -104,8 +98,8 @@ async fn posting_replying_and_unread_counts() {
 async fn editing_deleting_and_moving() {
     let (_d, s) = fresh().await;
     let sam = s.create_user("Sam", "a good password", true).await.unwrap().id;
-    let c = s.create_conference("main", "General").await.unwrap().id;
-    let d = s.create_conference("old", "Old things").await.unwrap().id;
+    let c = s.create_forum("main", "General").await.unwrap().id;
+    let d = s.create_forum("old", "Old things").await.unwrap().id;
     let (t, first) = s.new_topic(c, sam, "Topic", b"one", None).await.unwrap();
     let second = s.reply(t, Some(first), sam, b"two", None).await.unwrap();
 

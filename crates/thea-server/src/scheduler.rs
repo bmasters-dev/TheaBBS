@@ -143,7 +143,7 @@ fn weekday_index(w: Weekday) -> u32 {
     u32::try_from(w.to_monday_zero_offset()).unwrap_or(0)
 }
 
-/// A time as the sysop reads it: "2026-12-17 03:10 CST".
+/// A time as the admin reads it: "2026-12-17 03:10 CST".
 pub fn when(t: i64, tz: &TimeZone) -> String {
     Timestamp::from_second(t)
         .map(|s| {
@@ -264,7 +264,7 @@ async fn end_dates(store: &Store, now: i64) -> Result<String, String> {
             continue;
         };
         match expiry::expire(store, &u, now, false).await {
-            Expiry::Moved(t) => moved.push(format!("{} to {t}", u.handle)),
+            Expiry::Moved(t) => moved.push(format!("{} to {t}", u.username)),
             Expiry::Refused => refused += 1,
             Expiry::Carries => {}
         }
@@ -390,8 +390,8 @@ async fn records(store: &Store, now: i64) -> Result<String, String> {
     if c.invites > 0 {
         parts.push(plural(c.invites, "invitation", "invitations"));
     }
-    if c.handles > 0 {
-        parts.push(plural(c.handles, "held username", "held usernames"));
+    if c.usernames > 0 {
+        parts.push(plural(c.usernames, "held username", "held usernames"));
     }
     Ok(format!("Deleted {}.", parts.join(", ")))
 }
@@ -477,7 +477,7 @@ async fn run_addon_job(board: &Arc<Board>, addon: &str, title: &str, j: &thea_ad
     activity::log(&board.store, Entry::new(Kind::Job, None, what)).await;
 }
 
-/// A job as the sysop sees it: the board's own, or an add-on's.
+/// A job as the admin sees it: the board's own, or an add-on's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Described {
     pub name: String,

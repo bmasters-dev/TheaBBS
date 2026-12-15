@@ -11,7 +11,7 @@ use thea_server::files::size_words;
 use thea_server::lock;
 use thea_server::scheduler;
 
-/// Where backups go unless the sysop picks another folder.
+/// Where backups go unless the admin picks another folder.
 pub fn default_folder(board: &Board) -> PathBuf {
     board.dir.join(BACKUPS_DIR)
 }
@@ -271,7 +271,7 @@ mod tests {
         assert!(other.replaced(), "it sees the database was replaced");
         let b = Board::open(&dir).expect("reopen");
         assert!(!b.replaced());
-        assert!(b.run(b.store.user_by_handle("Bob")).expect("bob").is_none());
-        assert!(b.run(b.store.user_by_handle("Ann")).expect("ann").is_some());
+        assert!(b.run(b.store.user_by_username("Bob")).expect("bob").is_none());
+        assert!(b.run(b.store.user_by_username("Ann")).expect("ann").is_some());
     }
 }

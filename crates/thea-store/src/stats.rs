@@ -1,7 +1,7 @@
-//! What the sysop's statistics are made from (D-60): every download,
+//! What the admin's statistics are made from (D-60): every download,
 //! picture view and stretch of streaming the board has charged, with who,
 //! which file and when. Counting (once per member, file and day) is done
-//! by the caller, which knows the board's time zone.
+//! by the member, which knows the board's time zone.
 
 use crate::{Store, StoreError};
 
@@ -19,7 +19,7 @@ pub enum Use {
 pub struct UseRow {
     pub user: Option<i64>,
     /// None once the account is gone.
-    pub handle: Option<String>,
+    pub username: Option<String>,
     pub file: Option<i64>,
     /// None once the file is gone.
     pub file_name: Option<String>,
@@ -84,7 +84,7 @@ impl Store {
         Ok(rows
             .into_iter()
             .filter_map(
-                |(user, handle, file, file_name, library, at, kind, bytes, whole)| {
+                |(user, username, file, file_name, library, at, kind, bytes, whole)| {
                     let kind = match kind.as_str() {
                         "view" => Use::View,
                         "stream" => Use::Stream,
@@ -93,7 +93,7 @@ impl Store {
                     };
                     Some(UseRow {
                         user,
-                        handle,
+                        username,
                         file,
                         file_name,
                         library,

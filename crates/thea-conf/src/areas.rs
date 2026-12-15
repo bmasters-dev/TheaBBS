@@ -1,6 +1,6 @@
-//! The Areas page's work: conferences, file libraries and their files
+//! The Areas page's work: forums, file libraries and their files
 //! (scans, uploads waiting for approval, look-alikes), chat rooms, and the
-//! permissions a conference or library sets for itself (accounts.md §4.1).
+//! permissions a forum or library sets for itself (accounts.md §4.1).
 
 use crate::board::Board;
 use std::path::PathBuf;
@@ -9,7 +9,7 @@ use thea_server::config::Config;
 use thea_server::files::size_words;
 use thea_store::chat::Room;
 use thea_store::files::{FileRow, FileStatus, Library, View};
-use thea_store::forums::Conference;
+use thea_store::forums::Forum;
 use thea_store::permissions::{AREA_PERMISSIONS, LIBRARY_PERMISSIONS, Scope, default_expression};
 use thea_store::{Store, StoreError};
 
@@ -21,22 +21,22 @@ fn size(bytes: i64) -> String {
     size_words(u64::try_from(bytes).unwrap_or(0))
 }
 
-// ----- conferences --------------------------------------------------------
+// ----- forums --------------------------------------------------------
 
-pub fn conferences(board: &Board) -> Result<Vec<Conference>, String> {
-    board.run(board.store.conferences()).map_err(words)
+pub fn forums(board: &Board) -> Result<Vec<Forum>, String> {
+    board.run(board.store.forums()).map_err(words)
 }
 
-pub fn conference(board: &Board, id: i64) -> Result<Conference, String> {
+pub fn forum(board: &Board, id: i64) -> Result<Forum, String> {
     board
-        .run(board.store.conference(id))
+        .run(board.store.forum(id))
         .map_err(words)?
         .ok_or_else(|| "that forum is no longer on the board".into())
 }
 
-pub fn create_conference(board: &Board, name: &str, title: &str) -> Result<(i64, String), String> {
+pub fn create_forum(board: &Board, name: &str, title: &str) -> Result<(i64, String), String> {
     let c = board
-        .run(board.store.create_conference(name.trim(), title))
+        .run(board.store.create_forum(name.trim(), title))
         .map_err(words)?;
     board.note(Kind::Setting, None, format!("made the forum {}", c.name));
     Ok((
@@ -48,11 +48,11 @@ pub fn create_conference(board: &Board, name: &str, title: &str) -> Result<(i64,
     ))
 }
 
-/// Changes a conference's title and description.
-pub fn set_conference(board: &Board, id: i64, title: &str, description: &str) -> Result<String, String> {
-    let c = conference(board, id)?;
+/// Changes a forum's title and description.
+pub fn set_forum(board: &Board, id: i64, title: &str, description: &str) -> Result<String, String> {
+    let c = forum(board, id)?;
     board
-        .run(board.store.rename_conference(&c.name, title, Some(description)))
+        .run(board.store.rename_forum(&c.name, title, Some(description)))
         .map_err(words)?;
     let mut did = Vec::new();
     if title.trim() != c.title {
@@ -67,9 +67,9 @@ pub fn set_conference(board: &Board, id: i64, title: &str, description: &str) ->
     Ok(format!("Saved the forum {}.", c.name))
 }
 
-/// Moves a conference one place up (or down) in the order callers see.
-pub fn move_conference(board: &Board, id: i64, up: bool) -> Result<String, String> {
-    let all = conferences(board)?;
+/// Moves a forum one place up (or down) in the order members see.
+pub fn move_forum(board: &Board, id: i64, up: bool) -> Result<String, String> {
+    let all = forums(board)?;
     let at = all
         .iter()
         .position(|c| c.id == id)
@@ -85,7 +85,7 @@ pub fn move_conference(board: &Board, id: i64, up: bool) -> Result<String, Strin
         })?;
     let mut names: Vec<&str> = all.iter().map(|c| c.name.as_str()).collect();
     names.swap(at, to);
-    board.run(board.store.order_conferences(&names)).map_err(words)?;
+    board.run(board.store.order_forums(&names)).map_err(words)?;
     board.note(
         Kind::Setting,
         None,
@@ -100,7 +100,7 @@ pub fn move_conference(board: &Board, id: i64, up: bool) -> Result<String, Strin
 #[derive(Debug, Clone)]
 pub struct LibraryInfo {
     pub library: Library,
-    pub conference: String,
+    pub forum: String,
     pub files: usize,
     pub waiting: usize,
     pub missing: usize,
@@ -110,25 +110,20 @@ pub struct LibraryInfo {
 
 pub fn libraries(board: &Board) -> Result<Vec<LibraryInfo>, String> {
     let config = board.config()?;
-    let conferences = conferences(board)?;
+    let forums = forums(board)?;
     let mut out = Vec::new();
     for l in board.run(board.store.libraries(None)).map_err(words)? {
-        out.push(info(board, &config, &conferences, l)?);
+        out.push(info(board, &config, &forums, l)?);
     }
     Ok(out)
 }
 
-fn info(
-    board: &Board,
-    config: &Config,
-    conferences: &[Conference],
-    l: Library,
-) -> Result<LibraryInfo, String> {
+fn info(board: &Board, config: &Config, forums: &[Forum], l: Library) -> Result<LibraryInfo, String> {
     let files = board.run(board.store.files(l.id, true, None)).map_err(words)?;
     Ok(LibraryInfo {
-        conference: conferences
+        forum: forums
             .iter()
-            .find(|c| c.id == l.conference_id)
+            .find(|c| c.id == l.forum_id)
             .map_or_else(|| "?".into(), |c| c.title.clone()),
         files: files.len(),
         waiting: files.iter().filter(|f| f.status == FileStatus::Pending).count(),
@@ -144,13 +139,13 @@ pub fn library(board: &Board, id: i64) -> Result<LibraryInfo, String> {
         .run(board.store.library(id))
         .map_err(words)?
         .ok_or("that library is no longer on the board")?;
-    info(board, &board.config()?, &conferences(board)?, l)
+    info(board, &board.config()?, &forums(board)?, l)
 }
 
-/// Makes a library in a conference, with its folder under the board's.
+/// Makes a library in a forum, with its folder under the board's.
 pub fn create_library(
     board: &Board,
-    conference: i64,
+    forum: i64,
     name: &str,
     title: &str,
     uploads: bool,
@@ -159,11 +154,7 @@ pub fn create_library(
     let name = name.trim();
     let path = thea_server::files::default_path(name);
     let l = board
-        .run(
-            board
-                .store
-                .create_library(conference, name, title, &path, uploads),
-        )
+        .run(board.store.create_library(forum, name, title, &path, uploads))
         .map_err(words)?;
     let dir = thea_server::files::folder(&config, &l);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -401,23 +392,23 @@ pub fn set_file_price(board: &Board, id: i64, price: i64) -> Result<String, Stri
 }
 
 /// Who a file counts as uploaded by (empty: nobody).
-pub fn set_uploader(board: &Board, id: i64, handle: &str) -> Result<String, String> {
+pub fn set_uploader(board: &Board, id: i64, username: &str) -> Result<String, String> {
     let f = file(board, id)?;
-    let handle = handle.trim();
-    let user = if handle.is_empty() {
+    let username = username.trim();
+    let user = if username.is_empty() {
         None
     } else {
         Some(
             board
-                .run(board.store.user_by_handle(handle))
+                .run(board.store.user_by_username(username))
                 .map_err(words)?
-                .ok_or_else(|| format!("there is no member called {handle}"))?,
+                .ok_or_else(|| format!("there is no member called {username}"))?,
         )
     };
     board
         .run(board.store.set_uploader(id, user.as_ref().map(|u| u.id)))
         .map_err(words)?;
-    let who = user.map_or("nobody".to_string(), |u| u.handle);
+    let who = user.map_or("nobody".to_string(), |u| u.username);
     board.note_about(
         Kind::Setting,
         None,
@@ -515,7 +506,7 @@ pub fn remove_file(board: &Board, id: i64) -> Result<String, String> {
 
 // ----- an area's own permissions -------------------------------------------
 
-/// A permission as one conference or library sets it.
+/// A permission as one forum or library sets it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AreaPermission {
     pub name: &'static str,
@@ -525,17 +516,17 @@ pub struct AreaPermission {
     pub otherwise: String,
 }
 
-/// The permissions a scope can set, with what each is now. A conference
+/// The permissions a scope can set, with what each is now. A forum
 /// sets all eleven (its libraries follow it); a library sets the six file
 /// ones.
 pub fn area_permissions(board: &Board, scope: Scope) -> Result<Vec<AreaPermission>, String> {
     let (list, wider): (&[&'static str], Scope) = match scope {
-        Scope::Conference(_) => (&AREA_PERMISSIONS, Scope::System),
-        Scope::Library { conference, .. } => (&LIBRARY_PERMISSIONS, Scope::Conference(conference)),
+        Scope::Forum(_) => (&AREA_PERMISSIONS, Scope::System),
+        Scope::Library { forum, .. } => (&LIBRARY_PERMISSIONS, Scope::Forum(forum)),
         Scope::System => return Err("the whole board's are on the Templates and flags page".into()),
     };
     let (kind, id) = match scope {
-        Scope::Conference(id) => ("conference", id),
+        Scope::Forum(id) => ("conference", id),
         Scope::Library { id, .. } => ("library", id),
         Scope::System => unreachable!("refused above"),
     };
@@ -559,12 +550,12 @@ pub fn area_permissions(board: &Board, scope: Scope) -> Result<Vec<AreaPermissio
     Ok(out)
 }
 
-/// "the conference main", "the library art", for the activity log.
+/// "the forum main", "the library art", for the activity log.
 fn area_name(board: &Board, scope: Scope) -> String {
     match scope {
         Scope::System => "the whole board".into(),
-        Scope::Conference(id) => {
-            conference(board, id).map_or_else(|_| "a forum".into(), |c| format!("the forum {}", c.name))
+        Scope::Forum(id) => {
+            forum(board, id).map_or_else(|_| "a forum".into(), |c| format!("the forum {}", c.name))
         }
         Scope::Library { id, .. } => library(board, id).map_or_else(
             |_| "a library".into(),
@@ -690,27 +681,19 @@ mod tests {
     }
 
     #[test]
-    fn conferences_in_order() {
+    fn forums_in_order() {
         let (_d, b) = fresh();
-        let (games, _) = create_conference(&b, "games", "Games").expect("games");
-        assert!(create_conference(&b, "games", "Again").is_err());
-        assert!(create_conference(&b, "two words", "Bad").is_err());
-        let before: Vec<String> = conferences(&b)
-            .expect("list")
-            .into_iter()
-            .map(|c| c.name)
-            .collect();
+        let (games, _) = create_forum(&b, "games", "Games").expect("games");
+        assert!(create_forum(&b, "games", "Again").is_err());
+        assert!(create_forum(&b, "two words", "Bad").is_err());
+        let before: Vec<String> = forums(&b).expect("list").into_iter().map(|c| c.name).collect();
         assert_eq!(before.last().map(String::as_str), Some("games"));
-        assert!(move_conference(&b, games, false).is_err(), "last already");
-        move_conference(&b, games, true).expect("up");
-        let after: Vec<String> = conferences(&b)
-            .expect("list")
-            .into_iter()
-            .map(|c| c.name)
-            .collect();
+        assert!(move_forum(&b, games, false).is_err(), "last already");
+        move_forum(&b, games, true).expect("up");
+        let after: Vec<String> = forums(&b).expect("list").into_iter().map(|c| c.name).collect();
         assert_eq!(after[after.len() - 2], "games");
-        set_conference(&b, games, "Games and Play", "dice and cards").expect("set");
-        let c = conference(&b, games).expect("c");
+        set_forum(&b, games, "Games and Play", "dice and cards").expect("set");
+        let c = forum(&b, games).expect("c");
         assert_eq!(
             (c.title.as_str(), c.description.as_str()),
             ("Games and Play", "dice and cards")
@@ -734,7 +717,7 @@ mod tests {
     #[test]
     fn a_library_from_folder_to_approval() {
         let (_d, b) = fresh();
-        let main = conferences(&b).expect("list")[0].id;
+        let main = forums(&b).expect("list")[0].id;
         let (id, said) = create_library(&b, main, "art", "Pictures", true).expect("make");
         assert!(said.contains("press Scan"), "{said}");
         let i = library(&b, id).expect("info");
@@ -798,7 +781,7 @@ mod tests {
     #[test]
     fn two_libraries_never_share_a_folder() {
         let (_d, b) = fresh();
-        let main = conferences(&b).expect("list")[0].id;
+        let main = forums(&b).expect("list")[0].id;
         let (art, _) = create_library(&b, main, "art", "Pictures", true).expect("art");
         let (games, _) = create_library(&b, main, "games", "Games", true).expect("games");
         let art_dir = library(&b, art).expect("info").folder;
@@ -820,7 +803,7 @@ mod tests {
     #[test]
     fn uploads_waiting_for_approval() {
         let (_d, b) = fresh();
-        let main = conferences(&b).expect("list")[0].id;
+        let main = forums(&b).expect("list")[0].id;
         let (lib, _) = create_library(&b, main, "art", "Pictures", true).expect("make");
         let ann = b
             .run(b.store.create_user("Ann", "a good password", false))
@@ -882,10 +865,10 @@ mod tests {
     #[test]
     fn an_area_sets_its_own_permissions() {
         let (_d, b) = fresh();
-        let main = conferences(&b).expect("list")[0].id;
+        let main = forums(&b).expect("list")[0].id;
         let (id, _) = create_library(&b, main, "staff", "Staff files", false).expect("make");
-        let lib = Scope::Library { id, conference: main };
-        let conf = Scope::Conference(main);
+        let lib = Scope::Library { id, forum: main };
+        let conf = Scope::Forum(main);
         assert_eq!(area_permissions(&b, conf).expect("conf").len(), 11);
         let p = area_permissions(&b, lib).expect("lib");
         assert_eq!(p.len(), 6);

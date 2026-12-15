@@ -2,7 +2,7 @@
 //! `.zip`, `.tar`, `.tar.gz`, `.tar.xz`, `.tar.zst`, `.7z` and `.lha`/`.lzh`.
 //! Nothing is unpacked to disk.
 //!
-//! Archives come from callers, so every reader is held in: at most
+//! Archives come from members, so every reader is held in: at most
 //! [`MAX_LISTING`] entries, a time limit, and limits on memory. Zip is
 //! read here from its own index (the central directory), which needs no
 //! unpacking at all and never holds more entries than it lists. Tar has

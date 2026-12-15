@@ -15,16 +15,16 @@ use tracing::info;
 pub(super) struct PrivateLink {
     /// The board's number for this chat (from the page counter).
     pub chat: u64,
-    pub peer_node: u32,
+    pub peer_connection: u32,
     pub peer: String,
-    /// This caller paged (and waits for the offer).
-    pub pager: bool,
-    /// The other side left; the window stays until this caller closes it.
+    /// This member paged (and waits for the offer).
+    pub requester: bool,
+    /// The other side left; the window stays until this member closes it.
     pub left: bool,
 }
 
 impl Session {
-    /// Opens this caller's window on a private chat with `peer`; `Start`
+    /// Opens this member's window on a private chat with `peer`; `Start`
     /// follows from `after_deliver`, which can ask the store for keys.
     pub(super) fn open_private(&mut self, link: PrivateLink) {
         let title = format!("Private chat with {}", link.peer);
@@ -36,7 +36,7 @@ impl Session {
         } else {
             // Too many windows: the other side is told it ended.
             self.board.post(
-                link.peer_node,
+                link.peer_connection,
                 Live::Private {
                     chat: link.chat,
                     news: PrivateNews::Left,
@@ -45,24 +45,24 @@ impl Session {
         }
     }
 
-    /// The page this caller sent was accepted by `by` on `node`.
-    pub(super) fn private_accepted(&mut self, node: u32, by: &str) {
-        let Some((me, handle)) = self.me() else { return };
+    /// The page this member sent was accepted by `by` on `connection`.
+    pub(super) fn private_accepted(&mut self, connection: u32, by: &str) {
+        let Some((me, username)) = self.me() else { return };
         let chat = self.board.next_page();
-        info!(between = %handle, and = %by, "private chat");
+        info!(between = %username, and = %by, "private chat");
         self.open_private(PrivateLink {
             chat,
-            peer_node: node,
+            peer_connection: connection,
             peer: by.to_string(),
-            pager: true,
+            requester: true,
             left: false,
         });
         self.board.post(
-            node,
+            connection,
             Live::PrivateOpen {
                 chat,
-                from_node: me,
-                from: handle,
+                from_connection: me,
+                from: username,
             },
         );
     }
@@ -73,7 +73,7 @@ impl Session {
             let Some(link) = self.slots.get(&channel).and_then(|s| s.private.clone()) else {
                 continue;
             };
-            let peer_keys = match self.board.store.user_by_handle(&link.peer).await {
+            let peer_keys = match self.board.store.user_by_username(&link.peer).await {
                 Ok(Some(u)) => self
                     .board
                     .store
@@ -88,14 +88,14 @@ impl Session {
                 channel,
                 ToTerminal::Private(PrivateNews::Start {
                     peer: link.peer,
-                    pager: link.pager,
+                    requester: link.requester,
                     peer_keys,
                 }),
             ));
         }
     }
 
-    /// News for one of this caller's private chats (from `deliver`).
+    /// News for one of this member's private chats (from `deliver`).
     pub(super) fn private_news(&mut self, chat: u64, news: PrivateNews) {
         let channel = self
             .slots
@@ -127,7 +127,7 @@ impl Session {
             return self.notify(NoticeKind::Board, "Slow down a little: that line was not sent.");
         }
         let delivered = self.board.post(
-            link.peer_node,
+            link.peer_connection,
             Live::Private {
                 chat: link.chat,
                 news: PrivateNews::Relay(bytes),
@@ -138,10 +138,10 @@ impl Session {
         }
     }
 
-    /// This caller's window closed, or the call ended: tell the other side.
+    /// This member's window closed, or the call ended: tell the other side.
     pub(super) fn leave_private(&self, link: &PrivateLink) {
         self.board.post(
-            link.peer_node,
+            link.peer_connection,
             Live::Private {
                 chat: link.chat,
                 news: PrivateNews::Left,

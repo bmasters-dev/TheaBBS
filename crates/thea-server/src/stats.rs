@@ -1,4 +1,4 @@
-//! The sysop's statistics (D-60): views, streams and downloads, for the
+//! The admin's statistics (D-60): views, streams and downloads, for the
 //! whole board, per file and per member. Each counts once per member, file
 //! and day in the board's time zone, so one evening of seeking through a
 //! video is one stream. Downloads count when their last byte arrives; ones
@@ -101,7 +101,7 @@ pub struct FileName {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MemberName {
     /// Their handle, or "(removed account)".
-    pub handle: String,
+    pub username: String,
     pub id: Option<i64>,
 }
 
@@ -117,7 +117,7 @@ fn file_of(r: &UseRow) -> FileName {
 
 fn member_of(r: &UseRow) -> MemberName {
     MemberName {
-        handle: r.handle.clone().unwrap_or_else(|| "(removed account)".into()),
+        username: r.username.clone().unwrap_or_else(|| "(removed account)".into()),
         id: r.user,
     }
 }
@@ -196,7 +196,7 @@ mod tests {
     fn row(user: i64, file: i64, at: i64, kind: Use, bytes: i64, whole: bool) -> UseRow {
         UseRow {
             user: Some(user),
-            handle: Some(format!("u{user}")),
+            username: Some(format!("u{user}")),
             file: Some(file),
             file_name: Some(format!("f{file}")),
             library: Some("main".into()),
@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(files[0].key.name, "main/f1", "two streams beat one of anything");
         assert_eq!(files.len(), 3);
         let members = by_member(&rows, &tz);
-        assert_eq!(members[0].key.handle, "u1");
+        assert_eq!(members[0].key.username, "u1");
         assert_eq!(members[0].tally.streams, 2);
         assert_eq!(members[1].tally.downloads, 1);
 
@@ -256,7 +256,7 @@ mod tests {
         let mut more = rows.clone();
         more.push(UseRow {
             user: None,
-            handle: None,
+            username: None,
             ..row(9, 1, TUE, Use::View, 0, false)
         });
         more.push(row(3, 3, TUE, Use::Download, 10, false));

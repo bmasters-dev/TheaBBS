@@ -3,7 +3,7 @@
 //! envelopes), the checks every document passes before it is shown, the
 //! plain-text copy, placeholders and Markdown import.
 //!
-//! No I/O here: callers read and write the bytes.
+//! No I/O here: members read and write the bytes.
 
 mod check;
 pub mod edit;

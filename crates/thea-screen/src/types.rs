@@ -701,7 +701,7 @@ pub enum Action {
     /// Opens mail with a new letter to these handles (comma separated;
     /// placeholders such as `{bbs.admin}` are filled in).
     WriteMail(String),
-    /// Who's online (`WhoIsOn` before D-83).
+    /// Who's online (`WhosOnline` before D-83).
     #[serde(alias = "WhoIsOn")]
     WhosOnline,
     /// Asks the admin to chat (`Page` before D-83).
@@ -746,7 +746,7 @@ pub enum Action {
         text: String,
     },
     Repaint,
-    /// Signs out (`Logoff` before D-83).
+    /// Signs out (`SignOut` before D-83).
     #[serde(alias = "Logoff")]
     SignOut,
     If {

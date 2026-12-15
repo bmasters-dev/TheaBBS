@@ -1,8 +1,8 @@
-//! The caller's clock (accounts.md §5, M6 step 6.2). A minute is counted
-//! each board minute from login, except while uploading when the board
+//! The member's clock (accounts.md §5, M6 step 6.2). A minute is counted
+//! each board minute from sign-in, except while uploading when the board
 //! says so. Warnings come at 5 minutes and 1 minute left; at none, the
-//! caller keeps `[time] finish_minutes` to finish, then gets the
-//! `out_of_time` screen, which they cannot leave, and is logged off.
+//! member keeps `[time] finish_minutes` to finish, then gets the
+//! `out_of_time` screen, which they cannot leave, and is signed out.
 
 use super::Session;
 use crate::activity::Kind;
@@ -12,18 +12,18 @@ use thea_proto::msg::ToServer;
 use tokio::time::Instant;
 use tracing::{info, warn};
 
-/// The screen a caller whose time ran out sees until logoff.
+/// The screen a member whose time ran out sees until sign-out.
 pub const OUT_OF_TIME: &str = "out_of_time";
 
-/// Board minutes a caller may stay on the `out_of_time` screen.
+/// Board minutes a member may stay on the `out_of_time` screen.
 const OUT_MINUTES: u32 = 2;
 
-/// What a caller whose time ran out is told when they try anything else.
+/// What a member whose time ran out is told when they try anything else.
 pub const ONLY_WHEN_OUT: &str = "Your time is up: you can sign out, or ask the admin to chat.";
 
-/// What a caller whose time ran out may still send (the guide test's
-/// A22): the screen (which is the out_of_time one), logging off, and
-/// what paging the sysop and a private chat with them need.
+/// What a member whose time ran out may still send (the guide test's
+/// A22): the screen (which is the out_of_time one), signing out, and
+/// what paging the admin and a private chat with them need.
 pub fn open_when_out(m: &ToServer) -> bool {
     matches!(
         m,
@@ -40,7 +40,7 @@ pub fn open_when_out(m: &ToServer) -> bool {
             | ToServer::GetAsset { .. }
             | ToServer::Answer { .. }
             | ToServer::Reply { .. }
-            | ToServer::PageAnswer { .. }
+            | ToServer::ChatAnswer { .. }
             | ToServer::Private(_)
             | ToServer::GetMyKeys
             | ToServer::PutKeys(_)
@@ -53,10 +53,10 @@ pub fn open_when_out(m: &ToServer) -> bool {
 
 #[derive(Debug, Default)]
 pub(super) struct Clock {
-    /// When the next minute is counted; `None` until logged in.
+    /// When the next minute is counted; `None` until signed in.
     next: Option<Instant>,
     /// Minutes counted this call.
-    pub(super) call_minutes: i64,
+    pub(super) visit_minutes: i64,
     /// The last warning given, in minutes left (5, then 1).
     warned: Option<i64>,
     /// Time ran out: the end of the minutes to finish.
@@ -74,7 +74,7 @@ impl Clock {
 }
 
 impl Session {
-    /// Starts the clock at login. A caller with no time left at all goes
+    /// Starts the clock at sign-in. A member with no time left at all goes
     /// straight to the `out_of_time` screen.
     pub(super) async fn start_clock(&mut self) {
         self.clock.next = Some(Instant::now() + self.board.minute());
@@ -89,14 +89,14 @@ impl Session {
     /// Whatever of the clock is due at `now`.
     pub(super) async fn clock_due(&mut self, now: Instant) {
         if self.clock.end.is_some_and(|t| t <= now) {
-            // A private chat with the sysop (who took their page) goes
+            // A private chat with the admin (who took their page) goes
             // on; the call ends a minute after it does.
-            let with_sysop = self.slots.values().any(|s| {
+            let with_admin = self.slots.values().any(|s| {
                 s.private
                     .as_ref()
-                    .is_some_and(|p| !p.left && self.board.is_chat_admin(p.peer_node))
+                    .is_some_and(|p| !p.left && self.board.is_chat_admin(p.peer_connection))
             });
-            if with_sysop {
+            if with_admin {
                 self.clock.end = Some(now + self.board.minute());
                 return;
             }
@@ -117,7 +117,7 @@ impl Session {
     }
 
     async fn count_minute(&mut self) {
-        self.clock.call_minutes += 1;
+        self.clock.visit_minutes += 1;
         if !self.guest
             && let Some(u) = self.user()
         {
@@ -155,7 +155,7 @@ impl Session {
         }
     }
 
-    /// The 5 and 1 minute warnings, each once: at login too, so a caller
+    /// The 5 and 1 minute warnings, each once: at sign-in too, so a member
     /// who starts with little time knows it (the guide test's C20).
     fn warn_if_low(&mut self, left: i64) {
         if left <= 1 && self.clock.warned != Some(1) {
@@ -168,13 +168,13 @@ impl Session {
         }
     }
 
-    /// Out of time: the `out_of_time` screen, and logoff after it.
+    /// Out of time: the `out_of_time` screen, and sign-out after it.
     async fn run_out(&mut self) {
         self.clock.out = true;
         self.clock.finish = None;
         self.clock.end = Some(Instant::now() + self.board.minute() * OUT_MINUTES);
         if let Some(u) = self.user() {
-            info!(user = %u.handle, "out of time");
+            info!(user = %u.username, "out of time");
         }
         self.log(Kind::OutOfTime, "ran out of time", None).await;
         // Nothing else stays open: forums, files, mail and the rest.
@@ -185,7 +185,7 @@ impl Session {
         self.goto(OUT_OF_TIME).await;
     }
 
-    /// Tells the sysop's who-is-on list the minutes left.
+    /// Tells the admin's who's-online list the minutes left.
     async fn report_left(&self) {
         let left = self.minutes_left().await;
         if let Some(o) = &self.online {

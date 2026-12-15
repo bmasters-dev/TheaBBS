@@ -21,7 +21,7 @@ pub struct Shown {
     /// In the board's time zone.
     pub at: String,
     pub kind: String,
-    /// The member's handle and node, or "-".
+    /// The member's handle and connection, or "-".
     pub who: String,
     pub text: String,
 }
@@ -31,19 +31,19 @@ pub struct Shown {
 pub fn entries(
     board: &Board,
     kind: Option<Kind>,
-    handle: &str,
+    username: &str,
     days: i64,
     limit: i64,
 ) -> Result<Vec<Shown>, String> {
-    let handle = handle.trim();
-    let user = if handle.is_empty() {
+    let username = username.trim();
+    let user = if username.is_empty() {
         None
     } else {
         Some(
             board
-                .run(board.store.user_by_handle(handle))
+                .run(board.store.user_by_username(username))
                 .map_err(words)?
-                .ok_or_else(|| format!("there is no member called {handle}"))?
+                .ok_or_else(|| format!("there is no member called {username}"))?
                 .id,
         )
     };
@@ -70,7 +70,7 @@ pub fn entries(
         .map(|r| Shown {
             at: thea_server::live::when(r.at, &tz),
             kind: r.kind.replace('_', " "),
-            who: match (r.handle, r.node) {
+            who: match (r.username, r.connection) {
                 (Some(h), Some(n)) => format!("{h} (connection {n})"),
                 (Some(h), None) => h,
                 (None, Some(n)) => format!("connection {n}"),
@@ -144,8 +144,9 @@ mod tests {
         let ann = b
             .run(b.store.create_user("Ann", "a good password", false))
             .expect("ann");
-        let login = thea_store::activity::Entry::new(Kind::SignIn, Some(ann.id), "signed in").node(Some(2));
-        b.run(b.store.log_activity(&login)).expect("log");
+        let sign_in =
+            thea_store::activity::Entry::new(Kind::SignIn, Some(ann.id), "signed in").connection(Some(2));
+        b.run(b.store.log_activity(&sign_in)).expect("log");
         b.note(Kind::Setting, None, "something changed");
 
         let all = entries(&b, None, "", 1, 0).expect("all");

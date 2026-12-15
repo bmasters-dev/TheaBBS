@@ -1,4 +1,4 @@
-//! Two-step login (accounts.md §2, D-18, D-34): six-digit codes from an
+//! Two-step sign-in (accounts.md §2, D-18, D-34): six-digit codes from an
 //! authenticator app (TOTP, RFC 6238), the secret sealed with the board's
 //! key before it is stored, and the QR code the set-up screen shows.
 
@@ -10,7 +10,7 @@ use std::fmt;
 use std::path::Path;
 use thea_store::{Store, StoreError, User};
 
-/// Board setting: who must use two-step login (a JSON string).
+/// Board setting: who must use two-step sign-in (a JSON string).
 pub const REQUIRE_TWO_STEP: &str = "board.require_two_step";
 /// Bytes in a secret: 160 bits, as RFC 4226 recommends.
 pub const SECRET_LEN: usize = 20;
@@ -44,7 +44,7 @@ impl Required {
     pub fn parse(s: &str) -> Option<Required> {
         match s.trim().to_ascii_lowercase().as_str() {
             "none" | "off" => Some(Required::None),
-            // `sysops` is the word before D-83.
+            // `admins` is the word before D-83.
             "admins" | "sysops" => Some(Required::Admins),
             "everyone" | "all" => Some(Required::Everyone),
             _ => None,

@@ -23,14 +23,14 @@ pub fn valid_name(name: &str) -> bool {
         })
 }
 
-/// Why a document could not be shown: the caller sees only "not on this
+/// Why a document could not be shown: the member sees only "not on this
 /// board"; the reason goes to the log.
 #[derive(Debug)]
 pub struct Missing(pub String);
 
-/// Reads and checks the document `name`. `calls` (the caller's number of
+/// Reads and checks the document `name`. `visits` (the member's number of
 /// calls) picks the file for a folder shown in turn.
-pub async fn load(dir: &Path, name: &str, calls: u64) -> Result<Doc, Missing> {
+pub async fn load(dir: &Path, name: &str, visits: u64) -> Result<Doc, Missing> {
     if !valid_name(name) {
         return Err(Missing(format!("{name:?} is not a document name")));
     }
@@ -39,7 +39,7 @@ pub async fn load(dir: &Path, name: &str, calls: u64) -> Result<Doc, Missing> {
         .map_err(|e| Missing(format!("{}: {e}", dir.display())))?;
     let base = root.join(name);
     let file = match tokio::fs::metadata(&base).await {
-        Ok(m) if m.is_dir() => pick(&base, calls).await?,
+        Ok(m) if m.is_dir() => pick(&base, visits).await?,
         _ => base.with_file_name(format!("{}.rtext", last(name))),
     };
     // The real path must stay inside the folder: no links out of it.
@@ -74,7 +74,7 @@ fn last(name: &str) -> &str {
 }
 
 /// One `.rtext` file from a folder.
-async fn pick(folder: &Path, calls: u64) -> Result<PathBuf, Missing> {
+async fn pick(folder: &Path, visits: u64) -> Result<PathBuf, Missing> {
     let mut files = Vec::new();
     let mut in_turn = false;
     let mut rd = tokio::fs::read_dir(folder)
@@ -94,7 +94,7 @@ async fn pick(folder: &Path, calls: u64) -> Result<PathBuf, Missing> {
     files.sort();
     let n = files.len() as u64;
     let i = if in_turn {
-        calls % n
+        visits % n
     } else {
         let mut b = [0u8; 8];
         getrandom::fill(&mut b).map_err(|e| Missing(format!("random: {e}")))?;

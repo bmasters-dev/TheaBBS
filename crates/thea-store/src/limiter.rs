@@ -1,7 +1,7 @@
 //! Failed-login limits (accounts.md §2, protocol.md §11), kept in memory.
 //!
 //! Both the address and the account have a budget of failures in a window.
-//! Past it, logins from that address or to that account wait until the
+//! Past it, sign-ins from that address or to that account wait until the
 //! window has moved on. Memory is capped: the oldest entries go first.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -36,7 +36,7 @@ pub struct Limiter {
     accounts: BTreeMap<String, VecDeque<u64>>,
 }
 
-/// Seconds until a login may be tried again, if it may not now.
+/// Seconds until a sign-in may be tried again, if it may not now.
 pub type Wait = Option<u64>;
 
 impl Limiter {
@@ -47,7 +47,7 @@ impl Limiter {
         }
     }
 
-    /// Whether a login for `account` (a handle key) from `address` may be
+    /// Whether a sign-in for `account` (a handle key) from `address` may be
     /// tried at `now`.
     pub fn check(&mut self, address: &str, account: &str, now: u64) -> Wait {
         let w = self.limits.window;
@@ -62,7 +62,7 @@ impl Limiter {
         note(&mut self.accounts, account, now, r);
     }
 
-    /// A good login clears the account's failures (not the address's).
+    /// A good sign-in clears the account's failures (not the address's).
     pub fn succeeded(&mut self, account: &str) {
         self.accounts.remove(account);
     }

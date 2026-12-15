@@ -23,7 +23,7 @@ pub enum Capability {
     Notify,
     ScreensNavigate,
     /// Hearing what members do: an export (the `events` hook), not an
-    /// import, asked for all the same so the sysop sees it (B8).
+    /// import, asked for all the same so the admin sees it (B8).
     Events,
 }
 
@@ -42,7 +42,7 @@ impl Capability {
         Capability::Events,
     ];
 
-    /// As `addon.toml` and the sysop write it: "users.credits".
+    /// As `addon.toml` and the admin write it: "users.credits".
     pub fn name(self) -> &'static str {
         match self {
             Capability::Log => "log",
@@ -85,7 +85,7 @@ impl Capability {
         matches!(self, Capability::Log | Capability::Clock | Capability::Storage)
     }
 
-    /// What it lets an add-on do, for the sysop deciding whether to grant it.
+    /// What it lets an add-on do, for the admin deciding whether to grant it.
     pub fn words(self) -> &'static str {
         match self {
             Capability::Log => "write to the server log and the activity log",

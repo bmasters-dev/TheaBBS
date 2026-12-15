@@ -1,10 +1,10 @@
-//! Two-step login's stored state (docs/accounts.md §2). The secret arrives
+//! Two-step sign-in's stored state (docs/accounts.md §2). The secret arrives
 //! already sealed: the store never sees it in the clear.
 
 use crate::{Store, StoreError};
 
 impl Store {
-    /// The sealed two-step secret, if the user has two-step login on.
+    /// The sealed two-step secret, if the user has two-step sign-in on.
     pub async fn totp_secret(&self, user_id: i64) -> Result<Option<Vec<u8>>, StoreError> {
         Ok(sqlx::query_scalar("SELECT totp_secret FROM users WHERE id = ?")
             .bind(user_id)
@@ -13,7 +13,7 @@ impl Store {
             .flatten())
     }
 
-    /// Turns two-step login on with a sealed secret and the step of the
+    /// Turns two-step sign-in on with a sealed secret and the step of the
     /// code that confirmed it (so that code cannot be used again), or off
     /// with `None`. Either way the user's trusted devices stop being
     /// trusted: they were trusted under the old secret, or under none.

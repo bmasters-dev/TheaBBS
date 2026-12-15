@@ -1,13 +1,13 @@
 //! Reports, and what they hide (community moderation). A member reports
 //! something once, with a reason; when [`Store::report_limit`] members
-//! have, it is hidden from members until the sysop looks at it and says
+//! have, it is hidden from members until the admin looks at it and says
 //! it is fine, which clears the reports. Profiles are the first kind of
 //! thing reported; [`What`] grows as others follow.
 
 use crate::{Store, StoreError, now};
 use sqlx::Row;
 
-/// How many reports hide something; 0: none, the sysop decides alone.
+/// How many reports hide something; 0: none, the admin decides alone.
 pub const LIMIT_SETTING: &str = "moderation.report_limit";
 pub const REPORT_LIMIT: i64 = 3;
 pub const MAX_REPORT_LIMIT: i64 = 100;
@@ -34,7 +34,7 @@ impl What {
     }
 }
 
-/// One report, as the sysop reads it.
+/// One report, as the admin reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
     /// Their handle (a removed member's reports go with them).
@@ -80,7 +80,7 @@ impl Store {
             .await
     }
 
-    /// Files a report; the reason is trimmed and checked by the caller.
+    /// Files a report; the reason is trimmed and checked by the member.
     pub async fn report(
         &self,
         what: What,
@@ -144,7 +144,7 @@ impl Store {
             .await?)
     }
 
-    /// Hides it now, whatever the reports (the sysop's own choice).
+    /// Hides it now, whatever the reports (the admin's own choice).
     pub async fn hide(&self, what: What, target: i64) -> Result<bool, StoreError> {
         Ok(
             sqlx::query("INSERT OR IGNORE INTO hidden (what, target, since) VALUES (?, ?, ?)")
@@ -193,14 +193,14 @@ impl Store {
                 What::Profile => self
                     .user(r.target)
                     .await?
-                    .map_or_else(|| format!("member {}", r.target), |u| u.handle),
+                    .map_or_else(|| format!("member {}", r.target), |u| u.username),
             };
         }
         out.sort_by_key(|r| (std::cmp::Reverse(r.reports.len()), r.name.to_lowercase()));
         Ok(out)
     }
 
-    /// The sysop has looked: the reports go and it is shown again. Says
+    /// The admin has looked: the reports go and it is shown again. Says
     /// how many reports there were.
     pub async fn clear_reports(&self, what: What, target: i64) -> Result<u64, StoreError> {
         let mut tx = self.pool.begin().await?;

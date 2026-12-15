@@ -39,7 +39,7 @@ pub const HAND_PREFIX: &str = "theabbs-backup-";
 /// What scheduled backups are called, then a time. Only these are ever
 /// deleted, when there are more than the schedule keeps.
 pub const SCHEDULED_PREFIX: &str = "theabbs-auto-";
-/// How many scheduled backups are kept unless the sysop says.
+/// How many scheduled backups are kept unless the admin says.
 pub const KEEP: u32 = 7;
 pub const MAX_KEEP: u32 = 365;
 const KEEP_SETTING: &str = "backup.keep";
@@ -78,7 +78,7 @@ pub fn keep_words(keep: u32) -> String {
     }
 }
 
-/// What the scheduled backup job does, as the sysop set it.
+/// What the scheduled backup job does, as the admin set it.
 pub async fn schedule(store: &Store) -> Result<Schedule, String> {
     let get = |key| async move { store.setting(key).await.map_err(|e| e.to_string()) };
     Ok(Schedule {

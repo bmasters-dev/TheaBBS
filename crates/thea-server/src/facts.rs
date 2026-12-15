@@ -1,12 +1,12 @@
-//! What a screen may know about the caller (docs/expressions.md §3).
+//! What a screen may know about the member (docs/expressions.md §3).
 //!
-//! A table of typed values and the caller's flags is built before each
+//! A table of typed values and the member's flags is built before each
 //! resolve by [`build`]. Conditions are evaluated against it with
 //! `thea-expr`, and placeholders show its values as text, with an
-//! optional format. Times are in the caller's time zone: their own if they
+//! optional format. Times are in the member's time zone: their own if they
 //! set one, else the board's ([`TIME_ZONE`]), else the server's.
 
-use crate::session::Caller;
+use crate::session::Visitor;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -30,11 +30,11 @@ pub const DEFAULT_ADULT_AGE: i64 = 18;
 #[derive(Debug, Clone)]
 pub struct Table {
     pub values: BTreeMap<String, Value>,
-    /// The caller's flags, lower case.
+    /// The member's flags, lower case.
     pub flags: BTreeSet<String>,
     pub now: i64,
     pub tz: TimeZone,
-    /// Images made for this caller, by name (`generated:<name>`).
+    /// Images made for this member, by name (`generated:<name>`).
     pub generated: BTreeMap<String, Arc<Vec<u8>>>,
     /// What the board's add-ons declare (M7 step 7.3).
     pub schema: Arc<thea_expr::Declared>,
@@ -70,7 +70,7 @@ pub struct Inputs<'a> {
     pub now: i64,
     pub tz: TimeZone,
     pub board_name: &'a str,
-    pub board_sysop: &'a str,
+    pub board_admin: &'a str,
     pub join_mode: &'a str,
     /// The board takes guests.
     pub guests: bool,
@@ -82,33 +82,33 @@ pub struct Inputs<'a> {
     pub min_terminal: &'a str,
     pub online: usize,
     pub users: i64,
-    pub calls_today: i64,
-    pub caller: &'a Caller,
-    pub newuser: bool,
+    pub visits_today: i64,
+    pub visitor: &'a Visitor,
+    pub new_member: bool,
     pub minutes_on: u64,
     /// Time ran out (M6 step 6.2).
     pub out_of_time: bool,
     /// Credits (M6 step 6.3).
     pub balance: i64,
-    /// The node number, once logged in.
-    pub node: Option<u32>,
+    /// The connection number, once signed in.
+    pub connection: Option<u32>,
     pub user: Option<&'a User>,
-    /// When the caller last called before this call.
-    pub previous_call: Option<i64>,
+    /// When the member last called before this call.
+    pub previous_visit: Option<i64>,
     pub form: &'a BTreeMap<String, String>,
-    /// The caller's effective allowances (missing ones are unlimited).
+    /// The member's effective allowances (missing ones are unlimited).
     pub allowances: &'a [Allowance],
-    /// What the caller used in each period of
+    /// What the member used in each period of
     /// [`thea_store::templates::PERIODS`], in that order.
     pub used: [Usage; 5],
     /// Download bytes carried over from the last day, week and month
     /// (D-72), in the order of the periods; 0 for the others.
     pub carried: [i64; 5],
-    /// The caller's approved uploads: (bytes, files), for ratios.
+    /// The member's approved uploads: (bytes, files), for ratios.
     pub uploaded: (i64, i64),
     /// Custom profile fields, `user.field.<key>`.
     pub fields: &'a [(String, String)],
-    /// The admin powers' expressions (`admin.users` → `sysop`); a power
+    /// The admin powers' expressions (`admin.users` → `admin`); a power
     /// not listed has its default.
     pub powers: &'a [(String, String)],
 }
@@ -116,7 +116,7 @@ pub struct Inputs<'a> {
 /// Fills a table with every name of expressions.md §3 that the board knows.
 /// Allowances are blank (unlimited) and credits 0 until M6; mail is 0
 /// until M4 step 4.8. Message counts are filled in by the session, which
-/// knows which conferences the caller may read.
+/// knows which forums the member may read.
 pub fn build(i: &Inputs) -> Table {
     let mut t = Table {
         tz: i.tz.clone(),
@@ -124,19 +124,19 @@ pub fn build(i: &Inputs) -> Table {
     };
     t.clock(i.now);
     t.set("bbs.name", i.board_name);
-    t.set("bbs.admin", i.board_sysop);
+    t.set("bbs.admin", i.board_admin);
     t.set("bbs.join_mode", i.join_mode);
     t.set("bbs.guests", i.guests);
     t.set("bbs.hide_locked", i.hide_locked);
     t.set("bbs.online", i.online);
     t.set("bbs.users", i.users);
-    t.set("bbs.visits_today", i.calls_today);
+    t.set("bbs.visits_today", i.visits_today);
     t.set("bbs.files", 0i64);
     t.set("bbs.messages", 0i64);
-    // Filled in by the session, which knows who is on (paging, M4 4.5).
+    // Filled in by the session, which knows who's online (paging, M4 4.5).
     t.set("bbs.admin_available", false);
 
-    let c = i.caller;
+    let c = i.visitor;
     let version = c.terminal.split_whitespace().last().unwrap_or("");
     t.set("client.version", version);
     t.set("client.os", &c.os);
@@ -144,11 +144,11 @@ pub fn build(i: &Inputs) -> Table {
     t.set("client.window_width", c.window.0);
     t.set("client.window_height", c.window.1);
 
-    t.set("session.new_member", i.newuser);
+    t.set("session.new_member", i.new_member);
     t.set("session.guest", i.guest);
     t.set("session.local", c.local);
     t.set("session.minutes_on", i.minutes_on);
-    if let Some(n) = i.node {
+    if let Some(n) = i.connection {
         t.set("session.connection", n);
     }
     t.set("session.out_of_time", i.out_of_time);
@@ -173,17 +173,17 @@ pub fn build(i: &Inputs) -> Table {
         Value::List(u.flags.iter().map(|f| Value::Text(f.clone())).collect()),
     );
     t.set("user.id", u.id);
-    t.set("user.username", &u.handle);
+    t.set("user.username", &u.username);
     t.set("user.approved", u.approved);
     t.set("user.two_step", u.two_step);
     t.set("user.real_name", u.real_name.as_deref());
     t.set("user.language", u.language.as_deref());
     t.set("user.template", u.template.as_deref());
     t.set("user.time_zone", u.time_zone.as_deref());
-    t.set("user.visits", u.calls);
+    t.set("user.visits", u.visits);
     t.set("user.created_at", Value::Time(u.created_at));
-    t.set("user.first_visit_at", u.first_call_at.map(Value::Time));
-    t.set("user.last_visit_at", i.previous_call.map(Value::Time));
+    t.set("user.first_visit_at", u.first_visit_at.map(Value::Time));
+    t.set("user.last_visit_at", i.previous_visit.map(Value::Time));
     t.set("user.expires_at", u.expires_at.map(Value::Time));
     t.set(
         "user.days_left",
@@ -280,7 +280,7 @@ pub fn build(i: &Inputs) -> Table {
     t
 }
 
-/// What a caller used of the counted allowances in one period (D-57).
+/// What a member used of the counted allowances in one period (D-57).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Usage {
     pub minutes: i64,
@@ -340,7 +340,7 @@ pub fn age(birth: &str, now: i64, tz: &TimeZone) -> Option<i64> {
     (years >= 0).then_some(years)
 }
 
-/// The time zone for a caller: theirs, else the board's, else the server's.
+/// The time zone for a member: theirs, else the board's, else the server's.
 pub fn time_zone(user: Option<&str>, board: Option<&str>) -> TimeZone {
     [user, board]
         .into_iter()
@@ -367,7 +367,7 @@ fn zoned(t: i64, tz: &TimeZone) -> Option<jiff::ZonedDateTime> {
 /// When each allowance period began (accounts.md §5): this call, today,
 /// this week (weeks start on Sunday), this month, ever; in the board's
 /// time zone. In the order of [`thea_store::templates::PERIODS`].
-pub fn period_starts(now: i64, tz: &TimeZone, call_started: i64) -> [i64; 5] {
+pub fn period_starts(now: i64, tz: &TimeZone, visit_started: i64) -> [i64; 5] {
     let day = midnight(now, tz);
     let (week, month) = zoned(now, tz)
         .and_then(|z| {
@@ -381,7 +381,7 @@ pub fn period_starts(now: i64, tz: &TimeZone, call_started: i64) -> [i64; 5] {
             Some((week.timestamp().as_second(), month.timestamp().as_second()))
         })
         .unwrap_or((day, day));
-    [call_started, day, week, month, 0]
+    [visit_started, day, week, month, 0]
 }
 
 /// An account's last day as typed (`2027-06-30`, or `never`): when it
@@ -451,7 +451,7 @@ impl Table {
         self.set("date.year", i64::from(z.year()));
     }
 
-    /// `2027-01-20 19:30` in the caller's zone.
+    /// `2027-01-20 19:30` in the member's zone.
     pub fn date_time(&self, t: i64) -> String {
         zoned(t, &self.tz).map_or_else(String::new, |z| z.strftime("%Y-%m-%d %H:%M").to_string())
     }
@@ -556,7 +556,7 @@ pub const QR: &str = "totp_qr";
 
 impl Facts for Table {
     /// `Generated(plugin: "totp_qr", args: "x y w h")`: the set-up QR code
-    /// in that rectangle, when there is one for this caller.
+    /// in that rectangle, when there is one for this member.
     fn generate(&self, plugin: &str, args: &str) -> Vec<Item> {
         if plugin != QR {
             return self
@@ -593,7 +593,7 @@ impl Facts for Table {
     }
 }
 
-/// Decides a condition for this caller; a failure is false and logged.
+/// Decides a condition for this member; a failure is false and logged.
 pub fn condition(t: &Table, when: &str) -> bool {
     let (holds, error) = thea_screen::resolve::decide_with(when, t, &*t.schema);
     if let Some(e) = error {
@@ -724,11 +724,11 @@ mod tests {
         assert_eq!(midnight(SAT, &TimeZone::UTC), 1_765_584_000);
     }
 
-    /// Every name of expressions.md §3 a logged-in caller can see has a
+    /// Every name of expressions.md §3 a logged-in member can see has a
     /// value, except the ones that wait for later milestones.
     #[test]
     fn every_name_is_filled() {
-        let caller = Caller {
+        let visitor = Visitor {
             address: "192.168.1.20".into(),
             terminal: "thea-term 0.1.0".into(),
             os: "linux".into(),
@@ -738,12 +738,12 @@ mod tests {
         };
         let user = User {
             id: 7,
-            handle: "Ann".into(),
-            sysop: true,
-            calls: 3,
+            username: "Ann".into(),
+            admin: true,
+            visits: 3,
             created_at: SAT - 86_400 * 30,
-            first_call_at: Some(SAT - 86_400 * 30),
-            last_call_at: Some(SAT),
+            first_visit_at: Some(SAT - 86_400 * 30),
+            last_visit_at: Some(SAT),
             expires_at: Some(SAT + 86_400 * 2 + 5),
             real_name: Some("Ann Smith".into()),
             template: Some("new member".into()),
@@ -758,7 +758,7 @@ mod tests {
             now: SAT,
             tz: TimeZone::UTC,
             board_name: "Castle BBS",
-            board_sysop: "Sam",
+            board_admin: "Sam",
             join_mode: "open",
             guests: false,
             hide_locked: false,
@@ -767,15 +767,15 @@ mod tests {
             min_terminal: "0.1.0",
             online: 2,
             users: 40,
-            calls_today: 9,
-            caller: &caller,
-            newuser: false,
+            visits_today: 9,
+            visitor: &visitor,
+            new_member: false,
             minutes_on: 4,
             out_of_time: false,
             balance: 0,
-            node: Some(2),
+            connection: Some(2),
             user: Some(&user),
-            previous_call: Some(SAT - 86_400),
+            previous_visit: Some(SAT - 86_400),
             form: &form,
             used: Default::default(),
             carried: [0; 5],
@@ -818,10 +818,10 @@ mod tests {
 
     #[test]
     fn ratios_and_carry_over_bound_what_is_left() {
-        let caller = Caller::default();
+        let visitor = Visitor::default();
         let user = User {
             id: 7,
-            handle: "Ann".into(),
+            username: "Ann".into(),
             ..User::default()
         };
         let form = BTreeMap::new();
@@ -844,7 +844,7 @@ mod tests {
             now: SAT,
             tz: TimeZone::UTC,
             board_name: "b",
-            board_sysop: "s",
+            board_admin: "s",
             join_mode: "open",
             guests: false,
             hide_locked: false,
@@ -853,15 +853,15 @@ mod tests {
             min_terminal: "0.1.0",
             online: 1,
             users: 1,
-            calls_today: 1,
-            caller: &caller,
-            newuser: false,
+            visits_today: 1,
+            visitor: &visitor,
+            new_member: false,
             minutes_on: 0,
             out_of_time: false,
             balance: 0,
-            node: Some(1),
+            connection: Some(1),
             user: Some(&user),
-            previous_call: None,
+            previous_visit: None,
             form: &form,
             used,
             carried,

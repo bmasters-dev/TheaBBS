@@ -1,4 +1,4 @@
-//! What a screen uses that is worked out for each caller: its conditions,
+//! What a screen uses that is worked out for each member: its conditions,
 //! placeholders, generated items and included screens. The server reads
 //! this before resolving a screen, to ask add-ons for what it needs first
 //! (M7 step 7.3); resolving itself never waits.

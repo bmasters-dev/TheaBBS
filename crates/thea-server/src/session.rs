@@ -1,4 +1,4 @@
-//! One caller's session: login, the screen on display, history, dialogs and
+//! One member's session: sign-in, the screen on display, history, dialogs and
 //! timers (protocol.md §5 to §7, plan-m2.md §2.3).
 //!
 //! A session outlives its connection by up to a minute (D-12), so it holds
@@ -26,11 +26,11 @@ use thea_proto::msg::{
 use thea_screen::placeholder::fill;
 use thea_screen::resolve::{AssetHash, Control, RItem, RKey, Resolution, resolve};
 use thea_screen::types::{Action, Cache, TemplateMode};
-use thea_store::{Apply, LoginError, LoginErrorOr, User, handle};
+use thea_store::{Apply, SignInError, SignInErrorOr, User, username};
 use tokio::time::Instant;
 use tracing::{debug, info, warn};
 
-/// Screens a caller may see before logging in.
+/// Screens a member may see before signing in.
 const OPEN: [&str; 7] = [
     "sign_in",
     "new_member",
@@ -47,7 +47,7 @@ pub const NOT_YET: &str = "That is not on this board yet.";
 pub const PROFILE_LOCATION: usize = 40;
 pub const PROFILE_ABOUT: usize = 160;
 /// Board setting: the template new accounts get (a JSON string).
-pub const NEW_USER_TEMPLATE: &str = "board.new_member_template";
+pub const NEW_MEMBER_TEMPLATE: &str = "board.new_member_template";
 /// What happens to an account past its end date (accounts.md §5): a
 /// template's name (JSON text) to put it on, or `"refuse"`. Unset, the
 /// account carries on and screens see `session.expired`.
@@ -55,12 +55,13 @@ pub use crate::expiry::EXPIRED;
 use thea_screen::FORMLESS;
 /// The account number guests are given: no account has it.
 pub const GUEST_ID: i64 = 0;
-pub const DEFAULT_NEW_USER_TEMPLATE: &str = crate::starter::NEW_USER;
+pub const DEFAULT_NEW_MEMBER_TEMPLATE: &str = crate::starter::NEW_MEMBER;
 const WRONG: &str = "Wrong username or password.";
-/// Said when a remembered login no longer works.
+/// Said when a remembered sign-in no longer works.
 const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten from another computer, or the remembering ran out. Please sign in with your password.";
 
 mod addon;
+mod admin;
 mod chat;
 mod clock;
 mod credits;
@@ -72,7 +73,6 @@ mod private;
 mod profile;
 mod search;
 mod stream;
-mod sysop;
 mod transfer;
 mod upload;
 mod view;
@@ -87,27 +87,27 @@ const ASSET_LIMIT: usize = 4096;
 /// the next lists name them again.
 const MEDIA_LIMIT: usize = 100_000;
 
-/// Where a caller is in logging in (protocol.md §5): password, then the
+/// Where a member is in signing in (protocol.md §5): password, then the
 /// two-step code, a new password, and two-step set-up, as each applies.
 /// What a join is told when its handle cannot be had.
 const TAKEN: &str = "That username is taken. Please choose another.";
 
 #[derive(Debug)]
 enum Stage {
-    Login,
+    SignIn,
     /// The password was right; the two-step code is next.
     Code {
         user: User,
         remember: bool,
     },
-    /// Logged in with a temporary password, which must be changed first.
+    /// Signed in with a temporary password, which must be changed first.
     ChangePassword {
         user: User,
         remember: bool,
-        /// Two-step login was passed on the way here.
+        /// Two-step sign-in was passed on the way here.
         trusted: bool,
     },
-    /// The board requires two-step login and this account has none yet.
+    /// The board requires two-step sign-in and this account has none yet.
     Setup {
         user: User,
         remember: bool,
@@ -115,7 +115,7 @@ enum Stage {
     In(User),
 }
 
-/// Two-step login being set up: the secret, kept here until the first
+/// Two-step sign-in being set up: the secret, kept here until the first
 /// code confirms it, and its QR code.
 #[derive(Debug)]
 struct SettingUp {
@@ -141,8 +141,8 @@ struct Shown {
 enum Pending {
     /// A `Confirm`: the actions for Yes and for No.
     Actions { yes: Vec<Action>, no: Vec<Action> },
-    /// The `Ask` after "Page the sysop" found nobody.
-    SysopMessage,
+    /// The `Ask` after "Page the admin" found nobody.
+    AdminMessage,
     /// A `Purchase` to confirm (M6 step 6.3).
     Purchase {
         item: String,
@@ -153,9 +153,9 @@ enum Pending {
     PayFile { channel: u32, file: i64, from: u64 },
 }
 
-/// What the caller's terminal told us in `Hello`.
+/// What the member's terminal told us in `Hello`.
 #[derive(Debug, Clone, Default)]
-pub struct Caller {
+pub struct Visitor {
     pub address: String,
     pub terminal: String,
     pub os: String,
@@ -174,18 +174,18 @@ struct Slot {
     data: Option<Arc<Vec<u8>>>,
     /// A document's board pictures: name, hash and bytes.
     pictures: Vec<(String, AssetHash, Arc<Vec<u8>>)>,
-    /// A Forums window's conference when opened.
-    conference: i64,
+    /// A Forums window's forum when opened.
+    forum: i64,
     /// A Chat window's room.
     room: i64,
     /// A private chat's other end.
     private: Option<private::PrivateLink>,
     /// A document's name, so pressing its button again finds the window.
     document: Option<String>,
-    /// Which Sysop window this is (plan-m6.md 6.4).
-    sysop: Option<thea_proto::sysop::SysopPage>,
+    /// Which Admin window this is (plan-m6.md 6.4).
+    admin: Option<thea_proto::admin::AdminPage>,
     /// An Activity log window's filter, to follow new rows.
-    log: Option<sysop::LogWatch>,
+    log: Option<admin::LogWatch>,
     /// A Search window's last words, to search again when a profile is
     /// hidden or shown (the guide test's C28).
     searched: Option<String>,
@@ -197,9 +197,9 @@ struct Slot {
 #[derive(Debug)]
 pub struct Session {
     board: Arc<Board>,
-    pub caller: Caller,
+    pub visitor: Visitor,
     stage: Stage,
-    newuser: bool,
+    new_member: bool,
     /// A guest call: no account behind it.
     guest: bool,
     setting_up: Option<SettingUp>,
@@ -214,7 +214,7 @@ pub struct Session {
     /// Screens this connection has been sent, for `ShowCached`.
     sent: HashSet<ScreenHash>,
     assets: BTreeMap<AssetHash, Arc<Vec<u8>>>,
-    /// Thumbnails and large copies this caller was told of, kept on disk
+    /// Thumbnails and large copies this member was told of, kept on disk
     /// and read when asked for (D-54).
     media: BTreeMap<AssetHash, std::path::PathBuf>,
     /// Pictures viewed this call: again is free (D-57).
@@ -230,25 +230,25 @@ pub struct Session {
     keep_secrets: bool,
     started: Instant,
     /// When the call began, for the "call" allowance period.
-    call_started: i64,
+    visit_started: i64,
     /// The download under way, if any.
     download: Option<transfer::Outgoing>,
     /// The upload under way, if any.
     upload: Option<upload::Incoming>,
     /// Time on the board (M6 step 6.2).
     clock: clock::Clock,
-    /// This call's uploads waiting for the sysop, to say when approved.
+    /// This call's uploads waiting for the admin, to say when approved.
     waiting_uploads: Vec<i64>,
-    previous_call: Option<i64>,
+    previous_visit: Option<i64>,
     hostile: u32,
     /// BLAKE3 of the current resume token.
     pub resume_hash: Option<[u8; 32]>,
     online: Option<Online>,
-    /// A page this caller sent, still ringing.
-    paging: Option<live::Paging>,
-    /// Pages to this caller not yet answered: page → the pager's node.
+    /// A page this member sent, still ringing.
+    chat_request: Option<live::ChatRequest>,
+    /// Pages to this member not yet answered: page → the pager's connection.
     asked: BTreeMap<u64, u32>,
-    /// When this caller's recent chat lines were said (the flood limit).
+    /// When this member's recent chat lines were said (the flood limit).
     said: VecDeque<Instant>,
     /// A letter arrived: the unread count is sent after delivering.
     mail_news: bool,
@@ -256,26 +256,26 @@ pub struct Session {
     starts: Vec<u32>,
     /// Open slots other than the main window, by channel.
     slots: BTreeMap<u32, Slot>,
-    /// What add-ons asked for this caller's windows, to do after `deliver`.
+    /// What add-ons asked for this member's windows, to do after `deliver`.
     addon_news: Vec<(String, thea_addon::Out)>,
-    /// Screens add-ons moved the caller to since the caller last did
+    /// Screens add-ons moved the member to since the member last did
     /// something: a limit, so one cannot keep them moving for ever.
     addon_hops: u8,
     next_channel: u32,
-    /// The Sysop windows the terminal was last told it may open.
-    powers_sent: Option<Vec<thea_proto::sysop::SysopPage>>,
+    /// The Admin windows the terminal was last told it may open.
+    powers_sent: Option<Vec<thea_proto::admin::AdminPage>>,
     /// The newest activity entry this session has looked through, for
-    /// news about the caller (their picture removed, their words cleared).
+    /// news about the member (their picture removed, their words cleared).
     seen_activity: i64,
-    /// The newest letter waiting for the caller's keys already told of.
+    /// The newest letter waiting for the member's keys already told of.
     seen_waiting: i64,
     /// The remember-me token this call was given, if any: the computer
     /// it is on, which "forget the others" keeps.
     token: Option<String>,
-    /// When this caller last sent a picture, to keep them from sending
+    /// When this member last sent a picture, to keep them from sending
     /// one after another (each takes some work).
     last_picture: Option<std::time::Instant>,
-    /// A sysop disconnected this call (from the mailbox): by whom, and why.
+    /// An admin disconnected this call (from the mailbox): by whom, and why.
     kicked: Option<(String, String)>,
     /// Messages to send, by channel, oldest first.
     pub out: Vec<(u32, ToTerminal)>,
@@ -284,13 +284,13 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn new(board: Arc<Board>, caller: Caller) -> Session {
+    pub fn new(board: Arc<Board>, visitor: Visitor) -> Session {
         let seen_activity = *board.activity.borrow();
         Session {
             board,
-            caller,
-            stage: Stage::Login,
-            newuser: false,
+            visitor,
+            stage: Stage::SignIn,
+            new_member: false,
             guest: false,
             setting_up: None,
             history: Vec::new(),
@@ -311,15 +311,15 @@ impl Session {
             clock: clock::Clock::default(),
             keep_secrets: false,
             started: Instant::now(),
-            call_started: thea_store::now(),
+            visit_started: thea_store::now(),
             download: None,
             upload: None,
             waiting_uploads: Vec::new(),
-            previous_call: None,
+            previous_visit: None,
             hostile: 0,
             resume_hash: None,
             online: None,
-            paging: None,
+            chat_request: None,
             asked: BTreeMap::new(),
             said: VecDeque::new(),
             mail_news: false,
@@ -351,7 +351,7 @@ impl Session {
         !self.ended && self.user().is_some() && self.resume_hash.is_some()
     }
 
-    /// The first thing after `Welcome`: a token login, or the login screen.
+    /// The first thing after `Welcome`: a token sign-in, or the sign-in screen.
     pub async fn start(&mut self, token: Option<String>) {
         self.out.push((
             CONTROL,
@@ -364,8 +364,13 @@ impl Session {
         if let Some(t) = token {
             match self.board.store.use_token(&t).await {
                 Ok(Some((user, trusted))) if !user.must_change_password => {
-                    info!(user = %user.handle, address = %self.caller.address, trusted, "token sign-in");
-                    if let Err(e) = self.board.store.note_login(user.id, &self.caller.address).await {
+                    info!(user = %user.username, address = %self.visitor.address, trusted, "token sign-in");
+                    if let Err(e) = self
+                        .board
+                        .store
+                        .note_sign_in(user.id, &self.visitor.address)
+                        .await
+                    {
                         warn!("recording a token sign-in: {e}");
                     }
                     // A trusted device skips the code (D-34); any other
@@ -374,16 +379,16 @@ impl Session {
                     return self.proceed(user, true, trusted).await;
                 }
                 Ok(Some((user, _))) => {
-                    info!(user = %user.handle, "token sign-in refused: a new password must be chosen first");
+                    info!(user = %user.username, "token sign-in refused: a new password must be chosen first");
                     self.restart("sign_in").await;
                     return self.message("Please sign in with your password: you need to choose a new one.");
                 }
                 Ok(None) => {
                     // Forgotten from another computer, run out, or the
                     // account is gone: the terminal drops it, and the
-                    // caller hears why the board asks (the guide test's A25).
-                    info!(address = %self.caller.address, "a remembered sign-in is no longer valid");
-                    self.out.push((CONTROL, ToTerminal::ForgetLogin));
+                    // member hears why the board asks (the guide test's A25).
+                    info!(address = %self.visitor.address, "a remembered sign-in is no longer valid");
+                    self.out.push((CONTROL, ToTerminal::ForgetSignIn));
                     self.restart("sign_in").await;
                     return self.message(FORGOTTEN);
                 }
@@ -393,13 +398,13 @@ impl Session {
         self.restart("sign_in").await;
     }
 
-    /// This computer's remembered login ended elsewhere while the member is
+    /// This computer's remembered sign-in ended elsewhere while the member is
     /// on: it is dropped and the screens drawn again (the guide test's A25).
     pub(crate) async fn check_token(&mut self) {
         let Some(t) = self.token.clone() else { return };
         if matches!(self.board.store.token_alive(&t).await, Ok(false)) {
             self.token = None;
-            self.out.push((CONTROL, ToTerminal::ForgetLogin));
+            self.out.push((CONTROL, ToTerminal::ForgetSignIn));
             self.reshow().await;
             self.notify(
                 NoticeKind::Board,
@@ -409,9 +414,9 @@ impl Session {
     }
 
     /// After a reconnect: a new resume token, and the screen sent again.
-    pub async fn resumed(&mut self, caller: Caller) -> bool {
-        info!(address = %caller.address, was = %self.caller.address, "session resumed");
-        self.caller = caller;
+    pub async fn resumed(&mut self, visitor: Visitor) -> bool {
+        info!(address = %visitor.address, was = %self.visitor.address, "session resumed");
+        self.visitor = visitor;
         self.sent.clear();
         self.dialogs.clear();
         self.ended = false;
@@ -492,7 +497,7 @@ impl Session {
 
     fn hostile(&mut self, what: &str) {
         self.hostile += 1;
-        warn!(address = %self.caller.address, "ignored: {what}");
+        warn!(address = %self.visitor.address, "ignored: {what}");
         if self.hostile >= HOSTILE_LIMIT {
             self.end("Too many messages that made no sense.");
         }
@@ -505,7 +510,7 @@ impl Session {
         let m: ToServer = match msg::decode(bytes) {
             Ok(m) => m,
             Err(e) if channel == CONTROL => {
-                warn!(address = %self.caller.address, "unknown control message: {e}");
+                warn!(address = %self.visitor.address, "unknown control message: {e}");
                 return self.end("The terminal sent a message this board does not know.");
             }
             Err(e) => return self.hostile(&format!("unknown message on channel {channel}: {e}")),
@@ -516,7 +521,7 @@ impl Session {
         if self.clock.out && !clock::open_when_out(&m) {
             return self.message(clock::ONLY_WHEN_OUT);
         }
-        // The caller did something themselves (not the terminal fetching
+        // The member did something themselves (not the terminal fetching
         // pictures for a screen it was sent): add-ons may move them again.
         if matches!(
             m,
@@ -577,7 +582,7 @@ impl Session {
                 _ => self.message(NOT_YET),
             },
             ToServer::Resize { width, height, .. } => {
-                self.caller.window = (width.min(16_384), height.min(16_384));
+                self.visitor.window = (width.min(16_384), height.min(16_384));
             }
             ToServer::GetAsset { hash } => self.send_asset(hash).await,
             ToServer::ListPictures => self.list_pictures().await,
@@ -618,17 +623,17 @@ impl Session {
                 self.profile_ask(channel, ask).await;
             }
             ToServer::Report { what, reason } => self.report(what, &reason).await,
-            ToServer::OpenSysop(page) => {
+            ToServer::OpenAdmin(page) => {
                 if self.user().is_none() {
                     return self.hostile("an Admin window before signing in");
                 }
-                self.open_sysop(page).await;
+                self.open_admin(page).await;
             }
-            ToServer::Sysop(ask) => {
+            ToServer::Admin(ask) => {
                 if self.user().is_none() {
                     return self.hostile("an admin request before signing in");
                 }
-                self.sysop_ask(channel, ask).await;
+                self.admin_ask(channel, ask).await;
             }
             ToServer::OpenTransfers => self.open_transfers(),
             ToServer::Transfer(ask) => {
@@ -645,7 +650,7 @@ impl Session {
                 Some(Pending::PayFile { channel, file, from }) => {
                     self.pay_file(channel, file, from, yes).await
                 }
-                Some(Pending::Purchase { .. } | Pending::SysopMessage) | None => {}
+                Some(Pending::Purchase { .. } | Pending::AdminMessage) | None => {}
             },
             ToServer::Chat(ask) => self.chat_ask(channel, ask).await,
             ToServer::Mail(ask) => self.mail_ask(channel, ask).await,
@@ -653,14 +658,14 @@ impl Session {
             ToServer::GetMyKeys => self.send_my_keys().await,
             ToServer::PutKeys(k) => self.put_keys(k).await,
             ToServer::PutKeyBackup(b) => self.put_key_backup(b).await,
-            ToServer::GetKeys { handles } => self.get_keys(handles).await,
+            ToServer::GetKeys { usernames } => self.get_keys(usernames).await,
             ToServer::Reply { dialog, text } => {
-                if let Some(Pending::SysopMessage) = self.dialogs.remove(&dialog) {
-                    self.leave_sysop_message(&text).await;
+                if let Some(Pending::AdminMessage) = self.dialogs.remove(&dialog) {
+                    self.leave_admin_message(&text).await;
                 }
             }
-            ToServer::Page { node, note } => self.page_user(node, &note).await,
-            ToServer::PageAnswer { page, answer } => self.answer_page(page, answer),
+            ToServer::ChatRequest { connection, note } => self.invite_to_chat(connection, &note).await,
+            ToServer::ChatAnswer { page, answer } => self.answer_chat_request(page, answer),
             ToServer::DoNotDisturb(on) if self.user().is_some() => self.set_busy(on),
             ToServer::DoNotDisturb(_) => self.hostile("do not disturb before signing in"),
             ToServer::CloseSlot { channel: SCREEN } => self.end("Goodbye."),
@@ -733,7 +738,7 @@ impl Session {
         }
     }
 
-    /// The board's pictures for the editor's picker (logged-in callers).
+    /// The board's pictures for the editor's picker (logged-in members).
     async fn list_pictures(&mut self) {
         let mut pictures = Vec::new();
         if self.user().is_some() {
@@ -886,7 +891,7 @@ impl Session {
                     return self.purchase(item, price, then).await;
                 }
                 Action::WhosOnline | Action::ChatWithMember if self.user().is_some() => self.open_who(),
-                Action::ChatWithAdmin if self.user().is_some() => return self.page_sysop().await,
+                Action::ChatWithAdmin if self.user().is_some() => return self.ask_admin_to_chat().await,
                 Action::Chat(room) if self.user().is_some() => self.open_chat(&room).await,
                 Action::Mail if self.user().is_some() => self.open_mail().await,
                 Action::WriteMail(to) if self.user().is_some() => {
@@ -938,12 +943,12 @@ impl Session {
         }
     }
 
-    /// Sets (`Some(true)`), clears or toggles one of the caller's own flags
-    /// for a screen. Only flags the sysop marked screen-settable can be
+    /// Sets (`Some(true)`), clears or toggles one of the member's own flags
+    /// for a screen. Only flags the admin marked screen-settable can be
     /// changed this way (plan-m3.md Q2), so a screen cannot hand out
-    /// `sysop`. Returns whether anything changed.
+    /// `admin`. Returns whether anything changed.
     async fn flag_action(&mut self, to: Option<bool>, flag: &str, table: &Table) -> bool {
-        let Some(user) = self.user().map(|u| (u.id, u.handle.clone())) else {
+        let Some(user) = self.user().map(|u| (u.id, u.username.clone())) else {
             return false;
         };
         let store = &self.board.store;
@@ -990,10 +995,10 @@ impl Session {
         }
     }
 
-    /// `ApplyTemplate` from a screen: only templates the sysop marked as
+    /// `ApplyTemplate` from a screen: only templates the admin marked as
     /// screen-applicable.
     async fn apply_template(&mut self, name: &str, mode: TemplateMode) -> bool {
-        let Some((id, handle)) = self.user().map(|u| (u.id, u.handle.clone())) else {
+        let Some((id, username)) = self.user().map(|u| (u.id, u.username.clone())) else {
             return false;
         };
         let store = &self.board.store;
@@ -1020,7 +1025,7 @@ impl Session {
         };
         match store.apply_template(id, t.id, how).await {
             Ok(()) => {
-                info!(user = %handle, template = %t.name, ?how, %screen, "template applied by a screen");
+                info!(user = %username, template = %t.name, ?how, %screen, "template applied by a screen");
                 self.log(
                     activity::Kind::Setting,
                     format!("put on {} by the screen {screen}", t.name),
@@ -1037,15 +1042,15 @@ impl Session {
     }
 
     /// Resolves the screen on display again and sends it only if it looks
-    /// different (an account change, here or by the sysop), so typing and
+    /// different (an account change, here or by the admin), so typing and
     /// timers survive changes that do not show.
     pub async fn refresh(&mut self) {
-        // The sysop removed this member while they were on (#62).
+        // The admin removed this member while they were on (#62).
         if let Some(id) = self.user().filter(|_| !self.guest).map(|u| u.id)
             && matches!(self.board.store.user(id).await, Ok(None))
         {
-            info!(address = %self.caller.address, "account removed while on: signed out");
-            self.stage = Stage::Login;
+            info!(address = %self.visitor.address, "account removed while on: signed out");
+            self.stage = Stage::SignIn;
             return self.end("The admin has closed your account. Goodbye.");
         }
         self.send_powers().await;
@@ -1084,7 +1089,7 @@ impl Session {
         }
     }
 
-    /// The sysop approved this member while they were on (the admin tool
+    /// The admin approved this member while they were on (the admin tool
     /// writes the database; the board sees accounts change): say so, and
     /// log it (#61).
     /// Board-written mail left for a member who has keys (a moderator's
@@ -1094,7 +1099,7 @@ impl Session {
         if self.guest {
             return;
         }
-        let Some((id, handle)) = self.user().map(|u| (u.id, u.handle.clone())) else {
+        let Some((id, username)) = self.user().map(|u| (u.id, u.username.clone())) else {
             return;
         };
         let store = &self.board.store;
@@ -1123,7 +1128,7 @@ impl Session {
             return;
         }
         if matches!(store.waiting_mail(id).await, Ok(w) if !w.is_empty()) {
-            crate::mail::deliver_waiting(&self.board, id, &handle).await;
+            crate::mail::deliver_waiting(&self.board, id, &username).await;
             self.send_unread().await;
         }
     }
@@ -1139,7 +1144,7 @@ impl Session {
         }
         if let Stage::In(u) = &mut self.stage {
             u.approved = true;
-            info!(user = %u.handle, "approved while on");
+            info!(user = %u.username, "approved while on");
         }
         self.notify(
             NoticeKind::Broadcast,
@@ -1206,11 +1211,11 @@ impl Session {
                 title: title.to_string(),
                 data: None,
                 pictures: Vec::new(),
-                conference: 0,
+                forum: 0,
                 room: 0,
                 private: None,
                 document: None,
-                sysop: None,
+                admin: None,
                 log: None,
                 searched: None,
                 addon: None,
@@ -1252,9 +1257,9 @@ impl Session {
             return;
         };
         match (slot.kind, &slot.data) {
-            (SlotKind::WhoIsOn, _) => {
-                let callers = self.board.who(self.node());
-                self.out.push((channel, ToTerminal::OnlineList { callers }));
+            (SlotKind::WhosOnline, _) => {
+                let visitors = self.board.who(self.connection());
+                self.out.push((channel, ToTerminal::OnlineList { visitors }));
             }
             (SlotKind::Document, Some(cbor)) => {
                 let cbor = cbor.to_vec();
@@ -1271,13 +1276,13 @@ impl Session {
     }
 
     fn open_who(&mut self) {
-        if let Some(channel) = self.open_slot(SlotKind::WhoIsOn, "Who's online") {
+        if let Some(channel) = self.open_slot(SlotKind::WhosOnline, "Who's online") {
             self.fill_slot(channel);
         }
     }
 
     /// Opens a document in a reader window, placeholders filled with this
-    /// caller's facts (content.md §2).
+    /// member's facts (content.md §2).
     async fn open_document(&mut self, name: &str, title: &str, table: &Table) {
         // Already open: bring that window forward rather than another.
         if let Some((&channel, _)) = self
@@ -1289,8 +1294,8 @@ impl Session {
         }
         let cfg = &self.board.config;
         let dir = cfg.path(&cfg.paths.documents);
-        let calls = self.user().map_or(0, |u| u.calls.max(0) as u64);
-        let mut doc = match documents::load(&dir, name, calls).await {
+        let visits = self.user().map_or(0, |u| u.visits.max(0) as u64);
+        let mut doc = match documents::load(&dir, name, visits).await {
             Ok(d) => d,
             Err(documents::Missing(why)) => {
                 warn!(document = %name, "cannot show a document: {why}");
@@ -1324,22 +1329,22 @@ impl Session {
         }
     }
 
-    /// Someone came, went, or opened or closed a window: who-is-on windows
+    /// Someone came, went, or opened or closed a window: who's-online windows
     /// get the new list.
     pub fn who_changed(&mut self) {
         let open: Vec<u32> = self
             .slots
             .iter()
-            .filter(|(_, s)| s.kind == SlotKind::WhoIsOn)
+            .filter(|(_, s)| s.kind == SlotKind::WhosOnline)
             .map(|(c, _)| *c)
             .collect();
         for channel in open {
             self.fill_slot(channel);
         }
-        self.sysop_who_changed();
+        self.admin_who_changed();
     }
 
-    /// Tells the who-is-on list what kinds of window this caller has open.
+    /// Tells the who's-online list what kinds of window this member has open.
     fn tell_who(&self) {
         if let Some(o) = &self.online {
             let mut kinds: Vec<SlotKind> = self.slots.values().map(|s| s.kind).collect();
@@ -1350,13 +1355,13 @@ impl Session {
         }
     }
 
-    /// The caller's node number, once logged in.
-    pub fn node(&self) -> Option<u32> {
-        self.online.as_ref().map(|o| o.node)
+    /// The member's connection number, once signed in.
+    pub fn connection(&self) -> Option<u32> {
+        self.online.as_ref().map(|o| o.connection)
     }
 
-    /// An activity-log entry about this caller, on their node; none before
-    /// they log in. A guest has no account, so their entries say so.
+    /// An activity-log entry about this member, on their connection; none before
+    /// they sign in. A guest has no account, so their entries say so.
     pub fn activity(&self, kind: activity::Kind, text: impl Into<String>) -> Option<activity::Entry> {
         let user = self.user()?;
         let text = text.into();
@@ -1370,10 +1375,10 @@ impl Session {
         } else {
             (Some(user.id), text)
         };
-        Some(activity::Entry::new(kind, id, text).node(self.node()))
+        Some(activity::Entry::new(kind, id, text).connection(self.connection()))
     }
 
-    /// Writes an activity-log entry about this caller.
+    /// Writes an activity-log entry about this member.
     pub(crate) async fn log(&self, kind: activity::Kind, text: impl Into<String>, related: Option<i64>) {
         if let Some(mut e) = self.activity(kind, text) {
             e.related = related;
@@ -1381,7 +1386,7 @@ impl Session {
         }
     }
 
-    // ----- forms and the login steps ----------------------------------
+    // ----- forms and the sign-in steps ----------------------------------
 
     async fn submit(&mut self, hash: &ScreenHash, control: u32, fields: &[(u32, FieldValue)]) {
         let Some(Control::Button { actions }) = self.control(hash, control) else {
@@ -1397,7 +1402,7 @@ impl Session {
         };
         if FORMLESS.contains(&to.as_str()) {
             // These handlers take nothing from the form, so its required
-            // fields do not apply (a guest button on the login screen).
+            // fields do not apply (a guest button on the sign-in screen).
             return self.handle(&to, Form::default()).await;
         }
         let Some(shown) = &self.shown else { return };
@@ -1432,7 +1437,7 @@ impl Session {
     /// A built-in form handler.
     async fn handle(&mut self, to: &str, form: Form) {
         match to {
-            "sign_in" => self.login(form).await,
+            "sign_in" => self.sign_in(form).await,
             "new_member" => self.join(form).await,
             "guest" => self.guest().await,
             "change_password" => self.change_password(form).await,
@@ -1457,12 +1462,12 @@ impl Session {
         }
     }
 
-    async fn login(&mut self, form: Form) {
+    async fn sign_in(&mut self, form: Form) {
         if !self.at_the_door() {
             return self.message("You are already signed in.");
         }
-        let handle = form.get("handle").trim().to_string();
-        let key = handle::key(&handle);
+        let username = form.get("handle").trim().to_string();
+        let key = username::key(&username);
         let now = thea_store::now().max(0) as u64;
         if let Some(msg) = self.too_many(&key, now) {
             return self.again(&msg, &form).await;
@@ -1470,36 +1475,36 @@ impl Session {
         match self
             .board
             .store
-            .login(&handle, form.get("password"), &self.caller.address)
+            .sign_in(&username, form.get("password"), &self.visitor.address)
             .await
         {
             Ok(user) => {
                 self.board.limiter().succeeded(&key);
-                info!(user = %user.handle, address = %self.caller.address, "login");
+                info!(user = %user.username, address = %self.visitor.address, "login");
                 self.proceed(user, form.is_on("remember"), false).await;
             }
-            Err(LoginErrorOr::Login(why)) => {
-                self.board.limiter().failed(&self.caller.address, &key, now);
-                info!(address = %self.caller.address, ?why, "sign-in failed");
-                let what = if why == LoginError::Locked {
+            Err(SignInErrorOr::SignIn(why)) => {
+                self.board.limiter().failed(&self.visitor.address, &key, now);
+                info!(address = %self.visitor.address, ?why, "sign-in failed");
+                let what = if why == SignInError::Locked {
                     "a closed account"
                 } else {
                     "wrong username or password"
                 };
-                let text = format!("as \"{handle}\" from {}: {what}", self.caller.address);
+                let text = format!("as \"{username}\" from {}: {what}", self.visitor.address);
                 activity::log(
                     &self.board.store,
                     activity::Entry::new(activity::Kind::BadSignIn, None, text),
                 )
                 .await;
-                let msg = if why == LoginError::Locked {
+                let msg = if why == SignInError::Locked {
                     "This account is closed."
                 } else {
                     WRONG
                 };
                 self.again(msg, &form).await;
             }
-            Err(LoginErrorOr::Store(e)) => {
+            Err(SignInErrorOr::Store(e)) => {
                 warn!("sign-in: {e}");
                 self.again(
                     "The board could not check that just now. Please try again.",
@@ -1525,17 +1530,17 @@ impl Session {
                 )
                 .await;
         }
-        let handle = form.get("handle").trim().to_string();
+        let username = form.get("handle").trim().to_string();
         let reserved = join::reserved(&store).await;
         // Passwords that pass their own checks are kept when the join is
         // refused for something else, such as a taken handle (#58).
         self.keep_secrets = form.get("password") == form.get("password2")
             && thea_store::check_password(form.get("password")).is_ok();
-        let refusal = if let Err(why) = handle::check(&handle) {
+        let refusal = if let Err(why) = username::check(&username) {
             Some(format!("{}{}.", why[..1].to_uppercase(), &why[1..]))
-        } else if handle::is_reserved_in(&handle, &reserved) {
+        } else if username::is_reserved_in(&username, &reserved) {
             Some("That username is kept for the board. Please choose another.".into())
-        } else if store.handle_held(&handle).await.unwrap_or(true) {
+        } else if store.username_held(&username).await.unwrap_or(true) {
             // A removed member's, for a while (#62): said as taken, which
             // tells a stranger nothing about them.
             Some(TAKEN.into())
@@ -1557,7 +1562,7 @@ impl Session {
             match store.use_invite(form.get("invite")).await {
                 Ok(true) => {}
                 Ok(false) => {
-                    info!(address = %self.caller.address, "join refused: bad invitation code");
+                    info!(address = %self.visitor.address, "join refused: bad invitation code");
                     return self
                         .again("That invitation code is not right, or has been used up.", &form)
                         .await;
@@ -1570,11 +1575,11 @@ impl Session {
                 }
             }
         }
-        match store.create_user(&handle, form.get("password"), false).await {
+        match store.create_user(&username, form.get("password"), false).await {
             Ok(user) => {
                 self.keep_secrets = false;
-                info!(user = %user.handle, address = %self.caller.address, %mode, "new member");
-                let text = format!("{} joined from {} ({mode})", user.handle, self.caller.address);
+                info!(user = %user.username, address = %self.visitor.address, %mode, "new member");
+                let text = format!("{} joined from {} ({mode})", user.username, self.visitor.address);
                 activity::log(
                     &store,
                     activity::Entry::new(activity::Kind::NewMember, Some(user.id), text),
@@ -1582,17 +1587,17 @@ impl Session {
                 .await;
                 self.happened(thea_addon::Event::Joined(thea_addon::Member {
                     id: user.id,
-                    username: user.handle.clone(),
+                    username: user.username.clone(),
                     admin: false,
                 }));
                 if let Err(e) = store.set_real_name(user.id, Some(form.get("real_name"))).await {
                     debug!("real name not kept: {e}");
                 }
                 let user = self.starting_template(user, mode).await;
-                if let Err(e) = store.note_login(user.id, &self.caller.address).await {
+                if let Err(e) = store.note_sign_in(user.id, &self.visitor.address).await {
                     warn!("recording a new member's sign-in: {e}");
                 }
-                self.newuser = true;
+                self.new_member = true;
                 self.proceed(user, false, false).await;
             }
             Err(thea_store::StoreError::Refused(why)) => {
@@ -1612,7 +1617,7 @@ impl Session {
     }
 
     /// Gives a new account its template: the board's new-user template, or
-    /// in approval mode the restricted one until the sysop approves it.
+    /// in approval mode the restricted one until the admin approves it.
     async fn starting_template(&self, user: User, mode: JoinMode) -> User {
         let store = &self.board.store;
         let name = if mode == JoinMode::Approval {
@@ -1621,8 +1626,8 @@ impl Session {
             }
             crate::starter::RESTRICTED.to_string()
         } else {
-            facts::json_string(store.setting(NEW_USER_TEMPLATE).await.ok().flatten().as_deref())
-                .unwrap_or_else(|| DEFAULT_NEW_USER_TEMPLATE.into())
+            facts::json_string(store.setting(NEW_MEMBER_TEMPLATE).await.ok().flatten().as_deref())
+                .unwrap_or_else(|| DEFAULT_NEW_MEMBER_TEMPLATE.into())
         };
         match store.template(&name).await {
             Ok(Some(t)) => {
@@ -1655,15 +1660,15 @@ impl Session {
         }
         let user = User {
             id: GUEST_ID,
-            handle: "Guest".into(),
+            username: "Guest".into(),
             approved: true,
             template: template.as_ref().map(|t| t.name.clone()),
             flags: template.map(|t| t.flags).unwrap_or_default(),
             ..User::default()
         };
-        info!(address = %self.caller.address, "guest call");
+        info!(address = %self.visitor.address, "guest call");
         self.guest = true;
-        self.logged_in(user, false, false).await;
+        self.signed_in(user, false, false).await;
     }
 
     async fn change_password(&mut self, form: Form) {
@@ -1699,7 +1704,7 @@ impl Session {
             .await
             .unwrap_or(false)
         {
-            // Above all the sysop's temporary password, which must go.
+            // Above all the admin's temporary password, which must go.
             Some("That is the password you have now. Please choose a new one.".to_string())
         } else {
             None
@@ -1718,7 +1723,7 @@ impl Session {
                 .again("The board could not do that just now. Please try again.", &form)
                 .await;
         }
-        info!(user = %user.handle, "password changed");
+        info!(user = %user.username, "password changed");
         self.log(activity::Kind::Setting, "changed their password", None)
             .await;
         match remember {
@@ -1729,7 +1734,7 @@ impl Session {
             }
             None => {
                 // Other computers that remembered the old password's
-                // owner must log in again; this one carries on.
+                // owner must sign in again; this one carries on.
                 let others = self
                     .board
                     .store
@@ -1782,7 +1787,7 @@ impl Session {
     /// What a remembered computer is called in the member's list:
     /// "thea-term 0.6.0 on Linux".
     fn computer_label(&self) -> String {
-        let os = match self.caller.os.trim() {
+        let os = match self.visitor.os.trim() {
             "linux" => "Linux",
             "windows" => "Windows",
             "macos" => "macOS",
@@ -1790,9 +1795,9 @@ impl Session {
             other => other,
         };
         if os.is_empty() {
-            self.caller.terminal.clone()
+            self.visitor.terminal.clone()
         } else {
-            format!("{} on {os}", self.caller.terminal)
+            format!("{} on {os}", self.visitor.terminal)
         }
     }
 
@@ -1853,7 +1858,7 @@ impl Session {
         .await;
         if this_one {
             self.token = None;
-            self.out.push((CONTROL, ToTerminal::ForgetLogin));
+            self.out.push((CONTROL, ToTerminal::ForgetSignIn));
         }
         self.reshow().await;
         self.message(&match (this_one, n) {
@@ -1866,7 +1871,7 @@ impl Session {
         });
     }
 
-    /// Not logged in yet, though perhaps part of the way: the login and
+    /// Not signed in yet, though perhaps part of the way: the sign-in and
     /// join handlers start again from here.
     fn at_the_door(&self) -> bool {
         self.user().is_none()
@@ -1874,7 +1879,7 @@ impl Session {
 
     /// The steps after the password, each where it applies: the two-step
     /// code, a new password, and two-step set-up if the board requires it.
-    /// `trusted` is true once two-step login has been passed.
+    /// `trusted` is true once two-step sign-in has been passed.
     async fn proceed(&mut self, user: User, remember: bool, trusted: bool) {
         let required = twostep::required(&self.board.store).await.applies(&user);
         if user.two_step && !trusted {
@@ -1888,19 +1893,19 @@ impl Session {
             };
             self.goto("change_password").await;
         } else if required && !user.two_step {
-            info!(user = %user.handle, "two-step sign-in is required: set-up first");
+            info!(user = %user.username, "two-step sign-in is required: set-up first");
             self.setting_up = None;
             self.stage = Stage::Setup { user, remember };
             self.goto("totp_setup").await;
         } else {
-            self.logged_in(user, remember, trusted).await;
+            self.signed_in(user, remember, trusted).await;
         }
     }
 
     /// "Too many tries" if this address or handle must wait (D-16).
     fn too_many(&self, key: &str, now: u64) -> Option<String> {
-        let secs = self.board.limiter().check(&self.caller.address, key, now)?;
-        info!(address = %self.caller.address, "sign-in refused: too many failures");
+        let secs = self.board.limiter().check(&self.visitor.address, key, now)?;
+        info!(address = %self.visitor.address, "sign-in refused: too many failures");
         let minutes = secs.div_ceil(60);
         Some(format!(
             "Too many tries. Please wait {minutes} minute{}.",
@@ -1914,7 +1919,7 @@ impl Session {
             return self.restart("sign_in").await;
         };
         let (user, remember) = (user.clone(), *remember);
-        let key = handle::key(&user.handle);
+        let key = username::key(&user.username);
         let now = thea_store::now();
         if let Some(msg) = self.too_many(&key, now.max(0) as u64) {
             return self.again(&msg, &form).await;
@@ -1922,14 +1927,14 @@ impl Session {
         match self.check_code(&user, form.get("code"), now).await {
             Ok(CodeCheck::Right) => {
                 self.board.limiter().succeeded(&key);
-                info!(user = %user.handle, "two-step code accepted");
+                info!(user = %user.username, "two-step code accepted");
                 self.proceed(user, remember, true).await;
             }
             Ok(outcome) => {
                 self.board
                     .limiter()
-                    .failed(&self.caller.address, &key, now.max(0) as u64);
-                info!(user = %user.handle, address = %self.caller.address, "two-step code refused");
+                    .failed(&self.visitor.address, &key, now.max(0) as u64);
+                info!(user = %user.username, address = %self.visitor.address, "two-step code refused");
                 let msg = if matches!(outcome, CodeCheck::Used) {
                     "That code has been used. Please wait for the next one."
                 } else {
@@ -1938,7 +1943,7 @@ impl Session {
                 self.again(msg, &Form::default()).await;
             }
             Err(e) => {
-                warn!(user = %user.handle, "two-step code: {e}");
+                warn!(user = %user.username, "two-step code: {e}");
                 self.again(
                     "The board could not check that just now. Please try again.",
                     &Form::default(),
@@ -1974,7 +1979,7 @@ impl Session {
     }
 
     /// The `totp_setup` handler: one code from the app turns two-step
-    /// login on, during login when the board requires it, or later.
+    /// sign-in on, during sign-in when the board requires it, or later.
     async fn totp_setup(&mut self, form: Form) {
         let (user, remember) = match &self.stage {
             Stage::Setup { user, remember } => (user.clone(), Some(*remember)),
@@ -1984,7 +1989,7 @@ impl Session {
         let Some(secret) = self.setting_up.as_ref().map(|s| s.secret) else {
             return self.reshow().await;
         };
-        let key = handle::key(&user.handle);
+        let key = username::key(&user.username);
         let now = thea_store::now();
         if let Some(msg) = self.too_many(&key, now.max(0) as u64) {
             return self.again(&msg, &Form::default()).await;
@@ -1992,7 +1997,7 @@ impl Session {
         let Some(step) = twostep::matching_step(&secret, form.get("code"), now) else {
             self.board
                 .limiter()
-                .failed(&self.caller.address, &key, now.max(0) as u64);
+                .failed(&self.visitor.address, &key, now.max(0) as u64);
             return self
                 .again(
                     "That code is not right. Please check the app's clock and try the code it shows now.",
@@ -2010,7 +2015,7 @@ impl Session {
             Err(e) => Err(e),
         };
         if let Err(e) = stored {
-            warn!(user = %user.handle, "turning two-step sign-in on: {e}");
+            warn!(user = %user.username, "turning two-step sign-in on: {e}");
             return self
                 .again(
                     "The board could not do that just now. Please try again.",
@@ -2020,7 +2025,7 @@ impl Session {
         }
         self.board.limiter().succeeded(&key);
         self.setting_up = None;
-        info!(user = %user.handle, "two-step sign-in turned on");
+        info!(user = %user.username, "two-step sign-in turned on");
         let mut user = user;
         user.two_step = true;
         match remember {
@@ -2034,11 +2039,11 @@ impl Session {
         }
     }
 
-    /// `totp.secret` and the QR code, while two-step login is being set up.
+    /// `totp.secret` and the QR code, while two-step sign-in is being set up.
     fn setup_facts(&mut self, table: &mut Table) {
         let user = match &self.stage {
-            Stage::Setup { user, .. } => user.handle.clone(),
-            Stage::In(user) if !self.guest => user.handle.clone(),
+            Stage::Setup { user, .. } => user.username.clone(),
+            Stage::In(user) if !self.guest => user.username.clone(),
             _ => return,
         };
         if self.setting_up.is_none() {
@@ -2061,15 +2066,15 @@ impl Session {
         }
     }
 
-    /// Login is complete: `LoggedIn`, then the welcome screen. A
-    /// remember-me token is a trusted device if two-step login was passed.
-    async fn logged_in(&mut self, user: User, remember: bool, trusted: bool) {
+    /// Sign-in is complete: `SignedIn`, then the welcome screen. A
+    /// remember-me token is a trusted device if two-step sign-in was passed.
+    async fn signed_in(&mut self, user: User, remember: bool, trusted: bool) {
         let Some(user) = self.expire(user).await else {
             return;
         };
-        self.previous_call = user.last_call_at;
+        self.previous_visit = user.last_visit_at;
         if !self.guest
-            && let Err(e) = self.board.store.record_call(user.id).await
+            && let Err(e) = self.board.store.record_visit(user.id).await
         {
             warn!("recording a call: {e}");
         }
@@ -2097,19 +2102,19 @@ impl Session {
         };
         self.out.push((
             CONTROL,
-            ToTerminal::LoggedIn {
-                user: user.handle.clone(),
+            ToTerminal::SignedIn {
+                user: user.username.clone(),
                 token,
                 resume,
             },
         ));
         self.online = Some(
             self.board
-                .online(&user.handle, user.id, self.guest, &self.caller.address),
+                .online(&user.username, user.id, self.guest, &self.visitor.address),
         );
         self.stage = Stage::In(user);
         self.send_powers().await;
-        let from = format!("from {}", self.caller.address);
+        let from = format!("from {}", self.visitor.address);
         self.log(activity::Kind::SignIn, from, None).await;
         if let Some(m) = self.me_member() {
             self.happened(thea_addon::Event::SignIn(m));
@@ -2126,7 +2131,7 @@ impl Session {
         self.user().is_some() || OPEN.contains(&name)
     }
 
-    /// Starts the history afresh (after login, and at the start).
+    /// Starts the history afresh (after sign-in, and at the start).
     async fn restart(&mut self, name: &str) {
         let name = thea_screen::names::modern_screen(name);
         self.history = vec![name.to_string()];
@@ -2180,8 +2185,8 @@ impl Session {
         }
     }
 
-    /// The facts this caller's screens are resolved with. The account is
-    /// read again each time, so a change the sysop makes reaches them.
+    /// The facts this member's screens are resolved with. The account is
+    /// read again each time, so a change the admin makes reaches them.
     async fn table(&self) -> Table {
         let b = &self.board;
         let store = &b.store;
@@ -2190,8 +2195,8 @@ impl Session {
             Stage::In(u) | Stage::ChangePassword { user: u, .. } => {
                 Some(store.user(u.id).await.ok().flatten().unwrap_or_else(|| u.clone()))
             }
-            // Not past two-step login yet: screens know nothing of the account.
-            Stage::Login | Stage::Code { .. } | Stage::Setup { .. } => None,
+            // Not past two-step sign-in yet: screens know nothing of the account.
+            Stage::SignIn | Stage::Code { .. } | Stage::Setup { .. } => None,
         };
         let board_tz = facts::json_string(store.setting(facts::TIME_ZONE).await.ok().flatten().as_deref());
         let tz = facts::time_zone(
@@ -2208,7 +2213,7 @@ impl Session {
         let join_mode = join::join_mode(store).await.word();
         let guests = join::guests(store).await;
         let hide_locked = join::hide_locked(store).await;
-        let calls_today = store.calls_since(facts::midnight(now, &tz)).await.unwrap_or(0);
+        let visits_today = store.visits_since(facts::midnight(now, &tz)).await.unwrap_or(0);
         let (allowances, fields) = match &user {
             Some(_) if self.guest => {
                 let mut all = store.allowances(GUEST_ID).await.unwrap_or_default();
@@ -2235,7 +2240,7 @@ impl Session {
         let mut carried = [0i64; 5];
         let mut uploaded = (0, 0);
         if let Some(u) = &user {
-            let starts = facts::period_starts(now, &tz, self.call_started);
+            let starts = facts::period_starts(now, &tz, self.visit_started);
             if !self.guest {
                 uploaded = store.approved_uploads(u.id).await.unwrap_or((0, 0));
                 carried = carry_over(store, &b.config.files, u.id, &allowances, &starts, &tz).await;
@@ -2243,8 +2248,8 @@ impl Session {
             for (d, since) in used.iter_mut().zip(starts) {
                 *d = facts::usage_since(store, u.id, since).await;
                 // Guests share one account: their time is this call's.
-                if self.guest || since == self.call_started {
-                    d.minutes = self.clock.call_minutes;
+                if self.guest || since == self.visit_started {
+                    d.minutes = self.clock.visit_minutes;
                 }
             }
         }
@@ -2253,7 +2258,7 @@ impl Session {
             now,
             tz,
             board_name: &b.config.board.name,
-            board_sysop: &b.config.board.admin,
+            board_admin: &b.config.board.admin,
             join_mode,
             guests,
             hide_locked,
@@ -2262,18 +2267,18 @@ impl Session {
             min_terminal: &b.config.server.min_terminal,
             online: b.online_count(),
             users: store.user_count().await.unwrap_or(0),
-            calls_today,
-            caller: &self.caller,
-            newuser: self.newuser,
+            visits_today,
+            visitor: &self.visitor,
+            new_member: self.new_member,
             minutes_on: self.started.elapsed().as_secs() / 60,
             out_of_time: self.clock.out,
             balance: match &user {
                 Some(u) if !self.guest => store.balance(u.id).await.unwrap_or(0),
                 _ => 0,
             },
-            node: self.node(),
+            connection: self.connection(),
             user: user.as_ref(),
-            previous_call: self.previous_call,
+            previous_visit: self.previous_visit,
             form: &self.form_values,
             allowances: &allowances,
             used,
@@ -2283,18 +2288,18 @@ impl Session {
             powers: &store.admin_powers().await.unwrap_or_default(),
         });
         t.schema = Arc::new(b.addons.declared());
-        // Message counts: the caller's unread ones depend on which
-        // conferences their facts let them read.
+        // Message counts: the member's unread ones depend on which
+        // forums their facts let them read.
         t.set("bbs.messages", store.message_count().await.unwrap_or(0));
-        // Only what this caller may see: hidden libraries stay hidden.
+        // Only what this member may see: hidden libraries stay hidden.
         let (id, guest) = user.as_ref().map_or((0, true), |u| (u.id, self.guest));
         let files = crate::files::file_count(store, &t, id, guest).await;
         t.set("bbs.files", files);
         if let Some(u) = &user {
             let who = forums::Who {
-                node: self.node(),
+                connection: self.connection(),
                 user: u.id,
-                handle: &u.handle,
+                username: &u.username,
                 guest: self.guest,
                 table: &t,
                 edit_minutes: b.config.forums.edit_minutes,
@@ -2337,20 +2342,20 @@ impl Session {
         if let Some(o) = &self.online {
             o.chat_admin(!self.guest && facts::condition(&t, "user.may.admin.chat"));
         }
-        t.set("bbs.admin_available", self.sysop_available().await);
+        t.set("bbs.admin_available", self.admin_available().await);
         t
     }
 
-    /// The caller as the forums see them, with fresh facts.
+    /// The member as the forums see them, with fresh facts.
     async fn forum_answer(&mut self, channel: u32, ask: ForumAsk) {
         let Some(u) = self.user().cloned() else {
             return self.hostile("a forum request before signing in");
         };
         let table = self.table().await;
         let who = forums::Who {
-            node: self.node(),
+            connection: self.connection(),
             user: u.id,
-            handle: &u.handle,
+            username: &u.username,
             guest: self.guest,
             table: &table,
             edit_minutes: self.board.config.forums.edit_minutes,
@@ -2361,8 +2366,8 @@ impl Session {
             let l = crate::board::Live::Notice(Notice::new(NoticeKind::Forum, text));
             self.board.post_user(Some(user), &l);
         }
-        if let (Some((conference, topic)), Some(m)) = (out.posted, self.me_member()) {
-            let c = self.board.store.conference(conference).await.ok().flatten();
+        if let (Some((forum, topic)), Some(m)) = (out.posted, self.me_member()) {
+            let c = self.board.store.forum(forum).await.ok().flatten();
             let title = c.map(|c| c.title).unwrap_or_default();
             self.happened(thea_addon::Event::Post(m, title, topic));
         }
@@ -2387,12 +2392,12 @@ impl Session {
         }
     }
 
-    /// Opens a Files window on a conference's libraries.
+    /// Opens a Files window on a forum's libraries.
     async fn open_libraries(&mut self, name: &str, title: &str) {
-        let conference = match self.board.store.conference_by_name(name).await {
+        let forum = match self.board.store.forum_by_name(name).await {
             Ok(Some(c)) => c,
             Ok(None) => {
-                warn!(conference = %name, "OpenLibraries names a conference that does not exist: \
+                warn!(forum = %name, "OpenLibraries names a conference that does not exist: \
                     thea-admin conference create {name} \"Title\"");
                 return self.message("Those libraries are not on this board.");
             }
@@ -2402,13 +2407,13 @@ impl Session {
             }
         };
         let title = if title.trim().is_empty() {
-            format!("{} files", conference.title)
+            format!("{} files", forum.title)
         } else {
             title.to_string()
         };
         if let Some(channel) = self.open_slot(SlotKind::Libraries, &title) {
             if let Some(slot) = self.slots.get_mut(&channel) {
-                slot.conference = conference.id;
+                slot.forum = forum.id;
             }
             self.files_answer(channel, FileAsk::Libraries).await;
             // The board opens the first library: were the terminal to ask,
@@ -2435,12 +2440,12 @@ impl Session {
                 thea-admin library create {name} \"Title\" --writable yes");
             return self.message("That library is not on this board.");
         };
-        let Ok(Some(conference)) = store.conference(library.conference_id).await else {
+        let Ok(Some(forum)) = store.forum(library.forum_id).await else {
             return self.message("That library is not on this board.");
         };
-        if let Some(channel) = self.open_slot(SlotKind::Libraries, &format!("{} files", conference.title)) {
+        if let Some(channel) = self.open_slot(SlotKind::Libraries, &format!("{} files", forum.title)) {
             if let Some(slot) = self.slots.get_mut(&channel) {
-                slot.conference = conference.id;
+                slot.forum = forum.id;
             }
             self.files_answer(channel, FileAsk::Libraries).await;
             self.files_answer(channel, FileAsk::Library { library: library.id })
@@ -2469,7 +2474,7 @@ impl Session {
     /// Answers a Files window, with the board pictures a description shows.
     async fn files_answer(&mut self, channel: u32, ask: FileAsk) {
         let Some(u) = self.user().cloned() else { return };
-        let Some(conference) = self.slots.get(&channel).map(|s| s.conference) else {
+        let Some(forum) = self.slots.get(&channel).map(|s| s.forum) else {
             return;
         };
         let table = self.table().await;
@@ -2502,7 +2507,7 @@ impl Session {
         }
         let opened = matches!(ask, FileAsk::Library { .. });
         let listed = matches!(ask, FileAsk::Libraries);
-        let mut news = crate::files::answer(&self.board.store, &who, conference, ask).await;
+        let mut news = crate::files::answer(&self.board.store, &who, forum, ask).await;
         if let FileNews::Details {
             description,
             pictures,
@@ -2575,14 +2580,14 @@ impl Session {
         out
     }
 
-    /// Opens a Forums window on a conference the caller may read.
+    /// Opens a Forums window on a forum the member may read.
     async fn open_forums(&mut self, name: &str, title: &str) {
         let Some(u) = self.user().cloned() else { return };
         let store = &self.board.store;
-        let conference = match store.conference_by_name(name).await {
+        let forum = match store.forum_by_name(name).await {
             Ok(Some(c)) => c,
             Ok(None) => {
-                warn!(conference = %name, "OpenForums names a conference that does not exist: \
+                warn!(forum = %name, "OpenForums names a conference that does not exist: \
                     thea-admin conference create {name} \"Title\"");
                 return self.message("That forum is not on this board.");
             }
@@ -2593,51 +2598,51 @@ impl Session {
         };
         let table = self.table().await;
         let who = forums::Who {
-            node: self.node(),
+            connection: self.connection(),
             user: u.id,
-            handle: &u.handle,
+            username: &u.username,
             guest: self.guest,
             table: &table,
             edit_minutes: self.board.config.forums.edit_minutes,
         };
-        if !forums::may(store, &who, conference.id).await.read {
+        if !forums::may(store, &who, forum.id).await.read {
             return self.message("That forum is not open to you.");
         }
         let title = if title.trim().is_empty() {
-            conference.title.clone()
+            forum.title.clone()
         } else {
             title.to_string()
         };
         if let Some(channel) = self.open_slot(SlotKind::Forums, &title) {
             if let Some(slot) = self.slots.get_mut(&channel) {
-                slot.conference = conference.id;
+                slot.forum = forum.id;
             }
             self.fill_forums(channel).await;
         }
     }
 
     async fn fill_forums(&mut self, channel: u32) {
-        let Some(conference) = self.slots.get(&channel).map(|s| s.conference) else {
+        let Some(forum) = self.slots.get(&channel).map(|s| s.forum) else {
             return;
         };
         let Some(u) = self.user().cloned() else { return };
         let table = self.table().await;
         let who = forums::Who {
-            node: self.node(),
+            connection: self.connection(),
             user: u.id,
-            handle: &u.handle,
+            username: &u.username,
             guest: self.guest,
             table: &table,
             edit_minutes: self.board.config.forums.edit_minutes,
         };
-        let news = forums::opening(&self.board.store, &who, conference).await;
+        let news = forums::opening(&self.board.store, &who, forum).await;
         self.send_forum(channel, news).await;
     }
 
     /// Loads, resolves and sends a screen; a missing or broken one shows the
     /// board's `missing` or `error` screen instead.
     async fn show(&mut self, name: &str) {
-        // Out of time: nowhere else to go but logoff (accounts.md §5).
+        // Out of time: nowhere else to go but sign-out (accounts.md §5).
         let name = if self.clock.out { clock::OUT_OF_TIME } else { name };
         self.timers.clear();
         self.dialogs.clear();
@@ -2738,7 +2743,7 @@ impl Session {
     // ----- timers ------------------------------------------------------
 
     pub fn next_timer(&self) -> Option<Instant> {
-        let page = self.paging.as_ref().map(|p| p.until);
+        let page = self.chat_request.as_ref().map(|p| p.until);
         self.timers
             .iter()
             .map(|t| t.0)
@@ -2776,8 +2781,8 @@ impl Session {
     /// which clears the rest).
     pub async fn fire_timers(&mut self) {
         let now = Instant::now();
-        if self.paging.as_ref().is_some_and(|p| p.until <= now) {
-            self.page_timed_out();
+        if self.chat_request.as_ref().is_some_and(|p| p.until <= now) {
+            self.chat_request_timed_out();
         }
         if self.tick.is_some_and(|t| t <= now) {
             self.tick_screen().await;

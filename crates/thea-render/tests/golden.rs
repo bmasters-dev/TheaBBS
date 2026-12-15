@@ -13,9 +13,9 @@ use thea_screen::package::Package;
 use thea_screen::placeholder::Values;
 use thea_screen::resolve::{Facts, NoLibrary, resolve};
 
-struct Caller;
+struct Visitor;
 
-impl Values for Caller {
+impl Values for Visitor {
     fn value(&self, name: &str, _format: Option<&str>) -> Option<String> {
         match name {
             "user.username" => Some("Ann".into()),
@@ -26,7 +26,7 @@ impl Values for Caller {
 }
 
 /// Every flag is off and every true-or-false value is false.
-impl Env for Caller {
+impl Env for Visitor {
     fn value(&self, name: &str) -> Value {
         match builtin(name) {
             Some(Type::Bool) => Value::Bool(false),
@@ -38,7 +38,7 @@ impl Env for Caller {
     }
 }
 
-impl Facts for Caller {}
+impl Facts for Visitor {}
 
 /// A 64×48 picture made here, so the tests carry no image files of their own.
 fn test_png() -> Vec<u8> {
@@ -126,7 +126,7 @@ fn render(source: &str, size: (u32, u32), ui: &UiState) -> Frame {
     let mut pkg = Package::from_source(Path::new("gallery.screen"), source).unwrap_or_else(|e| panic!("{e}"));
     pkg.assets.insert("img/pic.png".into(), test_png());
     pkg.assets.insert("img/icon.png".into(), test_icon());
-    let r = resolve("gallery", &Arc::new(pkg), &Caller, &NoLibrary);
+    let r = resolve("gallery", &Arc::new(pkg), &Visitor, &NoLibrary);
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
     let mut renderer = Renderer::new(Fonts::bundled().unwrap());
     let frame = renderer.render(&r.screen, &r.assets, size, ui).unwrap();

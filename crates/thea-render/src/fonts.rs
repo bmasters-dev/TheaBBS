@@ -1,5 +1,5 @@
-//! Fonts: only the bundled fonts and board fonts, never the caller's system
-//! fonts, so every caller sees the same picture (docs/terminal.md §3, D-26).
+//! Fonts: only the bundled fonts and board fonts, never the member's system
+//! fonts, so every member sees the same picture (docs/terminal.md §3, D-26).
 
 use cosmic_text::{FontSystem, fontdb};
 use std::collections::BTreeMap;

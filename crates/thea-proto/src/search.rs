@@ -1,6 +1,6 @@
 //! The Search window's messages (plan-m5.md 5.6, content.md §7): asked on
 //! the window's own channel with `ToServer::Search`, answered there with
-//! `ToTerminal::Search`. Every group holds only what the caller may see.
+//! `ToTerminal::Search`. Every group holds only what the member may see.
 
 use serde::{Deserialize, Serialize};
 
@@ -65,7 +65,8 @@ pub struct FileHit {
 pub struct MessageHit {
     pub id: i64,
     pub topic: String,
-    pub conference: String,
+    #[serde(rename = "conference")]
+    pub forum: String,
     pub author: Option<String>,
     /// Unix seconds.
     pub at: i64,
@@ -83,23 +84,26 @@ pub struct DocumentHit {
 /// A member's profile line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemberHit {
-    pub handle: String,
+    #[serde(rename = "handle")]
+    pub username: String,
     pub location: String,
     /// The first line of what they wrote about themselves.
     pub about: String,
     /// Unix seconds.
     pub since: i64,
-    pub last_call: Option<i64>,
-    pub calls: i64,
+    #[serde(rename = "last_call")]
+    pub last_visit: Option<i64>,
+    #[serde(rename = "calls")]
+    pub visits: i64,
     /// The profile fields the searcher may see: (label, value). Fields
-    /// only the sysop sees are among them for a sysop.
+    /// only the admin sees are among them for an admin.
     #[serde(default)]
     pub fields: Vec<(String, String)>,
     /// Their small picture (a square JPEG), if they have one.
     #[serde(default, with = "serde_bytes")]
     pub picture: Option<Vec<u8>>,
     /// Hidden by reports: nothing of the profile is shown (but to the
-    /// sysop, who sees it all and this mark).
+    /// admin, who sees it all and this mark).
     #[serde(default)]
     pub hidden: bool,
 }

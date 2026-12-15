@@ -1,5 +1,5 @@
-//! Forums (data-model.md §3.7, §3.8): conferences, topics, messages in a
-//! reply tree, and how far each caller has read. Bodies are stored as
+//! Forums (data-model.md §3.7, §3.8): forums, topics, messages in a
+//! reply tree, and how far each member has read. Bodies are stored as
 //! given (rich-text CBOR); the server checks them. Permissions are the
 //! server's business too: the store only keeps the rows.
 
@@ -7,12 +7,12 @@ use crate::{Store, StoreError, now};
 use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
 
-/// The longest conference name, and the longest title (conference or topic).
+/// The longest forum name, and the longest title (forum or topic).
 pub const MAX_NAME: usize = 32;
 pub const MAX_TITLE: usize = 100;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Conference {
+pub struct Forum {
     pub id: i64,
     /// The short name screens use: letters, digits, `_` and `-`.
     pub name: String,
@@ -24,7 +24,7 @@ pub struct Conference {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TopicRow {
     pub id: i64,
-    pub conference_id: i64,
+    pub forum_id: i64,
     pub title: String,
     /// The starter's handle (`None` once the account is gone).
     pub created_by: Option<String>,
@@ -34,7 +34,7 @@ pub struct TopicRow {
     pub last_by: Option<String>,
     /// Messages not deleted.
     pub messages: i64,
-    /// Of those, the ones the caller has not read (their own count as read).
+    /// Of those, the ones the member has not read (their own count as read).
     pub unread: i64,
     pub sticky: bool,
     pub locked: bool,
@@ -56,8 +56,8 @@ pub struct MessageRow {
     pub deleted: bool,
 }
 
-/// Whether a conference name is acceptable.
-pub fn valid_conference_name(name: &str) -> bool {
+/// Whether a forum name is acceptable.
+pub fn valid_forum_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_NAME
         && !name.starts_with('-')
@@ -81,8 +81,8 @@ fn refused(why: impl Into<String>) -> StoreError {
     StoreError::Refused(why.into())
 }
 
-fn conference_row(r: &SqliteRow) -> Conference {
-    Conference {
+fn forum_row(r: &SqliteRow) -> Forum {
+    Forum {
         id: r.get("id"),
         name: r.get("name"),
         title: r.get("title"),
@@ -94,7 +94,7 @@ fn conference_row(r: &SqliteRow) -> Conference {
 fn topic_row(r: &SqliteRow) -> TopicRow {
     TopicRow {
         id: r.get("id"),
-        conference_id: r.get("forum_id"),
+        forum_id: r.get("forum_id"),
         title: r.get("title"),
         created_by: r.get("created_by"),
         created_at: r.get("created_at"),
@@ -158,10 +158,10 @@ macro_rules! message_select {
 }
 
 impl Store {
-    // ----- conferences ------------------------------------------------------
+    // ----- forums ------------------------------------------------------
 
-    pub async fn create_conference(&self, name: &str, title: &str) -> Result<Conference, StoreError> {
-        if !valid_conference_name(name) {
+    pub async fn create_forum(&self, name: &str, title: &str) -> Result<Forum, StoreError> {
+        if !valid_forum_name(name) {
             return Err(refused(format!(
                 "{name:?} is not a forum name: up to {MAX_NAME} letters, digits, _ and -"
             )));
@@ -182,37 +182,37 @@ impl Store {
                 }
                 other => StoreError::Db(other),
             })?;
-        self.conference_by_name(name)
+        self.forum_by_name(name)
             .await?
             .ok_or_else(|| refused("the forum vanished"))
     }
 
-    /// Every conference, in the sysop's order.
-    pub async fn conferences(&self) -> Result<Vec<Conference>, StoreError> {
+    /// Every forum, in the admin's order.
+    pub async fn forums(&self) -> Result<Vec<Forum>, StoreError> {
         let rows = sqlx::query("SELECT * FROM forums ORDER BY sort_order, id")
             .fetch_all(&self.pool)
             .await?;
-        Ok(rows.iter().map(conference_row).collect())
+        Ok(rows.iter().map(forum_row).collect())
     }
 
-    pub async fn conference(&self, id: i64) -> Result<Option<Conference>, StoreError> {
+    pub async fn forum(&self, id: i64) -> Result<Option<Forum>, StoreError> {
         let row = sqlx::query("SELECT * FROM forums WHERE id = ?")
             .bind(id)
             .fetch_optional(&self.pool)
             .await?;
-        Ok(row.as_ref().map(conference_row))
+        Ok(row.as_ref().map(forum_row))
     }
 
-    pub async fn conference_by_name(&self, name: &str) -> Result<Option<Conference>, StoreError> {
+    pub async fn forum_by_name(&self, name: &str) -> Result<Option<Forum>, StoreError> {
         let row = sqlx::query("SELECT * FROM forums WHERE name = ?")
             .bind(name)
             .fetch_optional(&self.pool)
             .await?;
-        Ok(row.as_ref().map(conference_row))
+        Ok(row.as_ref().map(forum_row))
     }
 
-    /// Changes a conference's title and, if given, its description.
-    pub async fn rename_conference(
+    /// Changes a forum's title and, if given, its description.
+    pub async fn rename_forum(
         &self,
         name: &str,
         title: &str,
@@ -232,9 +232,9 @@ impl Store {
         Ok(())
     }
 
-    /// Puts the conferences in this order; ones not named keep their
+    /// Puts the forums in this order; ones not named keep their
     /// places after them.
-    pub async fn order_conferences(&self, names: &[&str]) -> Result<(), StoreError> {
+    pub async fn order_forums(&self, names: &[&str]) -> Result<(), StoreError> {
         let mut tx = self.pool.begin().await?;
         for (i, name) in names.iter().enumerate() {
             let done = sqlx::query("UPDATE forums SET sort_order = ? WHERE name = ?")
@@ -263,14 +263,14 @@ impl Store {
 
     // ----- topics -----------------------------------------------------------
 
-    /// A conference's topics for a caller: sticky ones first, then the
+    /// A forum's topics for a member: sticky ones first, then the
     /// latest posts.
-    pub async fn topics(&self, conference: i64, user: i64) -> Result<Vec<TopicRow>, StoreError> {
+    pub async fn topics(&self, forum: i64, user: i64) -> Result<Vec<TopicRow>, StoreError> {
         let sql =
             topic_select!("WHERE t.forum_id = ?2 ORDER BY t.sticky DESC, t.last_post_at DESC, t.id DESC");
         let rows = sqlx::query(sql)
             .bind(user)
-            .bind(conference)
+            .bind(forum)
             .fetch_all(&self.pool)
             .await?;
         Ok(rows.iter().map(topic_row).collect())
@@ -289,7 +289,7 @@ impl Store {
     /// Starts a topic with its first message; returns (topic, message).
     pub async fn new_topic(
         &self,
-        conference: i64,
+        forum: i64,
         author: i64,
         title: &str,
         body: &[u8],
@@ -302,7 +302,7 @@ impl Store {
             "INSERT INTO topics (forum_id, title, created_by, created_at, last_post_at)
              VALUES (?, ?, ?, ?, ?)",
         )
-        .bind(conference)
+        .bind(forum)
         .bind(&title)
         .bind(author)
         .bind(t)
@@ -379,9 +379,9 @@ impl Store {
         Ok(())
     }
 
-    pub async fn move_topic(&self, topic: i64, conference: i64) -> Result<(), StoreError> {
+    pub async fn move_topic(&self, topic: i64, forum: i64) -> Result<(), StoreError> {
         sqlx::query("UPDATE topics SET forum_id = ? WHERE id = ?")
-            .bind(conference)
+            .bind(forum)
             .bind(topic)
             .execute(&self.pool)
             .await?;
@@ -494,8 +494,8 @@ impl Store {
         Ok(())
     }
 
-    /// Notes every topic in a conference read.
-    pub async fn mark_conference_read(&self, user: i64, conference: i64) -> Result<(), StoreError> {
+    /// Notes every topic in a forum read.
+    pub async fn mark_forum_read(&self, user: i64, forum: i64) -> Result<(), StoreError> {
         sqlx::query(
             "INSERT INTO topic_reads (user_id, topic_id, last_read_message_id)
              SELECT ?, t.id, (SELECT ifnull(max(id), 0) FROM messages WHERE topic_id = t.id)
@@ -504,24 +504,24 @@ impl Store {
              SET last_read_message_id = max(last_read_message_id, excluded.last_read_message_id)",
         )
         .bind(user)
-        .bind(conference)
+        .bind(forum)
         .execute(&self.pool)
         .await?;
         Ok(())
     }
 
-    /// Unread messages for a caller in some conferences.
-    pub async fn unread(&self, user: i64, conferences: &[i64]) -> Result<i64, StoreError> {
+    /// Unread messages for a member in some forums.
+    pub async fn unread(&self, user: i64, forums: &[i64]) -> Result<i64, StoreError> {
         let mut total = 0;
-        for c in conferences {
+        for c in forums {
             total += self.topics(*c, user).await?.iter().map(|t| t.unread).sum::<i64>();
         }
         Ok(total)
     }
 
-    /// The oldest-posted topic in a conference with something unread.
-    pub async fn first_unread_topic(&self, user: i64, conference: i64) -> Result<Option<i64>, StoreError> {
-        let topics = self.topics(conference, user).await?;
+    /// The oldest-posted topic in a forum with something unread.
+    pub async fn first_unread_topic(&self, user: i64, forum: i64) -> Result<Option<i64>, StoreError> {
+        let topics = self.topics(forum, user).await?;
         Ok(topics
             .iter()
             .filter(|t| t.unread > 0)

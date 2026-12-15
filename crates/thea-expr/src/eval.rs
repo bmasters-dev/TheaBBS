@@ -87,7 +87,7 @@ impl<T: Into<Value>> From<Option<T>> for Value {
     }
 }
 
-/// What an expression can ask about the caller.
+/// What an expression can ask about the member.
 pub trait Env {
     /// A dotted value; `Blank` when there is none.
     fn value(&self, name: &str) -> Value;

@@ -1,8 +1,8 @@
-//! The Sysop menu's windows (plan-m6.md 6.4, D-64): who is on, the
+//! The Admin menu's windows (plan-m6.md 6.4, D-64): who's online, the
 //! activity log, what waits for approval, and broadcasts. The terminal
-//! opens one with `ToServer::OpenSysop`; each asks on its own channel with
-//! `ToServer::Sysop` and is answered there with `ToTerminal::Sysop`. The
-//! board says which the caller may open with `ToTerminal::Powers`, and
+//! opens one with `ToServer::OpenAdmin`; each asks on its own channel with
+//! `ToServer::Admin` and is answered there with `ToTerminal::Admin`. The
+//! board says which the member may open with `ToTerminal::Powers`, and
 //! checks the power again for every request.
 
 use crate::msg::SlotKind;
@@ -46,9 +46,9 @@ pub const LOG_KINDS: [&str; 24] = [
     "addon",
 ];
 
-/// One of the Sysop menu's windows.
+/// One of the Admin menu's windows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum SysopPage {
+pub enum AdminPage {
     /// Everyone on: disconnect, send a message (`admin.monitor`).
     Who,
     /// The activity log, following new rows (`admin.monitor`).
@@ -59,44 +59,45 @@ pub enum SysopPage {
     Broadcast,
 }
 
-impl SysopPage {
-    pub const ALL: [SysopPage; 4] = [
-        SysopPage::Who,
-        SysopPage::Log,
-        SysopPage::Waiting,
-        SysopPage::Broadcast,
+impl AdminPage {
+    pub const ALL: [AdminPage; 4] = [
+        AdminPage::Who,
+        AdminPage::Log,
+        AdminPage::Waiting,
+        AdminPage::Broadcast,
     ];
 
     /// The menu's and the window's name.
     pub fn title(self) -> &'static str {
         match self {
-            SysopPage::Who => "Who's online (admin)",
-            SysopPage::Log => "Activity log",
-            SysopPage::Waiting => "Waiting for approval",
-            SysopPage::Broadcast => "Broadcast",
+            AdminPage::Who => "Who's online (admin)",
+            AdminPage::Log => "Activity log",
+            AdminPage::Waiting => "Waiting for approval",
+            AdminPage::Broadcast => "Broadcast",
         }
     }
 }
 
-/// What a Sysop window asks for or does.
+/// What a Admin window asks for or does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SysopAsk {
-    /// Ends the call on `node`; the caller sees the reason.
-    Disconnect { node: u32, reason: String },
-    /// A message to the caller on `node`, shown as from the sysop.
-    Message { node: u32, text: String },
+pub enum AdminAsk {
+    /// Ends the call on `connection`; the member sees the reason.
+    Disconnect { connection: u32, reason: String },
+    /// A message to the member on `connection`, shown as from the admin.
+    Message { connection: u32, text: String },
     /// The log, newest last, of the last `days` days, one kind (by its
     /// stored name) and one member (by handle) if given; new rows that
     /// match follow while the window is open.
     Log {
         kind: Option<String>,
-        handle: String,
+        #[serde(rename = "handle")]
+        username: String,
         days: u32,
     },
     /// Approves a member waiting since they joined.
-    Approve { handle: String },
+    Approve { username: String },
     /// Turns a waiting member away: their account is removed.
-    TurnAway { handle: String },
+    TurnAway { username: String },
     /// Shows a waiting upload in a Files window, to look at or download
     /// it first (the guide test's C6).
     OpenFile { file: i64 },
@@ -109,22 +110,22 @@ pub enum SysopAsk {
     },
     /// To everyone on.
     Broadcast { text: String },
-    /// The sysop has looked: the reports go, and it is shown again.
+    /// The admin has looked: the reports go, and it is shown again.
     LooksFine(crate::moderation::Reportable),
     /// Hides it now, reports or not.
     Hide(crate::moderation::Reportable),
     /// Removes a member's picture.
-    RemovePicture { handle: String },
+    RemovePicture { username: String },
     /// Clears what a member wrote about themselves: where they are, their
     /// line and their fields.
-    ClearWords { handle: String },
+    ClearWords { username: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum SysopNews {
+pub enum AdminNews {
     /// Which window this channel is: sent first.
-    Opened(SysopPage),
-    Who(Vec<NodeLine>),
+    Opened(AdminPage),
+    Who(Vec<ConnectionLine>),
     /// Rows, oldest first. `fresh`: they replace what is shown (an answer
     /// to `Log`); otherwise they are new and follow on.
     Log {
@@ -138,7 +139,7 @@ pub enum SysopNews {
         /// What members reported (for `admin.users`).
         #[serde(default)]
         reports: Vec<crate::moderation::ReportedLine>,
-        /// Which the caller may judge: members (and reports), files.
+        /// Which the member may judge: members (and reports), files.
         may: [bool; 2],
     },
     /// What was done, in plain words.
@@ -147,11 +148,13 @@ pub enum SysopNews {
     Refused(String),
 }
 
-/// One caller, as the sysop sees them.
+/// One member, as the admin sees them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NodeLine {
-    pub node: u32,
-    pub handle: String,
+pub struct ConnectionLine {
+    #[serde(rename = "node")]
+    pub connection: u32,
+    #[serde(rename = "handle")]
+    pub username: String,
     pub guest: bool,
     /// Where they called from (an IP address).
     pub address: String,
@@ -163,7 +166,7 @@ pub struct NodeLine {
     /// Minutes left on the board today; `None`: unlimited.
     pub minutes_left: Option<u32>,
     pub busy: bool,
-    /// This is the sysop's own call.
+    /// This is the admin's own call.
     pub you: bool,
 }
 
@@ -172,16 +175,17 @@ pub struct LogRow {
     pub id: i64,
     /// Unix seconds.
     pub at: i64,
-    /// The stored name: `login`, `upload`, …
+    /// The stored name: `sign_in`, `upload`, …
     pub kind: String,
-    /// The member and node, or empty.
+    /// The member and connection, or empty.
     pub who: String,
     pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WaitingMember {
-    pub handle: String,
+    #[serde(rename = "handle")]
+    pub username: String,
     /// What they gave when they joined; empty if nothing.
     #[serde(default)]
     pub real_name: String,

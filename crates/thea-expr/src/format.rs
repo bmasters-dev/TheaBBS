@@ -8,7 +8,7 @@
 pub const TIME_FORMATS: [&str; 3] = ["date", "time", "relative"];
 
 /// Applies a text format; `None` if `format` is not one of them, or does
-/// not suit the value (the caller then shows the value as it is).
+/// not suit the value (the member then shows the value as it is).
 pub fn apply(value: &str, format: &str) -> Option<String> {
     let format = format.trim();
     match format {

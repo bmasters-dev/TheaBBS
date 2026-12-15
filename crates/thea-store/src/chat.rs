@@ -1,7 +1,7 @@
 //! Chat rooms and their optional logs (data-model.md §3.13). Who is in a
 //! room is the server's business, kept in memory.
 
-use crate::forums::valid_conference_name;
+use crate::forums::valid_forum_name;
 use crate::{Store, StoreError, now};
 use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
@@ -27,7 +27,7 @@ pub struct Room {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedLine {
     pub at: i64,
-    pub handle: String,
+    pub username: String,
     pub action: bool,
     pub text: String,
 }
@@ -56,7 +56,7 @@ fn check_text(what: &str, s: &str, max: usize) -> Result<String, StoreError> {
 
 impl Store {
     pub async fn create_room(&self, name: &str, title: &str) -> Result<Room, StoreError> {
-        if !valid_conference_name(name) {
+        if !valid_forum_name(name) {
             return Err(StoreError::Refused(
                 "a room name has 1 to 32 letters, digits, _ or -".into(),
             ));
@@ -135,7 +135,7 @@ impl Store {
     }
 
     /// Who may come in: an expression, or `None` for every member. The
-    /// caller checks the expression first.
+    /// member checks the expression first.
     pub async fn set_room_access(&self, name: &str, access: Option<&str>) -> Result<Room, StoreError> {
         let r = self.named_room(name).await?;
         sqlx::query("UPDATE chat_rooms SET access = ? WHERE id = ?")
@@ -146,7 +146,7 @@ impl Store {
         self.named_room(name).await
     }
 
-    /// Turns the log on or off; off forgets the lines kept so far.
+    /// Turns the sign in or off; off forgets the lines kept so far.
     pub async fn set_room_log(&self, name: &str, on: bool) -> Result<Room, StoreError> {
         let r = self.named_room(name).await?;
         sqlx::query("UPDATE chat_rooms SET keep_log = ? WHERE id = ?")
@@ -168,7 +168,7 @@ impl Store {
         &self,
         room: i64,
         user: Option<i64>,
-        handle: &str,
+        username: &str,
         action: bool,
         text: &str,
     ) -> Result<(), StoreError> {
@@ -178,7 +178,7 @@ impl Store {
         .bind(room)
         .bind(now())
         .bind(user)
-        .bind(handle)
+        .bind(username)
         .bind(i64::from(action))
         .bind(text)
         .execute(&self.pool)
@@ -201,7 +201,7 @@ impl Store {
             .iter()
             .map(|r| LoggedLine {
                 at: r.get("at"),
-                handle: r.get("username"),
+                username: r.get("username"),
                 action: r.get::<i64, _>("action") != 0,
                 text: r.get("text"),
             })

@@ -219,7 +219,7 @@ pub fn pause_clicks(w: &impl IsA<gtk::Widget>) {
 }
 
 /// A modal window over `parent`, closed with Escape (which runs `cancel`).
-/// The caller adds the body; the window is shown at once.
+/// The member adds the body; the window is shown at once.
 pub fn modal(
     parent: Option<&gtk::Window>,
     title: &str,

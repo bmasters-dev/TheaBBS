@@ -48,15 +48,15 @@ impl Session {
     }
 
     /// Opens mail (or brings it to the front) with a new letter to `to`.
-    /// A name that is not a member's handle but is the board's sysop name
-    /// (`{bbs.admin}`) stands for everyone holding the `sysop` flag.
+    /// A name that is not a member's handle but is the board's admin name
+    /// (`{bbs.admin}`) stands for everyone holding the `admin` flag.
     pub(super) async fn write_mail(&mut self, to: String) {
         let store = &self.board.store;
         let mut names: Vec<String> = Vec::new();
         for name in to.split(',').map(str::trim).filter(|n| !n.is_empty()) {
-            let member = matches!(store.user_by_handle(name).await, Ok(Some(_)));
+            let member = matches!(store.user_by_username(name).await, Ok(Some(_)));
             if !member && name.eq_ignore_ascii_case(self.board.config.board.admin.trim()) {
-                for (_, h) in store.sysops().await.unwrap_or_default() {
+                for (_, h) in store.admins().await.unwrap_or_default() {
                     if !names.iter().any(|n| n.eq_ignore_ascii_case(&h)) {
                         names.push(h);
                     }
@@ -192,19 +192,19 @@ impl Session {
         if self.slots.get(&channel).map(|s| s.kind) != Some(SlotKind::Mail) {
             return self.hostile(&format!("a mail request on channel {channel}, not a Mail window"));
         }
-        let Some((me, handle)) = self.member() else {
+        let Some((me, username)) = self.member() else {
             return self.hostile("a mail request from a guest");
         };
         let store = self.board.store.clone();
         match ask {
             MailAsk::Folder(f) => self.send_folder(channel, f).await,
-            MailAsk::Recipients { handles } => {
-                if handles.len() > MAX_ASKED {
+            MailAsk::Recipients { usernames } => {
+                if usernames.len() > MAX_ASKED {
                     return self.hostile("too many recipients asked about");
                 }
-                let mut out = Vec::with_capacity(handles.len());
-                for h in handles {
-                    let found = match store.user_by_handle(h.trim()).await {
+                let mut out = Vec::with_capacity(usernames.len());
+                for h in usernames {
+                    let found = match store.user_by_username(h.trim()).await {
                         Ok(Some(u)) if u.id != super::GUEST_ID && u.approved => Some(u),
                         _ => None,
                     };
@@ -212,9 +212,9 @@ impl Session {
                         None => (None, Recipient::Unknown),
                         Some(u) => match store.current_keys(u.id).await {
                             Ok(Some((enc, sign))) => {
-                                (Some(u.handle), Recipient::Keys(PublicKeys { enc, sign }))
+                                (Some(u.username), Recipient::Keys(PublicKeys { enc, sign }))
                             }
-                            _ => (Some(u.handle), Recipient::NoKeys),
+                            _ => (Some(u.username), Recipient::NoKeys),
                         },
                     };
                     out.push((h, name, what));
@@ -264,7 +264,7 @@ impl Session {
                 }
                 let mut recipients: Vec<(i64, String)> = Vec::new();
                 for h in &to {
-                    let u = match store.user_by_handle(h.trim()).await {
+                    let u = match store.user_by_username(h.trim()).await {
                         Ok(Some(u)) if u.id != super::GUEST_ID && u.approved => u,
                         _ => return self.refuse_mail(channel, &format!("There is no member called {h}.")),
                     };
@@ -273,12 +273,12 @@ impl Session {
                             channel,
                             &format!(
                                 "{} has not set up private mail yet. They will at their next call.",
-                                u.handle
+                                u.username
                             ),
                         );
                     }
                     if !recipients.iter().any(|(id, _)| *id == u.id) {
-                        recipients.push((u.id, u.handle));
+                        recipients.push((u.id, u.username));
                     }
                 }
                 let files: Vec<(i64, Vec<u8>)> = attachments
@@ -286,11 +286,11 @@ impl Session {
                     .map(|a| (i64::try_from(a.size).unwrap_or(i64::MAX), a.hash))
                     .collect();
                 match store
-                    .send_mail_with(Some(me), &handle, &recipients, &envelope, &files)
+                    .send_mail_with(Some(me), &username, &recipients, &envelope, &files)
                     .await
                 {
                     Ok(_) => {
-                        info!(from = %handle, to = recipients.len(), size = envelope.len(), "mail sent");
+                        info!(from = %username, to = recipients.len(), size = envelope.len(), "mail sent");
                         let to: Vec<&str> = recipients.iter().map(|(_, h)| h.as_str()).collect();
                         self.log(Kind::MailSent, format!("to {}", to.join(", ")), None)
                             .await;
@@ -301,8 +301,12 @@ impl Session {
                                 username: h.clone(),
                                 admin: false,
                             }));
-                            self.board
-                                .post_user(Some(*id), &Live::Mail { from: handle.clone() });
+                            self.board.post_user(
+                                Some(*id),
+                                &Live::Mail {
+                                    from: username.clone(),
+                                },
+                            );
                         }
                     }
                     Err(thea_store::StoreError::Refused(why)) => {

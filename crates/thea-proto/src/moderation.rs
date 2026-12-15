@@ -1,5 +1,5 @@
 //! Reports (community moderation): a member reports something to the
-//! sysop; enough reports hide it until the sysop looks at it.
+//! admin; enough reports hide it until the admin looks at it.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,11 +13,11 @@ pub enum Reportable {
     Profile(String),
 }
 
-/// Something reported, as the sysop sees it.
+/// Something reported, as the admin sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportedLine {
     pub what: Reportable,
-    /// Hidden from members until the sysop says it is fine.
+    /// Hidden from members until the admin says it is fine.
     pub hidden: bool,
     /// (reporter, reason, Unix seconds), oldest first.
     pub reports: Vec<(String, String, i64)>,

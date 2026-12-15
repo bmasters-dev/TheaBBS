@@ -1,14 +1,14 @@
 //! Private chat (`e2e.md` §5, M4 step 4.9): one Olm session (a double
-//! ratchet, `vodozemac`) between two callers who are both online, made
+//! ratchet, `vodozemac`) between two members who are both online, made
 //! fresh for each chat and dropped when it ends.
 //!
 //! The handshake goes through the board's relay in two messages, each
-//! signed with the caller's long-term signing key (4.7), so the board can
+//! signed with the member's long-term signing key (4.7), so the board can
 //! neither read the talk nor stand in the middle unnoticed:
 //!
 //! 1. The answerer makes Olm keys and sends an [`Offer`]: its identity key
 //!    and one one-time key, signed.
-//! 2. The caller who paged checks the signature, opens an outbound session
+//! 2. The member who paged checks the signature, opens an outbound session
 //!    and sends an [`Open`]: its identity key, signed together with the
 //!    answerer's one-time key (so an old `Open` can't be replayed), and the
 //!    session's first message.
@@ -141,7 +141,7 @@ impl Answerer {
         )
     }
 
-    /// Checks the caller's `Open` against their signing key (`peer`).
+    /// Checks the member's `Open` against their signing key (`peer`).
     pub fn accept(mut self, open: &Open, peer: &PublicKeys) -> Result<Talk> {
         check(peer, &signed(b"open", &open.identity, &self.one_time), &open.sig)?;
         let OlmMessage::PreKey(first) =
@@ -164,7 +164,7 @@ impl Answerer {
     }
 }
 
-/// The paging caller's side: checks the answerer's offer, opens the
+/// The paging member's side: checks the answerer's offer, opens the
 /// session, and returns what to send back.
 pub fn start(me: &Identity, offer: &Offer, peer: &PublicKeys) -> Result<(Talk, Open)> {
     check(
@@ -214,7 +214,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn two_callers_talk_both_ways() {
+    fn two_visitors_talk_both_ways() {
         let (ann, bob) = (Identity::generate().unwrap(), Identity::generate().unwrap());
         // Bob was paged and answers with an offer; Ann opens.
         let (answer, offer) = Answerer::new(&bob);

@@ -6,7 +6,7 @@
 //! The view knows nothing about where screens come from. Field edits,
 //! focus, hover and pressed looks stay local (terminal.md §3: no round
 //! trip); presses of buttons and hot keys come back as [`Input`] for the
-//! caller to act on.
+//! member to act on.
 
 #[cfg(feature = "gtk")]
 pub mod gtk_view;
@@ -39,7 +39,7 @@ pub enum KeyEvent {
     Paste(String),
 }
 
-/// What the caller pressed.
+/// What the member pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Input {
     /// A button, by click or by its hot key.
@@ -384,7 +384,7 @@ impl ScreenView {
         self.tip(hit.control)
     }
 
-    /// A click on a control: fields change here, buttons go to the caller.
+    /// A click on a control: fields change here, buttons go to the member.
     fn click(&mut self, control: u32) -> Option<Input> {
         match self.field_kind(control) {
             Some(FieldKind::Check) => {
@@ -419,7 +419,7 @@ impl ScreenView {
     // ----- the keyboard ------------------------------------------------
 
     /// Keys for the screen: typing into the focused field, Tab and Escape,
-    /// and hot keys. Keys with Alt or Ctrl/Cmd are left to the caller
+    /// and hot keys. Keys with Alt or Ctrl/Cmd are left to the member
     /// (except Ctrl+A in a field). Call after the click of the same moment,
     /// so a click that focuses a field comes before the typing.
     pub fn key_events(&mut self, events: &[KeyEvent]) -> Vec<Input> {
@@ -460,7 +460,7 @@ impl ScreenView {
                     }
                 }
                 // Enter in a one-line field sends the form, as if its first
-                // submit button were pressed (Log in on the login screen).
+                // submit button were pressed (Sign in on the sign-in screen).
                 "Enter"
                     if focused_field.is_some_and(|c| {
                         !matches!(

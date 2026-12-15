@@ -13,7 +13,7 @@ async fn fresh() -> (tempfile::TempDir, Store) {
 async fn entries_are_written_read_filtered_and_pruned() {
     let (_dir, s) = fresh().await;
     let ann = s.create_user("Ann", "a good password", false).await.expect("ann");
-    let e = Entry::new(Kind::SignIn, Some(ann.id), "from 127.0.0.1").node(Some(3));
+    let e = Entry::new(Kind::SignIn, Some(ann.id), "from 127.0.0.1").connection(Some(3));
     assert!(s.log_activity(&e).await.expect("log"));
     s.log_activity(&Entry::new(Kind::BadSignIn, None, "username \"Bob\""))
         .await
@@ -25,8 +25,8 @@ async fn entries_are_written_read_filtered_and_pruned() {
     let all = s.activity(&Filter::default()).await.expect("read");
     let kinds: Vec<&str> = all.iter().map(|r| r.kind.as_str()).collect();
     assert_eq!(kinds, ["sign_in", "bad_sign_in", "upload"]);
-    assert_eq!(all[0].handle.as_deref(), Some("Ann"));
-    assert_eq!(all[0].node, Some(3));
+    assert_eq!(all[0].username.as_deref(), Some("Ann"));
+    assert_eq!(all[0].connection, Some(3));
     assert_eq!(all[1].user, None);
     assert_eq!(all[2].related, Some(42));
 

@@ -1,7 +1,7 @@
 //! Who may call: everyone, or only the local network (D-40).
 //!
 //! The choice lives in the database (`settings`, key [`LOCAL_ONLY`]), so the
-//! sysop can change it while the server runs; the server reads it again
+//! admin can change it while the server runs; the server reads it again
 //! every second.
 
 use std::net::IpAddr;
@@ -25,7 +25,7 @@ pub fn is_local(ip: IpAddr) -> bool {
     }
 }
 
-/// Whether a caller from `ip` may connect.
+/// Whether a member from `ip` may connect.
 pub fn admits(local_only: bool, ip: IpAddr) -> bool {
     !local_only || is_local(ip)
 }

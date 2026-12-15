@@ -1,5 +1,5 @@
 //! The Members page: a searchable list, and the chosen member in full
-//! with what the sysop can do to the account.
+//! with what the admin can do to the account.
 
 use crate::{Shared, ui};
 use gtk::prelude::*;
@@ -137,7 +137,7 @@ fn fill_list(
         row.set_margin_end(12);
         row.set_margin_top(8);
         row.set_margin_bottom(8);
-        let name = gtk::Label::new(Some(&m.handle));
+        let name = gtk::Label::new(Some(&m.username));
         name.set_xalign(0.0);
         let mut about = m.template.clone().unwrap_or_else(|| "no template".into());
         if !m.approved {
@@ -173,7 +173,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         Err(e) => return s.say(Err(e)),
     };
     let u = &d.user;
-    let (_, content) = ui::page(&u.handle, u.real_name.as_deref().unwrap_or(""));
+    let (_, content) = ui::page(&u.username, u.real_name.as_deref().unwrap_or(""));
     let facts = ui::section(&content, "Account");
     let fact = |rows: &gtk::Box, name: &str, value: &str| {
         let l = gtk::Label::new(Some(value));
@@ -200,8 +200,8 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             d.own_flags.join(", ")
         },
     );
-    fact(&facts, "Calls", &u.calls.to_string());
-    fact(&facts, "Last call", d.last_call.as_deref().unwrap_or("never"));
+    fact(&facts, "Calls", &u.visits.to_string());
+    fact(&facts, "Last call", d.last_visit.as_deref().unwrap_or("never"));
     fact(&facts, "Credits", &d.credits.to_string());
     fact(&facts, "Two-step sign-in", if u.two_step { "on" } else { "off" });
     fact(
@@ -254,7 +254,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
                 &fine,
             );
         }
-        for (name, answer, sysop_only) in answers {
+        for (name, answer, admin_only) in answers {
             let l = gtk::Label::new(Some(if answer.is_empty() { "not said" } else { &answer }));
             l.set_selectable(true);
             l.set_wrap(true);
@@ -265,7 +265,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             ui::row(
                 &about,
                 &name,
-                if sysop_only { "only the admin sees it" } else { "" },
+                if admin_only { "only the admin sees it" } else { "" },
                 &l,
             );
         }
@@ -488,8 +488,9 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     let remove = gtk::Button::with_label("Remove…");
     remove.add_css_class("destructive-action");
     {
-        let (state, pane, refill, handle) = (state.clone(), pane.clone(), refill.clone(), u.handle.clone());
-        remove.connect_clicked(move |_| ask_remove(&state, &pane, &refill, id, &handle));
+        let (state, pane, refill, username) =
+            (state.clone(), pane.clone(), refill.clone(), u.username.clone());
+        remove.connect_clicked(move |_| ask_remove(&state, &pane, &refill, id, &username));
     }
     ui::row(
         &gone,
@@ -501,7 +502,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     pane.set_child(Some(&content));
 }
 
-fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i64, handle: &str) {
+fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i64, username: &str) {
     let files = ui::read(state, |b| Ok(members::upload_names(b, id))).unwrap_or_default();
     let files = if files.is_empty() {
         "They uploaded no files.".to_string()
@@ -512,14 +513,14 @@ fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i
         )
     };
     let detail = format!(
-        "Remove: {handle} can no longer log on. Their posts, uploads and chat lines stay, shown as by a former member; their mail, keys, flags, allowances and credits are deleted.\n\n\
-         Remove and erase: for when {handle} asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and the log no longer names them. {files} Letters are sealed so the board can't change them: the copies others hold keep what was written in them, but no longer name the sender.\n\n\
+        "Remove: {username} can no longer log on. Their posts, uploads and chat lines stay, shown as by a former member; their mail, keys, flags, allowances and credits are deleted.\n\n\
+         Remove and erase: for when {username} asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and the log no longer names them. {files} Letters are sealed so the board can't change them: the copies others hold keep what was written in them, but no longer name the sender.\n\n\
          Either can be undone only by restoring a backup. If they are on now, they are logged off."
     );
     let (state2, pane, refill) = (state.clone(), pane.clone(), refill.clone());
     ui::choose(
         state,
-        &format!("Remove {handle}?"),
+        &format!("Remove {username}?"),
         &detail,
         &["Cancel", "Remove", "Remove and erase"],
         move |picked| {

@@ -1,6 +1,6 @@
-//! The board list (terminal.md §2), kept in the caller's config folder.
+//! The board list (terminal.md §2), kept in the member's config folder.
 //!
-//! The file holds login tokens and pinned keys, so it is written readable
+//! The file holds sign-in tokens and pinned keys, so it is written readable
 //! by its owner only, and replaced whole (written aside, then renamed).
 
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ pub struct Entry {
     /// Unix seconds.
     #[serde(default)]
     pub last_visit: Option<i64>,
-    /// The remember-me token, if the caller ticked "remember me".
+    /// The remember-me token, if the member ticked "remember me".
     #[serde(default)]
     pub token: Option<String>,
     /// The board's key, learned on the first call (D-08).

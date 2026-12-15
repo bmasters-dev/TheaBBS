@@ -21,7 +21,7 @@ pub struct SearchWin {
     /// The box has had the keyboard once.
     focused: bool,
     pub outbox: Vec<SearchAsk>,
-    /// Reports to the sysop, with their reasons.
+    /// Reports to the admin, with their reasons.
     pub reports: Vec<(Reportable, String)>,
     /// Goes up whenever the results change, for the window to redraw them.
     shown: u64,
@@ -191,7 +191,7 @@ impl View {
         group(out, "Forum messages", r.messages.len(), r.more[1], |b| {
             for m in &r.messages {
                 let by = m.author.as_deref().unwrap_or("a former member");
-                let line = format!("{} \u{b7} {by} \u{b7} {}", m.conference, day(m.at));
+                let line = format!("{} \u{b7} {by} \u{b7} {}", m.forum, day(m.at));
                 hit(b, here, &m.topic, &line, &m.snippet, Found::Message(m.id));
             }
         });
@@ -202,7 +202,7 @@ impl View {
         });
         group(out, "Members", r.members.len(), r.more[3], |b| {
             for m in &r.members {
-                let mut top = m.handle.clone();
+                let mut top = m.username.clone();
                 if !m.location.is_empty() {
                     top = format!("{top}  from {}", m.location);
                 }
@@ -225,25 +225,25 @@ impl View {
                         &["error"],
                     ));
                 }
-                let write = gtk::Button::with_label(&format!("Write to {}", m.handle));
+                let write = gtk::Button::with_label(&format!("Write to {}", m.username));
                 write.add_css_class("flat");
                 write.set_halign(gtk::Align::Start);
                 {
-                    let (here, found) = (here.clone(), Found::Member(m.handle.clone()));
+                    let (here, found) = (here.clone(), Found::Member(m.username.clone()));
                     write.connect_clicked(move |_| {
                         let found = found.clone();
                         here.run(|s| s.open(found));
                     });
                 }
                 let last = m
-                    .last_call
+                    .last_visit
                     .map_or("never visited".to_string(), |t| format!("last visit {}", day(t)));
                 b.append(&label(
                     &format!(
                         "member since {} \u{b7} {} call{} \u{b7} {last}",
                         day(m.since),
-                        m.calls,
-                        if m.calls == 1 { "" } else { "s" }
+                        m.visits,
+                        if m.visits == 1 { "" } else { "s" }
                     ),
                     &["dim-label"],
                 ));
@@ -263,14 +263,14 @@ impl View {
                 report.add_css_class("flat");
                 report.set_tooltip_text(Some("Tell the admin something is wrong with this profile"));
                 {
-                    let (here, handle) = (here.clone(), m.handle.clone());
+                    let (here, username) = (here.clone(), m.username.clone());
                     report.connect_clicked(move |btn| {
-                        ask_reason(&here, &handle, btn.root().and_downcast::<gtk::Window>());
+                        ask_reason(&here, &username, btn.root().and_downcast::<gtk::Window>());
                     });
                 }
                 let mine =
                     s.me.as_deref()
-                        .is_some_and(|me| me.to_lowercase() == m.handle.to_lowercase());
+                        .is_some_and(|me| me.to_lowercase() == m.username.to_lowercase());
                 if !mine {
                     let acts = row(4);
                     acts.append(&write);
@@ -341,12 +341,12 @@ fn hit(out: &gtk::Box, here: &Here<SearchWin>, name: &str, line: &str, words: &s
 }
 
 /// Asks why a profile is reported, then sends the report.
-fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>) {
+fn ask_reason(here: &Here<SearchWin>, username: &str, parent: Option<gtk::Window>) {
     let body = column(10);
     pad(&body, 16);
     body.append(&label(
         &format!(
-            "What is wrong with {handle}'s profile? The admin reads this; {handle} does not. When enough members report a profile, it is hidden until the admin has looked."
+            "What is wrong with {username}'s profile? The admin reads this; {username} does not. When enough members report a profile, it is hidden until the admin has looked."
         ),
         &[],
     ));
@@ -371,7 +371,8 @@ fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>)
         button("Cancel", "", close)
     };
     let send = {
-        let (here, handle, reason, close) = (here.clone(), handle.to_string(), reason.clone(), close.clone());
+        let (here, username, reason, close) =
+            (here.clone(), username.to_string(), reason.clone(), close.clone());
         let b = button("Report", "", move || {
             let why = reason.text().trim().to_string();
             if why.is_empty() {
@@ -380,7 +381,7 @@ fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>)
                 reason.grab_focus();
                 return;
             }
-            let what = Reportable::Profile(handle.clone());
+            let what = Reportable::Profile(username.clone());
             here.run(|s| s.reports.push((what, why)));
             close();
         });

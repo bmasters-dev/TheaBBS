@@ -1,6 +1,6 @@
 //! Permissions (docs/accounts.md §4, data-model.md §3.6): an expression per
-//! permission at system, conference or library scope. The store keeps and
-//! finds them; the server evaluates them against the caller.
+//! permission at system, forum or library scope. The store keeps and
+//! finds them; the server evaluates them against the member.
 
 use crate::templates::bump;
 use crate::{Store, StoreError};
@@ -20,8 +20,8 @@ pub const AREA_PERMISSIONS: [&str; 11] = [
     "delete_own",
     "delete_any",
 ];
-/// Forum permissions stop at conference scope.
-/// Area permissions that are closed until the sysop sets them (D-16, D-53).
+/// Forum permissions stop at forum scope.
+/// Area permissions that are closed until the admin sets them (D-16, D-53).
 pub const CLOSED_BY_DEFAULT: [&str; 4] = ["replace", "delete_any", "view_new", "download_new"];
 /// The permissions a library may set.
 pub const LIBRARY_PERMISSIONS: [&str; 6] = [
@@ -33,7 +33,7 @@ pub const LIBRARY_PERMISSIONS: [&str; 6] = [
     "replace",
 ];
 pub const FORUM_PERMISSIONS: [&str; 5] = ["read", "write", "add_topic", "delete_own", "delete_any"];
-/// The sysop's powers (accounts.md §4.2): system scope only.
+/// The admin's powers (accounts.md §4.2): system scope only.
 pub const ADMIN_POWERS: [&str; 7] = [
     "admin.users",
     "admin.files",
@@ -48,11 +48,11 @@ pub const ADMIN_POWERS: [&str; 7] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     System,
-    Conference(i64),
-    /// A library, with the conference it is in.
+    Forum(i64),
+    /// A library, with the forum it is in.
     Library {
         id: i64,
-        conference: i64,
+        forum: i64,
     },
 }
 
@@ -60,7 +60,7 @@ impl Scope {
     fn word(self) -> &'static str {
         match self {
             Scope::System => "system",
-            Scope::Conference(_) => "forum",
+            Scope::Forum(_) => "forum",
             Scope::Library { .. } => "library",
         }
     }
@@ -68,7 +68,7 @@ impl Scope {
     fn id(self) -> Option<i64> {
         match self {
             Scope::System => None,
-            Scope::Conference(id) | Scope::Library { id, .. } => Some(id),
+            Scope::Forum(id) | Scope::Library { id, .. } => Some(id),
         }
     }
 
@@ -76,9 +76,9 @@ impl Scope {
     fn chain(self) -> Vec<Scope> {
         match self {
             Scope::System => vec![Scope::System],
-            Scope::Conference(c) => vec![Scope::Conference(c), Scope::System],
-            Scope::Library { conference, .. } => {
-                vec![self, Scope::Conference(conference), Scope::System]
+            Scope::Forum(c) => vec![Scope::Forum(c), Scope::System],
+            Scope::Library { forum, .. } => {
+                vec![self, Scope::Forum(forum), Scope::System]
             }
         }
     }
@@ -102,7 +102,7 @@ pub fn default_expression(p: &str) -> &'static str {
 }
 
 /// The permissions that also give `p` (accounts.md §4.1, "Implies"):
-/// `download` gives `view`, so a caller who may download may view.
+/// `download` gives `view`, so a member who may download may view.
 pub fn implied_by(p: &str) -> &'static [&'static str] {
     match p {
         "view" => &["download", "view_new", "download_new"],

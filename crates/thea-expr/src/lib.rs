@@ -21,7 +21,7 @@
 //! ```
 //!
 //! [`Expression::condition`] parses and type-checks once, when a screen is
-//! loaded; [`Expression::holds`] evaluates it for one caller.
+//! loaded; [`Expression::holds`] evaluates it for one member.
 
 pub mod check;
 pub mod eval;
@@ -137,7 +137,7 @@ impl Expression {
     }
 }
 
-/// Visits every node, children before their parent.
+/// Visits every connection, children before their parent.
 fn walk_after(n: &Node, f: &mut dyn FnMut(&Node)) {
     match &n.expr {
         Expr::Or(p) | Expr::And(p) | Expr::List(p) | Expr::Call(_, p) => {

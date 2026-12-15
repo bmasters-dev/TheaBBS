@@ -1,6 +1,6 @@
 //! The Mail window (content.md §4, e2e.md §4, M4 step 4.8): folders on the
 //! left, the open letter on the right, and the rich-text editor for
-//! writing. Letters are opened and sealed here, with the caller's keys;
+//! writing. Letters are opened and sealed here, with the member's keys;
 //! the board only ever sees envelopes. Search runs over what this window
 //! has opened.
 
@@ -32,7 +32,7 @@ use thea_screen::AssetHash;
 enum Trust {
     /// Signed with the keys remembered for the sender.
     Theirs,
-    /// The caller's own letter.
+    /// The member's own letter.
     Mine,
     /// Written by the board.
     System,
@@ -170,7 +170,7 @@ pub struct MailWin {
     /// Files a letter may bring, and their bytes together (`MailNews::Limits`).
     limits: (u32, u64),
     pub outbox: Vec<MailAsk>,
-    /// The caller's handle, and whether their keys are open here.
+    /// The member's handle, and whether their keys are open here.
     me: Option<String>,
     /// Attachments to save: (board id, name, size, hash, key).
     saves: Vec<(i64, String, u64, Vec<u8>, String)>,
@@ -202,7 +202,7 @@ fn prefixed(prefix: &str, subject: &str) -> String {
     }
 }
 
-fn handles(list: &str) -> Vec<String> {
+fn usernames(list: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for h in list.split([',', ';']).map(str::trim).filter(|h| !h.is_empty()) {
         if !out.iter().any(|o| o.eq_ignore_ascii_case(h)) {
@@ -369,7 +369,7 @@ impl MailWin {
             _ => &[],
         };
         let letter = Letter {
-            from: keys.handle().to_string(),
+            from: keys.username().to_string(),
             to: names.clone(),
             subject: c.subject.trim().to_string(),
             body: c.editor.ed.to_doc().to_cbor(),
@@ -427,7 +427,7 @@ impl MailWin {
             self.me = None;
             return;
         };
-        self.me = Some(keys.handle().to_string());
+        self.me = Some(keys.username().to_string());
         self.open_all(keys);
         // Contacts changed (new keys accepted): judge the signatures again,
         // or a letter keeps the verdict it had before (#50).
@@ -513,7 +513,7 @@ impl MailWin {
         ask.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
         if !ask.is_empty() {
             self.checking.extend(ask.iter().cloned());
-            self.ask(MailAsk::Recipients { handles: ask });
+            self.ask(MailAsk::Recipients { usernames: ask });
         }
     }
 
@@ -595,7 +595,7 @@ impl MailWin {
         let to = if all {
             let mut all = vec![item.from.clone()];
             all.extend(item.to.iter().filter(|h| !h.eq_ignore_ascii_case(&me)).cloned());
-            handles(&all.join(", ")).join(", ")
+            usernames(&all.join(", ")).join(", ")
         } else {
             item.from.clone()
         };
@@ -727,8 +727,8 @@ impl MailWin {
                     let _ = std::fs::remove_dir_all(&folder);
                     Stage::Writing
                 } else if up == ready.len() {
-                    let to = handles(&c.to);
-                    self.outbox.push(MailAsk::Recipients { handles: to });
+                    let to = usernames(&c.to);
+                    self.outbox.push(MailAsk::Recipients { usernames: to });
                     Stage::Asking(folder, ready)
                 } else {
                     Stage::Uploading(folder, ready)
@@ -812,7 +812,7 @@ impl MailWin {
     fn ready(&self) -> bool {
         self.compose
             .as_ref()
-            .is_some_and(|c| !c.sending && !handles(&c.to).is_empty() && !c.editor.ed.is_empty())
+            .is_some_and(|c| !c.sending && !usernames(&c.to).is_empty() && !c.editor.ed.is_empty())
     }
 
     fn send(&mut self) {
@@ -827,8 +827,8 @@ impl MailWin {
         gtk_ui::act_later(|a| a.spell.checker.forget_ignored());
         self.notice = None;
         if c.files.is_empty() {
-            let to = handles(&c.to);
-            self.ask(MailAsk::Recipients { handles: to });
+            let to = usernames(&c.to);
+            self.ask(MailAsk::Recipients { usernames: to });
         } else {
             // Sealed and sent first; the letter then carries their keys.
             // The update pass looks for the answer every quarter second.
@@ -1509,17 +1509,17 @@ fn trust(item: &MailItem, letter: &Letter, signer: &Signer, keys: &Keys) -> Trus
             if !letter.from.eq_ignore_ascii_case(&item.from) {
                 return Trust::WrongSender(letter.from.clone());
             }
-            if item.folder == MailFolder::Sent || item.from.eq_ignore_ascii_case(keys.handle()) {
+            if item.folder == MailFolder::Sent || item.from.eq_ignore_ascii_case(keys.username()) {
                 return match &keys.id {
                     Some(me) if me.public().sign == *k => Trust::Mine,
                     // Signed with keys of ours from before new ones.
-                    _ if keys.ever_signed_by(keys.handle(), k) => Trust::Mine,
+                    _ if keys.ever_signed_by(keys.username(), k) => Trust::Mine,
                     _ => Trust::NotTheirs,
                 };
             }
             match keys.contact(&item.from) {
                 Some(known) if known.sign == *k => Trust::Theirs,
-                // Their keys from before a change the caller accepted.
+                // Their keys from before a change the member accepted.
                 Some(_) if keys.ever_signed_by(&item.from, k) => Trust::Theirs,
                 Some(_) => Trust::NotTheirs,
                 None => Trust::Checking,
@@ -1533,8 +1533,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn handles_and_subjects() {
-        assert_eq!(handles(" Pat, ann;Pat ,, Bob "), vec!["Pat", "ann", "Bob"]);
+    fn usernames_and_subjects() {
+        assert_eq!(usernames(" Pat, ann;Pat ,, Bob "), vec!["Pat", "ann", "Bob"]);
         assert_eq!(prefixed("Re: ", "Lunch"), "Re: Lunch");
         assert_eq!(prefixed("Re: ", "re: Lunch"), "re: Lunch");
     }

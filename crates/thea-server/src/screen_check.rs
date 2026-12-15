@@ -1,6 +1,6 @@
 //! Screens checked against the board they run on (the guide test's A20):
 //! besides what [`thea_screen::check`] finds in a screen alone, the
-//! templates, chat rooms, documents, libraries, conferences and profile
+//! templates, chat rooms, documents, libraries, forums and profile
 //! fields it names must exist. thea-conf shows the result; the running
 //! board writes it to its log when the screens change.
 
@@ -18,7 +18,7 @@ pub struct Known {
     templates: BTreeSet<String>,
     rooms: BTreeSet<String>,
     libraries: BTreeSet<String>,
-    conferences: BTreeSet<String>,
+    forums: BTreeSet<String>,
     fields: BTreeSet<String>,
     /// As `Document(...)` takes them.
     documents: Vec<String>,
@@ -76,15 +76,7 @@ impl Known {
                     .map(|l| l.name)
                     .collect(),
             ),
-            conferences: lower(
-                store
-                    .conferences()
-                    .await
-                    .ok()?
-                    .into_iter()
-                    .map(|c| c.name)
-                    .collect(),
-            ),
+            forums: lower(store.forums().await.ok()?.into_iter().map(|c| c.name).collect()),
             fields: store
                 .profile_fields()
                 .await
@@ -135,7 +127,7 @@ impl Board for OnBoard<'_> {
             Named::Template => k.templates.contains(&lower),
             Named::Room => k.rooms.contains(&lower),
             Named::Library => k.libraries.contains(&lower),
-            Named::Conference => k.conferences.contains(&lower),
+            Named::Forum => k.forums.contains(&lower),
             Named::Field => k.fields.contains(name),
             Named::AddOn => k.addons.contains(name),
             // A folder's name picks one of the documents in it.

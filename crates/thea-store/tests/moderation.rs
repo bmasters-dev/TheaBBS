@@ -8,7 +8,7 @@ use thea_store::files::{FileStatus, NewFile};
 async fn fresh() -> (tempfile::TempDir, Store, i64) {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("board.db")).await.unwrap();
-    let c = store.create_conference("main", "General").await.unwrap();
+    let c = store.create_forum("main", "General").await.unwrap();
     let lib = store
         .create_library(c.id, "uploads", "Uploads", "files/uploads", true)
         .await
@@ -114,7 +114,7 @@ async fn credit_comes_once_per_member_up_to_the_cap() {
     // Credit off: nothing.
     assert_eq!(s.earn_credit(f.id, members[2], 0, 10).await.unwrap(), None);
 
-    // Files the sysop put in the folder earn nobody anything.
+    // Files the admin put in the folder earn nobody anything.
     let mut theirs = upload(lib, "readme.txt", 4, None);
     theirs.status = FileStatus::Approved;
     let theirs = s.add_file(&theirs).await.unwrap();

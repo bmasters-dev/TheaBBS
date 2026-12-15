@@ -346,18 +346,18 @@ impl Store {
 pub struct Cleared {
     /// Remember-me tokens past their date.
     pub tokens: u64,
-    /// Login attempts older than the activity log keeps (they hold
+    /// Sign-in attempts older than the activity log keeps (they hold
     /// addresses, which are not kept longer than the log).
     pub attempts: u64,
     /// Handles of removed members whose hold ran out.
-    pub handles: u64,
+    pub usernames: u64,
     /// Invitations used up or past their date.
     pub invites: u64,
 }
 
 impl Cleared {
     pub fn total(&self) -> u64 {
-        self.tokens + self.attempts + self.handles + self.invites
+        self.tokens + self.attempts + self.usernames + self.invites
     }
 }
 
@@ -371,9 +371,9 @@ impl Store {
         let c = Cleared {
             tokens: run("DELETE FROM auth_tokens WHERE expires_at <= ?", now).await?,
             attempts: run("DELETE FROM sign_in_attempts WHERE at < ?", attempts_before).await?,
-            handles: run("DELETE FROM retired_usernames WHERE until <= ?", now).await?,
+            usernames: run("DELETE FROM retired_usernames WHERE until <= ?", now).await?,
             // The newest row stays, so the next invitation never takes
-            // a number the sysop has already seen.
+            // a number the admin has already seen.
             invites: run(
                 "DELETE FROM invites WHERE (uses_left <= 0 OR (expires_at IS NOT NULL AND expires_at <= ?))
                  AND id < (SELECT MAX(id) FROM invites)",
