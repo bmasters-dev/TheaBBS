@@ -22,6 +22,7 @@ use thea_screen::samples::Samples;
 mod boxes;
 mod canvas;
 mod icons;
+mod look;
 mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
@@ -167,9 +168,12 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     let window = gtk::ApplicationWindow::builder()
         .application(app)
         .title(TITLE)
-        .default_width(1400)
-        .default_height(860)
         .build();
+    let look = look::Look::load();
+    window.set_default_size(look.width, look.height);
+    if look.maximized {
+        window.maximize();
+    }
 
     // ----- header -----
     let header = gtk::HeaderBar::new();
@@ -217,7 +221,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     let left = gtk::Paned::new(gtk::Orientation::Vertical);
     left.set_start_child(Some(&side("Screens", &screens)));
     left.set_end_child(Some(&side("Toolbox", &toolbox)));
-    left.set_position(300);
+    left.set_position(look.screens);
+    left.set_wide_handle(true);
     left.set_width_request(230);
 
     // ----- middle: the canvas -----
@@ -257,7 +262,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     let right = gtk::Paned::new(gtk::Orientation::Vertical);
     right.set_start_child(Some(&tabs));
     right.set_end_child(Some(&side("Selected", &info)));
-    right.set_position(460);
+    right.set_position(look.items);
+    right.set_wide_handle(true);
     right.set_width_request(300);
 
     let middle = gtk::Paned::new(gtk::Orientation::Horizontal);
@@ -265,11 +271,24 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     middle.set_end_child(Some(&right));
     middle.set_resize_end_child(false);
     middle.set_shrink_end_child(false);
+    middle.set_wide_handle(true);
+    {
+        // The right dock's width comes back once the middle knows its own.
+        let (placed, right_w) = (std::cell::Cell::new(false), look.right);
+        middle.connect_max_position_notify(move |m| {
+            if !placed.get() && m.width() > right_w {
+                placed.set(true);
+                m.set_position(m.width() - right_w);
+            }
+        });
+    }
     let body = gtk::Paned::new(gtk::Orientation::Horizontal);
     body.set_start_child(Some(&left));
     body.set_end_child(Some(&middle));
     body.set_resize_start_child(false);
     body.set_shrink_start_child(false);
+    body.set_wide_handle(true);
+    body.set_position(look.left);
 
     // ----- status bar -----
     let status = gtk::Label::new(None);
@@ -359,10 +378,23 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     {
         // Closing never loses work: the draft is saved first.
         let (app, ui) = (app.clone(), ui.clone());
-        window.connect_close_request(move |_| {
+        let (body, middle, left, right) = (body.clone(), middle.clone(), left.clone(), right.clone());
+        window.connect_close_request(move |w| {
             if app.borrow().doc.as_ref().is_some_and(|d| d.dirty) {
                 save_draft(&app, &ui, true);
             }
+            // The size and the docks as they were left, for next time.
+            let (width, height) = w.default_size();
+            look::Look {
+                width,
+                height,
+                maximized: w.is_maximized(),
+                left: body.position(),
+                screens: left.position(),
+                right: middle.width() - middle.position(),
+                items: right.position(),
+            }
+            .save();
             glib::Propagation::Proceed
         });
     }

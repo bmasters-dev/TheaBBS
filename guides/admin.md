@@ -875,6 +875,10 @@ are a good place to copy from (`starter/README.md` lists them).
     They travel inside the screen.
   - The toolbox buttons are pictures; rest the pointer on one for its
     name and what it does.
+  - The docks resize: drag the bar between Screens and the toolbox up
+    or down, and the bars beside the canvas left or right for a bigger
+    canvas or wider docks (the same for Items over Selected). The
+    builder remembers them, and the window's size, for next time.
   - **Snap boxes** (the dashed-square tool beside the pointer) are
     orange boxes you draw on the canvas for things to drop into. A
     button, picture or text dragged or drawn over one snaps into it,

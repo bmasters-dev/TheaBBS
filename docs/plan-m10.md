@@ -183,6 +183,10 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   built-in ones. The toolbox became square icon buttons (drawn, so they follow the theme), with
   each tool's name and what it does in the tooltip and as its screen-reader label. Names typed
   with spaces become `_`.
+  Afterwards, at the admin's asking: the four dividers (Screens over Toolbox, left dock,
+  right dock, Items over Selected) have wide handles, and they and the window's size are kept
+  in `~/.config/theabbs/thea-build-window.ron` on close and put back on opening (the right
+  dock by its distance from the right edge, so a bigger window grows the canvas).
 
 ## 10.6 The panels and arranging
 
