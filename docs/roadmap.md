@@ -65,6 +65,20 @@ Asked for on 2026-12-14. A way for a board to have an AI helper that knows the h
 3. **What it sees**: public chat and forums only; never private mail or private chat (they are end-to-end encrypted, so it couldn't anyway), and only what the sysop lets it read.
 4. **Learning the rules**: from the board's own documents (the house rules), given to the model with each question rather than training a model.
 5. **Keeping it in check**: everything it says and does in the activity log, a limit on how often it speaks, and an off switch in `thea-conf`.
+6. **Helping members too**, once the above works: summing up a long forum thread, translating a post, and search that understands what a member means rather than only the words they typed. Each is its own switch, and nothing private is ever sent to the model.
+
+### Ideas added on 2026-12-14, from the user's own spec
+
+The user's spec was read for anything worth adding; these were chosen. To settle one at a time when each comes up:
+
+- **No port forwarding (M9, or a small milestone of its own).** A board at home is hard to reach today: the sysop must open a port on the router, and many home connections can't. A board could instead be reachable by its key, with a connection made straight through the router where possible and through a relay where not (a library such as Iroh does this). Callers keep the board's address and certificate pinning as now; only the way the bytes travel changes. To settle: whose relays (the project's, the sysop's own, or both), and whether it is on by default.
+- **Accessibility and the screen designer (with the designer, D-22).** Every button has a label a screen reader can speak (the designer won't save one without it), a sensible keyboard order, the terminal works with Orca, and a text-only view of any screen. For the designer itself: drafts and a history of each screen's versions, publishing a screen at a set time, previewing it as a member, a visitor or the admin would see it, themes shared between boards, and a first draft of a screen from a description, using the local model of the AI sysbot if the board has one.
+- **Moderation and upload checks (with the legal tools above).** Warnings, restrictions that end on their own (no posting for a week), a way for a member to appeal, and a public log of moderation actions without private details. For uploads: a malware scan with ClamAV (off by default; the sysop installs it), spotting a file that is already in the libraries by its hash, and later checking against lists of known abuse material where the law and the providers allow it.
+- **Updates that roll back (M9, question 2).** After an update the board checks itself; if it doesn't come up healthy, the backup taken just before is put back and the sysop is told.
+- **Phone-sized screens (M10).** A screen can have a portrait version, and buttons on a phone are large enough for a finger.
+- **Boards sharing forums (a future milestone).** Forums carried between boards, first in the old style of passing messages from board to board, later perhaps with ActivityPub so the wider web can follow along.
+- **Voice rooms (a future milestone).** Talking, not only typing, in a room on the board.
+- **Post-quantum encryption: already done.** The terminal and board agree their keys with X25519 and ML-KEM-768 together (rustls with aws-lc-rs), which protects today's traffic from a future quantum computer. A test (`thea-net` `tls.rs`, `the_key_exchange_is_post_quantum`) keeps it that way.
 
 Side projects, separate from TheaBBS:
 

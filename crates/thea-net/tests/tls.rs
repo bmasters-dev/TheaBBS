@@ -86,3 +86,32 @@ fn pins_print_and_parse() {
     assert_eq!(Pin::parse(&s), Some(p));
     assert_eq!(Pin::parse("abc"), None);
 }
+
+/// Terminal and board agree on the hybrid post-quantum key exchange
+/// (X25519 with ML-KEM-768), so a recording of today's traffic can't be
+/// read later by a quantum computer.
+#[tokio::test]
+async fn the_key_exchange_is_post_quantum() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (cert, key) = (dir.path().join("cert.pem"), dir.path().join("key.pem"));
+    let server = tls::load_or_make(&cert, &key, &["localhost".to_string()]).expect("make");
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    let accepted = tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.expect("accept");
+        let tls = TlsAcceptor::from(server).accept(tcp).await.expect("handshake");
+        tls.get_ref().1.negotiated_key_exchange_group().map(|g| g.name())
+    });
+    let (client, _) = tls::client_config(None).expect("client");
+    let tcp = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        .await
+        .expect("tcp");
+    let name = rustls::pki_types::ServerName::try_from("localhost").expect("name");
+    let tls = tokio_rustls::TlsConnector::from(client)
+        .connect(name, tcp)
+        .await
+        .expect("handshake");
+    let group = tls.get_ref().1.negotiated_key_exchange_group().map(|g| g.name());
+    assert_eq!(group, Some(rustls::NamedGroup::X25519MLKEM768));
+    assert_eq!(accepted.await.expect("server"), group);
+}
