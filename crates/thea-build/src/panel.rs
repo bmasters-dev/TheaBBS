@@ -499,46 +499,100 @@ fn control(
                     }
                 });
             }
-            if prop.kind != Kind::Actions {
+            if prop.kind != Kind::Actions && !matches!(prop.key, "menus" | "timers") {
                 return frame.upcast();
             }
-            // What a button does, chosen from lists in plain words.
+            // What a button does, the menu bar and the timers, chosen from
+            // lists in plain words.
             frame.set_hexpand(true);
             let choose = gtk::Button::with_label("Choose…");
             choose.set_valign(gtk::Align::Start);
-            choose.set_tooltip_text(Some("Choose what it does from lists, in plain words"));
+            choose.set_tooltip_text(Some(match prop.key {
+                "menus" => "Build the menu bar from lists, in plain words",
+                "timers" => "Choose the timers and what they do, in plain words",
+                _ => "Choose what it does from lists, in plain words",
+            }));
             let weak = view.downgrade();
             choose.connect_clicked(move |_| {
                 let Some(view) = weak.upgrade() else { return };
-                let list = match props::parse_actions(&text_of(&view)) {
-                    Ok(l) => l,
-                    Err(e) => {
-                        say(
-                            &ui,
-                            Err(format!(
-                                "{}: {e}. Put the text right, or empty it, first.",
-                                prop.label
-                            )),
-                        );
-                        return;
-                    }
+                let text = text_of(&view);
+                let bad = |e: String| {
+                    say(
+                        &ui,
+                        Err(format!(
+                            "{}: {e}. Put the text right, or empty it, first.",
+                            prop.label
+                        )),
+                    )
                 };
                 let names = std::rc::Rc::new(super::helpers::names(&app));
                 let parent = ui.window.clone();
-                let (app, ui, weak) = (app.clone(), ui.clone(), view.downgrade());
-                super::helpers::edit_steps(
-                    parent.upcast_ref(),
-                    names,
-                    "What it does",
-                    list,
-                    std::rc::Rc::new(move |new| {
-                        let t = props::actions_text(&new);
+                let parent = parent.upcast_ref::<gtk::Window>();
+                // Puts the new text in the box and keeps it.
+                let put: std::rc::Rc<dyn Fn(String)> = {
+                    let (app, ui, weak) = (app.clone(), ui.clone(), view.downgrade());
+                    std::rc::Rc::new(move |t: String| {
                         if let Some(v) = weak.upgrade() {
                             v.buffer().set_text(&t);
                         }
                         apply(&app, &ui, prop, &t);
-                    }),
-                );
+                    })
+                };
+                if prop.kind == Kind::Actions {
+                    match props::parse_actions(&text) {
+                        Ok(list) => super::helpers::edit_steps(
+                            parent,
+                            names,
+                            "What it does",
+                            list,
+                            std::rc::Rc::new(move |new| put(props::actions_text(&new))),
+                        ),
+                        Err(e) => bad(e),
+                    }
+                    return;
+                }
+                // The screen as it would be with this text, to read its
+                // menus or timers from and write them back through.
+                let screen = {
+                    let a = app.borrow();
+                    let Some(doc) = a.doc.as_ref() else { return };
+                    let mut s = doc.screen.clone();
+                    match settings::set(&mut s, prop.key, &text) {
+                        Ok(()) => s,
+                        Err(e) => {
+                            drop(a);
+                            bad(e);
+                            return;
+                        }
+                    }
+                };
+                let back =
+                    move |s: thea_screen::types::Screen| put(settings::get(&s, prop.key).unwrap_or_default());
+                if prop.key == "menus" {
+                    let start = screen.menus.clone();
+                    super::helpers::edit_menus(
+                        parent,
+                        names,
+                        start,
+                        std::rc::Rc::new(move |m| {
+                            let mut s = screen.clone();
+                            s.menus = m;
+                            back(s);
+                        }),
+                    );
+                } else {
+                    let start = screen.timers.clone();
+                    super::helpers::edit_timers(
+                        parent,
+                        names,
+                        start,
+                        std::rc::Rc::new(move |t| {
+                            let mut s = screen.clone();
+                            s.timers = t;
+                            back(s);
+                        }),
+                    );
+                }
             });
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             row.append(&frame);

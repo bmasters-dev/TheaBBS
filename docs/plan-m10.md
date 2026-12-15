@@ -352,4 +352,4 @@ The admin found the Properties panel hard going for a beginner ("When pressed" r
 button does): **Choose…** beside What it does opens a step list in plain words
 (thea_build::steps, helpers.rs), each kind asking only for its parts, with the board's names in
 lists; the look fields were renamed. The looks, field kinds and conditions got helpers too
-(thea_build::plain). Menus and timers (screen settings) still take screen format.
+(thea_build::plain), and so did the menu bar and timers (thea_build::menutree).

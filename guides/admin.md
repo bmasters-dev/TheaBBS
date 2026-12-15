@@ -1291,6 +1291,16 @@ stopped while you work.
   one. **Reads:** says the condition in words, under the screen
   format it makes. A condition joined both ways, or with brackets, is
   more than the helper shows: type it in the box instead.
+- With nothing selected, the screen's **Menu bar** and **Timers**
+  have a **Choose…** too. The menu bar shows as an indented list:
+  each menu, its items (with what they do in words), lines and
+  submenus, and **only when** groups with their **Otherwise:**.
+  Choose a menu and **Add an item…** to put one at its end, or
+  choose an item to add after it; **Add a menu…** with a menu (or
+  nothing) chosen adds one to the bar. An item has its words, a tip
+  and its steps, chosen as for a button. Each timer is a number of
+  seconds and the steps it takes then, such as "After 5 seconds:
+  opens the screen welcome".
 - **Items** lists everything in drawing order (lower in the list is
   drawn on top). Drag a row to a new place, or onto a condition
   group's **then** or **else**, to put it inside; select several and

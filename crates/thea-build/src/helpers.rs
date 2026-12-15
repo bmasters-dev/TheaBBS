@@ -1268,3 +1268,641 @@ pub fn edit_condition(parent: &gtk::Window, names: Rc<Names>, now: &str, done: R
     }
     win.present();
 }
+
+/// Asks for a name, such as a menu's; `done` gets it, not empty.
+fn ask_words(
+    parent: &gtk::Window,
+    title: &str,
+    label: &str,
+    now: &str,
+    note: &str,
+    done: Rc<dyn Fn(String)>,
+) {
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    row.append(&gtk::Label::new(Some(label)));
+    let entry = gtk::Entry::new();
+    entry.set_text(now);
+    entry.set_hexpand(true);
+    entry.set_activates_default(true);
+    row.append(&entry);
+    body.append(&row);
+    if !note.is_empty() {
+        let n = wrapped(note);
+        n.add_css_class("dim-label");
+        body.append(&n);
+    }
+    let (win, ok) = finish(parent, title, &body);
+    win.set_default_size(420, -1);
+    {
+        let (e2, ok) = (entry.clone(), ok.clone());
+        let check = move || ok.set_sensitive(!e2.text().trim().is_empty());
+        check();
+        entry.connect_changed(move |_| check());
+    }
+    {
+        let (w, entry) = (win.clone(), entry.clone());
+        ok.connect_clicked(move |_| {
+            let t = entry.text().trim().to_string();
+            if !t.is_empty() {
+                done(t);
+                w.close();
+            }
+        });
+    }
+    win.present();
+    entry.grab_focus();
+}
+
+const KEY_NOTE: &str = "An & before a letter makes it the key for it with Alt, as in &Games.";
+
+/// A row of steps in words with a Steps… button that changes them.
+fn steps_row(
+    parent: &gtk::Window,
+    names: Rc<Names>,
+    title: &'static str,
+    steps_now: Rc<RefCell<Vec<Action>>>,
+    after: Rc<dyn Fn()>,
+) -> gtk::Box {
+    let shown = wrapped(&steps_words(&Value::Steps(steps_now.borrow().clone())));
+    shown.set_hexpand(true);
+    let b = gtk::Button::with_label("Steps…");
+    b.set_valign(gtk::Align::Start);
+    let parent = parent.clone();
+    {
+        let shown = shown.clone();
+        b.connect_clicked(move |_| {
+            let (now, shown, after) = (steps_now.clone(), shown.clone(), after.clone());
+            let start = now.borrow().clone();
+            edit_steps(
+                &parent,
+                names.clone(),
+                title,
+                start,
+                Rc::new(move |s| {
+                    shown.set_text(&steps_words(&Value::Steps(s.clone())));
+                    *now.borrow_mut() = s;
+                    after();
+                }),
+            );
+        });
+    }
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    row.append(&shown);
+    row.append(&b);
+    row
+}
+
+/// One menu item: its words, its tip and its steps.
+fn edit_item(
+    parent: &gtk::Window,
+    names: Rc<Names>,
+    start: Option<(String, String, Vec<Action>)>,
+    done: Rc<dyn Fn(String, String, Vec<Action>)>,
+) {
+    let (text, tip, actions) = start.clone().unwrap_or_default();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    let grid = gtk::Grid::builder().row_spacing(8).column_spacing(10).build();
+    let words = gtk::Entry::new();
+    words.set_text(&text);
+    words.set_hexpand(true);
+    let hint = gtk::Entry::new();
+    hint.set_text(&tip);
+    hint.set_placeholder_text(Some("Shown when the pointer rests on it (if wanted)"));
+    let steps_now = Rc::new(RefCell::new(actions));
+    let label = |t: &str| {
+        let l = gtk::Label::new(Some(t));
+        l.set_xalign(0.0);
+        l.set_valign(gtk::Align::Start);
+        l.set_margin_top(6);
+        l
+    };
+    let (win, ok) = finish(
+        parent,
+        if start.is_some() {
+            "Change the menu item"
+        } else {
+            "A new menu item"
+        },
+        &body,
+    );
+    win.set_default_size(520, -1);
+    let check: Rc<dyn Fn()> = {
+        let (words, ok) = (words.clone(), ok.clone());
+        Rc::new(move || ok.set_sensitive(!words.text().trim().is_empty()))
+    };
+    let steps = steps_row(
+        win.upcast_ref(),
+        names,
+        "What the item does",
+        steps_now.clone(),
+        check.clone(),
+    );
+    grid.attach(&label("Words"), 0, 0, 1, 1);
+    grid.attach(&words, 1, 0, 1, 1);
+    grid.attach(&label("Tip"), 0, 1, 1, 1);
+    grid.attach(&hint, 1, 1, 1, 1);
+    grid.attach(&label("What it does"), 0, 2, 1, 1);
+    grid.attach(&steps, 1, 2, 1, 1);
+    // Put above the buttons finish added.
+    body.prepend(&grid);
+    let note = wrapped(KEY_NOTE);
+    note.add_css_class("dim-label");
+    body.insert_child_after(&note, Some(&grid));
+    check();
+    {
+        let c = check.clone();
+        words.connect_changed(move |_| c());
+    }
+    {
+        let w = win.clone();
+        ok.connect_clicked(move |_| {
+            let t = words.text().trim().to_string();
+            if !t.is_empty() {
+                done(t, hint.text().trim().to_string(), steps_now.borrow().clone());
+                w.close();
+            }
+        });
+    }
+    win.present();
+}
+
+/// The screen's menu bar as an indented list to add to, change and order.
+pub fn edit_menus(
+    parent: &gtk::Window,
+    names: Rc<Names>,
+    start: Vec<thea_screen::types::MenuBarEntry>,
+    done: Rc<dyn Fn(Vec<thea_screen::types::MenuBarEntry>)>,
+) {
+    use thea_build::menutree::{self as mt, Chosen, Node, What};
+    let tree = Rc::new(RefCell::new(mt::from_bar(&start)));
+    let rows_now: Rc<RefCell<Vec<mt::Row>>> = Rc::new(RefCell::new(Vec::new()));
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.append(&wrapped(
+        "The menus in the member's menu bar while this screen shows. Choose a menu to add \
+         items to it; choose an item to add after it.",
+    ));
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(&list)
+        .min_content_height(300)
+        .min_content_width(440)
+        .vexpand(true)
+        .hexpand(true)
+        .build();
+    let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let add_menu = gtk::Button::with_label("Add a menu…");
+    let add_item = gtk::Button::with_label("Add an item…");
+    let add_line = gtk::Button::with_label("Add a line");
+    let add_sub = gtk::Button::with_label("Add a submenu…");
+    let add_group = gtk::Button::with_label("Add “only when”…");
+    add_group.set_tooltip_text(Some(
+        "A group shown only when a condition holds, with what shows otherwise",
+    ));
+    let change = gtk::Button::with_label("Change…");
+    let remove = gtk::Button::with_label("Remove");
+    let up = gtk::Button::with_label("Move up");
+    let down = gtk::Button::with_label("Move down");
+    for b in [&add_menu, &add_item, &add_line, &add_sub, &add_group] {
+        side.append(b);
+    }
+    side.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    for b in [&change, &remove, &up, &down] {
+        side.append(b);
+    }
+    let middle = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    middle.append(&scroll);
+    middle.append(&side);
+    body.append(&middle);
+    let status = wrapped("");
+    status.add_css_class("error");
+    body.append(&status);
+    let (win, ok) = finish(parent, "Menu bar", &body);
+    win.set_default_size(720, 480);
+
+    let refill: Rc<dyn Fn(Option<mt::Path>)> = {
+        let (list, tree, rows_now) = (list.clone(), tree.clone(), rows_now.clone());
+        Rc::new(move |select: Option<mt::Path>| {
+            while let Some(c) = list.first_child() {
+                list.remove(&c);
+            }
+            let rows = mt::rows(&tree.borrow());
+            if rows.is_empty() {
+                let l = wrapped("No menus yet: Add a menu… to start the bar.");
+                l.add_css_class("dim-label");
+                l.set_margin_start(8);
+                l.set_margin_top(8);
+                l.set_margin_bottom(8);
+                list.append(&l);
+                if let Some(r) = list.row_at_index(0) {
+                    r.set_selectable(false);
+                }
+            }
+            for r in &rows {
+                let l = wrapped(&r.words);
+                l.set_margin_start(8 + 22 * r.depth as i32);
+                l.set_margin_top(4);
+                l.set_margin_bottom(4);
+                if matches!(r.chosen, Chosen::Otherwise(_)) || r.words.starts_with("Only when") {
+                    l.add_css_class("dim-label");
+                }
+                if r.depth == 0 && r.words.starts_with("Menu:") {
+                    l.add_css_class("heading");
+                }
+                list.append(&l);
+            }
+            let at = select.and_then(|p| rows.iter().position(|r| r.chosen == Chosen::Node(p.clone())));
+            *rows_now.borrow_mut() = rows;
+            if let Some(i) = at
+                && let Some(row) = list.row_at_index(i as i32)
+            {
+                list.select_row(Some(&row));
+            }
+        })
+    };
+    refill(None);
+    let chosen: Rc<dyn Fn() -> Chosen> = {
+        let (list, rows_now) = (list.clone(), rows_now.clone());
+        Rc::new(move || {
+            list.selected_row()
+                .and_then(|r| {
+                    rows_now
+                        .borrow()
+                        .get(r.index() as usize)
+                        .map(|x| x.chosen.clone())
+                })
+                .unwrap_or(Chosen::Nothing)
+        })
+    };
+    let adding: Rc<dyn Fn(Node)> = {
+        let (tree, refill, chosen, status) = (tree.clone(), refill.clone(), chosen.clone(), status.clone());
+        Rc::new(move |n: Node| {
+            let r = mt::add(&mut tree.borrow_mut(), &chosen(), n);
+            match r {
+                Ok(p) => {
+                    status.set_text("");
+                    refill(Some(p));
+                }
+                Err(e) => status.set_text(&e),
+            }
+        })
+    };
+    // A check before a dialog opens, so its work isn't lost after.
+    let would_take: Rc<dyn Fn(What) -> bool> = {
+        let (tree, chosen, status) = (tree.clone(), chosen.clone(), status.clone());
+        Rc::new(move |w: What| {
+            let mut copy = tree.borrow().clone();
+            match mt::add(&mut copy, &chosen(), Node::new(w)) {
+                Ok(_) => true,
+                Err(e) => {
+                    status.set_text(&e);
+                    false
+                }
+            }
+        })
+    };
+    {
+        let (win, adding, take) = (win.clone(), adding.clone(), would_take.clone());
+        add_menu.connect_clicked(move |_| {
+            if !take(What::Menu { title: String::new() }) {
+                return;
+            }
+            let adding = adding.clone();
+            ask_words(
+                win.upcast_ref(),
+                "A new menu",
+                "Menu name",
+                "",
+                KEY_NOTE,
+                Rc::new(move |t| adding(Node::new(What::Menu { title: t }))),
+            );
+        });
+    }
+    {
+        let (win, adding, take, names) = (win.clone(), adding.clone(), would_take.clone(), names.clone());
+        add_item.connect_clicked(move |_| {
+            if !take(What::Line) {
+                return;
+            }
+            let adding = adding.clone();
+            edit_item(
+                win.upcast_ref(),
+                names.clone(),
+                None,
+                Rc::new(move |text, tip, actions| adding(Node::new(What::Item { text, tip, actions }))),
+            );
+        });
+    }
+    {
+        let adding = adding.clone();
+        add_line.connect_clicked(move |_| adding(Node::new(What::Line)));
+    }
+    {
+        let (win, adding, take) = (win.clone(), adding.clone(), would_take.clone());
+        add_sub.connect_clicked(move |_| {
+            if !take(What::Line) {
+                return;
+            }
+            let adding = adding.clone();
+            ask_words(
+                win.upcast_ref(),
+                "A new submenu",
+                "Submenu name",
+                "",
+                KEY_NOTE,
+                Rc::new(move |t| adding(Node::new(What::Submenu { title: t }))),
+            );
+        });
+    }
+    {
+        let (win, adding, names) = (win.clone(), adding.clone(), names.clone());
+        add_group.connect_clicked(move |_| {
+            let adding = adding.clone();
+            edit_condition(
+                win.upcast_ref(),
+                names.clone(),
+                "",
+                Rc::new(move |w: String| {
+                    // A group needs a condition; empty, it is left out.
+                    if !w.trim().is_empty() {
+                        adding(Node::new(What::Group { when: w }));
+                    }
+                }),
+            );
+        });
+    }
+    let change_it: Rc<dyn Fn()> = {
+        let (win, tree, refill, chosen, status, names) = (
+            win.clone(),
+            tree.clone(),
+            refill.clone(),
+            chosen.clone(),
+            status.clone(),
+            names.clone(),
+        );
+        Rc::new(move || {
+            let Chosen::Node(p) = chosen() else {
+                status.set_text("Choose a menu, item or group to change.");
+                return;
+            };
+            let Some(what) = mt::node(&tree.borrow(), &p).map(|n| n.what.clone()) else {
+                return;
+            };
+            let set: Rc<dyn Fn(What)> = {
+                let (tree, refill, p) = (tree.clone(), refill.clone(), p.clone());
+                Rc::new(move |w: What| {
+                    if let Some(n) = mt::node_mut(&mut tree.borrow_mut(), &p) {
+                        n.what = w;
+                    }
+                    refill(Some(p.clone()));
+                })
+            };
+            let parent = win.upcast_ref::<gtk::Window>();
+            match what {
+                What::Menu { title } => ask_words(
+                    parent,
+                    "Change the menu",
+                    "Menu name",
+                    &title,
+                    KEY_NOTE,
+                    Rc::new(move |t| set(What::Menu { title: t })),
+                ),
+                What::Submenu { title } => ask_words(
+                    parent,
+                    "Change the submenu",
+                    "Submenu name",
+                    &title,
+                    KEY_NOTE,
+                    Rc::new(move |t| set(What::Submenu { title: t })),
+                ),
+                What::Item { text, tip, actions } => edit_item(
+                    parent,
+                    names.clone(),
+                    Some((text, tip, actions)),
+                    Rc::new(move |text, tip, actions| set(What::Item { text, tip, actions })),
+                ),
+                What::Group { when } => edit_condition(
+                    parent,
+                    names.clone(),
+                    &when,
+                    Rc::new(move |w: String| {
+                        if !w.trim().is_empty() {
+                            set(What::Group { when: w });
+                        }
+                    }),
+                ),
+                What::Line => status.set_text("A line has nothing to change."),
+            }
+        })
+    };
+    {
+        let c = change_it.clone();
+        change.connect_clicked(move |_| c());
+    }
+    list.connect_row_activated(move |_, _| change_it());
+    {
+        let (tree, refill, chosen) = (tree.clone(), refill.clone(), chosen.clone());
+        remove.connect_clicked(move |_| {
+            if let Chosen::Node(p) = chosen() {
+                mt::remove(&mut tree.borrow_mut(), &p);
+                refill(None);
+            }
+        });
+    }
+    for (b, by) in [(&up, -1isize), (&down, 1)] {
+        let (tree, refill, chosen) = (tree.clone(), refill.clone(), chosen.clone());
+        b.connect_clicked(move |_| {
+            if let Chosen::Node(p) = chosen() {
+                let to = mt::shift(&mut tree.borrow_mut(), &p, by);
+                refill(to.or(Some(p)));
+            }
+        });
+    }
+    {
+        let status = status.clone();
+        list.connect_row_selected(move |_, _| status.set_text(""));
+    }
+    {
+        let w = win.clone();
+        ok.connect_clicked(move |_| match mt::to_bar(&tree.borrow()) {
+            Ok(bar) => {
+                done(bar);
+                w.close();
+            }
+            Err(e) => status.set_text(&e),
+        });
+    }
+    win.present();
+}
+
+/// The screen's timers: each after so many seconds, doing its steps.
+pub fn edit_timers(
+    parent: &gtk::Window,
+    names: Rc<Names>,
+    start: Vec<thea_screen::types::Timer>,
+    done: Rc<dyn Fn(Vec<thea_screen::types::Timer>)>,
+) {
+    use thea_build::menutree::say_timer;
+    use thea_screen::types::Timer;
+    let timers = Rc::new(RefCell::new(start));
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.append(&wrapped(
+        "Each timer does its steps once, so many seconds after the screen shows. Going to \
+         another screen stops them.",
+    ));
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(&list)
+        .min_content_height(180)
+        .min_content_width(420)
+        .vexpand(true)
+        .hexpand(true)
+        .build();
+    let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let add = gtk::Button::with_label("Add a timer…");
+    add.add_css_class("suggested-action");
+    let change = gtk::Button::with_label("Change…");
+    let remove = gtk::Button::with_label("Remove");
+    for b in [&add, &change, &remove] {
+        side.append(b);
+    }
+    let middle = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    middle.append(&scroll);
+    middle.append(&side);
+    body.append(&middle);
+    let (win, ok) = finish(parent, "Timers", &body);
+    let refill: Rc<dyn Fn()> = {
+        let (list, timers) = (list.clone(), timers.clone());
+        Rc::new(move || {
+            while let Some(c) = list.first_child() {
+                list.remove(&c);
+            }
+            for t in timers.borrow().iter() {
+                let l = wrapped(&say_timer(t));
+                l.set_margin_start(8);
+                l.set_margin_top(6);
+                l.set_margin_bottom(6);
+                list.append(&l);
+            }
+            if timers.borrow().is_empty() {
+                let l = wrapped("No timers.");
+                l.add_css_class("dim-label");
+                l.set_margin_start(8);
+                l.set_margin_top(6);
+                l.set_margin_bottom(6);
+                list.append(&l);
+                if let Some(r) = list.row_at_index(0) {
+                    r.set_selectable(false);
+                }
+            }
+        })
+    };
+    refill();
+    // One timer: its seconds and its steps.
+    let one: Rc<dyn Fn(Option<usize>)> = {
+        let (win, timers, refill, names) = (win.clone(), timers.clone(), refill.clone(), names.clone());
+        Rc::new(move |at: Option<usize>| {
+            let t = at.and_then(|i| timers.borrow().get(i).cloned()).unwrap_or(Timer {
+                after: 5,
+                actions: Vec::new(),
+            });
+            let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            row.append(&gtk::Label::new(Some("After")));
+            let secs = gtk::SpinButton::with_range(0.0, 86_400.0, 1.0);
+            secs.set_value(f64::from(t.after));
+            row.append(&secs);
+            row.append(&gtk::Label::new(Some("seconds (0: at once)")));
+            body.append(&row);
+            let steps_now = Rc::new(RefCell::new(t.actions.clone()));
+            let (w2, ok2) = finish(
+                win.upcast_ref(),
+                if at.is_some() {
+                    "Change the timer"
+                } else {
+                    "A new timer"
+                },
+                &body,
+            );
+            w2.set_default_size(480, -1);
+            let check: Rc<dyn Fn()> = {
+                let (ok2, s) = (ok2.clone(), steps_now.clone());
+                Rc::new(move || ok2.set_sensitive(!s.borrow().is_empty()))
+            };
+            let steps = steps_row(
+                w2.upcast_ref(),
+                names.clone(),
+                "What the timer does",
+                steps_now.clone(),
+                check.clone(),
+            );
+            body.insert_child_after(&steps, Some(&row));
+            check();
+            let (timers, refill, w3) = (timers.clone(), refill.clone(), w2.clone());
+            ok2.connect_clicked(move |_| {
+                let t = Timer {
+                    after: secs.value() as u32,
+                    actions: steps_now.borrow().clone(),
+                };
+                match at {
+                    Some(i) => {
+                        if let Some(slot) = timers.borrow_mut().get_mut(i) {
+                            *slot = t;
+                        }
+                    }
+                    None => timers.borrow_mut().push(t),
+                }
+                refill();
+                w3.close();
+            });
+            w2.present();
+        })
+    };
+    let chosen = {
+        let (list, timers) = (list.clone(), timers.clone());
+        move || {
+            list.selected_row()
+                .map(|r| r.index() as usize)
+                .filter(|i| *i < timers.borrow().len())
+        }
+    };
+    {
+        let one = one.clone();
+        add.connect_clicked(move |_| one(None));
+    }
+    {
+        let (one, chosen) = (one.clone(), chosen.clone());
+        change.connect_clicked(move |_| {
+            if let Some(i) = chosen() {
+                one(Some(i));
+            }
+        });
+    }
+    {
+        let (one, chosen) = (one.clone(), chosen.clone());
+        list.connect_row_activated(move |_, _| {
+            if let Some(i) = chosen() {
+                one(Some(i));
+            }
+        });
+    }
+    {
+        let (timers, refill) = (timers.clone(), refill.clone());
+        remove.connect_clicked(move |_| {
+            if let Some(i) = chosen() {
+                timers.borrow_mut().remove(i);
+                refill();
+            }
+        });
+    }
+    {
+        let w = win.clone();
+        ok.connect_clicked(move |_| {
+            done(timers.borrow().clone());
+            w.close();
+        });
+    }
+    win.present();
+}
