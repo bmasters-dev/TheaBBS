@@ -16,7 +16,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-79 | **Nightly backups** as a scheduled job, on from the start: daily at 04:00, keeping the newest 7 of its own; hand-made backups never deleted (brought forward from M8) | 2026-12-14 |
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
 | D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
-| D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows keeps its own terminal installer | 2026-12-14 |
+| D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows keeps its own terminal installer, when Windows support comes (M9) | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -515,7 +515,7 @@ These affect the first code. The rest can wait until their milestone.
 - **Decision**: `thea-term` and `thea-view` are rebuilt on **GTK4** (the `gtk4` crate) in M6, before the new sysop windows, so those are written once. All TheaBBS desktop programs then share one toolkit and look like the sysop's other programs.
 - **What stays**: the screen renderer (`thea-render`, tiny-skia) draws screens exactly as now, into a GTK drawing area; the protocol, the network, keys, transfers, the rich-text format, the cache, and every behavior and test of M1 to M5. What changes is the windows and widgets around them: the board list, login dialogs, Files, gallery and viewer, Mail and its editor, Forums, Chat, Search, Transfers, Keys, Settings.
 - **Gained**: GTK's own text editing and spelling hooks, native file dialogs and drag and drop, real separate windows on Wayland, and GStreamer's GTK video sink for the player.
-- **Cost**: M6 is much bigger; Windows builds (M8) must bundle GTK.
+- **Cost**: M6 is much bigger; Windows builds must bundle GTK (planned for M8 then; moved to M9 on 2026-12-14).
 
 ### D-66 The code moves to its own repository and a private GitHub (decided 2026-12-14)
 - **Decision**: the code lives in its own repository, `~/TheaBBS`, with a **fresh git history** that starts from one clean first commit.
@@ -641,5 +641,5 @@ These affect the first code. The rest can wait until their milestone.
 
 - **Asked** (the sysop): a `.deb`, but also a Flatpak, and AppImages if possible; which would be the official channel for automatic updates.
 - **Weighed**: a `.deb` from a signed APT repository suits the board side (a systemd service under its own user, updated through apt); a Flatpak suits only the desktop programs (it can't be a service that starts at boot) and would have made the terminal update with the desktop; an AppImage runs anywhere without installing but bundles GTK4 and GStreamer awkwardly and has no update channel of its own. Each format is more to build, sign and test.
-- **Decision**: **`.deb` for everything** on Linux: the board's programs and the terminal, from one signed package source, which is also the official channel for updates (M9's updater drives it with the sysop's approval). TheaBBS is written and tested for Debian (and so for Ubuntu, which shares its packages); other distributions, Flatpak and AppImage are not planned. Windows, which has no `.deb`, keeps its own terminal installer (M8).
+- **Decision**: **`.deb` for everything** on Linux: the board's programs and the terminal, from one signed package source, which is also the official channel for updates (M9's updater drives it with the sysop's approval). TheaBBS is written and tested for Debian (and so for Ubuntu, which shares its packages); other distributions, Flatpak and AppImage are not planned. Windows, which has no `.deb`, gets its own terminal installer when Windows support comes; on 2026-12-14 the user moved Windows support from M8 to M9.
 - **Decided 2026-12-14 by the user.**
