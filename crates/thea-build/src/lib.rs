@@ -13,4 +13,5 @@ pub mod props;
 pub mod seeas;
 pub mod settings;
 pub mod snap;
+pub mod steps;
 pub mod tree;

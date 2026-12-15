@@ -489,20 +489,61 @@ fn control(
                 });
             }
             let start = now.clone();
-            on_commit(&view, move || {
-                let v = ui.panel.state.borrow().controls.get(prop.key).cloned();
-                let Some(view) = v
-                    .and_then(|w| w.first_child())
-                    .and_then(|w| w.downcast::<gtk::TextView>().ok())
-                else {
-                    return;
+            {
+                let (app, ui, weak) = (app.clone(), ui.clone(), view.downgrade());
+                on_commit(&view, move || {
+                    let Some(view) = weak.upgrade() else { return };
+                    let t = text_of(&view);
+                    if t != start {
+                        apply(&app, &ui, prop, &t);
+                    }
+                });
+            }
+            if prop.kind != Kind::Actions {
+                return frame.upcast();
+            }
+            // What a button does, chosen from lists in plain words.
+            frame.set_hexpand(true);
+            let choose = gtk::Button::with_label("Choose…");
+            choose.set_valign(gtk::Align::Start);
+            choose.set_tooltip_text(Some("Choose what it does from lists, in plain words"));
+            let weak = view.downgrade();
+            choose.connect_clicked(move |_| {
+                let Some(view) = weak.upgrade() else { return };
+                let list = match props::parse_actions(&text_of(&view)) {
+                    Ok(l) => l,
+                    Err(e) => {
+                        say(
+                            &ui,
+                            Err(format!(
+                                "{}: {e}. Put the text right, or empty it, first.",
+                                prop.label
+                            )),
+                        );
+                        return;
+                    }
                 };
-                let t = text_of(&view);
-                if t != start {
-                    apply(&app, &ui, prop, &t);
-                }
+                let names = std::rc::Rc::new(super::helpers::names(&app));
+                let parent = ui.window.clone();
+                let (app, ui, weak) = (app.clone(), ui.clone(), view.downgrade());
+                super::helpers::edit_steps(
+                    parent.upcast_ref(),
+                    names,
+                    "What it does",
+                    list,
+                    std::rc::Rc::new(move |new| {
+                        let t = props::actions_text(&new);
+                        if let Some(v) = weak.upgrade() {
+                            v.buffer().set_text(&t);
+                        }
+                        apply(&app, &ui, prop, &t);
+                    }),
+                );
             });
-            frame.upcast()
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            row.append(&frame);
+            row.append(&choose);
+            row.upcast()
         }
         Kind::Text | Kind::Condition | Kind::Ron => text_entry(app, ui, prop, &now, mixed, note),
     }

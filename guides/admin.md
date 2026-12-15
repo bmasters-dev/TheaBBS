@@ -1256,8 +1256,7 @@ stopped while you work.
   selected, ready to change: place and size, words, colors (type a
   name such as `gold` or `#ffcc00`, or pick from the swatch), fonts,
   pictures and icons from the screen's files (or **Add…** a new
-  one), what a button does (one action a line, such as `Back` or
-  `Go("games")`), and conditions, checked as you type, with a short
+  one), what a button does, and conditions, checked as you type, with a short
   note in red when something isn't right. Rest the pointer on a
   name for what it means. Select several items to change what they
   share at once; settings that differ say "(they differ)". **As
@@ -1266,6 +1265,20 @@ stopped while you work.
   Each change is one step for undo, however many times you clicked
   the same arrows. Click the canvas, or the gray around it, to give
   the keys back to the screen.
+- **What it does** (for a button or hotspot) is easiest with
+  **Choose…** beside it. It lists the steps the button takes, in
+  plain words ("Opens the screen games"); **Add a step…** shows
+  every kind of step under headings (going places, telling and
+  asking, flags, the board's windows, files, and points, add-ons and
+  forms), and once you choose one it asks only for what that step
+  needs, with the board's own screens, flags, forums, chat rooms,
+  libraries, documents, add-ons, sounds and templates in a list
+  beside each box. **It will:** says what the step does before you
+  press OK. **Ask yes or no first** and **Only if…** take steps of
+  their own for each answer. The box itself still takes the steps
+  typed as screen format, one a line, such as `Goto("games")` or
+  `Back`. (**Look when pointed at** and **Look when pressed** are
+  how the button looks, not what it does.)
 - **Items** lists everything in drawing order (lower in the list is
   drawn on top). Drag a row to a new place, or onto a condition
   group's **then** or **else**, to put it inside; select several and

@@ -23,6 +23,7 @@ use thea_screen::samples::Samples;
 mod boxes;
 mod canvas;
 mod checking;
+mod helpers;
 mod icons;
 mod itemlist;
 mod look;

@@ -268,13 +268,13 @@ pub const ALL: &[Prop] = &[
     p("icon_place", "Icon goes", Kind::Choice(ICON_PLACE), ""),
     p(
         "on_hover",
-        "When pointed at",
+        "Look when pointed at",
         Kind::Ron,
         "Glow, Darken, Outline(\"#ffffff\") or Tint(\"#ffd70060\"); empty for nothing",
     ),
     p(
         "on_press",
-        "When pressed",
+        "Look when pressed",
         Kind::Ron,
         "As for pointed at; empty to do the same",
     ),
@@ -282,7 +282,7 @@ pub const ALL: &[Prop] = &[
         "actions",
         "What it does",
         Kind::Actions,
-        "One action a line, such as Goto(\"files\") or Message(\"Hello\")",
+        "One action a line, such as Goto(\"files\") or Message(\"Hello\"); Choose… picks them from lists",
     ),
     p(
         "field_kind",
@@ -530,7 +530,7 @@ fn key_text(key: &Option<Key>) -> String {
     }
 }
 
-fn actions_text(actions: &[Action]) -> String {
+pub fn actions_text(actions: &[Action]) -> String {
     actions.iter().map(word).collect::<Vec<_>>().join("\n")
 }
 

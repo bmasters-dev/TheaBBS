@@ -348,3 +348,7 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 no grid, snap boxes, guides, rulers, faded or hidden items. A hotspot dropped on a full snap-box
 cell covers what is in it (or stays as drawn when it lies all inside it) instead of jumping to the
 next free cell.
+The admin found the Properties panel hard going for a beginner ("When pressed" read as what a
+button does): **Choose…** beside What it does opens a step list in plain words
+(thea_build::steps, helpers.rs), each kind asking only for its parts, with the board's names in
+lists; the look fields were renamed. Helpers for the look, field kinds and conditions follow.
