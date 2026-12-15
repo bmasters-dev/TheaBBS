@@ -353,3 +353,7 @@ button does): **Choose…** beside What it does opens a step list in plain words
 (thea_build::steps, helpers.rs), each kind asking only for its parts, with the board's names in
 lists; the look fields were renamed. The looks, field kinds and conditions got helpers too
 (thea_build::plain), and so did the menu bar and timers (thea_build::menutree).
+The admin asked how to delete a screen: **Delete the screen…** (beside Publish) asks first, names
+the screens that lead to it (thea_build::links), refuses the ones the board needs
+(thea_server::publish::needed: sign-in-free screens, welcome, out_of_time, home), keeps the
+published versions in screen-history (Places::delete) and logs it.

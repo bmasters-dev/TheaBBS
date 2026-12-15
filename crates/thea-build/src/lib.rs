@@ -8,6 +8,7 @@ pub mod doc;
 pub mod edit;
 pub mod geom;
 pub mod layouts;
+pub mod links;
 pub mod make;
 pub mod menutree;
 pub mod plain;

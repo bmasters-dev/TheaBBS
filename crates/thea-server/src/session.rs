@@ -31,7 +31,7 @@ use tokio::time::Instant;
 use tracing::{debug, info, warn};
 
 /// Screens a member may see before signing in.
-const OPEN: [&str; 7] = [
+pub const OPEN: [&str; 7] = [
     "sign_in",
     "new_member",
     "totp",
@@ -63,7 +63,7 @@ const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten
 mod addon;
 mod admin;
 mod chat;
-mod clock;
+pub(crate) mod clock;
 mod credits;
 mod keys;
 mod live;

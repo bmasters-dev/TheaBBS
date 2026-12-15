@@ -164,6 +164,26 @@ impl Places {
         Ok(())
     }
 
+    /// Takes screen `name` off the board at time `now`: the live version
+    /// is kept in the history first (so it can be put back), then it, the
+    /// draft and any set time go. Says whether it was published.
+    pub fn delete(&self, name: &str, now: i64) -> Result<bool, String> {
+        let live = self.published(name);
+        let was = live.exists();
+        if was {
+            let old = Package::load(&live).map_err(|e| format!("{}: {e}", live.display()))?;
+            self.keep(name, &old, now)?;
+            if live.is_dir() {
+                std::fs::remove_dir_all(&live).map_err(|e| format!("{}: {e}", live.display()))?;
+            } else {
+                remove_if_there(&live)?;
+            }
+        }
+        remove_if_there(&self.draft(name))?;
+        remove_if_there(&self.schedule_file(name))?;
+        Ok(was)
+    }
+
     /// Adds a version to the history and lets the oldest go past [`KEEP`].
     fn keep(&self, name: &str, pkg: &Package, at: i64) -> Result<(), String> {
         let dir = self.history_of(name);
@@ -208,6 +228,16 @@ fn remove_if_there(file: &Path) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(format!("{}: {e}", file.display())),
     }
+}
+
+/// The screens a board can't do without: those shown before signing in,
+/// the one after it, the one when time runs out, and its home screen.
+pub fn needed(home: &str) -> Vec<String> {
+    let mut v: Vec<String> = crate::session::OPEN.iter().map(|s| s.to_string()).collect();
+    v.push("welcome".into());
+    v.push(crate::session::clock::OUT_OF_TIME.into());
+    v.push(home.to_string());
+    v
 }
 
 /// A scheduler tick more than this late means the board was closed.
@@ -270,6 +300,30 @@ mod tests {
             &format!(r##"(format: 1, title: {title:?}, background: Solid("#000000"))"##),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_deleted_screen_stays_in_its_history() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = places(tmp.path());
+        std::fs::create_dir_all(&p.screens).unwrap();
+        std::fs::create_dir_all(&p.drafts).unwrap();
+        screen("Live").write_packed(&p.published("games")).unwrap();
+        screen("Draft").write_packed(&p.draft("games")).unwrap();
+        p.schedule("games", Some(9000)).unwrap();
+        assert!(p.delete("games", 3000).unwrap());
+        assert!(!p.published("games").exists());
+        assert!(!p.draft("games").exists());
+        assert!(p.all_scheduled().is_empty());
+        let h = p.history("games");
+        assert_eq!(h.len(), 1);
+        assert_eq!(Package::load(&h[0].path).unwrap().screen.title, "Live");
+        // A draft never published: only the draft goes.
+        screen("New").write_packed(&p.draft("fresh")).unwrap();
+        assert!(!p.delete("fresh", 3001).unwrap());
+        assert!(!p.draft("fresh").exists());
+        assert!(needed("main").contains(&"sign_in".to_string()));
+        assert!(needed("main").contains(&"main".to_string()));
     }
 
     #[test]

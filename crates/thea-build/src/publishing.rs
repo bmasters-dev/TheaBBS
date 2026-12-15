@@ -27,6 +27,7 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     plain("publish-at", ask_time);
     plain("publish-cancel", cancel_time);
     plain("throw-away", throw_away);
+    plain("delete-screen", delete_screen);
     plain("versions", versions);
 
     let menu = gio::Menu::new();
@@ -38,6 +39,7 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     other.append(Some("Screen reader check…"), Some("win.access-check"));
     other.append(Some("Versions published…"), Some("win.versions"));
     other.append(Some("Throw the draft away…"), Some("win.throw-away"));
+    other.append(Some("Delete the screen…"), Some("win.delete-screen"));
     menu.append_section(None, &other);
 
     ui.publish.set_action_name(Some("win.publish"));
@@ -47,7 +49,7 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     ));
     let more = gtk::MenuButton::builder()
         .menu_model(&menu)
-        .tooltip_text("Publish later, versions, throw the draft away")
+        .tooltip_text("Publish later, versions, throw the draft away, delete the screen")
         .build();
     more.add_css_class("suggested-action");
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -376,6 +378,92 @@ fn throw_away(app: &Shared, ui: &Ui) {
     });
 }
 
+/// Why the board can't do without screen `name`, if it can't.
+fn needed_because(name: &str, home: &str) -> Option<&'static str> {
+    if name == home {
+        return Some("it is the board's home screen, where members arrive and Home goes");
+    }
+    thea_server::publish::needed(home)
+        .iter()
+        .any(|n| n == name)
+        .then_some("members see it before or just after signing in, when their time runs out, or when something goes wrong")
+}
+
+/// Takes the open screen off the board, after asking: not one the board
+/// needs; the screens that lead to it named first; the live version kept
+/// in the history, so it can be put back.
+fn delete_screen(app: &Shared, ui: &Ui) {
+    let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+        return say(ui, Err("Open a screen first.".into()));
+    };
+    let dirs = app.borrow().dirs.clone();
+    let home = thea_server::config::Config::load(&dirs.board.join("thea-server.toml"))
+        .map(|c| c.server.home.clone())
+        .unwrap_or_else(|_| "main".into());
+    if let Some(why) = needed_because(&name, &home) {
+        let d = gtk::AlertDialog::builder()
+            .modal(true)
+            .message(format!("{name} can't be deleted"))
+            .detail(format!(
+                "The board can't do without it: {why}. Change it instead, or use Versions published… to put an earlier version back."
+            ))
+            .build();
+        d.show(Some(&ui.window));
+        return;
+    }
+    let leading: Vec<String> = super::screen_names(&dirs)
+        .into_iter()
+        .map(|(n, _)| n)
+        .filter(|n| *n != name)
+        .filter(|n| {
+            [dirs.published(n), dirs.draft(n)]
+                .iter()
+                .filter_map(|p| Package::load(p).ok())
+                .any(|p| thea_build::links::leads_to(&p.screen, &name))
+        })
+        .collect();
+    let published = dirs.published(&name).exists();
+    let mut text = if published {
+        format!(
+            "Members will no longer see {name}, and your draft of it goes too. The version members see now is kept: to put it back, make a new screen called {name} and use Versions published…."
+        )
+    } else {
+        format!("{name} was never published, so this deletes your draft of it for good.")
+    };
+    if !leading.is_empty() {
+        text.push_str(&format!(
+            "\n\nThese screens lead to it, and would then lead nowhere until you change them: {}.",
+            leading.join(", ")
+        ));
+    }
+    confirm(ui, &format!("Delete {name}?"), &text, "Delete it", true, {
+        let (app, ui) = (app.clone(), ui.clone());
+        move || {
+            {
+                let mut a = app.borrow_mut();
+                a.doc = None;
+                a.selection.clear();
+                a.set_for = None;
+                a.generation += 1;
+            }
+            let r = dirs.places().delete(&name, now());
+            if let Ok(true) = r {
+                note(&dirs, &format!("deleted the screen {name}"));
+            }
+            fill_screens(&app, &ui);
+            refresh(&app, &ui);
+            ui.canvas.queue_draw();
+            say(
+                &ui,
+                r.map(|was| match was {
+                    true => format!("Deleted {name}. Its published versions are kept, to put it back."),
+                    false => format!("Deleted your draft of {name}."),
+                }),
+            );
+        }
+    });
+}
+
 /// The window listing the versions of the open screen published.
 fn versions(app: &Shared, ui: &Ui) {
     let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
@@ -398,13 +486,18 @@ fn versions(app: &Shared, ui: &Ui) {
     }
     let rows = gtk::ListBox::new();
     rows.add_css_class("navigation-sidebar");
+    let live = if dirs.published(&name).exists() {
+        "what members see"
+    } else {
+        "the last published, before it was deleted"
+    };
     for (i, (at, pkg)) in list.iter().enumerate() {
         let what = match list.get(i + 1) {
             Some((_, older)) => changes::summary(older, pkg),
             None => "the oldest kept".into(),
         };
         let top = gtk::Label::new(Some(&if i == 0 {
-            format!("{}  ·  what members see", when(*at))
+            format!("{}  ·  {live}", when(*at))
         } else {
             when(*at)
         }));
@@ -526,10 +619,15 @@ fn put_back(app: &Shared, ui: &Ui, name: &str, at: i64, pkg: Package) {
     );
     fill_screens(app, ui);
     refresh(app, ui);
+    let members = if dirs.published(name).exists() {
+        "members still see the published screen until you publish"
+    } else {
+        "members see it again once you publish"
+    };
     say(
         ui,
         Ok(format!(
-            "Put back {name} as published on {}: it's your draft now; members still see the published screen until you publish.",
+            "Put back {name} as published on {}: it's your draft now; {members}.",
             when(at)
         )),
     );

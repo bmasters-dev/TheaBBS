@@ -1375,8 +1375,18 @@ work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
   time** keeps it a draft.
 - **Throw the draft away…** goes back to the published screen (a
   screen never published is deleted).
-- The activity log (kind **screen**) records each publish, put back
-  and set time.
+- **Delete the screen…** takes the open screen off the board. It asks
+  first, and names the screens whose buttons, menus or timers lead to
+  it: they would lead nowhere until you change them. The screens the
+  board can't do without can't be deleted: the home screen, the ones
+  shown before signing in (`sign_in`, `new_member`, `totp`,
+  `totp_setup`, `change_password`), `welcome`, `out_of_time`,
+  `missing` and `error`. Change those instead. The published versions
+  stay in `screen-history/`: to put a deleted screen back, make a new
+  screen with the same name, then **Versions published…** → **Put it
+  back as a draft**, and publish it.
+- The activity log (kind **screen**) records each publish, put back,
+  set time and deletion.
 
 ### Seeing it as members will
 
