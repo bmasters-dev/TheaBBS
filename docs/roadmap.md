@@ -38,7 +38,7 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 
 Listed on 2026-12-15, as M10 began; to settle one at a time.
 
-1. **Where the builder lives, and what it edits.** Recommended: a window of its own on the
+1. **Where the builder lives, and what it edits.** *Decided 2026-12-15 (D-91): a window of its own, as recommended.* Recommended: a window of its own on the
    board's computer, grown from `thea-view` (it already draws screens and decides conditions
    with sample values), opened from `thea-conf`'s Documents and screens page, editing the
    board's screen folder directly; members see a published change at once (live reload).
@@ -46,7 +46,7 @@ Listed on 2026-12-15, as M10 began; to settle one at a time.
    anywhere: more work (a new part of the protocol, and admin rights to change screens
    remotely), and against the grain of D-89 (the admin is at the board's computer).
    Remote editing could come later.
-2. **How a screen is edited.** Recommended: on the picture itself (select, drag, resize,
+2. **How a screen is edited.** *Decided 2026-12-15 (D-92): on the picture, with panels, feature-packed: resize handles, snap to grid, and the rest of a form designer's tools.* Recommended: on the picture itself (select, drag, resize,
    draw), with a properties panel for the selected item and the item list beside it (a
    screen is a sequence: the list is its real structure), and undo. The RON stays readable,
    so hand-editing and the builder can be mixed.
