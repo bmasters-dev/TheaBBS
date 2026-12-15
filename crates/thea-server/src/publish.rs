@@ -124,17 +124,19 @@ impl Places {
     /// the draft and any set time gone.
     pub fn publish(&self, name: &str, pkg: &Package, now: i64) -> Result<(), String> {
         let live = self.published(name);
-        // The screen as it was, before the builder's first publish.
-        if self.history(name).is_empty()
-            && let Ok(old) = Package::load(&live)
-        {
-            let at = std::fs::metadata(&live)
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(now - 1, |d| d.as_secs() as i64)
-                .min(now - 1);
-            self.keep(name, &old, at)?;
+        // The screen as it is, when no version kept has it: the one before
+        // the first publish here, or one changed by hand since.
+        if let Ok(old) = Package::load(&live) {
+            let newest = self.history(name).into_iter().next();
+            let kept = newest
+                .as_ref()
+                .and_then(|v| Package::load(&v.path).ok())
+                .is_some_and(|k| same(&k, &old));
+            if !kept {
+                let changed = changed_at(&live).unwrap_or(now - 1);
+                let after = newest.map_or(i64::MIN, |v| v.at + 1);
+                self.keep(name, &old, changed.max(after).min(now - 1))?;
+            }
         }
         if let Some(parent) = live.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
@@ -162,6 +164,19 @@ impl Places {
         remove_if_there(&self.draft(name))?;
         remove_if_there(&self.schedule_file(name))?;
         Ok(())
+    }
+
+    /// Whether the published `name` is other than the newest version kept:
+    /// changed by hand (or by anything else that keeps no version) since
+    /// it was last published here.
+    pub fn changed_since_published(&self, name: &str) -> bool {
+        let Ok(live) = Package::load(&self.published(name)) else {
+            return false;
+        };
+        match self.history(name).first() {
+            None => false,
+            Some(v) => Package::load(&v.path).map_or(true, |k| !same(&k, &live)),
+        }
     }
 
     /// Takes screen `name` off the board at time `now`: the live version
@@ -197,6 +212,28 @@ impl Places {
         }
         Ok(())
     }
+}
+
+/// Whether two packages are the same screen with the same files
+/// (comments aside).
+fn same(a: &Package, b: &Package) -> bool {
+    a.screen == b.screen && a.assets == b.assets
+}
+
+/// When the screen at `path` (a file, or a folder of them) last changed.
+fn changed_at(path: &Path) -> Option<i64> {
+    let secs = |p: &Path| {
+        std::fs::metadata(p)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+    };
+    let mut newest = secs(path);
+    if path.is_dir() {
+        walk(path, path, &mut |rel| newest = newest.max(secs(&path.join(rel))));
+    }
+    newest
 }
 
 /// Calls `f` with each file under `dir`, by its path from `root`.
@@ -300,6 +337,27 @@ mod tests {
             &format!(r##"(format: 1, title: {title:?}, background: Solid("#000000"))"##),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_screen_changed_by_hand_is_kept_before_it_is_replaced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = places(tmp.path());
+        std::fs::create_dir_all(&p.screens).unwrap();
+        p.publish("arr", &screen("One"), 1000).unwrap();
+        assert!(!p.changed_since_published("arr"));
+        screen("By hand").write_packed(&p.published("arr")).unwrap();
+        assert!(p.changed_since_published("arr"));
+        p.publish("arr", &screen("Two"), 5000).unwrap();
+        let titles: Vec<String> = p
+            .history("arr")
+            .iter()
+            .map(|v| Package::load(&v.path).unwrap().screen.title)
+            .collect();
+        assert_eq!(titles, ["Two", "By hand", "One"]);
+        // Publishing again keeps no extra copy of the same screen.
+        p.publish("arr", &screen("Three"), 6000).unwrap();
+        assert_eq!(p.history("arr").len(), 4);
     }
 
     #[test]

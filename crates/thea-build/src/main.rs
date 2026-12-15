@@ -32,6 +32,7 @@ mod panel;
 mod publishing;
 mod seeing;
 mod tools;
+mod watch;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
 
@@ -92,6 +93,11 @@ struct App {
     took_point: Option<std::time::Instant>,
     /// When the open screen's draft is set to be published, if it is.
     set_for: Option<i64>,
+    /// What was last seen on disk, to notice changes made elsewhere.
+    stamp: watch::Stamp,
+    /// The published screen was changed outside the builder while a draft
+    /// of it was open: Publish asks first.
+    changed_outside: bool,
     /// Who the screen is drawn for (See it as, 10.8).
     viewer: thea_build::seeas::Viewer,
     /// What the board says about flags and powers, read when the builder
@@ -182,6 +188,18 @@ fn main() -> glib::ExitCode {
         }
     };
     let start = args.get(1).cloned();
+    // One builder per board: a second start hands its screen to the first.
+    let _lock = match watch::hold(&dirs, start.as_deref()) {
+        Ok(Some(lock)) => lock,
+        Ok(None) => {
+            println!("thea-build: the builder is open for this board already; it is brought forward there.");
+            return glib::ExitCode::SUCCESS;
+        }
+        Err(e) => {
+            eprintln!("thea-build: {e}");
+            std::process::exit(1);
+        }
+    };
     let fonts = match Fonts::bundled() {
         Ok(f) => f,
         Err(e) => {
@@ -427,6 +445,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         newest_first: look.newest_first,
         took_point: None,
         set_for: None,
+        stamp: watch::Stamp::default(),
+        changed_outside: false,
         viewer: thea_build::seeas::Viewer::nobody(),
         board: thea_build::seeas::Board::default(),
         faded: look.faded,
@@ -463,9 +483,12 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     canvas_input(&app, &ui);
     keys(&app, &ui);
     match start {
-        Some(name) => open(&app, &ui, name),
+        Some(name) => {
+            open(&app, &ui, name);
+        }
         None => refresh(&app, &ui),
     }
+    watch::start(&app, &ui);
     {
         let (app, ui) = (app.clone(), ui.clone());
         glib::timeout_add_local(AUTOSAVE, move || {
@@ -599,6 +622,10 @@ fn fill_screens(app: &Shared, ui: &Ui) {
             ui.screens.select_row(Some(&row));
         }
     }
+    if open.is_none() {
+        ui.screens.unselect_all();
+    }
+    watch::seen(app);
 }
 
 fn connect(app: &Shared, ui: &Ui, new: &gtk::Button) {
@@ -691,8 +718,9 @@ fn path_of(name: &str) -> Option<ItemPath> {
     Some(ItemPath(steps))
 }
 
-/// Opens screen `name`, saving the open one's draft first.
-fn open(app: &Shared, ui: &Ui, name: &str) {
+/// Opens screen `name`, saving the open one's draft first. Says whether
+/// it could be opened.
+fn open(app: &Shared, ui: &Ui, name: &str) -> bool {
     if app.borrow().doc.as_ref().is_some_and(|d| d.dirty) {
         save_draft(app, ui, true);
     }
@@ -703,6 +731,9 @@ fn open(app: &Shared, ui: &Ui, name: &str) {
                 (true, _) if !app.borrow().dirs.published(name).exists() => {
                     format!("Opened your draft of {name}, not published yet: members don't see it.")
                 }
+                (true, _) if watch::draft_behind(&app.borrow().dirs, name) => format!(
+                    "Opened your draft of {name}. The published screen was changed after this draft was last saved: Publish will ask before replacing it, and keeps it in Versions published…."
+                ),
                 (true, _) => format!("Opened your draft of {name}. Members still see the published screen."),
                 (false, true) => format!(
                     "Opened {name}. Its screen.ron has comments, which saving here leaves out (notes on items stay); the published file keeps them until you publish."
@@ -712,6 +743,7 @@ fn open(app: &Shared, ui: &Ui, name: &str) {
             {
                 let mut a = app.borrow_mut();
                 a.set_for = a.dirs.places().scheduled(name);
+                a.changed_outside = false;
                 a.doc = Some(doc);
                 a.selection.clear();
                 a.picture = None;
@@ -721,8 +753,14 @@ fn open(app: &Shared, ui: &Ui, name: &str) {
             refresh(app, ui);
             size_canvas(app, ui);
             say(ui, Ok(note));
+            true
         }
-        Err(e) => say(ui, Err(format!("{name}: {e}"))),
+        Err(e) => {
+            // The list stays on the screen that is open.
+            fill_screens(app, ui);
+            publishing::offer_last_good(app, ui, name, &e);
+            false
+        }
     }
 }
 

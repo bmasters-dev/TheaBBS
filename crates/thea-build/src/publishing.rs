@@ -136,7 +136,7 @@ fn publish(app: &Shared, ui: &Ui) {
     }
     let found = problems(app, &name, &pkg);
     if found.is_empty() {
-        put_live(app, ui, &name, &pkg);
+        put_live_asking(app, ui, &name, &pkg);
         return;
     }
     let list = found
@@ -159,7 +159,7 @@ fn publish(app: &Shared, ui: &Ui) {
         true,
         {
             let (app, ui, name) = (app.clone(), ui.clone(), name.clone());
-            move || put_live(&app, &ui, &name, &pkg)
+            move || put_live_asking(&app, &ui, &name, &pkg)
         },
     );
 }
@@ -187,6 +187,68 @@ fn readers_ok(app: &Shared, ui: &Ui, name: &str) -> bool {
     false
 }
 
+/// Publishes `pkg` as `name`, asking first when the published screen was
+/// changed outside the builder since (that one is kept in the history).
+fn put_live_asking(app: &Shared, ui: &Ui, name: &str, pkg: &Package) {
+    let changed = {
+        let a = app.borrow();
+        a.changed_outside
+            || a.dirs.places().changed_since_published(name)
+            || super::watch::draft_behind(&a.dirs, name)
+    };
+    if !changed {
+        return put_live(app, ui, name, pkg);
+    }
+    confirm(
+        ui,
+        "Replace a screen changed elsewhere?",
+        &format!(
+            "The published {name} was changed outside the builder (by hand, or with thea-admin) since it was last published here. Publishing replaces it with your draft. The changed one is kept: Versions published… has it."
+        ),
+        "Publish",
+        true,
+        {
+            let (app, ui, name, pkg) = (app.clone(), ui.clone(), name.to_string(), pkg.clone());
+            move || put_live(&app, &ui, &name, &pkg)
+        },
+    );
+}
+
+/// A screen that can't be opened: says why and, if a version of it is
+/// kept, offers that one as a draft.
+pub(super) fn offer_last_good(app: &Shared, ui: &Ui, name: &str, why: &str) {
+    let last = app
+        .borrow()
+        .dirs
+        .places()
+        .history(name)
+        .into_iter()
+        .find_map(|v| Some((v.at, Package::load(&v.path).ok()?)));
+    // The packing library's words, put plainly.
+    let why = if why.contains("zip") || why.contains("Zip") {
+        format!("{name}.screen is damaged: it isn't a screen file the board can read any more.")
+    } else {
+        why.to_string()
+    };
+    let Some((at, pkg)) = last else {
+        return say(ui, Err(format!("{name} can't be opened: {why}")));
+    };
+    confirm(
+        ui,
+        &format!("{name} can't be opened"),
+        &format!(
+            "{why}\n\nThe version published on {} is kept. Open it as your draft, to look over and publish again?",
+            when(at)
+        ),
+        "Open it as a draft",
+        false,
+        {
+            let (app, ui, name) = (app.clone(), ui.clone(), name.to_string());
+            move || put_back(&app, &ui, &name, at, pkg.clone())
+        },
+    );
+}
+
 /// Publishes `pkg` as `name` now.
 fn put_live(app: &Shared, ui: &Ui, name: &str, pkg: &Package) {
     let dirs = app.borrow().dirs.clone();
@@ -195,6 +257,7 @@ fn put_live(app: &Shared, ui: &Ui, name: &str, pkg: &Package) {
             {
                 let mut a = app.borrow_mut();
                 a.set_for = None;
+                a.changed_outside = false;
                 if let Some(doc) = a.doc.as_mut().filter(|d| d.name == name) {
                     doc.draft = false;
                     doc.dirty = false;
@@ -307,10 +370,13 @@ fn cancel_time(app: &Shared, ui: &Ui) {
     let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
         return say(ui, Err("Open a screen first.".into()));
     };
-    if app.borrow().set_for.is_none() {
+    let dirs = app.borrow().dirs.clone();
+    // As it is on disk: the board may have published it already.
+    if dirs.places().scheduled(&name).is_none() {
+        app.borrow_mut().set_for = None;
+        refresh(app, ui);
         return say(ui, Ok(format!("{name} has no time set to be published.")));
     }
-    let dirs = app.borrow().dirs.clone();
     match dirs.places().schedule(&name, None) {
         Ok(()) => {
             app.borrow_mut().set_for = None;
@@ -361,7 +427,7 @@ fn throw_away(app: &Shared, ui: &Ui) {
             }
             let r = Document::discard_draft(&dirs, &name).and_then(|()| dirs.places().schedule(&name, None));
             if published {
-                open(&app, &ui, &name);
+                let _ = open(&app, &ui, &name);
             } else {
                 fill_screens(&app, &ui);
                 refresh(&app, &ui);

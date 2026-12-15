@@ -407,7 +407,7 @@ fn go(app: &Shared, ui: &Ui, name: &str, back: bool) -> Option<String> {
             "there is no screen {name}: on the board this shows the missing screen"
         ));
     }
-    open(app, ui, name);
+    let _ = open(app, ui, name);
     let mut a = app.borrow_mut();
     if !back && let Some(t) = a.trying.as_mut() {
         t.push(name.to_string());

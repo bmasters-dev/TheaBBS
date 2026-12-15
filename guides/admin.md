@@ -1200,6 +1200,12 @@ toolbox; in the middle the screen; on the right its **Items** and
 **Files**, and **Selected** below them. The board can be running or
 stopped while you work.
 
+One builder is open per board: starting it again (or pressing **Edit**
+in thea-conf) brings the open one forward, on the screen asked for.
+The builder keeps an eye on the board folder while it is open. A
+screen changed by hand, made or deleted shows at once, and so does a
+draft the board published at its set time.
+
 ### Selecting, moving and sizing
 
 - Click an item to select it; Ctrl+click or Shift+click adds or
@@ -1352,7 +1358,14 @@ stopped while you work.
 
 Your changes go to a **draft** members don't see (in
 `screen-drafts/` in the board folder), saved by themselves as you
-work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
+work and when you close it. Ctrl+S saves it at once. Ctrl+Z and
+Ctrl+Shift+Z undo and redo.
+
+If the published screen is changed by hand while you have a draft of
+it, the builder says so, and **Publish** asks before replacing it. A
+screen published over is always kept in **Versions published…**, hand
+changes included. A screen whose file is damaged can't be opened, but
+the builder offers its last version published, as a draft.
 
 - **Publish** (top right, or Ctrl+Shift+P) checks the draft against
   the board first. If it finds problems, such as a button going to a

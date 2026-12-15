@@ -63,6 +63,10 @@ The newest is first. While a version is being made, its notes collect under **Un
   conditions built from tests (a flag, a fact, a value compared) and read back in words. A
   screen's **Menu bar** and **Timers** have one as well: the menus as an indented list to add
   menus, items, lines, submenus and "only when" groups to, and timers in words.
+  One builder is open per board (a second start brings it forward); it notices screens
+  changed by hand and drafts the board published at their set time, asks before publishing
+  over a screen changed by hand, keeps that one in the history, and offers the last good
+  version of a screen that is damaged.
   **Delete the screen…** takes a screen off the board after asking, naming the screens that
   lead to it; the screens the board needs can't be deleted, and the published versions are
   kept, so a deleted screen can be put back.
