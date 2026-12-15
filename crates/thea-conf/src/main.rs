@@ -4,6 +4,7 @@
 //! `thea-conf [board folder]`; without one it opens the last board used.
 
 mod activity_page;
+mod addons_page;
 mod areas_page;
 mod backups_page;
 mod board_page;
@@ -231,6 +232,7 @@ fn build_page(state: &Shared, page: Page) -> gtk::Widget {
         Page::Activity => activity_page::build(state),
         Page::Scheduler => jobs_page::build(state),
         Page::Backups => backups_page::build(state),
+        Page::Addons => addons_page::build(state),
     }
 }
 

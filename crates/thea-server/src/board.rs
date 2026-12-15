@@ -55,6 +55,8 @@ pub struct Board {
     /// How long a minute of callers' time is, in milliseconds: 60 000,
     /// except in tests that run a fast clock.
     minute_ms: AtomicU64,
+    /// The add-ons running (M7).
+    pub addons: crate::addons::Runtime,
 }
 
 /// Re-exported so the server and tests name the same type.
@@ -292,6 +294,7 @@ impl Board {
             rooms: Mutex::new(BTreeMap::new()),
             stopping: AtomicBool::new(false),
             minute_ms: AtomicU64::new(60_000),
+            addons: crate::addons::Runtime::default(),
         }
     }
 

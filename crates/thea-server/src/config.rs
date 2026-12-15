@@ -224,6 +224,8 @@ pub struct Paths {
     pub documents: PathBuf,
     /// Sealed mail attachments, by hash (M5 step 5.7).
     pub attachments: PathBuf,
+    /// Add-ons, one folder each (M7).
+    pub addons: PathBuf,
 }
 
 fn documents() -> PathBuf {
@@ -240,6 +242,7 @@ impl Default for Paths {
             secret_key: "keys/secret.key".into(),
             documents: documents(),
             attachments: "attachments".into(),
+            addons: "addons".into(),
         }
     }
 }
@@ -323,6 +326,7 @@ key = "tls/key.pem"
 secret_key = "keys/secret.key"
 documents = "documents"
 attachments = "attachments"
+addons = "addons"
 
 [forums]
 # How long after posting a member may still edit their message.

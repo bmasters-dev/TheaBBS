@@ -13,10 +13,11 @@ pub enum Page {
     Activity,
     Scheduler,
     Backups,
+    Addons,
 }
 
 impl Page {
-    pub const ALL: [Page; 10] = [
+    pub const ALL: [Page; 11] = [
         Page::Board,
         Page::Members,
         Page::Templates,
@@ -27,6 +28,7 @@ impl Page {
         Page::Activity,
         Page::Scheduler,
         Page::Backups,
+        Page::Addons,
     ];
 
     /// The sidebar's name for it.
@@ -42,6 +44,7 @@ impl Page {
             Page::Activity => "Activity log",
             Page::Scheduler => "Scheduled jobs",
             Page::Backups => "Backups",
+            Page::Addons => "Add-ons",
         }
     }
 
@@ -58,6 +61,7 @@ impl Page {
             Page::Activity => "activity",
             Page::Scheduler => "scheduler",
             Page::Backups => "backups",
+            Page::Addons => "addons",
         }
     }
 
@@ -74,6 +78,7 @@ impl Page {
             Page::Activity => "The activity log, and which kinds of entry it keeps.",
             Page::Scheduler => "The board's nightly clean-ups: when each runs, how it went, run now.",
             Page::Backups => "Back up the board, and restore it.",
+            Page::Addons => "Add-ons: install, grant what they ask, switch on, settings.",
         }
     }
 }
@@ -92,6 +97,7 @@ pub fn page_for(command: &[&str]) -> Option<Page> {
         "activity" => Page::Activity,
         "job" => Page::Scheduler,
         "backup" | "restore" => Page::Backups,
+        "addon" => Page::Addons,
         _ => return None,
     })
 }

@@ -5,6 +5,7 @@
 //! `tests/`; build-time checking waits for `ISSUES.md` #19.
 
 pub mod activity;
+pub mod addons;
 pub mod chat;
 pub mod credits;
 pub mod files;

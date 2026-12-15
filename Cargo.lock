@@ -4498,6 +4498,7 @@ dependencies = [
  "sha1",
  "tar",
  "tempfile",
+ "thea-addon",
  "thea-e2e",
  "thea-expr",
  "thea-net",

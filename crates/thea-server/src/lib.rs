@@ -6,6 +6,7 @@
 
 pub mod access;
 pub mod activity;
+pub mod addons;
 pub mod amounts;
 pub mod backup;
 pub mod board;
@@ -77,6 +78,7 @@ pub async fn start(config: Config, listen: Option<Vec<SocketAddr>>) -> Result<Ru
     }
     tokio::spawn(board.clone().watch_screens());
     tokio::spawn(scheduler::run(Arc::downgrade(&board)));
+    tokio::spawn(addons::run(Arc::downgrade(&board)));
     Ok(Running {
         board,
         addresses: bound,

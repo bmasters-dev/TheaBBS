@@ -1,0 +1,210 @@
+//! Add-ons on a running board (M7 step 7.1): installed, refused until
+//! granted, started, called, reloaded when nobody has them open, held back
+//! when a new version asks for more, switched off and removed.
+
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+use thea_addon::{Caller, Member, Out};
+use thea_server::addons;
+use thea_server::board::Board;
+use thea_server::config::Config;
+
+/// Builds `addons/hello` once; the folder holding `hello.wasm`.
+fn built() -> &'static Path {
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let target = root.join("target/addons");
+        let status = Command::new(env!("CARGO"))
+            .args(["build", "--release", "--quiet", "-p", "hello", "--target-dir"])
+            .arg(&target)
+            .current_dir(root.join("addons"))
+            .env_remove("CARGO_TARGET_DIR")
+            .env_remove("RUSTFLAGS")
+            .status()
+            .expect("cargo");
+        assert!(status.success(), "building addons/hello");
+        target.join("wasm32-wasip2/release")
+    })
+}
+
+/// A copy of hello to install, at `version`, asking for `caps`.
+fn hello(version: &str, caps: &str) -> tempfile::TempDir {
+    let d = tempfile::tempdir().expect("dir");
+    let manifest = format!(
+        "name = \"hello\"\ntitle = \"Hello\"\nversion = \"{version}\"\ncapabilities = [{caps}]\n\n[settings.greeting]\nkind = \"text\"\ndefault = \"Hello\"\n"
+    );
+    std::fs::write(d.path().join("addon.toml"), manifest).expect("manifest");
+    std::fs::copy(built().join("hello.wasm"), d.path().join("hello.wasm")).expect("wasm");
+    d
+}
+
+async fn board() -> (tempfile::TempDir, thea_server::Running) {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("thea-server.toml");
+    std::fs::write(&path, thea_server::config::template("Test Board")).expect("write");
+    let config = Config::load(&path).expect("config");
+    let running = thea_server::start(config, Some(vec!["127.0.0.1:0".parse().expect("addr")]))
+        .await
+        .expect("start");
+    running
+        .board
+        .store
+        .create_user("Bob", "a good password", false)
+        .await
+        .expect("bob");
+    (dir, running)
+}
+
+/// Waits until `f` holds (the board looks at its add-ons every second).
+async fn until(what: &str, mut f: impl AsyncFnMut() -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !f().await {
+        assert!(Instant::now() < end, "waited too long for: {what}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+fn version(b: &Board) -> Option<String> {
+    b.addons
+        .running()
+        .into_iter()
+        .find(|r| r.name == "hello")
+        .map(|r| r.version)
+}
+
+async fn problem(b: &Board) -> String {
+    b.store
+        .addon("hello")
+        .await
+        .expect("read")
+        .map(|r| r.problem)
+        .unwrap_or_default()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn install_grant_run_reload_and_remove() {
+    let (_dir, running) = board().await;
+    let b: Arc<Board> = running.board.clone();
+    let (store, config) = (&b.store, &b.config);
+
+    let i = addons::install(store, config, hello("0.1.0", "\"ui\"").path())
+        .await
+        .expect("install");
+    assert!(i.new);
+    assert_eq!(i.manifest.title, "Hello");
+    assert_eq!(i.ungranted, vec![thea_addon::Capability::Ui]);
+    assert_eq!(addons::asks(&i.manifest), vec!["draw in its own windows (ui)"]);
+    assert!(addons::folder(config).join("hello/hello.wasm").exists());
+
+    // On but not granted: it waits, and says why.
+    store.set_addon_enabled("hello", true).await.expect("on");
+    until("the reason", async || problem(&b).await.contains("not granted")).await;
+    assert!(version(&b).is_none());
+
+    addons::grant(store, config, "hello").await.expect("grant");
+    addons::set_setting(store, config, "hello", "greeting", "Howdy")
+        .await
+        .expect("setting");
+    until("hello to start", async || version(&b).as_deref() == Some("0.1.0")).await;
+    assert_eq!(problem(&b).await, "");
+
+    let bob = Caller {
+        session: 7,
+        member: Some(Member {
+            id: 2,
+            handle: "Bob".into(),
+            sysop: false,
+        }),
+    };
+    let caller = bob.clone();
+    let out = b
+        .addons
+        .call(&b, "hello", move |i| {
+            i.open(&caller, "").expect("open");
+            i.take_out()
+        })
+        .await
+        .expect("running");
+    assert!(
+        matches!(&out[..], [Out::Show { items, .. }] if items.contains("Howdy, Bob!")),
+        "{out:?}"
+    );
+    let log = store
+        .activity(&thea_store::activity::Filter {
+            kind: Some(thea_store::activity::Kind::Addon),
+            ..Default::default()
+        })
+        .await
+        .expect("log");
+    assert!(
+        log.iter().any(|e| e.text == "Hello: started, version 0.1.0."),
+        "{:?}",
+        log.iter().map(|e| &e.text).collect::<Vec<_>>()
+    );
+
+    // A new version waits while Bob has it open, then takes over.
+    b.addons.window("hello", 7, true);
+    addons::install(store, config, hello("0.2.0", "\"ui\"").path())
+        .await
+        .expect("again");
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(version(&b).as_deref(), Some("0.1.0"), "not while it is open");
+    b.addons.window("hello", 7, false);
+    until("0.2.0", async || version(&b).as_deref() == Some("0.2.0")).await;
+
+    // One that asks for more waits for the sysop; the old one runs on.
+    let more = addons::install(store, config, hello("0.3.0", "\"ui\", \"users.credits\"").path())
+        .await
+        .expect("more");
+    assert_eq!(more.ungranted, vec![thea_addon::Capability::UsersCredits]);
+    until("the reason", async || problem(&b).await.contains("users.credits")).await;
+    assert!(
+        problem(&b)
+            .await
+            .ends_with("The version that ran before keeps running.")
+    );
+    assert_eq!(version(&b).as_deref(), Some("0.2.0"));
+    addons::grant(store, config, "hello").await.expect("grant more");
+    until("0.3.0", async || version(&b).as_deref() == Some("0.3.0")).await;
+
+    // An add-on file, its folder inside.
+    let file = tempfile::tempdir().expect("dir");
+    let zip_path = file.path().join("hello.theaaddon");
+    {
+        let src = hello("0.4.0", "\"ui\", \"users.credits\"");
+        let f = std::fs::File::create(&zip_path).expect("create");
+        let mut zip = zip::ZipWriter::new(f);
+        for name in ["addon.toml", "hello.wasm"] {
+            zip.start_file(format!("hello/{name}"), zip::write::SimpleFileOptions::default())
+                .expect("start");
+            zip.write_all(&std::fs::read(src.path().join(name)).expect("read"))
+                .expect("write");
+        }
+        zip.finish().expect("finish");
+    }
+    let i = addons::install(store, config, &zip_path)
+        .await
+        .expect("from a file");
+    assert!(!i.new);
+    assert!(i.ungranted.is_empty());
+    until("0.4.0", async || version(&b).as_deref() == Some("0.4.0")).await;
+
+    // A broken file changes nothing.
+    std::fs::write(file.path().join("bad.theaaddon"), b"not a zip").expect("write");
+    assert!(
+        addons::install(store, config, &file.path().join("bad.theaaddon"))
+            .await
+            .is_err()
+    );
+
+    store.set_addon_enabled("hello", false).await.expect("off");
+    until("hello to stop", async || version(&b).is_none()).await;
+    addons::remove(store, config, "hello").await.expect("remove");
+    assert!(store.addon("hello").await.expect("read").is_none());
+    assert!(!addons::folder(config).join("hello").exists());
+    assert!(addons::remove(store, config, "hello").await.is_err());
+}

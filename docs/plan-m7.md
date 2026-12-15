@@ -97,6 +97,19 @@ Asked one at a time; the sysop took each recommendation (D-80).
   sysop, and the old one keeps running.
 - **Done when**: a call test installs, grants, reloads and refuses as
   above.
+- **Done** (2026-12-14): migration 0028 (`addons`, `addon_settings`,
+  `addon_notes`, `addon_member_notes`), `thea_server::addons` (install
+  from a folder or a `.theaaddon` zip, checked by loading it; grant;
+  settings; remove; the runtime with one thread per add-on, reconciled
+  every second), `thea-admin addon …` and the `thea-conf` **Add-ons**
+  page, the guides' sections (sysop §18, conf §12). The call test is
+  `crates/thea-server/tests/addons.rs`.
+
+  **Notes**: granting is all or nothing: a manifest asking for more
+  than is granted keeps the add-on from loading, used yet or not, so a
+  new version asking more waits. An add-on that ran too long or ran out
+  of memory is started again after 30 seconds. A changed setting starts
+  the add-on again. The activity log has a new kind, `addon`.
 
 ## 7.2 Windows and shared state
 

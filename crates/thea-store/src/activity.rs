@@ -34,10 +34,13 @@ pub enum Kind {
     Report,
     /// A member's picture changed, or was removed.
     Picture,
+    /// An add-on was installed, granted, started or stopped, or wrote to
+    /// the log itself (M7).
+    Addon,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 23] = [
+    pub const ALL: [Kind; 24] = [
         Kind::Login,
         Kind::Logout,
         Kind::LostConnection,
@@ -61,6 +64,7 @@ impl Kind {
         Kind::Job,
         Kind::Report,
         Kind::Picture,
+        Kind::Addon,
     ];
 
     pub fn name(self) -> &'static str {
@@ -88,6 +92,7 @@ impl Kind {
             Kind::Job => "job",
             Kind::Report => "report",
             Kind::Picture => "picture",
+            Kind::Addon => "addon",
         }
     }
 

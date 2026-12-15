@@ -3,6 +3,7 @@
 //! is `main.rs`.
 
 pub mod activity;
+pub mod addons;
 pub mod areas;
 pub mod backups;
 pub mod board;

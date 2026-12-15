@@ -33,7 +33,7 @@ pub const FUEL: u64 = 2_000_000_000;
 pub enum Error {
     #[error("{0}")]
     Manifest(String),
-    #[error("it uses {}, which the sysop has not granted", list(.0))]
+    #[error("it asks for {}, which the sysop has not granted", list(.0))]
     NotGranted(Vec<Capability>),
     #[error("it uses {}, which its addon.toml does not ask for", list(.0))]
     NotAsked(Vec<Capability>),
@@ -327,7 +327,14 @@ impl Host {
         if !not_asked.is_empty() {
             return Err(Error::NotAsked(not_asked));
         }
-        let not_granted: Vec<_> = uses.iter().copied().filter(|c| !granted.contains(c)).collect();
+        // Granting is all or nothing: what the manifest asks for, used yet
+        // or not, so a new version asking more waits for the sysop.
+        let not_granted: Vec<_> = manifest
+            .capabilities
+            .iter()
+            .copied()
+            .filter(|c| !granted.contains(c))
+            .collect();
         if !not_granted.is_empty() {
             return Err(Error::NotGranted(not_granted));
         }

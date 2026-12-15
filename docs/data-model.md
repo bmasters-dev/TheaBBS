@@ -29,7 +29,7 @@ conferences ──< libraries ──< files ──< file_downloads
 mail ──< mail_recipients        mail ──< mail_attachments
 topic_reads, library_seen         (per-user reading state)
 chat_rooms ──< chat_lines (optional log)
-activity_log                     addon_data, addon_settings, scheduled_jobs
+activity_log, jobs               addons ──< addon_settings, addon_notes, addon_member_notes
 ```
 
 ## 3. Tables
@@ -181,9 +181,12 @@ Entries made with `thea-admin` end "(by the sysop, with thea-admin)". Which kind
 
 ### 3.14 Add-ons
 
-- `addon_settings(addon, key, value)`: typed settings declared by the add-on, edited by the sysop.
-- `addon_data(addon, user_id NULL, key, value BLOB)`: a namespaced store per add-on, global or per user. An add-on cannot see another's data.
-- `scheduled_jobs(id, owner, schedule, last_run, next_run, enabled)`.
+(0028, M7.)
+
+- `addons(name, version, granted, enabled, installed, problem)`: each add-on in the board's `addons` folder. `granted` is the capabilities granted, by name, space-separated; an add-on runs when it is on and everything its manifest asks for is granted. `problem` is why one that is on is not running ('' otherwise).
+- `addon_settings(addon, key, value)`: the settings the sysop changed; the rest keep the defaults in `addon.toml`.
+- `addon_notes(addon, key, value)` and `addon_member_notes(addon, user_id, key, value)`: each add-on's own notes, for the board and for a member, text under keys. An add-on cannot see another's. All four go with the add-on (`ON DELETE CASCADE`), and a member's notes with the member.
+- Add-on scheduled jobs share `jobs` (3.11a) with the board's own (7.4).
 
 ### 3.15 Live events
 

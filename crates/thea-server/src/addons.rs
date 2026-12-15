@@ -1,0 +1,807 @@
+//! Add-ons on the board (M7 step 7.1, D-80): installing one from a folder
+//! or a `.theaaddon` file, granting it what it asks for, and keeping the
+//! running add-ons the same as what the sysop set.
+//!
+//! Each running add-on has a thread of its own holding its instance; the
+//! board hands it calls and waits for the answers. Every second the board
+//! compares what runs with the `addons` table and the add-ons' folders:
+//! an add-on switched on, granted or changed is (re)started, one switched
+//! off or removed is stopped. A changed add-on waits until nobody has its
+//! window open. One that cannot start keeps the version that ran, and the
+//! reason is written for the sysop.
+
+use crate::activity::{self, Entry, Kind};
+use crate::board::Board;
+use crate::config::Config;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::{Duration, Instant, SystemTime};
+use thea_addon::{Capability, Host, Instance, Level, Loaded, Manifest, Member, Services};
+use thea_store::Store;
+use tokio::sync::oneshot;
+use tracing::{info, warn};
+
+/// What an add-on file is called.
+pub const EXTENSION: &str = "theaaddon";
+/// The most an add-on may hold, unpacked.
+pub const MAX_BYTES: u64 = 64 << 20;
+/// How long a stopped add-on waits before it is started again.
+const RESTART_AFTER: Duration = Duration::from_secs(30);
+
+/// The board's add-ons folder.
+pub fn folder(config: &Config) -> PathBuf {
+    config.path(&config.paths.addons)
+}
+
+/// An add-on just installed.
+#[derive(Debug, Clone)]
+pub struct Installed {
+    pub manifest: Manifest,
+    /// The board did not know it before.
+    pub new: bool,
+    /// What it asks for that is not granted yet.
+    pub ungranted: Vec<Capability>,
+}
+
+/// What a capability lets an add-on do, as the sysop reads it:
+/// "give or take members' credits (users.credits)".
+pub fn asks(manifest: &Manifest) -> Vec<String> {
+    manifest
+        .capabilities
+        .iter()
+        .map(|c| format!("{} ({})", c.words(), c.name()))
+        .collect()
+}
+
+fn granted_of(names: &[String]) -> Vec<Capability> {
+    names.iter().filter_map(|n| Capability::parse(n)).collect()
+}
+
+/// Installs the add-on in `from` (a folder, or a `.theaaddon` file) into
+/// the board's add-ons folder, replacing an older version. It is checked
+/// first: its manifest, and that its component loads and uses no more than
+/// it asks for. A new add-on is off, with nothing granted.
+pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Installed, String> {
+    let dir = folder(config);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let staging = dir.join(format!(".installing-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&staging);
+    let (from2, staging2) = (from.to_path_buf(), staging.clone());
+    let checked = tokio::task::spawn_blocking(move || -> Result<Manifest, String> {
+        if from2.is_dir() {
+            copy_folder(&from2, &staging2)?;
+        } else {
+            unpack(&from2, &staging2)?;
+        }
+        let host = Host::new().map_err(|e| e.to_string())?;
+        let loaded = host
+            .load(&staging2, &Capability::ALL)
+            .map_err(|e| format!("This add-on: {e}."))?;
+        Ok(loaded.manifest)
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r);
+    let manifest = match checked {
+        Ok(m) => m,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(e);
+        }
+    };
+    let dest = dir.join(&manifest.name);
+    if dest.exists() {
+        let old = dir.join(format!(".replaced-{}-{}", manifest.name, std::process::id()));
+        let _ = std::fs::remove_dir_all(&old);
+        std::fs::rename(&dest, &old).map_err(|e| format!("{}: {e}", dest.display()))?;
+        let r = std::fs::rename(&staging, &dest);
+        if let Err(e) = r {
+            let _ = std::fs::rename(&old, &dest);
+            return Err(format!("{}: {e}", dest.display()));
+        }
+        let _ = std::fs::remove_dir_all(&old);
+    } else {
+        std::fs::rename(&staging, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    }
+    let known = store.addon(&manifest.name).await.map_err(|e| e.to_string())?;
+    store
+        .note_addon(&manifest.name, &manifest.version, thea_store::now())
+        .await
+        .map_err(|e| e.to_string())?;
+    let granted = known.as_ref().map(|k| granted_of(&k.granted)).unwrap_or_default();
+    let ungranted = manifest
+        .capabilities
+        .iter()
+        .copied()
+        .filter(|c| !granted.contains(c))
+        .collect();
+    Ok(Installed {
+        manifest,
+        new: known.is_none(),
+        ungranted,
+    })
+}
+
+/// The manifest of an installed add-on.
+pub fn manifest(config: &Config, name: &str) -> Result<Manifest, String> {
+    thea_addon::manifest::check_name(name)?;
+    Manifest::load(&folder(config).join(name))
+}
+
+/// Grants an installed add-on what its manifest asks for; says what.
+pub async fn grant(store: &Store, config: &Config, name: &str) -> Result<Vec<Capability>, String> {
+    let m = manifest(config, name)?;
+    let names: Vec<String> = m.capabilities.iter().map(|c| c.name().to_string()).collect();
+    if !store
+        .set_addon_granted(name, &names)
+        .await
+        .map_err(|e| e.to_string())?
+    {
+        return Err(format!("The board has no add-on called {name}."));
+    }
+    Ok(m.capabilities)
+}
+
+/// Removes an add-on: its folder, grants, settings and notes.
+pub async fn remove(store: &Store, config: &Config, name: &str) -> Result<(), String> {
+    thea_addon::manifest::check_name(name)?;
+    let known = store.remove_addon(name).await.map_err(|e| e.to_string())?;
+    let dir = folder(config).join(name);
+    let had = dir.exists();
+    if had {
+        std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    if !known && !had {
+        return Err(format!("The board has no add-on called {name}."));
+    }
+    Ok(())
+}
+
+/// Checks a setting's value against the add-on's manifest, and keeps it.
+pub async fn set_setting(
+    store: &Store,
+    config: &Config,
+    name: &str,
+    key: &str,
+    value: &str,
+) -> Result<String, String> {
+    let m = manifest(config, name)?;
+    let s = m
+        .settings
+        .iter()
+        .find(|s| s.key == key)
+        .ok_or_else(|| format!("{} has no setting called {key}.", m.title))?;
+    let v = s.check(value)?;
+    store
+        .set_addon_setting(name, key, &v)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(v)
+}
+
+fn copy_folder(from: &Path, to: &Path) -> Result<(), String> {
+    let mut total = 0_u64;
+    copy_into(from, to, 0, &mut total)
+}
+
+fn copy_into(from: &Path, to: &Path, depth: usize, total: &mut u64) -> Result<(), String> {
+    if depth > 6 {
+        return Err(format!("{}: folders too deep", from.display()));
+    }
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    let entries = std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?;
+    for e in entries.flatten() {
+        let name = e.file_name();
+        if name.to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let Ok(kind) = e.file_type() else { continue };
+        if kind.is_dir() {
+            copy_into(&e.path(), &to.join(&name), depth + 1, total)?;
+        } else if kind.is_file() {
+            *total += e.metadata().map(|m| m.len()).unwrap_or(0);
+            if *total > MAX_BYTES {
+                return Err("This add-on is larger than 64 MB.".into());
+            }
+            std::fs::copy(e.path(), to.join(&name))
+                .map_err(|err| format!("{}: {err}", e.path().display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Unpacks a `.theaaddon` file (a zip of the add-on's folder, or of a
+/// folder holding it).
+fn unpack(file: &Path, to: &Path) -> Result<(), String> {
+    let f = std::fs::File::open(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut zip =
+        zip::ZipArchive::new(f).map_err(|e| format!("{}: not an add-on file ({e})", file.display()))?;
+    let names: Vec<PathBuf> = (0..zip.len())
+        .filter_map(|i| zip.by_index(i).ok().and_then(|f| f.enclosed_name()))
+        .collect();
+    // One folder around everything, and no manifest outside it: strip it.
+    let top: Option<PathBuf> = match names.first().and_then(|n| n.components().next()) {
+        Some(Component::Normal(first))
+            if !names
+                .iter()
+                .any(|n| n == Path::new(thea_addon::manifest::MANIFEST))
+                && names.iter().all(|n| n.starts_with(first)) =>
+        {
+            Some(PathBuf::from(first))
+        }
+        _ => None,
+    };
+    let mut total = 0_u64;
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_dir() {
+            continue;
+        }
+        let Some(name) = entry.enclosed_name() else {
+            return Err(format!("{}: a file in it points outside it", file.display()));
+        };
+        let rel = match &top {
+            Some(t) => name.strip_prefix(t).map(Path::to_path_buf).unwrap_or(name),
+            None => name,
+        };
+        total += entry.size();
+        if total > MAX_BYTES {
+            return Err("This add-on is larger than 64 MB.".into());
+        }
+        let out = to.join(&rel);
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let mut w = std::fs::File::create(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+        std::io::copy(&mut (&mut entry).take(MAX_BYTES), &mut w)
+            .map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    Ok(())
+}
+
+use std::io::Read as _;
+
+// ---- Running ----
+
+type Job = Box<dyn FnOnce(&mut Instance) + Send>;
+
+/// The thread holding one add-on's instance.
+struct Worker {
+    tx: std::sync::mpsc::Sender<Job>,
+}
+
+impl Worker {
+    /// Starts the instance on a thread of its own and runs its `init`.
+    /// Blocks until it is ready.
+    fn start(
+        name: &str,
+        host: Host,
+        loaded: Loaded,
+        services: Box<dyn Services>,
+        settings: Vec<(String, String)>,
+    ) -> Result<Worker, String> {
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
+        std::thread::Builder::new()
+            .name(format!("addon {name}"))
+            .spawn(
+                move || match Instance::start(&host, &loaded, services, &settings) {
+                    Ok(mut i) => {
+                        let _ = ready_tx.send(Ok(()));
+                        while let Ok(job) = rx.recv() {
+                            job(&mut i);
+                        }
+                        if i.broken().is_none() {
+                            let _ = i.shutdown();
+                        }
+                    }
+                    Err(e) => {
+                        let _ = ready_tx.send(Err(e.to_string()));
+                    }
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        ready_rx
+            .recv()
+            .unwrap_or_else(|_| Err("it stopped while starting".into()))?;
+        Ok(Worker { tx })
+    }
+}
+
+/// What makes a running add-on out of date when it changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    files: Vec<(String, u64, Option<SystemTime>)>,
+    granted: Vec<String>,
+    settings: BTreeMap<String, String>,
+}
+
+fn files_of(dir: &Path) -> Vec<(String, u64, Option<SystemTime>)> {
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter_map(|e| {
+                    let m = e.metadata().ok()?;
+                    m.is_file().then(|| {
+                        (
+                            e.file_name().to_string_lossy().into_owned(),
+                            m.len(),
+                            m.modified().ok(),
+                        )
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+struct Running {
+    stamp: Stamp,
+    version: String,
+    title: String,
+    worker: Arc<Worker>,
+    /// Callers with its window open.
+    windows: BTreeSet<u64>,
+    /// When it stopped working, if it did.
+    broken: Option<Instant>,
+}
+
+/// One running add-on, as the sysop sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningAddon {
+    pub name: String,
+    pub version: String,
+    pub windows: usize,
+}
+
+/// The board's running add-ons.
+pub struct Runtime {
+    host: Result<Host, String>,
+    running: Mutex<BTreeMap<String, Running>>,
+    /// What could not start, so it is not tried again until it changes.
+    failed: Mutex<BTreeMap<String, Stamp>>,
+}
+
+impl std::fmt::Debug for Runtime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runtime")
+            .field("running", &self.running())
+            .finish()
+    }
+}
+
+impl Default for Runtime {
+    fn default() -> Runtime {
+        Runtime {
+            host: Host::new().map_err(|e| e.to_string()),
+            running: Mutex::new(BTreeMap::new()),
+            failed: Mutex::new(BTreeMap::new()),
+        }
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn sentence(e: &str) -> String {
+    let mut c = e.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect::<String>() + ".",
+        None => String::new(),
+    }
+}
+
+impl Runtime {
+    /// The add-ons running now, by name.
+    pub fn running(&self) -> Vec<RunningAddon> {
+        lock(&self.running)
+            .iter()
+            .map(|(name, r)| RunningAddon {
+                name: name.clone(),
+                version: r.version.clone(),
+                windows: r.windows.len(),
+            })
+            .collect()
+    }
+
+    /// Runs `f` on the add-on's instance; nothing if it is not running.
+    pub async fn call<R: Send + 'static>(
+        &self,
+        board: &Board,
+        name: &str,
+        f: impl FnOnce(&mut Instance) -> R + Send + 'static,
+    ) -> Option<R> {
+        let worker = {
+            let running = lock(&self.running);
+            let r = running.get(name)?;
+            if r.broken.is_some() {
+                return None;
+            }
+            r.worker.clone()
+        };
+        let (tx, rx) = oneshot::channel();
+        let job: Job = Box::new(move |i| {
+            let r = f(i);
+            let _ = tx.send((r, i.broken().map(str::to_string)));
+        });
+        worker.tx.send(job).ok()?;
+        let (r, broken) = rx.await.ok()?;
+        if let Some(why) = broken {
+            let title = {
+                let mut running = lock(&self.running);
+                running.get_mut(name).and_then(|r| {
+                    (r.broken.is_none()).then(|| {
+                        r.broken = Some(Instant::now());
+                        r.title.clone()
+                    })
+                })
+            };
+            if let Some(title) = title {
+                let text = sentence(&why);
+                warn!(addon = name, "{text}");
+                let _ = board.store.set_addon_problem(name, &text).await;
+                activity::log(
+                    &board.store,
+                    Entry::new(
+                        Kind::Addon,
+                        None,
+                        format!("{title}: {text} It starts again in 30 seconds."),
+                    ),
+                )
+                .await;
+            }
+        }
+        Some(r)
+    }
+
+    /// A caller opened (or closed) an add-on's window.
+    pub fn window(&self, name: &str, session: u64, open: bool) {
+        if let Some(r) = lock(&self.running).get_mut(name) {
+            if open {
+                r.windows.insert(session);
+            } else {
+                r.windows.remove(&session);
+            }
+        }
+    }
+
+    /// Makes what runs match the `addons` table and the add-ons' folders.
+    pub async fn reconcile(&self, board: &Arc<Board>) {
+        let store = &board.store;
+        let rows = match store.addons().await {
+            Ok(r) => r,
+            Err(e) => return warn!("reading the add-ons: {e}"),
+        };
+        // Stop what is switched off or gone.
+        let gone: Vec<(String, String)> = {
+            let mut running = lock(&self.running);
+            let names: Vec<String> = running.keys().cloned().collect();
+            names
+                .into_iter()
+                .filter(|n| !rows.iter().any(|r| &r.name == n && r.enabled))
+                .filter_map(|n| running.remove(&n).map(|r| (n, r.title)))
+                .collect()
+        };
+        for (name, title) in gone {
+            info!(addon = %name, "stopped");
+            activity::log(store, Entry::new(Kind::Addon, None, format!("{title}: stopped."))).await;
+        }
+        let Ok(host) = &self.host else {
+            return;
+        };
+        for row in rows.iter().filter(|r| r.enabled) {
+            let dir = folder(&board.config).join(&row.name);
+            let settings = store.addon_settings(&row.name).await.unwrap_or_default();
+            let stamp = Stamp {
+                files: files_of(&dir),
+                granted: row.granted.clone(),
+                settings: settings.clone(),
+            };
+            let (now_runs, retry) = {
+                let running = lock(&self.running);
+                match running.get(&row.name) {
+                    None => (false, true),
+                    Some(r) if r.broken.is_some_and(|t| t.elapsed() >= RESTART_AFTER) => (true, true),
+                    // A changed add-on waits until nobody has it open.
+                    Some(r) if r.stamp != stamp && r.broken.is_none() => (true, r.windows.is_empty()),
+                    Some(_) => (true, false),
+                }
+            };
+            if !retry {
+                continue;
+            }
+            let broken = lock(&self.running)
+                .get(&row.name)
+                .is_some_and(|r| r.broken.is_some());
+            if !broken && lock(&self.failed).get(&row.name) == Some(&stamp) {
+                continue;
+            }
+            if stamp.files.is_empty() {
+                let _ = store
+                    .set_addon_problem(&row.name, "Its folder is missing or empty.")
+                    .await;
+                lock(&self.failed).insert(row.name.clone(), stamp);
+                continue;
+            }
+            match self
+                .start(host, board, &row.name, &dir, &row.granted, &settings)
+                .await
+            {
+                Ok((title, version, worker)) => {
+                    lock(&self.failed).remove(&row.name);
+                    let windows = lock(&self.running)
+                        .remove(&row.name)
+                        .map(|r| r.windows)
+                        .unwrap_or_default();
+                    lock(&self.running).insert(
+                        row.name.clone(),
+                        Running {
+                            stamp,
+                            version: version.clone(),
+                            title: title.clone(),
+                            worker: Arc::new(worker),
+                            windows,
+                            broken: None,
+                        },
+                    );
+                    let _ = store.set_addon_problem(&row.name, "").await;
+                    info!(addon = %row.name, %version, "started");
+                    activity::log(
+                        store,
+                        Entry::new(Kind::Addon, None, format!("{title}: started, version {version}.")),
+                    )
+                    .await;
+                }
+                Err(e) => {
+                    let text = sentence(&e);
+                    lock(&self.failed).insert(row.name.clone(), stamp);
+                    let what = if now_runs && !broken {
+                        format!("{text} The version that ran before keeps running.")
+                    } else {
+                        text.clone()
+                    };
+                    warn!(addon = %row.name, "{what}");
+                    let _ = store.set_addon_problem(&row.name, &what).await;
+                    activity::log(
+                        store,
+                        Entry::new(
+                            Kind::Addon,
+                            None,
+                            format!("{}: could not start. {what}", row.name),
+                        ),
+                    )
+                    .await;
+                }
+            }
+        }
+    }
+
+    async fn start(
+        &self,
+        host: &Host,
+        board: &Arc<Board>,
+        name: &str,
+        dir: &Path,
+        granted: &[String],
+        settings: &BTreeMap<String, String>,
+    ) -> Result<(String, String, Worker), String> {
+        let (host, dir, granted, settings) = (
+            host.clone(),
+            dir.to_path_buf(),
+            granted_of(granted),
+            settings.clone(),
+        );
+        let services = BoardServices {
+            name: name.to_string(),
+            title: name.to_string(),
+            board: Arc::downgrade(board),
+            handle: tokio::runtime::Handle::current(),
+        };
+        let name = name.to_string();
+        tokio::task::spawn_blocking(move || {
+            let loaded = host.load(&dir, &granted).map_err(|e| e.to_string())?;
+            let (title, version) = (loaded.manifest.title.clone(), loaded.manifest.version.clone());
+            let values = loaded.manifest.settings_with(&settings);
+            let services = BoardServices {
+                title: title.clone(),
+                ..services
+            };
+            let worker = Worker::start(&name, host, loaded, Box::new(services), values)?;
+            Ok((title, version, worker))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+}
+
+/// Checks the add-ons every second, for as long as the board is there.
+pub async fn run(board: Weak<Board>) {
+    let mut tick = tokio::time::interval(Duration::from_secs(1));
+    loop {
+        tick.tick().await;
+        let Some(b) = board.upgrade() else {
+            return;
+        };
+        b.addons.reconcile(&b).await;
+    }
+}
+
+/// The board's side of the capabilities, for one add-on. It runs on the
+/// add-on's thread, so it waits for the database there.
+struct BoardServices {
+    name: String,
+    title: String,
+    board: Weak<Board>,
+    handle: tokio::runtime::Handle,
+}
+
+impl BoardServices {
+    fn on<T>(&self, f: impl AsyncFnOnce(&Board) -> T) -> Option<T> {
+        let b = self.board.upgrade()?;
+        Some(self.handle.block_on(f(&b)))
+    }
+}
+
+fn member_of(u: thea_store::User) -> Member {
+    Member {
+        id: u.id,
+        handle: u.handle,
+        sysop: u.sysop,
+    }
+}
+
+impl Services for BoardServices {
+    fn log(&mut self, level: Level, text: &str) {
+        match level {
+            Level::Info => info!(addon = %self.name, "{text}"),
+            Level::Warn => warn!(addon = %self.name, "{text}"),
+        }
+    }
+
+    fn activity(&mut self, text: &str) {
+        let line = format!("{}: {}", self.title, text.chars().take(500).collect::<String>());
+        self.on(async |b| activity::log(&b.store, Entry::new(Kind::Addon, None, line)).await);
+    }
+
+    fn now(&self) -> i64 {
+        thea_store::now()
+    }
+
+    fn zone(&self) -> String {
+        self.on(async |b| {
+            crate::scheduler::board_time_zone(&b.store)
+                .await
+                .iana_name()
+                .unwrap_or("UTC")
+                .to_string()
+        })
+        .unwrap_or_else(|| "UTC".into())
+    }
+
+    fn get(&mut self, member: Option<i64>, key: &str) -> Option<String> {
+        let name = self.name.clone();
+        self.on(async |b| b.store.addon_note(&name, member, key).await.ok().flatten())
+            .flatten()
+    }
+
+    fn set(&mut self, member: Option<i64>, key: &str, value: &str) {
+        let name = self.name.clone();
+        self.on(async |b| {
+            if let Err(e) = b.store.set_addon_note(&name, member, key, value).await {
+                warn!(addon = %name, "keeping a note: {e}");
+            }
+        });
+    }
+
+    fn delete(&mut self, member: Option<i64>, key: &str) {
+        let name = self.name.clone();
+        self.on(async |b| {
+            let _ = b.store.delete_addon_note(&name, member, key).await;
+        });
+    }
+
+    fn keys(&mut self, prefix: &str) -> Vec<String> {
+        let name = self.name.clone();
+        self.on(async |b| b.store.addon_note_keys(&name, prefix).await.unwrap_or_default())
+            .unwrap_or_default()
+    }
+
+    fn member(&mut self, id: i64) -> Option<Member> {
+        self.on(async |b| b.store.user(id).await.ok().flatten().map(member_of))
+            .flatten()
+    }
+
+    fn by_handle(&mut self, handle: &str) -> Option<Member> {
+        self.on(async |b| b.store.user_by_handle(handle).await.ok().flatten().map(member_of))
+            .flatten()
+    }
+
+    fn has_flag(&mut self, member: i64, flag: &str) -> bool {
+        let flag = flag.to_ascii_lowercase();
+        self.on(async |b| {
+            b.store
+                .flags_of(member)
+                .await
+                .map(|f| f.contains(&flag))
+                .unwrap_or(false)
+        })
+        .unwrap_or(false)
+    }
+
+    fn set_flag(&mut self, member: i64, flag: &str, on: bool) -> Result<(), String> {
+        let title = self.title.clone();
+        self.on(async |b| {
+            let r = if on {
+                b.store.add_flag(member, flag).await
+            } else {
+                b.store.remove_flag(member, flag).await
+            };
+            let changed = r.map_err(|e| e.to_string())?;
+            if changed {
+                let what = if on { "gave" } else { "took" };
+                activity::log(
+                    &b.store,
+                    Entry::new(
+                        Kind::Addon,
+                        Some(member),
+                        format!("{title} {what} the flag {flag}"),
+                    ),
+                )
+                .await;
+            }
+            Ok(())
+        })
+        .unwrap_or_else(|| Err("the board is stopping".into()))
+    }
+
+    fn balance(&mut self, member: i64) -> i64 {
+        self.on(async |b| b.store.balance(member).await.unwrap_or(0))
+            .unwrap_or(0)
+    }
+
+    fn give(&mut self, member: i64, amount: i64, reason: &str) -> Result<i64, String> {
+        let title = self.title.clone();
+        let reason: String = reason.chars().take(200).collect();
+        self.on(async |b| {
+            let why = format!("{title}: {reason}");
+            let n = b
+                .store
+                .add_credits(member, amount, thea_store::credits::Source::Addon, &why)
+                .await
+                .map_err(|e| e.to_string())?;
+            activity::log(
+                &b.store,
+                Entry::new(
+                    Kind::Credit,
+                    Some(member),
+                    format!("{amount:+} credits from {why}"),
+                ),
+            )
+            .await;
+            Ok(n)
+        })
+        .unwrap_or_else(|| Err("the board is stopping".into()))
+    }
+
+    fn mail(&mut self, member: i64, subject: &str, body: &str) -> Result<(), String> {
+        let title = self.title.clone();
+        self.on(async |b| {
+            let u = b
+                .store
+                .user(member)
+                .await
+                .map_err(|e| e.to_string())?
+                .ok_or("there is no such member")?;
+            let body = crate::mail::body(&format!("{body}\n\n— {title}"));
+            let subject: String = subject.chars().take(120).collect();
+            crate::mail::system_mail(b, u.id, &u.handle, &subject, &body).await;
+            Ok(())
+        })
+        .unwrap_or_else(|| Err("the board is stopping".into()))
+    }
+}

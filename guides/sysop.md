@@ -901,3 +901,47 @@ thea-admin job run <job>
 - A job that was due while the board was stopped runs once when it
   starts. Every run is in the activity log.
 - `thea-conf` has a **Scheduled jobs** page with the same.
+
+## 18. Add-ons
+
+Add-ons bring what the board doesn't have built in: games, forms,
+things to show on screens. An add-on runs on the board's computer, in a
+sandbox: it can't read your files, reach the network or run programs,
+and it can do on the board only what you grant it. It never runs on a
+caller's computer.
+
+```
+thea-admin addon list
+thea-admin addon install <folder or .theaaddon file>
+thea-admin addon show <name>
+thea-admin addon grant <name>
+thea-admin addon on|off <name>
+thea-admin addon set <name> <setting> <value>
+thea-admin addon remove <name>
+```
+
+- **install** checks the add-on and puts it in the board's `addons`
+  folder. It says what the add-on asks to do, in words, such as "read
+  members' credits, and give or take them (users.credits)". A new
+  add-on is off, and nothing of it runs until you grant it.
+- **grant** gives it everything it asks for: there is no granting half.
+  Read the list first. Every add-on may keep its own notes, read the
+  time and write to the logs without asking.
+- **on** starts it on a running board within a second; **off** stops
+  it. `addon list` says why one that is on isn't running, for example
+  "It asks for users.credits, which the sysop has not granted".
+- **A new version** replaces the old one when you install it. The board
+  starts it when nobody has the add-on's window open. If it asks for
+  more than the old version did, it waits for `addon grant` again, and
+  the old version keeps running meanwhile.
+- **Settings** are the add-on's own, listed by `addon show`. A changed
+  setting starts the add-on again with it.
+- An add-on that runs too long in one go, or uses more than 64 MB, is
+  stopped and started again 30 seconds later; the activity log says
+  so.
+- **remove** deletes its files, its settings and everything it noted,
+  for the board and for members.
+- Everything an add-on does that you would want to know about (credits
+  given, flags set, starting and stopping) is in the activity log, under
+  `addon` or `credit`.
+- `thea-conf` has an **Add-ons** page with the same.

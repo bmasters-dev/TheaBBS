@@ -216,6 +216,21 @@ usage:
   thea-admin [--config <file or board folder>] activity days [<n>]
       How many days entries are kept (90 at first); older ones go each
       night, and so do login attempts.
+  thea-admin [--config <file or board folder>] addon list
+      The add-ons the board has: version, on or off, what is granted, and
+      why one is not running.
+  thea-admin [--config <file or board folder>] addon install <folder or .theaaddon file>
+      Checks an add-on and puts it in the board's addons folder (a newer
+      version replaces the older). Says what it asks to do; a new add-on
+      is off, and nothing runs until you grant it.
+  thea-admin [--config <file or board folder>] addon show <name>
+  thea-admin [--config <file or board folder>] addon grant <name>
+      Grants it everything it asks for. A new version asking for more
+      waits for this again; the old one runs on meanwhile.
+  thea-admin [--config <file or board folder>] addon on|off <name>
+  thea-admin [--config <file or board folder>] addon set <name> <setting> <value>
+  thea-admin [--config <file or board folder>] addon remove <name>
+      Deletes it, with its settings and its notes.
   thea-admin [--config <file or board folder>] job list
       The board's scheduled jobs: when each runs next, and how its last
       run went. Times are in the board's time zone.
@@ -2200,6 +2215,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
         }
         ["job", rest @ ..] => job(config.as_deref(), rest).await,
+        ["addon", rest @ ..] => addon(config.as_deref(), rest).await,
         ["profile-field", rest @ ..] => {
             profile_field(config.as_deref(), rest, choices.as_deref(), shown_to.as_deref()).await
         }
@@ -2596,6 +2612,155 @@ async fn profile_field(
         }
         Ok(_) => Ok(()),
         Err(e) => Err(e),
+    };
+    store.close().await;
+    r
+}
+
+/// `addon ...`: installing, granting and switching add-ons (M7, D-80).
+async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
+    use thea_server::addons;
+    let (board, store) = open_board(config).await?;
+    let r = match rest {
+        ["list"] => {
+            let rows = store.addons().await.map_err(words_of)?;
+            if rows.is_empty() {
+                println!("No add-ons. `thea-admin addon install <folder or file>` adds one.");
+            }
+            for a in rows {
+                let title = addons::manifest(&board, &a.name)
+                    .map(|m| m.title)
+                    .unwrap_or_default();
+                let state = if a.enabled { "on" } else { "off" };
+                println!("{}  {title} {}, {state}", a.name, a.version);
+                if !a.granted.is_empty() {
+                    println!("    granted: {}", a.granted.join(", "));
+                }
+                if !a.problem.is_empty() {
+                    println!("    {}", a.problem);
+                }
+            }
+            Ok(())
+        }
+        ["install", from] => {
+            let i = addons::install(&store, &board, Path::new(from)).await?;
+            let m = &i.manifest;
+            println!(
+                "{} {} {} {}.",
+                if i.new { "Installed" } else { "Updated" },
+                m.title,
+                m.version,
+                if m.author.is_empty() {
+                    String::new()
+                } else {
+                    format!("by {}", m.author)
+                }
+            );
+            if !m.about.is_empty() {
+                println!("  {}", m.about);
+            }
+            let asks = addons::asks(m);
+            if asks.is_empty() {
+                println!("  It asks for nothing beyond what every add-on may do.");
+            } else {
+                println!("  It asks to:");
+                for a in asks {
+                    println!("    {a}");
+                }
+            }
+            if !i.ungranted.is_empty() {
+                println!(
+                    "  Nothing runs until you grant it: thea-admin addon grant {}",
+                    m.name
+                );
+            }
+            if i.new {
+                println!("  Then switch it on: thea-admin addon on {}", m.name);
+            }
+            note(
+                &store,
+                Kind::Addon,
+                None,
+                format!("installed the add-on {} {}", m.name, m.version),
+            )
+            .await;
+            Ok(())
+        }
+        ["show", name] => {
+            let m = addons::manifest(&board, name)?;
+            let row = store.addon(name).await.map_err(words_of)?;
+            println!("{} {} ({})", m.title, m.version, m.name);
+            if !m.author.is_empty() {
+                println!("by {}", m.author);
+            }
+            if !m.about.is_empty() {
+                println!("{}", m.about);
+            }
+            for a in addons::asks(&m) {
+                println!("  asks to {a}");
+            }
+            let values = store.addon_settings(name).await.map_err(words_of)?;
+            for (s, (_, v)) in m.settings.iter().zip(m.settings_with(&values)) {
+                println!("  setting {} = {v:?}  {}", s.key, s.about);
+            }
+            if let Some(r) = row {
+                println!(
+                    "{}; granted: {}",
+                    if r.enabled { "on" } else { "off" },
+                    if r.granted.is_empty() {
+                        "nothing".into()
+                    } else {
+                        r.granted.join(", ")
+                    }
+                );
+                if !r.problem.is_empty() {
+                    println!("{}", r.problem);
+                }
+            }
+            Ok(())
+        }
+        ["grant", name] => {
+            let caps = addons::grant(&store, &board, name).await?;
+            let list: Vec<&str> = caps.iter().map(|c| c.name()).collect();
+            let said = if list.is_empty() {
+                format!("the add-on {name} needs nothing granted")
+            } else {
+                format!("granted the add-on {name}: {}", list.join(", "))
+            };
+            note(&store, Kind::Addon, None, said.clone()).await;
+            println!("{}.", capitalized(&said));
+            Ok(())
+        }
+        [on @ ("on" | "off"), name] => {
+            let on = *on == "on";
+            if !store.set_addon_enabled(name, on).await.map_err(words_of)? {
+                Err(format!("The board has no add-on called {name}."))
+            } else {
+                let said = format!("the add-on {name} is {}", if on { "on" } else { "off" });
+                note(&store, Kind::Addon, None, said.clone()).await;
+                println!("{}. A running board follows within a second.", capitalized(&said));
+                Ok(())
+            }
+        }
+        ["set", name, key, value @ ..] if !value.is_empty() => {
+            let v = addons::set_setting(&store, &board, name, key, &value.join(" ")).await?;
+            note(
+                &store,
+                Kind::Addon,
+                None,
+                format!("the add-on {name}'s setting {key} is {v:?}"),
+            )
+            .await;
+            println!("{name}: {key} = {v:?}. A running add-on starts again with it.");
+            Ok(())
+        }
+        ["remove", name] => {
+            addons::remove(&store, &board, name).await?;
+            note(&store, Kind::Addon, None, format!("removed the add-on {name}")).await;
+            println!("Removed {name}, with its settings and notes.");
+            Ok(())
+        }
+        _ => Err(not_understood(&[&["addon"], rest].concat(), "addon")),
     };
     store.close().await;
     r

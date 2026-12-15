@@ -8,6 +8,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Add-ons, the first steps** (M7): add-ons are installed from a folder or a `.theaaddon`
+  file with `thea-conf`'s new Add-ons page or `thea-admin addon`, read out what they ask to
+  do, and run only once granted, in a sandbox, on the board's computer. New versions are
+  picked up without a restart. What add-ons can show callers comes next.
+
 - **Nightly backups**: a new scheduled job, on from the start, backs the board up every night
   at 04:00 and keeps the newest 7. The number kept, library files and the folder are set on
   `thea-conf`'s Backups page or with `thea-admin backup keep|library-files|folder`, and
