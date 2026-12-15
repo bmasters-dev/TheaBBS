@@ -17,6 +17,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
 | D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
+| D-83 | **Modern words**: sysop → admin, handle → screen name, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, broadcast → notice to everyone, new user → new member. Everything people see or type; the old names stay as aliases | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -642,4 +643,30 @@ These affect the first code. The rest can wait until their milestone.
 - **Asked** (the sysop): a `.deb`, but also a Flatpak, and AppImages if possible; which would be the official channel for automatic updates.
 - **Weighed**: a `.deb` from a signed APT repository suits the board side (a systemd service under its own user, updated through apt); a Flatpak suits only the desktop programs (it can't be a service that starts at boot) and would have made the terminal update with the desktop; an AppImage runs anywhere without installing but bundles GTK4 and GStreamer awkwardly and has no update channel of its own. Each format is more to build, sign and test.
 - **Decision**: **`.deb` for everything** on Linux: the board's programs and the terminal, from one signed package source, which is also the official channel for updates (M9's updater drives it with the sysop's approval). TheaBBS is written and tested for Debian (and so for Ubuntu, which shares its packages); other distributions, Flatpak and AppImage are not planned. Windows, which has no `.deb`, gets its own terminal installer when Windows support comes. On 2026-12-14 the user took Windows support out of the milestones: it is done whenever they get to it (roadmap, "Whenever").
+- **Decided 2026-12-14 by the user.**
+
+### D-83 Modern words in place of the old BBS ones (decided 2026-12-14)
+
+- **Asked** (the sysop): a sweep through the whole system, "sysop" to the more modern "admin", "handle" to "screen name", and anything else dated.
+- **The words**:
+
+  | Old | New |
+  |---|---|
+  | sysop | admin (the flag `sysop` becomes `admin`; the Sysop menu, the Admin menu) |
+  | handle | screen name (`user.handle` → `user.screen_name`) |
+  | caller | member; visitor where guests count too |
+  | call (a stay on the board) | visit ("30 minutes a visit") |
+  | log in, log off | sign in, sign out |
+  | page, paging | chat request ("Ask the admin to chat", "Invite to chat") |
+  | who is on | who's online |
+  | bulletins | announcements |
+  | conference (a forum group) | forum |
+  | node | connection |
+  | broadcast | notice to everyone (not "announcement", which bulletins became) |
+  | new user | new member |
+
+- **Where**: everything a person sees or types: the terminal, `thea-conf`, `thea-admin` (commands and options), the starter board, the screen and expression language (placeholders, conditions, actions, handler and screen names), the built-in flag and permission names, the add-on interface (not yet released, so it changes outright), the guides, the docs and the wiki.
+- **Kept working**: the old names stay accepted as aliases (`{user.handle}`, `bbs.sysop`, `Page`, `--sysop`, `login.screen`), so existing boards and screens go on working unchanged, as the British spellings did (American English). Stored data that people name (the `sysop` flag) is renamed by a migration.
+- **Left as written**: historical records (these decisions, past release notes, test reports) and names nobody sees (database columns, most internal code).
+- **When**: after the end-of-M7 test session, so its report matches what it tested; before 0.7.0.
 - **Decided 2026-12-14 by the user.**
