@@ -5,7 +5,7 @@
 //! board `thea-conf` had last, or the packaged one.
 
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 use gtk4 as gtk;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -19,11 +19,13 @@ use thea_render::{Renderer, UiState};
 use thea_screen::folder::Folder;
 use thea_screen::samples::Samples;
 
+mod canvas;
+
+use canvas::{canvas_input, draw_canvas, grid_menu, keys};
+
 const TITLE: &str = "TheaBBS Screen Builder";
-/// Space around the canvas, in widget pixels.
-const PAD: f64 = 24.0;
-/// The grab handles' size, in widget pixels.
-const HANDLE: f64 = 7.0;
+/// Space around the canvas, in widget pixels: the rulers are in it.
+const PAD: f64 = 32.0;
 /// Drafts save by themselves this often while there are changes.
 const AUTOSAVE: Duration = Duration::from_secs(20);
 /// The zoom steps offered.
@@ -53,6 +55,12 @@ struct App {
     picture: Option<(u64, (u32, u32), gtk::cairo::ImageSurface)>,
     /// Goes up with every change to what is drawn.
     generation: u64,
+    /// What a drag on the canvas is doing.
+    drag: Option<canvas::Drag>,
+    /// Lines a drag has lined up with, shown while it lasts (canvas units).
+    lines: (Vec<f64>, Vec<f64>),
+    /// The rubber band, while one is dragged out.
+    band: Option<thea_screen::types::Rect>,
 }
 
 impl std::fmt::Debug for App {
@@ -180,6 +188,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     zoom.set_tooltip_text(Some("Zoom (Ctrl+wheel)"));
     header.pack_end(&zoom);
     window.set_titlebar(Some(&header));
+    let header_end = header.clone();
 
     // ----- left: the board's screens -----
     let screens = gtk::ListBox::new();
@@ -274,10 +283,14 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         selection: Vec::new(),
         picture: None,
         generation: 0,
+        drag: None,
+        lines: (Vec::new(), Vec::new()),
+        band: None,
     }));
 
     fill_screens(&app, &ui);
     connect(&app, &ui, &new, &zoom);
+    header_end.pack_end(&grid_menu(&app, &ui));
     draw_canvas(&app, &ui);
     canvas_input(&app, &ui);
     keys(&app, &ui);
@@ -833,249 +846,4 @@ fn picture(app: &mut App, size: (u32, u32)) -> Option<gtk::cairo::ImageSurface> 
     let surface = thea_canvas::gtk_view::surface_of(&frame.pixmap)?;
     app.picture = Some((app.generation, size, surface.clone()));
     Some(surface)
-}
-
-fn draw_canvas(app: &Shared, ui: &Ui) {
-    let (app, ui2) = (app.clone(), ui.clone());
-    ui.canvas.set_draw_func(move |area, cr, _, _| {
-        let mut a = app.borrow_mut();
-        let Some(doc) = &a.doc else {
-            return;
-        };
-        let (cw, ch) = doc.screen.canvas();
-        let s = scale_now(&a, &ui2);
-        let dev = f64::from(area.scale_factor().max(1));
-        let (pw, ph) = (f64::from(cw) * s, f64::from(ch) * s);
-        // A shadow under the canvas, then the screen.
-        cr.set_source_rgba(0.0, 0.0, 0.0, 0.25);
-        cr.rectangle(PAD + 4.0, PAD + 4.0, pw, ph);
-        let _ = cr.fill();
-        let size = (
-            (pw * dev).round().max(1.0) as u32,
-            (ph * dev).round().max(1.0) as u32,
-        );
-        if let Some(pic) = picture(&mut a, size) {
-            cr.save().ok();
-            cr.translate(PAD, PAD);
-            cr.scale(1.0 / dev, 1.0 / dev);
-            if cr.set_source_surface(&pic, 0.0, 0.0).is_ok() {
-                let _ = cr.paint();
-            }
-            cr.restore().ok();
-        }
-        let Some(doc) = &a.doc else { return };
-        // The grid.
-        let grid = doc.extras.grid;
-        if grid.show && grid.size > 0 && f64::from(grid.size) * s >= 6.0 {
-            cr.set_source_rgba(1.0, 1.0, 1.0, 0.12);
-            cr.set_line_width(1.0);
-            let step = f64::from(grid.size) * s;
-            let mut x = step;
-            while x < pw {
-                cr.move_to((PAD + x).round() + 0.5, PAD);
-                cr.line_to((PAD + x).round() + 0.5, PAD + ph);
-                x += step;
-            }
-            let mut y = step;
-            while y < ph {
-                cr.move_to(PAD, (PAD + y).round() + 0.5);
-                cr.line_to(PAD + pw, (PAD + y).round() + 0.5);
-                y += step;
-            }
-            let _ = cr.stroke();
-        }
-        // The canvas edge.
-        cr.set_source_rgba(0.5, 0.5, 0.5, 0.8);
-        cr.set_line_width(1.0);
-        cr.rectangle(PAD - 0.5, PAD - 0.5, pw + 1.0, ph + 1.0);
-        let _ = cr.stroke();
-        // The selection: a box round each item, the grab handles round all.
-        let to = |r: thea_screen::types::Rect| {
-            let r = geom::normal(r);
-            (
-                PAD + f64::from(r.0) * s,
-                PAD + f64::from(r.1) * s,
-                f64::from(r.2) * s,
-                f64::from(r.3) * s,
-            )
-        };
-        let boxes = geom::bounds_of(&doc.screen, &a.selection);
-        cr.set_line_width(1.0);
-        for r in &boxes {
-            let (x, y, w, h) = to(*r);
-            cr.set_source_rgba(0.2, 0.6, 1.0, 1.0);
-            cr.set_dash(&[4.0, 3.0], 0.0);
-            cr.rectangle(x.round() + 0.5, y.round() + 0.5, w.round(), h.round());
-            let _ = cr.stroke();
-        }
-        cr.set_dash(&[], 0.0);
-        if let Some(all) = geom::union(boxes) {
-            let (x, y, w, h) = to(all);
-            for (hx, hy) in handles(x, y, w, h) {
-                cr.rectangle(hx - HANDLE / 2.0, hy - HANDLE / 2.0, HANDLE, HANDLE);
-                cr.set_source_rgb(1.0, 1.0, 1.0);
-                let _ = cr.fill_preserve();
-                cr.set_source_rgb(0.2, 0.6, 1.0);
-                let _ = cr.stroke();
-            }
-        }
-    });
-}
-
-/// The eight grab handles' centers round a box: corners and sides.
-fn handles(x: f64, y: f64, w: f64, h: f64) -> [(f64, f64); 8] {
-    let (mx, my, x1, y1) = (x + w / 2.0, y + h / 2.0, x + w, y + h);
-    [
-        (x, y),
-        (mx, y),
-        (x1, y),
-        (x1, my),
-        (x1, y1),
-        (mx, y1),
-        (x, y1),
-        (x, my),
-    ]
-}
-
-/// Widget pixels to canvas units.
-fn to_canvas(app: &App, ui: &Ui, x: f64, y: f64) -> (f64, f64) {
-    let s = scale_now(app, ui);
-    ((x - PAD) / s, (y - PAD) / s)
-}
-
-fn canvas_input(app: &Shared, ui: &Ui) {
-    let click = gtk::GestureClick::builder().button(gdk::BUTTON_PRIMARY).build();
-    {
-        let (app, ui2) = (app.clone(), ui.clone());
-        click.connect_pressed(move |g, _, x, y| {
-            ui2.canvas.grab_focus();
-            let add = g
-                .current_event_state()
-                .intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SHIFT_MASK);
-            let picked = {
-                let a = app.borrow();
-                let Some(doc) = &a.doc else { return };
-                let at = to_canvas(&a, &ui2, x, y);
-                geom::pick(&doc.screen, &a.samples, at, false, &|_| false)
-            };
-            {
-                let mut a = app.borrow_mut();
-                match (picked, add) {
-                    (Some(p), true) => {
-                        if let Some(i) = a.selection.iter().position(|s| *s == p) {
-                            a.selection.remove(i);
-                        } else {
-                            a.selection.push(p);
-                        }
-                    }
-                    (Some(p), false) => a.selection = vec![p],
-                    (None, true) => {}
-                    (None, false) => a.selection.clear(),
-                }
-            }
-            sync_item_list(&app, &ui2);
-            show_selection(&app, &ui2);
-            ui2.canvas.queue_draw();
-        });
-    }
-    ui.canvas.add_controller(click);
-
-    let motion = gtk::EventControllerMotion::new();
-    {
-        let (app, ui2) = (app.clone(), ui.clone());
-        motion.connect_motion(move |_, x, y| {
-            let a = app.borrow();
-            if a.doc.is_none() {
-                return;
-            }
-            let (cx, cy) = to_canvas(&a, &ui2, x, y);
-            ui2.pointer
-                .set_text(&format!("{:>5}, {:>5}", cx.round() as i64, cy.round() as i64));
-        });
-    }
-    {
-        let ui2 = ui.clone();
-        motion.connect_leave(move |_| ui2.pointer.set_text(""));
-    }
-    ui.canvas.add_controller(motion);
-
-    // Ctrl+wheel zooms.
-    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
-    {
-        let (app, ui2) = (app.clone(), ui.clone());
-        wheel.connect_scroll(move |c, _, dy| {
-            if !c.current_event_state().contains(gdk::ModifierType::CONTROL_MASK) {
-                return glib::Propagation::Proceed;
-            }
-            {
-                let mut a = app.borrow_mut();
-                let now = scale_now(&a, &ui2);
-                let next = if dy < 0.0 { now * 1.15 } else { now / 1.15 };
-                a.zoom = next.clamp(0.05, 8.0);
-                a.picture = None;
-            }
-            size_canvas(&app, &ui2);
-            glib::Propagation::Stop
-        });
-    }
-    ui.canvas.add_controller(wheel);
-
-    // Fit follows the window's size.
-    {
-        let (app, ui2) = (app.clone(), ui.clone());
-        ui.scroll.connect_realize(move |_| size_canvas(&app, &ui2));
-    }
-    {
-        let (app, ui2) = (app.clone(), ui.clone());
-        let last = Rc::new(std::cell::Cell::new((0, 0)));
-        ui.scroll.add_tick_callback(move |w, _| {
-            let now = (w.width(), w.height());
-            if now != last.get() {
-                last.set(now);
-                if app.borrow().zoom == 0.0 {
-                    size_canvas(&app, &ui2);
-                }
-            }
-            glib::ControlFlow::Continue
-        });
-    }
-}
-
-fn keys(app: &Shared, ui: &Ui) {
-    let keys = gtk::EventControllerKey::new();
-    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-    let (app, ui2) = (app.clone(), ui.clone());
-    keys.connect_key_pressed(move |_, key, _, mods| {
-        let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
-        let shift = mods.contains(gdk::ModifierType::SHIFT_MASK);
-        // Typing in a box keeps its own keys.
-        if GtkWindowExt::focus(&ui2.window).is_some_and(|f| f.is::<gtk::Text>()) {
-            return glib::Propagation::Proceed;
-        }
-        match (key, ctrl, shift) {
-            (gdk::Key::z | gdk::Key::Z, true, false) => undo(&app, &ui2, true),
-            (gdk::Key::z | gdk::Key::Z, true, true) | (gdk::Key::y | gdk::Key::Y, true, _) => {
-                undo(&app, &ui2, false)
-            }
-            (gdk::Key::s | gdk::Key::S, true, _) => save_draft(&app, &ui2, false),
-            (gdk::Key::Escape, false, _) => {
-                app.borrow_mut().selection.clear();
-                sync_item_list(&app, &ui2);
-                show_selection(&app, &ui2);
-                ui2.canvas.queue_draw();
-            }
-            (gdk::Key::_0, true, _) => {
-                app.borrow_mut().zoom = 0.0;
-                size_canvas(&app, &ui2);
-            }
-            (gdk::Key::_1, true, _) => {
-                app.borrow_mut().zoom = 1.0;
-                app.borrow_mut().picture = None;
-                size_canvas(&app, &ui2);
-            }
-            _ => return glib::Propagation::Proceed,
-        }
-        glib::Propagation::Stop
-    });
-    ui.window.add_controller(keys);
 }

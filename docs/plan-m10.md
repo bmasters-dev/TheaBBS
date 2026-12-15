@@ -103,6 +103,21 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - **Zoom**: fit, 100 %, steps, Ctrl+wheel; pan with the middle button or space+drag. The
   canvas edge and the margin the background fills shown.
 
+- **Done** (2026-12-15): `edit` (the handles, resizing with Shift and Alt, snapping a move or
+  a resize to the grid and to lines from other items, the canvas and guides; what moving and
+  resizing do to each kind of item) and `canvas.rs` in the window: drag to move, the eight
+  handles with the cursor for each, the position or size beside the box while dragging,
+  magenta lines for what it lines up with, Ctrl held to place freely; a rubber band (it
+  starts on a background, an item over the whole canvas, which a click still selects);
+  Ctrl/Shift+click; arrows nudge (Shift by the grid) as one undo step each; Delete; Ctrl+A;
+  Tab and Shift+Tab; rulers with guides dragged out of them and back to remove; the **Grid**
+  menu (show, snap, snap to items, size), kept in `builder.ron`; the middle button pans.
+  `Document::change` says whether it kept a step, so a drag's first frame that moves nothing
+  never joins the step before.
+  Left for 10.6: point handles for lines, polygons and curves; distances between items;
+  space+drag; rulers that stay in view when scrolled; the zoom menu following Ctrl+0 and
+  Ctrl+1.
+
 ## 10.4 Making things
 
 - A **toolbox** of every item kind: picture, text, button (raised, flat, picture, hotspot),

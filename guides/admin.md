@@ -843,12 +843,26 @@ are a good place to copy from (`starter/README.md` lists them).
   the menu, or **Screen builder** in thea-conf) makes and changes
   screens in a window, as members will see them. It is being built in
   M10: so far it opens the board's screens and makes new ones, shows
-  each as members see it with a grid over it, lists its items (with
-  condition groups indented), and picks an item by clicking it on the
-  picture or in the list. Your changes go to a **draft** members don't
-  see (in `screen-drafts/` in the board folder), saved by themselves
-  as you work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and
-  redo; Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom.
+  each as members see it, lists its items (with condition groups
+  indented), and lets you arrange them on the picture:
+  - Click an item to select it; Ctrl+click or Shift+click adds or
+    takes away; drag on the background for a rubber band; Ctrl+A
+    selects all; Tab and Shift+Tab step through them; Esc clears.
+  - Drag to move, and the eight grab handles to resize (Shift keeps
+    the shape, Alt resizes round the middle). Things snap to the grid
+    and line up with other items, the middle of the canvas and your
+    guides, with a magenta line to show it; hold Ctrl to place freely.
+  - The arrow keys nudge by one, Shift+arrow by the grid. Delete
+    removes.
+  - Drag a guide out of a ruler; drag it back onto the ruler to
+    remove it. The **Grid** menu shows or hides the grid, sets its
+    size and what snaps.
+  - Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom; the middle
+    button pans.
+
+  Your changes go to a **draft** members don't see (in
+  `screen-drafts/` in the board folder), saved by themselves as you
+  work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
 - **One file or a folder.** To edit a screen by hand, turn it into a
   folder with `thea-admin screen unpack main`, edit `screen.ron` in it,
   and turn it back into one file with `thea-admin screen pack main`.

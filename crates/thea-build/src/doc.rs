@@ -66,10 +66,27 @@ pub fn valid_name(name: &str) -> bool {
 
 /// The builder's own settings for a screen, kept in `builder.ron` in its
 /// package; the board never reads them.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Extras {
     pub grid: Grid,
+    /// Snap to other items' edges and middles, the canvas and guides.
+    pub snap_items: bool,
+    /// Guide lines dragged out of the rulers: x of each line down, y of
+    /// each line across.
+    pub guides_x: Vec<i32>,
+    pub guides_y: Vec<i32>,
+}
+
+impl Default for Extras {
+    fn default() -> Extras {
+        Extras {
+            grid: Grid::default(),
+            snap_items: true,
+            guides_x: Vec::new(),
+            guides_y: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -212,11 +229,13 @@ impl Document {
 
     /// Changes the screen, as one step undo can take back. `what` names it
     /// for the undo history ("Move", "Delete 3 items").
-    pub fn change(&mut self, what: &str, f: impl FnOnce(&mut Screen)) {
+    /// Changes the screen as one undo step named `what`; says whether
+    /// anything changed (no step is kept when nothing did).
+    pub fn change(&mut self, what: &str, f: impl FnOnce(&mut Screen)) -> bool {
         let before = self.screen.clone();
         f(&mut self.screen);
         if self.screen == before {
-            return;
+            return false;
         }
         self.undo.push((before, what.to_string()));
         if self.undo.len() > UNDO_STEPS {
@@ -224,6 +243,7 @@ impl Document {
         }
         self.redo.clear();
         self.dirty = true;
+        true
     }
 
     /// Changes the screen as part of the last step (a drag, as it goes):
