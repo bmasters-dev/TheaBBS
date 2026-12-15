@@ -30,8 +30,96 @@ too: an admin is also a member.
 | `thea-term` | The terminal members (and you) call the board with |
 | `thea-view` | A viewer for screens, so you can check them before members see them |
 
-There are no packages or system service yet (they come in M8). Build
-everything from the source: you need Rust (1.99 or newer, from
+### Installing from the package source (Debian 13)
+
+From version 0.8 on, TheaBBS comes as Debian packages for 64-bit PCs
+(amd64) and 64-bit ARM computers such as a Raspberry Pi 4 or 5 (arm64).
+Add the TheaBBS package source once:
+
+```
+sudo curl -fsSLo /usr/share/keyrings/theabbs.asc https://bmasters-dev.github.io/TheaBBS/apt/theabbs.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/theabbs.sources https://bmasters-dev.github.io/TheaBBS/apt/theabbs.sources
+sudo apt update
+sudo apt install theabbs
+```
+
+After that, `sudo apt upgrade` brings new versions with the rest of your
+system. Each release on GitHub also has the `.deb` files attached, for a
+computer that can't reach the package source:
+`sudo apt install ./theabbs_0.8.0_amd64.deb ./theabbs-common_0.8.0_all.deb`.
+
+There are three packages:
+
+| Package | What's in it |
+|---|---|
+| `theabbs` | `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, the starter board and the system service |
+| `theabbs-terminal` | `thea-term` and `thea-view`, for members (see the terminal guide) |
+| `theabbs-common` | The fonts and icons both of them use; apt installs it for you |
+
+Installing `theabbs` adds a system user and group called `theabbs`
+and an empty board folder, `/var/lib/theabbs`. It doesn't start anything
+yet. Make the board with:
+
+```
+sudo theabbs-setup
+```
+
+It asks for the board's name, your username and password, how people
+join (by your approval, unless you choose otherwise) and who may connect
+(this computer only, unless you choose otherwise). Then it starts the
+board as the system service `theabbs`, which starts again whenever the
+computer does, and adds you to the `theabbs` group.
+
+**Sign out and in again** after setup, so your account picks up the
+group. From then on `thea-conf` (in the Settings part of your menu)
+and `thea-admin` work on the system board without being told where it
+is, and without `sudo`.
+
+The service is run with systemd's usual commands:
+
+```
+sudo systemctl status theabbs     # running?
+sudo systemctl restart theabbs    # after editing thea-server.toml
+journalctl -u theabbs -f          # the board's log, as it happens
+```
+
+**Already have a board in a folder of your own?** Stop its
+`thea-server`, then move it into the service with:
+
+```
+sudo theabbs-setup --from ~/myboard
+```
+
+That makes a backup of it first (in the board's own `backups` folder),
+copies it to `/var/lib/theabbs`, and starts it there. The old folder is
+left as it was; delete it yourself once you are happy.
+
+Upgrades are safe: before a new version is unpacked, the package makes
+a backup of the board (section 14), and refuses to go on if it can't.
+`sudo apt remove theabbs` stops the service and keeps the board;
+`sudo apt purge theabbs` deletes the board as well, backups and all, so
+copy the backups somewhere else first.
+
+**Walled garden and firewall.** The package doesn't touch your firewall.
+If you want the computer itself to turn away other networks as well as
+the board (section 4), allow port 28800 only from your own network, for
+example with `nftables`:
+
+```
+table inet theabbs {
+  chain input {
+    type filter hook input priority 0; policy accept;
+    tcp dport 28800 ip saddr != 192.168.1.0/24 drop
+  }
+}
+```
+
+Change `192.168.1.0/24` to your own network.
+
+### Building from the source
+
+On other systems, or to try the newest code, build everything from the
+source: you need Rust (1.99 or newer, from
 [rustup.rs](https://rustup.rs)), and on Debian the GStreamer development
 packages the terminal's video player builds with
 (`libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev`; see the
@@ -44,9 +132,13 @@ cargo build --release
 The five programs end up in `target/release/`. The examples in this guide
 call them by name alone: either copy them to a folder on your `PATH`
 (such as `~/.local/bin`), or type the whole path
-(`~/TheaBBS/target/release/thea-admin`).
+(`~/TheaBBS/target/release/thea-admin`). Section 2 sets up a board in a
+folder of your own.
 
-## 2. Setting up a board
+## 2. Setting up a board in a folder of your own
+
+With the packages, `sudo theabbs-setup` (section 1) does this for you.
+Built from the source, or for a second board to try things on:
 
 ```
 thea-admin init ~/myboard --name "Harbor Light BBS"
@@ -56,7 +148,7 @@ thea-server ~/myboard
 
 - `init` makes the board folder: the settings file `thea-server.toml`, the
   database, a certificate, and the **starter board**: its screens,
-  documents, templates, flags, the **General** forum forum, and the
+  documents, templates, flags, the **General** forum, and the
   **Lobby** and **Games room** chat rooms. It prints the board's **key**:
   publish it where your members can check it, since their terminals show
   it in their board list.
@@ -427,7 +519,7 @@ thea-admin flag define <name> [--description <text>] [--screen-settable] [--ever
 - `template screens <name> on` lets screens put a member on that template
   (`ApplyTemplate`). Leave it off for any template that carries power.
 
-## 7. Permissions and forum forums
+## 7. Permissions and forums
 
 ```
 thea-admin permission [list]

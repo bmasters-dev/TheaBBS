@@ -11,7 +11,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the
   board, as a hardened systemd service, with `thea-conf`, `thea-admin` and `sudo
   theabbs-setup` to make the board or move one in with `--from`), `theabbs-terminal` and
-  `theabbs-common`. Not published yet.
+  `theabbs-common`, and `scripts/apt-repo.sh` a signed package source for GitHub Pages, which
+  `scripts/release.sh publish` now updates. The admin and terminal guides have install
+  chapters. Not published yet.
 
 ### Changed
 

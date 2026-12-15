@@ -28,6 +28,14 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   It adds libraries only, nothing that runs; Claude does the rest
   (`scripts/build-debs.sh arm64`). If you'd rather not, a Raspberry Pi
   with Debian 13 can build them itself; tell Claude which you prefer.
+- [ ] **For M8: switching on GitHub Pages for the package source (D-86,
+  question 1).** The package source lives on a branch called
+  `gh-pages`, which the first 0.8 release makes. GitHub serves it only
+  once Pages is switched on: on GitHub, **Settings → Pages → Build and
+  deployment**, Source "Deploy from a branch", branch `gh-pages`,
+  folder `/ (root)`, Save. It's a repository setting, so Claude hasn't
+  touched it; if you'd rather Claude did it for you, just say so. Nothing
+  is needed before the release.
 - [ ] **For M8: a Debian 13 virtual machine to try the packages on
   (D-86, question 9).** In VirtualBox, a new VM from the official
   Debian 13 netinst image (amd64), 2 CPUs, 4 GB memory, 25 GB disk,

@@ -8,13 +8,24 @@ look different.
 
 ## 1. Getting the terminal
 
-There are no ready-made packages yet. Ask your admin for the `thea-term`
-program, or build it from the TheaBBS source with
-`cargo build --release` (it ends up in `target/release/thea-term`).
-Videos play through GStreamer: on Debian, install `gstreamer1.0-plugins-base`,
-`gstreamer1.0-plugins-good` and `gstreamer1.0-libav` (building also needs
-`libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev`). Without the plugins
-everything else works, and a video offers Download instead.
+On Debian 13, install the terminal from the TheaBBS package source
+(your admin's guide, section 1, shows how to add it), or ask your admin
+for the `.deb` files and double-click them:
+
+```
+sudo apt install theabbs-terminal
+```
+
+That brings `thea-term`, the screen viewer `thea-view`, and the GStreamer
+plugins videos play with. It adds **TheaBBS Terminal** to your menu.
+
+On other systems, ask your admin for the `thea-term` program, or build it
+from the TheaBBS source with `cargo build --release` (it ends up in
+`target/release/thea-term`). Videos play through GStreamer: on Debian,
+install `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good` and
+`gstreamer1.0-libav` (building also needs `libgstreamer1.0-dev` and
+`libgstreamer-plugins-base1.0-dev`). Without the plugins everything else
+works, and a video offers Download instead.
 
 Start it with:
 
@@ -26,6 +37,7 @@ thea-term board.example:4000
 
 Calling an address this way also adds it to your board list, named after
 the address; you can rename it there.
+
 ## 2. Your list of boards
 
 The terminal opens on your **board list**.

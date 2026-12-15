@@ -32,6 +32,13 @@ for their shared files in `$THEABBS_SHARE`, then in `share/theabbs/` beside thei
 then in the source tree, so the same layout also works copied under `/usr/local`. It is built
 on Debian 13, so it needs a Linux at least as new (glibc 2.41).
 
+From 0.8 on (D-86) a release also has **Debian packages**: `theabbs`, `theabbs-terminal` and
+`theabbs-common`, for amd64 and arm64, made by `scripts/build-debs.sh` and attached to the
+GitHub release. The same packages go to the **package source** on GitHub Pages
+(`https://bmasters-dev.github.io/TheaBBS/apt`, from the `gh-pages` branch), made by
+`scripts/apt-repo.sh`: it keeps the newest three versions of each package and signs the
+`Release` file with the release key's signing subkey. The main key stays offline.
+
 ## 3. Making one
 
 1. While working, add what changes under `## [Unreleased]` in `CHANGELOG.md`.
@@ -40,11 +47,18 @@ on Debian 13, so it needs a Linux at least as new (glibc 2.41).
 2. To release, set the version in `Cargo.toml` and `addons/Cargo.toml` (for example `0.6.0`), run
    `cargo build --workspace` to update `Cargo.lock`, and rename `## [Unreleased]` to
    `## [0.6.0]` with the date (`## [0.6.0] - 2026-12-20`). Commit and push.
-3. `scripts/release.sh publish`. It refuses unless the tree is clean, on `main`, the same as on
+3. `scripts/release.sh publish`, with the signing subkey at hand: `THEABBS_SIGNING_KEY` set to
+   its fingerprint, and `THEABBS_GNUPGHOME` to the GnuPG folder holding it if that isn't
+   `~/TheaBBS_Secrets/gnupg`. It refuses unless the tree is clean, on `main`, the same as on
    GitHub and not tagged yet; then it runs `scripts/check.sh`, builds and tries the tarball,
-   tags, pushes the tag and makes the GitHub release.
+   builds the packages for each of `DEB_ARCHES` (default `amd64 arm64`; arm64 needs the
+   cross compiler and the arm64 libraries) and checks them with `lintian`, tags, pushes the
+   tag, makes the GitHub release with everything attached, and publishes the package
+   source.
 4. Set the next version in both files (`0.7.0-dev`, or `0.6.1` straight away for a fix), add a new empty
    `## [Unreleased]`, commit and push.
 
 `scripts/release.sh build` makes the tarball alone, in `target/dist/`, for any version, to try
-before releasing.
+before releasing. `scripts/build-debs.sh [amd64|arm64]` makes the packages alone, in
+`target/dist/debs/`, and `scripts/apt-repo.sh build` the package source from them in
+`target/dist/pages/`, without publishing.

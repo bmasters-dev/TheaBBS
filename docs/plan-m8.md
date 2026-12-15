@@ -130,6 +130,10 @@ firewall rule (D-86).
 - The admin guide's install chapter: add the key and the source, `apt install theabbs`,
   `sudo theabbs-setup`. The terminal guide: the same for `theabbs-terminal`, or the `.deb`
   from the release page with a double click.
+- *Progress:* `scripts/apt-repo.sh` builds and signs the source, and `release.sh publish`
+  builds, checks and uploads the packages and publishes it. Tried with a throwaway key: apt
+  checked the signature and fetched `theabbs` from a local copy. The guides' install chapters
+  are written. Waiting for the real signing key and for Pages to be switched on.
 
 ## 8.6 Trying it
 

@@ -2,7 +2,11 @@
 # Builds a TheaBBS release, and with "publish" puts it on GitHub (D-77).
 #
 #   scripts/release.sh build      the Linux build in target/dist/, for any version
-#   scripts/release.sh publish    build, tag vX.Y.Z, push the tag, make the GitHub release
+#   scripts/release.sh publish    build, tag vX.Y.Z, push the tag, make the GitHub release,
+#                                 and add the Debian packages to the package source
+#
+# The packages (D-86) are built for each of DEB_ARCHES (default "amd64 arm64")
+# and signed for the package source with the release key (scripts/apt-repo.sh).
 #
 # The version is the one in Cargo.toml. docs/releasing.md has the whole routine.
 set -euo pipefail
@@ -88,9 +92,16 @@ publish() {
     [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not the same as on GitHub: push first"
     git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && die "v$VERSION is already tagged"
     [ -n "$(notes | tr -d '[:space:]')" ] || die "CHANGELOG.md has no section ## [$VERSION]"
+    [ -n "${THEABBS_SIGNING_KEY:-}" ] || die "THEABBS_SIGNING_KEY is not set: the packages can't be signed"
 
     scripts/check.sh
     build
+    rm -rf "$DIST/debs"
+    local arch
+    for arch in ${DEB_ARCHES:-amd64 arm64}; do
+        scripts/build-debs.sh "$arch"
+    done
+    lintian --fail-on error,warning "$DIST"/debs/*.deb || die "lintian found problems in the packages"
 
     local token
     token=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
@@ -107,10 +118,11 @@ v, pre = sys.argv[1], sys.argv[1].startswith("0.")
 print(json.dumps({"tag_name": "v"+v, "name": "TheaBBS "+v, "body": sys.stdin.read().strip(), "prerelease": pre}))' "$VERSION")
     id=$(api -X POST "https://api.github.com/repos/$REPO/releases" -d "$body" \
         | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-    for f in "$TARBALL" "$TARBALL.sha256"; do
+    for f in "$TARBALL" "$TARBALL.sha256" "$DIST"/debs/*.deb; do
         api -X POST -H "Content-Type: application/octet-stream" --data-binary @"$f" \
             "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=$(basename "$f")" >/dev/null
     done
+    scripts/apt-repo.sh publish
     echo "== released: https://github.com/$REPO/releases/tag/v$VERSION"
 }
 
