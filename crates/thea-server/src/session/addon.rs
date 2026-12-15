@@ -7,13 +7,51 @@
 //! window, and that arrives here as a live event.
 
 use super::Session;
+use crate::facts::{Table, call_key};
+use crate::form::Form;
+use std::collections::BTreeSet;
 use std::sync::Arc;
-use thea_addon::{Caller, Error, Input, Member, Out};
+use thea_addon::{Caller, Capability, Error, Hook, Input, Member, Out, Reply};
+use thea_expr::Expression;
 use thea_proto::msg::{self, CONTROL, ScreenHash, SlotKind, ToTerminal};
 use thea_screen::package::Package;
 use thea_screen::resolve::{Control, RItem, RKey, Resolution, resolve};
-use thea_screen::types::Action;
+use thea_screen::types::{Action, Screen};
 use tracing::warn;
+
+/// The most add-on values, function calls and generated items one screen
+/// asks for; past this the rest stay blank.
+const MAX_ASKS: usize = 64;
+/// How deep includes are followed to find what a screen uses.
+const MAX_DEPTH: usize = 8;
+
+/// An add-on's value as expressions hold it.
+fn to_expr(v: thea_addon::Value) -> thea_expr::Value {
+    match v {
+        thea_addon::Value::Text(t) => thea_expr::Value::Text(t),
+        thea_addon::Value::Number(n) => thea_expr::Value::Int(n),
+        thea_addon::Value::YesNo(b) => thea_expr::Value::Bool(b),
+    }
+}
+
+fn from_expr(v: &thea_expr::Value) -> Option<thea_addon::Value> {
+    Some(match v {
+        thea_expr::Value::Text(t) => thea_addon::Value::Text(t.clone()),
+        thea_expr::Value::Int(n) => thea_addon::Value::Number(*n),
+        thea_expr::Value::Bool(b) => thea_addon::Value::YesNo(*b),
+        _ => return None,
+    })
+}
+
+/// Whether a value is of the type declared for it.
+fn fits(v: &thea_expr::Value, t: &thea_expr::Type) -> bool {
+    matches!(
+        (v, t),
+        (thea_expr::Value::Text(_), thea_expr::Type::Text)
+            | (thea_expr::Value::Int(_), thea_expr::Type::Int)
+            | (thea_expr::Value::Bool(_), thea_expr::Type::Bool)
+    )
+}
 
 /// The first protocol minor version with add-on windows.
 const MINOR: u16 = 1;
@@ -30,6 +68,14 @@ impl Session {
     /// The add-on's session number for this call: its node.
     fn addon_session(&self) -> Option<u64> {
         self.node().map(u64::from)
+    }
+
+    /// Who asks an add-on for values: before logging in, nobody (session 0).
+    fn asker(&self) -> Caller {
+        self.addon_caller().unwrap_or(Caller {
+            session: 0,
+            member: None,
+        })
     }
 
     fn addon_caller(&self) -> Option<Caller> {
@@ -143,7 +189,8 @@ impl Session {
             source,
             assets: Default::default(),
         });
-        let table = self.table().await;
+        let mut table = self.table().await;
+        self.addon_facts(&mut table, &package.screen).await;
         let res = resolve(&format!("add-on {addon}"), &package, &table, &self.board.screens);
         let hash = match msg::screen_hash(&res.screen) {
             Ok(h) => h,
@@ -236,7 +283,7 @@ impl Session {
         }
     }
 
-    async fn addon_input(&mut self, addon: &str, input: Input) {
+    pub(super) async fn addon_input(&mut self, addon: &str, input: Input) {
         let Some(session) = self.addon_session() else {
             return;
         };
@@ -247,6 +294,192 @@ impl Session {
             .await;
         if r.is_none() {
             self.message("That is not working just now. Please try again later.");
+        }
+    }
+
+    // ----- values, generated items and forms (M7 step 7.3) -------------
+
+    /// Asks the add-ons for what `screen` (and the screens it includes)
+    /// uses, so resolving it finds the answers in `table`.
+    pub(super) async fn addon_facts(&self, table: &mut Table, screen: &Screen) {
+        let mut found = thea_screen::uses::uses(screen);
+        let mut seen = BTreeSet::new();
+        let mut next = std::mem::take(&mut found.includes);
+        for _ in 0..MAX_DEPTH {
+            let mut deeper = Vec::new();
+            for name in next {
+                if !seen.insert(name.clone()) {
+                    continue;
+                }
+                if let Ok(p) = self.board.screens.load(&name) {
+                    let u = thea_screen::uses::uses(&p.screen);
+                    found.conditions.extend(u.conditions);
+                    found.placeholders.extend(u.placeholders);
+                    found.generated.extend(u.generated);
+                    deeper.extend(u.includes);
+                }
+            }
+            next = deeper;
+        }
+        let mut asks = 0;
+        self.addon_answers(table, &found.conditions, &found.placeholders, &mut asks)
+            .await;
+        for (plugin, args) in found.generated {
+            if plugin == crate::facts::QR || table.made.contains_key(&(plugin.clone(), args.clone())) {
+                continue;
+            }
+            let Some(manifest) = self.board.addons.with_hook(&plugin, Hook::Generator) else {
+                continue;
+            };
+            asks += 1;
+            if asks > MAX_ASKS {
+                break;
+            }
+            let navigate = manifest.capabilities.contains(&Capability::ScreensNavigate);
+            let (caller, a) = (self.asker(), args.clone());
+            let made = self
+                .board
+                .addons
+                .act(&self.board, &plugin, move |i| i.generate(&caller, &a))
+                .await;
+            match made {
+                Some(Ok(text)) => match thea_addon::items::check_generated(&text, &plugin, navigate) {
+                    Ok(items) => {
+                        table.made.insert((plugin, args), items);
+                    }
+                    Err(e) => warn!(addon = %plugin, "its generated items were refused: {e}"),
+                },
+                Some(Err(e)) => warn!(addon = %plugin, "generating items: {e}"),
+                None => {}
+            }
+        }
+    }
+
+    /// Asks the add-ons for the values and function answers these
+    /// conditions and placeholders use.
+    pub(super) async fn addon_answers(
+        &self,
+        table: &mut Table,
+        conditions: &[String],
+        placeholders: &[String],
+        asks: &mut usize,
+    ) {
+        let schema = table.schema.clone();
+        if schema.names.is_empty() && schema.functions.is_empty() {
+            return;
+        }
+        let parsed: Vec<Expression> = conditions
+            .iter()
+            .filter_map(|w| Expression::condition(w, &*schema).ok())
+            .collect();
+        // Values: one call to each add-on, for all of its names.
+        let mut wanted: Vec<String> = placeholders.to_vec();
+        wanted.extend(parsed.iter().flat_map(|e| e.names()));
+        let mut by_addon: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+        for name in wanted {
+            if schema.names.contains_key(&name) && !table.values.contains_key(&name) {
+                let (root, short) = name.split_once('.').unwrap_or_default();
+                let list = by_addon.entry(root.to_string()).or_default();
+                if !list.iter().any(|s| s == short) {
+                    list.push(short.to_string());
+                }
+            }
+        }
+        for (addon, names) in by_addon {
+            *asks += names.len();
+            if *asks > MAX_ASKS {
+                return;
+            }
+            let caller = self.asker();
+            let got = self
+                .board
+                .addons
+                .act(&self.board, &addon, move |i| {
+                    names
+                        .into_iter()
+                        .map(|n| {
+                            let v = i.value(&caller, &n).ok().flatten();
+                            (n, v)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await
+                .unwrap_or_default();
+            for (short, v) in got {
+                let name = format!("{addon}.{short}");
+                let Some(v) = v.map(to_expr) else { continue };
+                match schema.names.get(&name) {
+                    Some(t) if fits(&v, t) => {
+                        table.values.insert(name, v);
+                    }
+                    _ => warn!(%addon, "{name} gave {v:?}, not the kind its manifest declares"),
+                }
+            }
+        }
+        // Functions: arguments first, innermost calls first.
+        for e in &parsed {
+            for (name, args) in e.calls() {
+                let Some((_, returns)) = schema.functions.get(&name) else {
+                    continue;
+                };
+                let Ok(values) = args
+                    .iter()
+                    .map(|a| thea_expr::eval::eval(a, &*table))
+                    .collect::<Result<Vec<_>, _>>()
+                else {
+                    continue;
+                };
+                let key = call_key(&name, &values);
+                let Some(sent) = values.iter().map(from_expr).collect::<Option<Vec<_>>>() else {
+                    continue;
+                };
+                if table.calls.contains_key(&key) {
+                    continue;
+                }
+                *asks += 1;
+                if *asks > MAX_ASKS {
+                    return;
+                }
+                let (addon, short) = name.split_once('.').unwrap_or_default();
+                let (caller, short) = (self.asker(), short.to_string());
+                let got = self
+                    .board
+                    .addons
+                    .act(&self.board, addon, move |i| i.function(&caller, &short, &sent))
+                    .await;
+                match got.map(|r| r.map(to_expr)) {
+                    Some(Ok(v)) if fits(&v, returns) => {
+                        table.calls.insert(key, v);
+                    }
+                    Some(Ok(v)) => warn!(%addon, "{name}() gave {v:?}, not the kind its manifest declares"),
+                    Some(Err(e)) => warn!(%addon, "{name}(): {e}"),
+                    None => {}
+                }
+            }
+        }
+    }
+
+    /// A form sent with `Submit(to: "<add-on>")`.
+    pub(super) async fn addon_form(&mut self, addon: &str, form: Form) {
+        let mut fields: Vec<(String, String)> =
+            form.text.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        fields.extend(
+            form.on
+                .iter()
+                .map(|(k, on)| (k.clone(), if *on { "yes" } else { "no" }.to_string())),
+        );
+        let caller = self.asker();
+        let r = self
+            .board
+            .addons
+            .act(&self.board, addon, move |i| i.submit(&caller, &fields))
+            .await;
+        match r {
+            Some(Ok(Reply::Goto(screen))) => self.goto(&screen).await,
+            Some(Ok(Reply::Say(text))) => self.message(&text),
+            // A refusal is shown on the form, with what was typed kept.
+            Some(Err(Error::Said(why))) => self.again(&why, &form).await,
+            _ => self.message("That is not working just now. Please try again later."),
         }
     }
 }

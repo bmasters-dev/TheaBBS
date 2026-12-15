@@ -22,7 +22,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime};
-use thea_addon::{Capability, Error, Hook, Host, Instance, Level, Loaded, Manifest, Member, Out, Services};
+use thea_addon::{Capability, Hook, Host, Instance, Level, Loaded, Manifest, Member, Out, Services};
 use thea_proto::live::{Notice, NoticeKind};
 use thea_store::Store;
 use tokio::sync::oneshot;
@@ -352,6 +352,7 @@ struct Running {
     worker: Arc<Worker>,
     /// What it does beyond starting and stopping.
     hooks: Vec<Hook>,
+    manifest: Arc<Manifest>,
     /// Callers with its window open.
     windows: BTreeSet<u64>,
     /// A tick is under way: the next waits for it.
@@ -484,12 +485,12 @@ impl Runtime {
 
     /// Runs `f` on the add-on's instance, then does what the add-on asked
     /// for callers meanwhile. `None` if it is not running, or stopped.
-    pub async fn act(
+    pub async fn act<R: Send + 'static>(
         &self,
         board: &Board,
         name: &str,
-        f: impl FnOnce(&mut Instance) -> Result<(), Error> + Send + 'static,
-    ) -> Option<Result<(), Error>> {
+        f: impl FnOnce(&mut Instance) -> R + Send + 'static,
+    ) -> Option<R> {
         let (r, out) = self
             .call(board, name, move |i| {
                 let r = f(i);
@@ -498,6 +499,22 @@ impl Runtime {
             .await?;
         dispatch(board, name, out);
         Some(r)
+    }
+
+    /// What the running add-ons declare for screens (M7 step 7.3).
+    pub fn declared(&self) -> thea_expr::Declared {
+        let mut d = thea_expr::Declared::default();
+        for r in lock(&self.running).values().filter(|r| r.broken.is_none()) {
+            r.manifest.declare(&mut d);
+        }
+        d
+    }
+
+    /// The manifest of a running add-on that has `hook`.
+    pub fn with_hook(&self, name: &str, hook: Hook) -> Option<Arc<Manifest>> {
+        let running = lock(&self.running);
+        let r = running.get(name)?;
+        (r.broken.is_none() && r.hooks.contains(&hook)).then(|| r.manifest.clone())
     }
 
     /// The title of a running add-on with a window, for a caller to open.
@@ -599,7 +616,8 @@ impl Runtime {
                 .start(host, board, &row.name, &dir, &row.granted, &settings)
                 .await
             {
-                Ok((title, version, hooks, worker)) => {
+                Ok((manifest, hooks, worker)) => {
+                    let (title, version) = (manifest.title.clone(), manifest.version.clone());
                     lock(&self.failed).remove(&row.name);
                     let windows = lock(&self.running)
                         .remove(&row.name)
@@ -613,6 +631,7 @@ impl Runtime {
                             title: title.clone(),
                             worker: Arc::new(worker),
                             hooks,
+                            manifest: Arc::new(manifest),
                             windows,
                             ticking: Arc::new(AtomicBool::new(false)),
                             broken: None,
@@ -658,7 +677,7 @@ impl Runtime {
         dir: &Path,
         granted: &[String],
         settings: &BTreeMap<String, String>,
-    ) -> Result<(String, String, Vec<Hook>, Worker), String> {
+    ) -> Result<(Manifest, Vec<Hook>, Worker), String> {
         let (host, dir, granted, settings) = (
             host.clone(),
             dir.to_path_buf(),
@@ -674,15 +693,15 @@ impl Runtime {
         let name = name.to_string();
         tokio::task::spawn_blocking(move || {
             let loaded = host.load(&dir, &granted).map_err(|e| e.to_string())?;
-            let (title, version) = (loaded.manifest.title.clone(), loaded.manifest.version.clone());
-            let hooks = loaded.hooks.clone();
+            let (manifest, hooks) = (loaded.manifest.clone(), loaded.hooks.clone());
+            let title = manifest.title.clone();
             let values = loaded.manifest.settings_with(&settings);
             let services = BoardServices {
                 title: title.clone(),
                 ..services
             };
             let worker = Worker::start(&name, host, loaded, Box::new(services), values)?;
-            Ok((title, version, hooks, worker))
+            Ok((manifest, hooks, worker))
         })
         .await
         .map_err(|e| e.to_string())?

@@ -29,6 +29,44 @@ pub fn check(text: &str, navigate: bool) -> Result<Screen, String> {
     Ok(screen)
 }
 
+/// Reads the items an add-on generates for `Generated(plugin, args)` (a
+/// RON list) and checks them against the same rule. Each `Callback` is
+/// given the add-on's name in front, `trivia/next`, so a click on the
+/// board's screen finds its way back.
+pub fn check_generated(text: &str, addon: &str, navigate: bool) -> Result<Vec<Item>, String> {
+    if text.len() > MAX_TEXT {
+        return Err("the items are larger than 256 KB".into());
+    }
+    let wrapped = format!("Screen(format: 1, background: Solid(\"black\"), items: {text})");
+    let screen =
+        thea_screen::package::parse(Path::new("generated items"), &wrapped).map_err(|e| e.to_string())?;
+    let mut count = 0;
+    items(&screen.items, navigate, &mut count)?;
+    let mut list = screen.items;
+    tag(&mut list, addon);
+    Ok(list)
+}
+
+/// `Callback("next")` → `Callback("trivia/next")`, inside `If` too.
+fn tag(list: &mut [Item], addon: &str) {
+    for item in list {
+        match item {
+            Item::Button { actions, .. } => {
+                for a in actions {
+                    if let Action::Callback(name) = a {
+                        *name = format!("{addon}/{name}");
+                    }
+                }
+            }
+            Item::If { then, otherwise, .. } => {
+                tag(then, addon);
+                tag(otherwise, addon);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn items(list: &[Item], navigate: bool, count: &mut usize) -> Result<(), String> {
     for item in list {
         *count += 1;
@@ -118,5 +156,18 @@ mod tests {
             .is_err()
         );
         assert!(check("not a screen", true).is_err());
+    }
+
+    #[test]
+    fn generated_items_are_tagged() {
+        let list =
+            "[Button(rect: (0, 0, 9, 9), style: Raised(caption: \"x\"), actions: [Callback(\"next\")])]";
+        let items = check_generated(list, "trivia", false).expect("ok");
+        let Item::Button { actions, .. } = &items[0] else {
+            panic!("{items:?}")
+        };
+        assert_eq!(actions, &[Action::Callback("trivia/next".into())]);
+        assert!(check_generated("[Include(\"x\")]", "trivia", true).is_err());
+        assert!(check_generated("Text()", "trivia", true).is_err());
     }
 }

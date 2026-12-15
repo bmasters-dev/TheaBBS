@@ -96,6 +96,21 @@ An add-on's name is lower-case ASCII (`[a-z][a-z0-9_]*`) and may not be one of t
 
 `addon.toml` declares typed **settings** (with defaults and descriptions), which the sysop edits from the admin screens.
 
+Values and functions (M7 step 7.3) are declared the same way; kinds are `text`, `number` and `yes-no`:
+
+```toml
+[values.score]
+kind = "number"
+about = "The caller's score."
+
+[functions.rank]
+args = ["text"]
+returns = "number"
+about = "A member's place in the table."
+```
+
+An add-on that declares any must export the `values` hook. Before a screen is resolved, the board asks the add-ons for every value and function answer it uses (its includes too, at most 64 asks a screen): placeholders and conditions see them like built-in names, and a value the add-on has no answer for is blank. `Generated(plugin, args)` items are asked for at the same time and checked by the item rule; each `Callback` in them is handed to the add-on's `window` hook as `on-input`, and the screen is shown again after. `Submit(to: "<add-on>")` sends the form's fields (check boxes as `yes` or `no`) to its `form-handler`: `goto` moves the caller, `say` shows a message, and a refusal shows on the form as `{form.error}`, with what was typed kept. The board's screen check knows the installed add-ons' names: a value, function, `Generated`, `Plugin` or `Submit` naming an add-on that is not installed, or a value it does not declare, is reported.
+
 ## 6. Built in, not add-ons
 
 Chat, who-is-on, paging, mail, forums, file libraries, the transfer manager, bulletins/documents, bookmarks and history, the scheduler, forms and search are part of TheaBBS.

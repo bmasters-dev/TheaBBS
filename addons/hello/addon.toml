@@ -9,3 +9,16 @@ capabilities = ["ui"]
 kind = "text"
 default = "Hello"
 about = "What it says first."
+
+[values.clicks]
+kind = "number"
+about = "How many times Again was clicked, ever."
+
+[values.greeting]
+kind = "text"
+about = "The greeting setting."
+
+[functions.shout]
+args = ["text"]
+returns = "text"
+about = "The text in capitals, with a bang."

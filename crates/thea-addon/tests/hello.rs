@@ -114,7 +114,10 @@ fn loads_draws_and_keeps_notes() {
     let loaded = host.load(d.path(), &[Capability::Ui]).expect("load");
     assert_eq!(loaded.manifest.name, "hello");
     assert_eq!(loaded.uses, vec![Capability::Ui]);
-    assert_eq!(loaded.hooks, vec![Hook::Window]);
+    assert_eq!(
+        loaded.hooks,
+        vec![Hook::Window, Hook::Values, Hook::Generator, Hook::FormHandler]
+    );
 
     let mut seen = Seen::default();
     let settings = vec![("greeting".to_string(), "Howdy".to_string())];
@@ -137,10 +140,28 @@ fn loads_draws_and_keeps_notes() {
     );
     assert_eq!(seen.get(None, "clicks").as_deref(), Some("2"));
 
+    // What screens ask of it (M7 step 7.3).
+    assert_eq!(i.value(&bob(), "clicks"), Ok(Some(thea_addon::Value::Number(2))));
+    assert_eq!(i.value(&bob(), "nothing"), Ok(None));
+    assert_eq!(
+        i.function(&bob(), "shout", &[thea_addon::Value::Text("hi".into())]),
+        Ok(thea_addon::Value::Text("HI!".into()))
+    );
+    assert!(i.function(&bob(), "whisper", &[]).is_err());
+    let made = i.generate(&bob(), "now").expect("generate");
+    assert!(
+        thea_addon::items::check_generated(&made, "hello", false).is_ok(),
+        "{made}"
+    );
+    assert_eq!(
+        i.submit(&bob(), &[("name".into(), "Ann".into())]),
+        Ok(thea_addon::Reply::Say("Hello, Ann.".into()))
+    );
+    assert_eq!(i.submit(&bob(), &[]), Err(Error::Said("Say who you are.".into())));
+
     assert_eq!(i.open(&bob(), "refuse"), Err(Error::Said("not today".into())));
     assert!(i.broken().is_none(), "an add-on saying no is not broken");
-    assert!(i.value(&bob(), "anything").expect("value").is_none());
-    assert_eq!(i.generate(&bob(), ""), Err(Error::NoHook("generator")));
+    assert_eq!(i.run_job("nightly"), Err(Error::NoHook("scheduled job")));
     i.shutdown().expect("shutdown");
     assert_eq!(
         seen.log.lock().expect("log").last().map(String::as_str),

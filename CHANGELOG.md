@@ -13,7 +13,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   do, and run only once granted, in a sandbox, on the board's computer. New versions are
   picked up without a restart. A screen button with `Plugin` opens an add-on's own window;
   one add-on serves every caller, so a game shows each player's move to the others.
-  Terminals need this version to open add-on windows (protocol 1.1).
+  Terminals need this version to open add-on windows (protocol 1.1). Screens can show an
+  add-on's values (`{trivia.score}`), use its functions in conditions, hold items it makes
+  (`Generated`), and send it forms (`Submit(to: "trivia")`).
 
 - **Nightly backups**: a new scheduled job, on from the start, backs the board up every night
   at 04:00 and keeps the newest 7. The number kept, library files and the folder are set on

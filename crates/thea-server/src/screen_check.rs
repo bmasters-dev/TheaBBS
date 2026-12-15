@@ -22,6 +22,9 @@ pub struct Known {
     fields: BTreeSet<String>,
     /// As `Document(...)` takes them.
     documents: Vec<String>,
+    /// Installed add-ons, and the values and functions they declare.
+    addons: BTreeSet<String>,
+    declared: thea_expr::Declared,
 }
 
 impl Known {
@@ -29,6 +32,28 @@ impl Known {
     /// then not checked, rather than reported as missing.
     pub async fn read(store: &Store, config: &Config) -> Option<Known> {
         let lower = |v: Vec<String>| v.into_iter().map(|n| n.to_lowercase()).collect();
+        // An add-on whose manifest can't be read counts as installed,
+        // declaring nothing.
+        let installed: Vec<thea_addon::Manifest> = store
+            .addons()
+            .await
+            .ok()?
+            .into_iter()
+            .map(|r| {
+                crate::addons::manifest(config, &r.name).unwrap_or_else(|_| thea_addon::Manifest {
+                    name: r.name.clone(),
+                    title: r.name,
+                    version: String::new(),
+                    author: String::new(),
+                    about: String::new(),
+                    capabilities: Vec::new(),
+                    wasm: String::new(),
+                    settings: Vec::new(),
+                    values: Vec::new(),
+                    functions: Vec::new(),
+                })
+            })
+            .collect();
         Some(Known {
             templates: lower(
                 store
@@ -66,6 +91,14 @@ impl Known {
                 .map(|f| f.key)
                 .collect(),
             documents: crate::documents::all(&config.path(&config.paths.documents)).await,
+            addons: installed.iter().map(|m| m.name.clone()).collect(),
+            declared: {
+                let mut d = thea_expr::Declared::default();
+                for m in &installed {
+                    m.declare(&mut d);
+                }
+                d
+            },
         })
     }
 }
@@ -89,6 +122,10 @@ impl Board for OnBoard<'_> {
         self.folder.shared_asset_exists(path)
     }
 
+    fn schema(&self) -> &dyn thea_expr::Schema {
+        &self.known.declared
+    }
+
     fn known(&self, kind: Named, name: &str) -> Option<bool> {
         let k = self.known;
         let lower = name.to_lowercase();
@@ -98,6 +135,7 @@ impl Board for OnBoard<'_> {
             Named::Library => k.libraries.contains(&lower),
             Named::Conference => k.conferences.contains(&lower),
             Named::Field => k.fields.contains(name),
+            Named::AddOn => k.addons.contains(name),
             // A folder's name picks one of the documents in it.
             Named::Document => {
                 let folder = format!("{}/", name.trim_matches('/'));

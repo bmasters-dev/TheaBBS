@@ -20,6 +20,11 @@ pub trait Board {
     fn known(&self, _kind: Named, _name: &str) -> Option<bool> {
         None
     }
+    /// The names conditions may use: built in, and what the board's
+    /// add-ons declare.
+    fn schema(&self) -> &dyn thea_expr::Schema {
+        &thea_expr::Builtin
+    }
 }
 
 /// What a screen names that lives elsewhere on the board.
@@ -32,6 +37,8 @@ pub enum Named {
     Conference,
     /// A profile field's key, as `{user.field.<key>}` names it.
     Field,
+    /// An installed add-on.
+    AddOn,
 }
 
 impl Named {
@@ -43,6 +50,7 @@ impl Named {
             Named::Library => "library",
             Named::Conference => "conference",
             Named::Field => "profile field",
+            Named::AddOn => "add-on",
         }
     }
 }
@@ -589,6 +597,8 @@ impl Checker<'_> {
             Item::Generated { plugin, .. } => {
                 if !valid_addon_name(plugin) {
                     self.problem(at, format!("{plugin:?} is not a valid add-on name"));
+                } else if plugin != "totp_qr" {
+                    self.named(at, Named::AddOn, plugin);
                 }
             }
             Item::Sound { src, .. } => self.asset(at, src, Some("snd")),
@@ -650,13 +660,22 @@ impl Checker<'_> {
                 &at,
                 "not a name TheaBBS knows (the screen format guide lists them)",
             );
+        } else if name.contains('.') && !thea_expr::check::RESERVED.contains(&root) {
+            // An add-on's value: the add-on must be there and declare it.
+            match self.board.known(Named::AddOn, root) {
+                Some(false) => self.problem(&at, format!("no add-on called {root} is installed")),
+                Some(true) if self.board.schema().name(name).is_none() => {
+                    self.problem(&at, format!("the add-on {root} has no value called that"));
+                }
+                _ => {}
+            }
         }
     }
 
     fn condition(&mut self, at: &str, when: &str) {
         if when.trim().is_empty() {
             self.problem(&format!("{at}.when"), "condition is empty");
-        } else if let Err(e) = thea_expr::Expression::condition(when, &thea_expr::Builtin) {
+        } else if let Err(e) = thea_expr::Expression::condition(when, self.board.schema()) {
             self.problem(&format!("{at}.when"), e.to_string());
         }
     }
@@ -772,7 +791,12 @@ impl Checker<'_> {
                 self.named(at, Named::Conference, conference);
             }
             Action::Download(f) | Action::Preview(f) => non_empty(self, "file", f),
-            Action::Plugin { name, .. } => non_empty(self, "plugin name", name),
+            Action::Plugin { name, .. } => {
+                non_empty(self, "plugin name", name);
+                if !name.trim().is_empty() {
+                    self.named(at, Named::AddOn, name);
+                }
+            }
             Action::Purchase { item, price, then } => {
                 non_empty(self, "item", item);
                 if *price < 0 {
@@ -800,6 +824,8 @@ impl Checker<'_> {
                         at,
                         format!("{to:?} is neither a built-in handler nor an add-on name"),
                     );
+                } else if !BUILTIN_HANDLERS.contains(&to.as_str()) {
+                    self.named(at, Named::AddOn, to);
                 }
             }
             Action::Select { id, .. } | Action::SetText { id, .. } => {

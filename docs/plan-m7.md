@@ -144,6 +144,18 @@ Asked one at a time; the sysop took each recommendation (D-80).
 - `{<addon>.<name>}` and add-on functions in expressions, typed by the
   manifest and checked when screens load.
 - `Generated(plugin: ..., args: ...)` and `Submit(to: "<addon>")`.
+- **Done** (2026-12-14): `[values]` and `[functions]` in `addon.toml`
+  (`thea_addon::Declared`, `Function`); `thea_expr::Declared` as the
+  schema for checking and deciding; `thea_screen::uses` lists what a
+  screen uses, and the session asks the add-ons for it before resolving
+  (`addon_facts`), so resolving never waits; generated items checked
+  and their callbacks tagged `<add-on>/<name>`; add-on form handlers;
+  the board's screen check knows installed add-ons. `hello` gained all
+  four. The call test is `addon_values_generated_items_and_forms`.
+
+  **Notes**: a screen asks at most 64 things of add-ons; past that the
+  rest are blank. Conditions in actions (`If` in a button's actions) are
+  asked for when the button is pressed.
 
 ## 7.4 Events and scheduled jobs
 

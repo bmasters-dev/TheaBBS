@@ -10,4 +10,4 @@ pub use capability::{Capability, PACKAGE, WIT_VERSION};
 pub use host::{
     Caller, Error, Event, Hook, Host, Input, Instance, Level, Loaded, Member, Out, Reply, Services, Value,
 };
-pub use manifest::Manifest;
+pub use manifest::{Declared, Function, Manifest, ValueKind};

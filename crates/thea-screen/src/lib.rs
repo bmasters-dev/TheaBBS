@@ -16,6 +16,7 @@ pub mod placeholder;
 pub mod resolve;
 pub mod shared;
 pub mod types;
+pub mod uses;
 
 pub use check::{Board, Problem, check};
 

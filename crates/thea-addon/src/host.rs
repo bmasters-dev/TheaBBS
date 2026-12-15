@@ -365,6 +365,11 @@ impl Host {
                 hooks.push(hook);
             }
         }
+        if !hooks.contains(&Hook::Values) && !(manifest.values.is_empty() && manifest.functions.is_empty()) {
+            return Err(Error::Manifest(
+                "it declares values or functions but does not give them (no values hook)".into(),
+            ));
+        }
         if hooks.contains(&Hook::Window) && !uses.contains(&Capability::Ui) {
             return Err(Error::Manifest(
                 "it has a window but does not draw in it (ui)".into(),

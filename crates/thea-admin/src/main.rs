@@ -2703,6 +2703,26 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
             for (s, (_, v)) in m.settings.iter().zip(m.settings_with(&values)) {
                 println!("  setting {} = {v:?}  {}", s.key, s.about);
             }
+            for v in &m.values {
+                println!(
+                    "  value {{{}.{}}} ({})  {}",
+                    m.name,
+                    v.name,
+                    v.kind.word(),
+                    v.about
+                );
+            }
+            for f in &m.functions {
+                let args: Vec<&str> = f.args.iter().map(|a| a.word()).collect();
+                println!(
+                    "  function {}.{}({}) gives {}  {}",
+                    m.name,
+                    f.name,
+                    args.join(", "),
+                    f.returns.word(),
+                    f.about
+                );
+            }
             if let Some(r) = row {
                 println!(
                     "{}; granted: {}",

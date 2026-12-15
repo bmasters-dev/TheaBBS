@@ -1,4 +1,7 @@
 //! The smallest add-on: says hello in a window, and counts the clicks.
+//! Screens can show the count (`{hello.clicks}`), shout
+//! (`hello.shout("hi")`), have an Again button made for them
+//! (`Generated(plugin: "hello")`) and send it a form with a `name` field.
 //! One instance serves every caller, so a click shows in every open
 //! window: "Clicked 3 times, last by Bob."
 //! The add-on host's tests use it, so it also misbehaves on request: the
@@ -15,6 +18,9 @@ thea_addon_sdk::wit_bindgen::generate!({
             include theabbs:addon/base@1.0.0;
             import theabbs:addon/ui@1.0.0;
             export theabbs:addon/window@1.0.0;
+            export theabbs:addon/values@1.0.0;
+            export theabbs:addon/generator@1.0.0;
+            export theabbs:addon/form-handler@1.0.0;
         }
     ",
     path: "../../crates/thea-addon/wit",
@@ -23,8 +29,9 @@ thea_addon_sdk::wit_bindgen::generate!({
     generate_all,
 });
 
-use exports::theabbs::addon::{lifecycle, window};
-use theabbs::addon::types::{Caller, Input};
+use exports::theabbs::addon::form_handler::Reply;
+use exports::theabbs::addon::{form_handler, generator, lifecycle, values, window};
+use theabbs::addon::types::{Caller, Input, Value};
 use theabbs::addon::{log, storage, ui};
 
 thread_local! {
@@ -46,13 +53,53 @@ fn draw(session: u64, line: &str) {
     }
 }
 
+fn clicks() -> u64 {
+    storage::get("clicks").and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
 fn count() -> u64 {
-    let n = storage::get("clicks")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0_u64)
-        + 1;
+    let n = clicks() + 1;
     storage::set("clicks", &n.to_string());
     n
+}
+
+impl values::Guest for Hello {
+    fn get(_caller: Caller, name: String) -> Option<Value> {
+        match name.as_str() {
+            "clicks" => Some(Value::Number(clicks() as i64)),
+            "greeting" => Some(Value::Text(GREETING.with(|g| g.borrow().clone()))),
+            _ => None,
+        }
+    }
+
+    fn call(_caller: Caller, name: String, args: Vec<Value>) -> Result<Value, String> {
+        match (name.as_str(), args.as_slice()) {
+            ("shout", [Value::Text(t)]) => Ok(Value::Text(format!("{}!", t.to_uppercase()))),
+            _ => Err(format!("no function {name} for those values")),
+        }
+    }
+}
+
+impl generator::Guest for Hello {
+    fn generate(_caller: Caller, args: String) -> Result<String, String> {
+        Ok(format!(
+            "[Button(rect: (20, 20, 260, 56), style: Raised(caption: \"&Again {args}\"), actions: [Callback(\"again\")])]"
+        ))
+    }
+}
+
+impl form_handler::Guest for Hello {
+    fn submit(_caller: Caller, fields: Vec<(String, String)>) -> Result<Reply, String> {
+        let name = fields
+            .iter()
+            .find(|(k, _)| k == "name")
+            .map(|(_, v)| v.trim().to_string())
+            .unwrap_or_default();
+        if name.is_empty() {
+            return Err("Say who you are.".into());
+        }
+        Ok(Reply::Say(format!("Hello, {name}.")))
+    }
 }
 
 impl lifecycle::Guest for Hello {

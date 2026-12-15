@@ -36,6 +36,17 @@ pub struct Table {
     pub tz: TimeZone,
     /// Images made for this caller, by name (`generated:<name>`).
     pub generated: BTreeMap<String, Arc<Vec<u8>>>,
+    /// What the board's add-ons declare (M7 step 7.3).
+    pub schema: Arc<thea_expr::Declared>,
+    /// Add-on functions' answers, by [`call_key`], asked before resolving.
+    pub calls: BTreeMap<String, Value>,
+    /// Items add-ons made for `Generated(plugin, args)`, asked before.
+    pub made: BTreeMap<(String, String), Vec<Item>>,
+}
+
+/// How an add-on function's answer is found again: `trivia.rank(["Bob"])`.
+pub fn call_key(name: &str, args: &[Value]) -> String {
+    format!("{name}{args:?}")
 }
 
 impl Default for Table {
@@ -46,6 +57,9 @@ impl Default for Table {
             now: 0,
             tz: TimeZone::UTC,
             generated: BTreeMap::new(),
+            schema: Arc::default(),
+            calls: BTreeMap::new(),
+            made: BTreeMap::new(),
         }
     }
 }
@@ -516,7 +530,7 @@ impl Values for Table {
         }
         // A known name with no value (an allowance before M6, a time that
         // never happened) shows as blank; an unknown one stays as written.
-        if builtin(name).is_some() && !name.starts_with("form.") {
+        if (builtin(name).is_some() && !name.starts_with("form.")) || self.schema.names.contains_key(name) {
             return self.show(name, &Value::Blank, fmt);
         }
         None
@@ -530,6 +544,9 @@ impl Env for Table {
     fn flag(&self, name: &str) -> bool {
         self.flags.contains(&name.to_ascii_lowercase())
     }
+    fn call(&self, name: &str, args: &[Value]) -> Option<Value> {
+        self.calls.get(&call_key(name, args)).cloned()
+    }
 }
 
 /// The server's own generators for `Generated(plugin: …)` (ISSUES.md #16).
@@ -539,7 +556,14 @@ impl Facts for Table {
     /// `Generated(plugin: "totp_qr", args: "x y w h")`: the set-up QR code
     /// in that rectangle, when there is one for this caller.
     fn generate(&self, plugin: &str, args: &str) -> Vec<Item> {
-        if plugin != QR || !self.generated.contains_key(QR) {
+        if plugin != QR {
+            return self
+                .made
+                .get(&(plugin.to_string(), args.to_string()))
+                .cloned()
+                .unwrap_or_default();
+        }
+        if !self.generated.contains_key(QR) {
             return Vec::new();
         }
         let n: Vec<i32> = args.split_whitespace().filter_map(|a| a.parse().ok()).collect();
@@ -561,11 +585,15 @@ impl Facts for Table {
     fn generated_asset(&self, name: &str) -> Option<Arc<Vec<u8>>> {
         self.generated.get(name).cloned()
     }
+
+    fn schema(&self) -> &dyn thea_expr::Schema {
+        &*self.schema
+    }
 }
 
 /// Decides a condition for this caller; a failure is false and logged.
 pub fn condition(t: &Table, when: &str) -> bool {
-    let (holds, error) = thea_screen::resolve::decide(when, t);
+    let (holds, error) = thea_screen::resolve::decide_with(when, t, &*t.schema);
     if let Some(e) = error {
         tracing::warn!("{e}");
     }

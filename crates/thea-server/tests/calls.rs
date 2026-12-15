@@ -6928,3 +6928,71 @@ async fn two_callers_share_an_addon_window() {
         "{got:?}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn addon_values_generated_items_and_forms() {
+    let b = board().await;
+    let font = r#"font: Font(face: "sans", size: (0, 20)), color: "white""#;
+    let welcome = format!(
+        r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Text(rect: (0, 0, 900, 40), text: "clicks={{hello.clicks}} greeting={{hello.greeting}}", {font}),
+        If(when: "hello.shout(user.handle) == \"NIGHT OWL!\"", then: [Text(rect: (0, 50, 900, 40), text: "shouted", {font})]),
+        If(when: "hello.clicks > 0", then: [Text(rect: (0, 100, 900, 40), text: "clicked", {font})]),
+        Generated(plugin: "hello", args: "now"),
+        Text(rect: (0, 200, 900, 40), text: "error={{form.error}}", {font}),
+        Field(id: "name", rect: (0, 300, 400, 52), kind: Text(max: 24), label: "Your name"),
+        Button(rect: (0, 400, 300, 60), style: Raised(caption: "&Send"), actions: [Submit(to: "hello")]),
+    ])"#
+    );
+    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    install_hello(&b).await;
+    // The board's screen check knows hello's names.
+    let known = thea_server::screen_check::Known::read(&b.running.board.store, &b.running.board.config).await;
+    let folder = thea_screen::folder::Folder::new(&b._dir.path().join("screens"));
+    let checked = thea_server::screen_check::check_all(&folder, known.as_ref());
+    let welcome = checked.iter().find(|c| c.name == "welcome").expect("welcome");
+    assert!(welcome.problems.is_empty(), "{:?}", welcome.problems);
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    assert_eq!(t.screen().await, "Welcome");
+    let texts = t.texts();
+    assert!(
+        texts.contains(&"clicks=0 greeting=Hello".to_string()),
+        "{texts:?}"
+    );
+    assert!(texts.contains(&"shouted".to_string()), "{texts:?}");
+    assert!(!texts.contains(&"clicked".to_string()), "{texts:?}");
+
+    // The generated button hands its click to hello; the screen shows it.
+    assert!(t.has_button("A"), "no generated button");
+    t.press("A").await;
+    let texts = t.texts();
+    assert!(
+        texts.contains(&"clicks=1 greeting=Hello".to_string()),
+        "{texts:?}"
+    );
+    assert!(texts.contains(&"clicked".to_string()), "{texts:?}");
+
+    // A form for hello: refused on the form, then answered.
+    t.submit("S", vec![("Your name", text(""))]).await;
+    assert_eq!(t.screen().await, "Welcome");
+    let texts = t.texts();
+    assert!(texts.iter().any(|s| s.contains("clicks=1")), "{texts:?}");
+    assert!(texts.contains(&"error=Say who you are.".to_string()), "{texts:?}");
+    let control = t.button("S");
+    let hash = t.hash.expect("screen");
+    let name = t.field("Your name");
+    t.send(ToServer::Submit {
+        hash,
+        control,
+        fields: vec![(name, text("Ann"))],
+    })
+    .await;
+    let got = t.sync().await;
+    assert!(
+        got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s == "Hello, Ann.")),
+        "{got:?}"
+    );
+}

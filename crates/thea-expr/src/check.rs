@@ -45,6 +45,31 @@ pub trait Schema {
     }
 }
 
+/// The built-in names plus what add-ons declare (expressions.md §2.1):
+/// `trivia.score`, `trivia.rank(text)`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Declared {
+    pub names: std::collections::BTreeMap<String, Type>,
+    pub functions: std::collections::BTreeMap<String, (Vec<Type>, Type)>,
+}
+
+impl Declared {
+    /// Whether any add-on value or function has this first name.
+    pub fn has_root(&self, root: &str) -> bool {
+        let under = |k: &String| k.split('.').next() == Some(root);
+        self.names.keys().any(under) || self.functions.keys().any(under)
+    }
+}
+
+impl Schema for Declared {
+    fn name(&self, name: &str) -> Option<Type> {
+        builtin(name).or_else(|| self.names.get(name).cloned())
+    }
+    fn function(&self, name: &str) -> Option<(Vec<Type>, Type)> {
+        self.functions.get(name).cloned()
+    }
+}
+
 /// The names of expressions.md §3.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Builtin;

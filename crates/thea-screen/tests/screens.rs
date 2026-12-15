@@ -67,8 +67,19 @@ fn messages(source: &str, assets: &[&str], board: &TestBoard) -> Vec<String> {
         .collect()
 }
 
-/// A board that knows its templates, rooms and so on.
-struct KnowingBoard(TestBoard);
+/// A board that knows its templates, rooms and so on, and has the add-on
+/// `weather`, which gives `weather.today`.
+struct KnowingBoard(TestBoard, thea_expr::Declared);
+
+fn knowing() -> KnowingBoard {
+    let mut d = thea_expr::Declared::default();
+    d.names.insert("weather.today".into(), thea_expr::Type::Text);
+    d.functions.insert(
+        "weather.rain".into(),
+        (vec![thea_expr::Type::Text], thea_expr::Type::Bool),
+    );
+    KnowingBoard(TestBoard::default(), d)
+}
 
 impl Board for KnowingBoard {
     fn screen_exists(&self, name: &str) -> bool {
@@ -88,7 +99,11 @@ impl Board for KnowingBoard {
             Named::Library => name == "uploads",
             Named::Conference => name == "main",
             Named::Field => name == "town",
+            Named::AddOn => name == "weather",
         })
+    }
+    fn schema(&self) -> &dyn thea_expr::Schema {
+        &self.1
     }
 }
 
@@ -96,18 +111,22 @@ impl Board for KnowingBoard {
 fn names_the_board_does_not_have_are_reported() {
     let source = r##"Screen(format: 1, background: Solid("black"), items: [
         Text(rect: (0, 0, 10, 10), text: "{bbs.name} {user.field.town} {weather.today} {form.anything}", font: Font(face: "sans", size: (0, 20)), color: "white"),
-        Text(rect: (0, 0, 10, 10), text: "{user.shoe_size} {user.field.pet} {user.allow.minutes.day}", font: Font(face: "sans", size: (0, 20)), color: "white"),
+        Text(rect: (0, 0, 10, 10), text: "{user.shoe_size} {user.field.pet} {user.allow.minutes.day} {weather.tomorrow} {chess.move}", font: Font(face: "sans", size: (0, 20)), color: "white"),
         Button(rect: (0, 0, 1, 1), style: Hotspot, actions: [
             ApplyTemplate(id: "vip", mode: Absolute), Chat("lobby"), Document(name: "rules", title: "Rules"),
             Upload("uploads"), OpenLibraries(conference: "main", title: "Main"),
             ApplyTemplate(id: "gold", mode: Absolute), Chat("attic"), Document(name: "nowhere", title: "Gone"),
             Upload("vault"), OpenForums(conference: "staff", title: "Staff"),
         ]),
+        If(when: "weather.rain(user.field.town) and weather.today == \"sun\"", then: []),
+        If(when: "weather.snow", then: []),
+        Generated(plugin: "chess", args: ""),
     ])"##;
     let plain = messages(source, &[], &TestBoard::default());
-    assert_eq!(plain.len(), 1, "a folder alone checks only names: {plain:#?}");
-    assert!(plain[0].contains("user.shoe_size"), "{plain:#?}");
-    let problems: Vec<String> = check("test", &pkg(source, &[]), &KnowingBoard(TestBoard::default()))
+    // Alone, a folder cannot know add-ons: their names in conditions are unknown.
+    assert_eq!(plain.len(), 3, "{plain:#?}");
+    assert!(plain[2].contains("user.shoe_size"), "{plain:#?}");
+    let problems: Vec<String> = check("test", &pkg(source, &[]), &knowing())
         .into_iter()
         .map(|p| p.to_string())
         .collect();
@@ -119,10 +138,14 @@ fn names_the_board_does_not_have_are_reported() {
         "\"staff\"",
         "\"pet\"",
         "user.shoe_size",
+        "{weather.tomorrow}: the add-on weather has no value",
+        "{chess.move}: no add-on called chess",
+        "weather.snow",
+        "add-on \"chess\" does not exist",
     ] {
         assert!(problems.iter().any(|p| p.contains(bad)), "{bad}: {problems:#?}");
     }
-    assert_eq!(problems.len(), 7, "{problems:#?}");
+    assert_eq!(problems.len(), 11, "{problems:#?}");
 }
 
 #[test]

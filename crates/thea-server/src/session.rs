@@ -804,6 +804,9 @@ impl Session {
                     then,
                     otherwise,
                 } => {
+                    let mut asks = 0;
+                    self.addon_answers(&mut table, std::slice::from_ref(&when), &[], &mut asks)
+                        .await;
                     let branch = if crate::facts::condition(&table, &when) {
                         then
                     } else {
@@ -887,6 +890,14 @@ impl Session {
                     self.open_libraries(&conference, &title).await;
                 }
                 Action::Plugin { name, args } if self.user().is_some() => self.open_addon(&name, &args).await,
+                // A click on items an add-on generated: `trivia/next`.
+                Action::Callback(c) if self.user().is_some() && c.contains('/') => {
+                    let (addon, name) = c.split_once('/').unwrap_or_default();
+                    self.addon_input(addon, thea_addon::Input::Callback(name.to_string()))
+                        .await;
+                    // What the screen shows of the add-on may have changed.
+                    changed = true;
+                }
                 other => {
                     debug!(action = ?other, "not on this board yet");
                     self.message(NOT_YET);
@@ -1411,6 +1422,15 @@ impl Session {
             "forget_this_computer" => self.forget_computers(true).await,
             "totp" => self.totp(form).await,
             "totp_setup" => self.totp_setup(form).await,
+            addon
+                if self
+                    .board
+                    .addons
+                    .with_hook(addon, thea_addon::Hook::FormHandler)
+                    .is_some() =>
+            {
+                self.addon_form(addon, form).await;
+            }
             _ => {
                 debug!(handler = to, "not in M2");
                 self.message(NOT_YET);
@@ -2233,6 +2253,7 @@ impl Session {
             fields: &fields,
             powers: &store.admin_powers().await.unwrap_or_default(),
         });
+        t.schema = Arc::new(b.addons.declared());
         // Message counts: the caller's unread ones depend on which
         // conferences their facts let them read.
         t.set("bbs.messages", store.message_count().await.unwrap_or(0));
@@ -2611,6 +2632,7 @@ impl Session {
                 }
             }
         };
+        self.addon_facts(&mut table, &package.screen).await;
         let res = resolve(&name, &package, &table, &self.board.screens);
         for w in &res.warnings {
             if !w.starts_with("unknown placeholder") {

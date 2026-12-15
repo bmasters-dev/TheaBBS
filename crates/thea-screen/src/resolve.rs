@@ -121,13 +121,23 @@ pub trait Facts: Values + Env {
     fn generated_asset(&self, _name: &str) -> Option<Arc<Vec<u8>>> {
         None
     }
+    /// The names conditions may use: the built-in ones, plus what the
+    /// board's add-ons declare.
+    fn schema(&self) -> &dyn thea_expr::Schema {
+        &Builtin
+    }
 }
 
 /// Decides a condition (docs/expressions.md). One that does not parse, or
 /// fails when evaluated (an unknown age compared with `>=`), is false, and
 /// the reason comes back for the log.
 pub fn decide(when: &str, env: &dyn Env) -> (bool, Option<String>) {
-    match Expression::condition(when, &Builtin) {
+    decide_with(when, env, &Builtin)
+}
+
+/// [`decide`], with add-ons' names known too.
+pub fn decide_with(when: &str, env: &dyn Env, schema: &dyn thea_expr::Schema) -> (bool, Option<String>) {
+    match Expression::condition(when, schema) {
         Ok(e) => {
             let (holds, error) = e.holds(env);
             (holds, error.map(|e| format!("condition {when:?}: {}", e.message)))
@@ -889,7 +899,7 @@ impl Resolver<'_> {
     }
 
     fn condition(&mut self, when: &str) -> bool {
-        let (holds, error) = decide(when, self.facts);
+        let (holds, error) = decide_with(when, self.facts, self.facts.schema());
         self.warnings.extend(error);
         holds
     }

@@ -114,7 +114,7 @@ There are no line-speed or Caller ID facts; they have no meaning on the Internet
 
 ### 3.5 Forms and add-ons
 
-`form.<field>` (values of the form just submitted; never password fields) and `<addon>.<name>` (values an add-on declares).
+`form.<field>` (values of the form just submitted; never password fields) and `<addon>.<name>` (values an add-on declares in its manifest, `addons.md` §5; blank when it has no answer). Add-on functions are called the same way, `trivia.rank(user.handle)`; their arguments are worked out first, and a call with no answer makes the condition false.
 
 `totp.secret` is the two-step secret being set up, in groups of four letters for typing into an authenticator app. It has a value only on the `totp_setup` screen, until the first code confirms it; at any other time it is blank.
 

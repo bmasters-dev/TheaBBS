@@ -7,6 +7,19 @@
 //! assert!(e.names().contains(&"user.calls".to_string()));
 //! ```
 //!
+//! Add-ons' names come in through [`Declared`]; [`Expression::calls`]
+//! finds their function calls, innermost first, to ask for the answers
+//! before evaluating:
+//!
+//! ```
+//! use thea_expr::{Declared, Expression, Type};
+//! let mut d = Declared::default();
+//! d.functions.insert("trivia.rank".into(), (vec![Type::Text], Type::Int));
+//! let e = Expression::condition("trivia.rank(user.handle) < 3", &d).unwrap();
+//! assert_eq!(e.calls()[0].0, "trivia.rank");
+//! assert!(Expression::condition("trivia.rank(1) < 3", &d).is_err());
+//! ```
+//!
 //! [`Expression::condition`] parses and type-checks once, when a screen is
 //! loaded; [`Expression::holds`] evaluates it for one caller.
 
@@ -16,7 +29,7 @@ pub mod format;
 pub mod lex;
 pub mod parse;
 
-pub use check::{Builtin, Schema, Type};
+pub use check::{Builtin, Declared, Schema, Type};
 pub use eval::{Env, RunError, Value};
 pub use parse::{Expr, Node};
 
@@ -106,6 +119,40 @@ impl Expression {
     pub fn flags(&self) -> Vec<String> {
         self.tree.flags()
     }
+
+    /// Every call of a dotted (add-on) function: its name and arguments,
+    /// innermost first.
+    pub fn calls(&self) -> Vec<(String, Vec<Node>)> {
+        let mut out = Vec::new();
+        walk_after(&self.tree, &mut |n| {
+            if let Expr::Call(name, args) = &n.expr
+                && name.contains('.')
+            {
+                out.push((name.clone(), args.clone()));
+            }
+        });
+        out
+    }
+}
+
+/// Visits every node, children before their parent.
+fn walk_after(n: &Node, f: &mut dyn FnMut(&Node)) {
+    match &n.expr {
+        Expr::Or(p) | Expr::And(p) | Expr::List(p) | Expr::Call(_, p) => {
+            p.iter().for_each(|c| walk_after(c, f))
+        }
+        Expr::Not(e) => walk_after(e, f),
+        Expr::Cmp(_, a, b) | Expr::Add(a, b) | Expr::Sub(a, b) => {
+            walk_after(a, f);
+            walk_after(b, f);
+        }
+        Expr::In { item, list, .. } => {
+            walk_after(item, f);
+            walk_after(list, f);
+        }
+        _ => {}
+    }
+    f(n);
 }
 
 impl Node {

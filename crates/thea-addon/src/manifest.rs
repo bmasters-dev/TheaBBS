@@ -42,6 +42,64 @@ pub struct Manifest {
     /// The component, relative to the add-on's folder.
     pub wasm: String,
     pub settings: Vec<Setting>,
+    /// Values screens may use: `{trivia.score}` (M7 step 7.3).
+    pub values: Vec<Declared>,
+    /// Functions expressions may call: `trivia.rank(user.handle)`.
+    pub functions: Vec<Function>,
+}
+
+/// The kind of a value an add-on gives screens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ValueKind {
+    Text,
+    Number,
+    YesNo,
+}
+
+impl ValueKind {
+    fn parse(word: &str) -> Option<ValueKind> {
+        Some(match word {
+            "text" => ValueKind::Text,
+            "number" => ValueKind::Number,
+            "yes-no" => ValueKind::YesNo,
+            _ => return None,
+        })
+    }
+
+    /// As expressions type it.
+    pub fn expr_type(self) -> thea_expr::Type {
+        match self {
+            ValueKind::Text => thea_expr::Type::Text,
+            ValueKind::Number => thea_expr::Type::Int,
+            ValueKind::YesNo => thea_expr::Type::Bool,
+        }
+    }
+
+    pub fn word(self) -> &'static str {
+        match self {
+            ValueKind::Text => "text",
+            ValueKind::Number => "number",
+            ValueKind::YesNo => "yes-no",
+        }
+    }
+}
+
+/// A value an add-on declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declared {
+    /// The part after the add-on's name: `score` in `trivia.score`.
+    pub name: String,
+    pub kind: ValueKind,
+    pub about: String,
+}
+
+/// A function an add-on declares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Function {
+    pub name: String,
+    pub args: Vec<ValueKind>,
+    pub returns: ValueKind,
+    pub about: String,
 }
 
 /// One setting the sysop can change.
@@ -100,6 +158,50 @@ struct Raw {
     wasm: Option<String>,
     #[serde(default)]
     settings: BTreeMap<String, RawSetting>,
+    #[serde(default)]
+    values: BTreeMap<String, RawValue>,
+    #[serde(default)]
+    functions: BTreeMap<String, RawFunction>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawValue {
+    kind: String,
+    #[serde(default)]
+    about: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFunction {
+    #[serde(default)]
+    args: Vec<String>,
+    returns: String,
+    #[serde(default)]
+    about: String,
+}
+
+/// At most this many values and functions an add-on declares, each.
+const MAX_DECLARED: usize = 100;
+
+/// A value's or function's own name: as a flag's (`accounts.md` §3).
+fn check_declared(what: &str, name: &str) -> Result<(), String> {
+    let mut chars = name.chars();
+    let ok = chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && name.len() <= 32;
+    if ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "{what} {name:?}: a lower-case letter first, then lower-case letters, digits and _, at most 32"
+        ))
+    }
+}
+
+fn kind_of(what: &str, word: &str) -> Result<ValueKind, String> {
+    ValueKind::parse(word).ok_or_else(|| format!("{what}: {word:?} is not text, number or yes-no"))
 }
 
 #[derive(Deserialize)]
@@ -200,6 +302,41 @@ impl Manifest {
                 .map_err(|e| format!("setting {e} (its default)"))?;
             settings.push(setting);
         }
+        if raw.values.len() > MAX_DECLARED || raw.functions.len() > MAX_DECLARED {
+            return Err(format!(
+                "at most {MAX_DECLARED} values and {MAX_DECLARED} functions"
+            ));
+        }
+        let mut values = Vec::new();
+        for (name, v) in raw.values {
+            check_declared("value", &name)?;
+            values.push(Declared {
+                kind: kind_of(&format!("value {name}"), &v.kind)?,
+                name,
+                about: v.about,
+            });
+        }
+        let mut functions = Vec::new();
+        for (name, f) in raw.functions {
+            check_declared("function", &name)?;
+            if values.iter().any(|v| v.name == name) {
+                return Err(format!("{name} is both a value and a function"));
+            }
+            if f.args.len() > 8 {
+                return Err(format!("function {name}: at most 8 arguments"));
+            }
+            let what = format!("function {name}");
+            functions.push(Function {
+                args: f
+                    .args
+                    .iter()
+                    .map(|a| kind_of(&what, a))
+                    .collect::<Result<_, _>>()?,
+                returns: kind_of(&what, &f.returns)?,
+                name,
+                about: f.about,
+            });
+        }
         let wasm = raw.wasm.unwrap_or_else(|| format!("{}.wasm", raw.name));
         if wasm.contains('/') || wasm.contains('\\') || wasm.starts_with('.') {
             return Err(format!("wasm = {wasm:?}: name a file in the add-on's folder"));
@@ -213,7 +350,22 @@ impl Manifest {
             capabilities,
             wasm,
             settings,
+            values,
+            functions,
         })
+    }
+
+    /// What it declares, as expressions type it: `trivia.score`.
+    pub fn declare(&self, into: &mut thea_expr::Declared) {
+        for v in &self.values {
+            into.names
+                .insert(format!("{}.{}", self.name, v.name), v.kind.expr_type());
+        }
+        for f in &self.functions {
+            let args = f.args.iter().map(|a| a.expr_type()).collect();
+            into.functions
+                .insert(format!("{}.{}", self.name, f.name), (args, f.returns.expr_type()));
+        }
     }
 
     /// Each setting's value: `values` where set (and still fitting), else
@@ -288,5 +440,35 @@ mod tests {
         for text in bad {
             assert!(Manifest::parse(text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn reads_values_and_functions() {
+        let m = Manifest::parse(
+            r#"
+            name = "trivia"
+            version = "1"
+            [values.score]
+            kind = "number"
+            [functions.rank]
+            args = ["text"]
+            returns = "number"
+            "#,
+        )
+        .expect("parse");
+        let mut d = thea_expr::Declared::default();
+        m.declare(&mut d);
+        assert_eq!(d.names.get("trivia.score"), Some(&thea_expr::Type::Int));
+        assert_eq!(
+            d.functions.get("trivia.rank"),
+            Some(&(vec![thea_expr::Type::Text], thea_expr::Type::Int))
+        );
+        assert!(d.has_root("trivia") && !d.has_root("chess"));
+        let bad = |extra: &str| Manifest::parse(&format!("name = \"t\"\nversion = \"1\"\n{extra}")).is_err();
+        assert!(bad("[values.Score]\nkind = \"text\""));
+        assert!(bad("[values.s]\nkind = \"list\""));
+        assert!(bad(
+            "[values.s]\nkind = \"text\"\n[functions.s]\nreturns = \"text\""
+        ));
     }
 }

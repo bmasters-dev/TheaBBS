@@ -13,8 +13,19 @@ Status: draft, 2026-12-13. A proposed order of work. Each milestone ends with so
 | M6 | **The sysop's chair** | use the terminal and viewer rebuilt in GTK4 (D-65); moderate from the terminal (who is on, the activity log, approvals); set the board up in its own configuration app, with no command line needed (D-64); set time and download limits | allowances and usage, credits, activity log, moderation windows in the terminal, the configuration app (with a Statistics window, D-60), scheduler |
 | M7 | **Add-ons** | install an add-on and play a multi-user game in its window | Wasmtime host, WIT interface, Rust add-on SDK, one sample game, one form handler |
 | M8 | **Ready to live with** | install from a `.deb`, back up and restore, run the starter board | packaging, systemd hardening, `thea-admin`, starter board, terminal builds for Windows |
+| M9 | **Easy to install, easy to keep up to date** | install a board with one command from GitHub; let `thea-conf` find a new version and, once you say yes, update the board itself; install the terminal as easily as any desktop program, and have it offer its own updates | an install command, signed releases, a sysop-side updater with approval, a terminal updater and easy terminal installers (Windows and Linux); the open questions are below |
 
 From the end of M4, each milestone ends with its two guides (terminal and sysop) brought up to date and a test session by the most capable model working from them (**D-46**).
+
+### M9: questions to settle before it starts
+
+Asked for on 2026-12-14; to discuss, one at a time, when M9 begins:
+
+1. **The install command.** Recommended: a short `install.sh` from the GitHub release that adds a signed package source and installs the `.deb` from M8, so later updates are ordinary package updates. (Piping a script into a shell is the usual way; the script stays short and readable.)
+2. **Updating the board.** Recommended: `thea-conf` checks the GitHub releases now and then, shows what changed, and on the sysop's yes installs the new version, backs the board up first and restarts the server. Nothing updates without the yes.
+3. **Where the terminal's updates come from.** D-11 decided that boards never send programs to callers, and that still looks right: a caller visits many boards, anyone can run one, and a board that could push a program would let one hacked board put software on every caller's computer. Recommended instead: the terminal fetches its own updates, signed, from the project's releases, and asks before installing. A board that needs a newer terminal already says so (`min_terminal`, protocol versions), and the terminal then offers its update right there. Protocol versions keep old and new terminals and boards talking (`protocol.md` §4). This would change D-11 from "no self-updater" to "a signed self-updater from the project, never from a board".
+4. **Installing the terminal.** Recommended: a Windows installer, and a Flatpak for Linux (on Flathub, it installs from the software center and updates with the rest of the desktop). Callers are not expected to use a command line.
+5. **Signing.** Whose key signs releases, and where it is kept: the user's to hold, off the build machine.
 
 Side projects, separate from TheaBBS:
 
