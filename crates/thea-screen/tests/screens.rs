@@ -844,3 +844,51 @@ fn a_board_from_before_the_new_names_keeps_working() {
     let problems = check("sign_in", &p, &f);
     assert!(problems.is_empty(), "{problems:?}");
 }
+
+#[test]
+fn labels_alt_text_and_tab_order_reach_the_terminal() {
+    let p = pkg(
+        r##"(format: 1, background: Solid("#000000"), items: [
+            Button(rect: (0, 0, 100, 30), style: Raised(caption: "&Go on"), actions: [Goto("x")]),
+            Button(rect: (0, 40, 100, 30), style: Hotspot, label: "The castle gate", tab: 1, actions: [Goto("x")]),
+            Field(id: "name", rect: (0, 80, 100, 30), kind: Text(max: 20), label: "Name", tab: 2),
+            Image(rect: (0, 0, 10, 10), src: "img/a.png", alt: "A banner"),
+            Image(rect: (0, 0, 10, 10), src: "img/a.png"),
+        ])"##,
+        &["img/a.png"],
+    );
+    let visitor = Visitor {
+        flags: Default::default(),
+        lang: None,
+    };
+    let r = resolve("x", &std::sync::Arc::new(p), &visitor, &NoLibrary);
+    let said: Vec<(String, Option<u32>)> = r
+        .screen
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            RItem::Button { label, tab, .. } => Some((label.clone(), *tab)),
+            RItem::Field { label, tab, .. } => Some((label.clone(), *tab)),
+            _ => None,
+        })
+        .collect();
+    // A captioned button without a label is read by its caption.
+    assert_eq!(
+        said,
+        [
+            ("Go on".to_string(), None),
+            ("The castle gate".to_string(), Some(1)),
+            ("Name".to_string(), Some(2)),
+        ]
+    );
+    let alts: Vec<Option<String>> = r
+        .screen
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            RItem::Image { alt, .. } => Some(alt.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(alts, [Some("A banner".to_string()), None]);
+}

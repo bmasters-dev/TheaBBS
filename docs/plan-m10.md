@@ -5,8 +5,8 @@ D-97). Follows `roadmap.md` (M10) and builds on `thea-view` and the screen forma
 (`screen-format.md`). Within D-89: the builder runs on the board's own computer, only while the
 admin has it open.
 
-**M10 is done when** an admin who has never seen RON makes a new screen in the builder, with
-pictures, text, buttons and a condition, lays it out with the grid and the alignment tools,
+**M10 is done when** an admin who has never seen RON makes a new screen in the builder, from
+a layout with snap boxes or from a blank canvas, with pictures, text, buttons and a condition, lays it out with the grid and the alignment tools,
 checks it "as a visitor" and "as a member", fixes the labels it asks for, publishes it, sees it
 in a terminal at once, changes their mind and puts the previous version back: all without a
 text editor. And the guides say how.
@@ -40,15 +40,15 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   buttons and fields; the terminal follows it, items without one coming after in list order.
 - **The builder writes RON fresh**, so comments in a hand-written `screen.ron` are lost on its
   first save. `note:` on items survives (it's data). The builder says so once, when it opens a
-  screen with comments, and the original stays in the history (10.6).
+  screen with comments, and the original stays in the history (10.7).
 - **Items form a tree**: `If { when, then, else }` holds items; `Include` and `Generated`
   stand for items from elsewhere. The item panel is a tree; included and generated items are
   shown, but edited where they come from.
 - **Lines, polygons, Béziers and dots are points**, not boxes: they get a handle on each point
   as well as the eight-handle box around them.
 - **Packed screens already load** (`thea-screen` `package.rs` reads and writes zips).
-- **What the builder alone needs** (locks, items hidden in the builder, the grid, guides) goes
-  in a `builder.ron` inside the package, which the board ignores.
+- **What the builder alone needs** (locks, items hidden in the builder, the grid, guides,
+  snap boxes) goes in a `builder.ron` inside the package, which the board ignores.
 
 ## 10.1 Foundations
 
@@ -98,7 +98,27 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - An **assets panel**: the package's pictures, sounds and fonts, what uses each, the ones
   nothing uses, add, replace and remove.
 
-## 10.5 The panels and arranging
+## 10.5 Snap boxes and layouts (the admin's idea, D-92)
+
+- A **snap box** is a box drawn with its own tool (dashed, with a name). An item dropped or
+  dragged into it **snaps to it**: a button or text fills it, a picture fits inside it with
+  its shape kept, centered (or fills it, or sits at one of nine anchors: each box says how),
+  with padding of the box's choosing.
+- A box may be split into **rows and columns** with a gap, so a column of four menu buttons
+  or a row of pictures snaps into place one after another.
+- A box may say what it's for (anything, a button, a picture, text); the wrong kind won't
+  snap there. Items keep to their box: moving or resizing the box moves and resizes what's in
+  it, and the box shows when it's empty or full.
+- Snap boxes belong to the builder (`builder.ron` in the package): members never see them.
+- **Layouts**: any screen can be saved as a layout: its background, snap boxes and whatever
+  else should be on every screen made from it (a title, a frame, the menu bar). **New screen**
+  offers the layouts, and the admin only drops buttons and pictures into the boxes. Layouts
+  are packed `.screen` files in `screen-layouts/` in the board folder, so they can be copied
+  between boards; TheaBBS comes with a few to start from (a menu, a picture gallery, a form,
+  a welcome).
+- A screen keeps the snap boxes it started with, so its layout can still be adjusted later.
+
+## 10.6 The panels and arranging
 
 - **Item tree**: the drawing order (top of the list drawn first, or as the admin prefers), drag
   to reorder, condition groups folded and unfolded, an eye to hide an item in the builder only,
@@ -114,12 +134,12 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   everything, with a history list you can step back through.
 - **Screen settings**: title, canvas size, background, margin, transition, menus and timers.
 
-## 10.6 Drafts, publishing and history
+## 10.7 Drafts, publishing and history
 
 - The builder saves to the screen's **draft** in `screen-drafts/` in the board folder (outside
   the screen folder: never served, never watched); it saves by itself as you work, so nothing
   is lost.
-- **Publish** checks the screen (problems and missing labels, 10.8), then puts it in the screen
+- **Publish** checks the screen (problems and missing labels, 10.9), then puts it in the screen
   folder in one step; live reload shows it to members at once. A draft can be thrown away.
 - **History**: each published version goes to `screen-history/<screen>/`, the last 20 kept;
   the history list shows when and what changed, opens any one to look at, and puts one back
@@ -128,7 +148,7 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   if the board was closed at that time, it publishes when next opened and says so.
 - In the activity log: published, put back, scheduled.
 
-## 10.7 See it as
+## 10.8 See it as
 
 - A **See it as** menu: a visitor, a member of each of the board's templates, a real member
   chosen by username, or the admin; the board's own templates, flags and settings, with
@@ -138,7 +158,7 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - **Try it**: a mode where buttons work as in the terminal (going to other screens, setting
   flags), without the board.
 
-## 10.8 Accessibility
+## 10.9 Accessibility
 
 - Every button and field needs a label (and every picture that isn't only decoration, its
   alt text, or marked as decoration). The builder lists what's missing, jumps to each, and
@@ -148,7 +168,7 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - Contrast: a warning when text is hard to read against what's under it.
 - The builder itself works from the keyboard, with labels for Orca.
 
-## 10.9 The guides and the test session
+## 10.10 The guides and the test session
 
 - The admin guide gets a chapter on the builder (the screens chapter points to it); the
   configuration guide its button; `screen-format.md` its new fields. A test session from the

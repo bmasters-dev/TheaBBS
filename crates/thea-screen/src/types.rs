@@ -532,6 +532,10 @@ pub enum Item {
         radius: u32,
         #[serde(default)]
         opacity: Option<f32>,
+        /// What a screen reader says for it; `""` marks a picture as only
+        /// decoration, not to be read (D-95).
+        #[serde(default)]
+        alt: Option<String>,
     },
     Card {
         #[serde(default)]
@@ -552,6 +556,13 @@ pub enum Item {
         key: Option<Key>,
         #[serde(default)]
         tip: String,
+        /// What a screen reader says for it (D-95); its caption if empty.
+        #[serde(default)]
+        label: String,
+        /// Its place in the Tab order (D-95): lower first; buttons and
+        /// fields without one come after, in list order.
+        #[serde(default)]
+        tab: Option<u32>,
         /// A small picture on the button, beside or above its caption.
         #[serde(default)]
         icon: Option<Icon>,
@@ -583,6 +594,9 @@ pub enum Item {
         /// `"{user.location}"`. Never for passwords.
         #[serde(default)]
         value: String,
+        /// Its place in the Tab order, as for buttons (D-95).
+        #[serde(default)]
+        tab: Option<u32>,
     },
     If {
         when: String,

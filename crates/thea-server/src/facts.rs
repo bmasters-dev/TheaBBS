@@ -581,6 +581,7 @@ impl Facts for Table {
             fit: Fit::Contain,
             radius: 0,
             opacity: None,
+            alt: Some("A QR code for two-step sign-in".into()),
         }]
     }
 

@@ -26,7 +26,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-89 | **Hobby boards: nothing runs unless the admin has it open.** TheaBBS is for small hobby boards on the admin's own computer, not for companies with network administrators. The board runs only while its window is open, and closing it stops the board and everything of it (scheduled jobs included); nothing starts with the computer. The package's board runs in that window inside systemd's sandbox (`theabbs-board`), not as a system service; the launcher's board has a window of its own too. Changes D-86 question 5 | 2026-12-15 |
 | D-90 | **M9 question 2, updating the board**: only through the system's software updates; TheaBBS never looks for updates itself. It adds notices (the open board says a newer version is installed, `thea-conf` shows what changed) and a way back (`sudo theabbs-setup --undo-update` when a new version can't open the board) | 2026-12-15 |
 | D-91 | **M10 question 1, where the builder lives**: a window of its own on the board's computer, grown from `thea-view`, opened from `thea-conf`, editing the board's screen folder directly; not a mode of the terminal (changes D-22's first idea); remote editing perhaps later | 2026-12-15 |
-| D-92 | **M10 question 2, how screens are edited**: on the picture itself, like a form designer, with a properties panel and the item list beside it; **feature-packed** (the admin's word): resize handles, snap to grid and to other items, alignment tools, multi-select, rulers and zoom, a toolbox, undo and redo, and more (the list in the details) | 2026-12-15 |
+| D-92 | **M10 question 2, how screens are edited**: on the picture itself, like a form designer, with a properties panel and the item list beside it; **feature-packed** (the admin's word): resize handles, snap to grid and to other items, alignment tools, multi-select, rulers and zoom, a toolbox, undo and redo, and more (the list in the details); **snap boxes** and **layouts** (the admin's idea) | 2026-12-15 |
 | D-93 | **M10 question 3, drafts and publishing**: the builder saves to a draft members never see; **Publish** puts it live in one step; the last 20 published versions of each screen are kept and any can be put back; publishing at a set time is a job (runs only while the board is open) | 2026-12-15 |
 | D-94 | **M10 question 4, previewing**: a **See it as** menu: a visitor, a member of each of the board's templates, a real member picked by username, or the admin, from the board's own templates and flags, with `thea-view`'s sample values for the rest | 2026-12-15 |
 | D-95 | **M10 question 5, accessibility**: every button and field needs a label a screen reader can speak, and the builder won't publish without them (it lists what's missing and jumps to each); the Tab order is shown as numbers on the canvas and changed by clicking in turn | 2026-12-15 |
@@ -835,6 +835,11 @@ The first of the roadmap's M9 questions, asked one at a time.
   - **Screens carry their own files**: the builder keeps the package's images, sounds and
     fonts, and lists what is unused.
 - The RON stays readable, so hand-editing and the builder can be mixed.
+- **Snap boxes and layouts** (the admin's idea, added 2026-12-15): a **snap box** is a box the
+  admin draws on the screen; whatever is dropped in it (a button, a picture, text) snaps to
+  it. Screens with snap boxes are saved as **layouts**, and a new screen starts from a layout:
+  the admin then only drops buttons and pictures into the boxes. Snap boxes belong to the
+  builder: members never see them.
 
 ### D-93 M10 question 3: drafts, history and publishing (decided 2026-12-15)
 

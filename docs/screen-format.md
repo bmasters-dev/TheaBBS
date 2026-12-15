@@ -147,6 +147,7 @@ Image(rect: (0, 0, 1920, 1080), src: "img/main-bg.jpg", fit: Stretch),   // Stre
 ```
 
 - Optional `radius: 16` (rounded corners) and `opacity: 0.8` (D-31).
+- Optional `alt: "A map of the village"`: what a screen reader says for the picture (D-95). `alt: ""` marks it as only decoration, not to be read; left out, it is neither, and the screen builder asks.
 
 - Formats: PNG, JPEG, GIF (including animation), WebP, BMP, and SVG (drawn by `resvg`, which renders through tiny-skia like everything else).
 - Images are sent once and then cached by the client, keyed by content hash, so stale copies never need cleaning up by hand.
@@ -184,6 +185,8 @@ Button(
     style: Raised(caption: "&Files"),     // see below
     key: Some(Key("F")),                   // optional; AnyKey = any key
     tip: "Browse the file libraries",      // shown on hover; none when left out
+    label: "File libraries",               // optional: what a screen reader says; the caption if left out
+    tab: Some(1),                          // optional: its place in the Tab order
     icon: Some(Icon(src: "img/icons/files.png", size: 32)),   // optional, see below
     on_hover: Some(Glow),                  // optional effect while the mouse is over it
     on_press: Some(Darken),                // optional effect while pressed; on_hover if not given
@@ -212,6 +215,8 @@ Button(rect: (300, 940, 140, 120), style: Flat(caption: "Chat"),
 Button(rect: (460, 960, 64, 64), style: Raised(caption: ""), tip: "Mail",
        icon: Some(Icon(src: "img/icons/mail.png", size: 32)), actions: [Mail]),
 ```
+- **Label** (optional, D-95): what a screen reader says for the button. Left out, a captioned button is read by its caption; a `Hotspot` or `ImageButton` has nothing to read, so give it one. The screen builder won't publish a screen with a button or field it can't read out.
+- **Tab order** (optional, D-95): `tab: Some(n)` gives the button its place when Tab moves between buttons and fields, lowest first; those without one come after, in list order. Fields take `tab` too.
 - **Overlap**: where buttons overlap, the one **earlier** in the list wins.
 - **Actions** run in order when the button is pressed. They may contain `If` groups, which the server checks at the moment of the press.
 - A button may be inside an `If`. Then it exists only for members for whom the condition holds.
@@ -229,6 +234,8 @@ Field(id: "realname", rect: (...), kind: Text(max: 60), label: "Real name", requ
 Field(id: "agree", rect: (...), kind: Check, label: "I agree to the rules"),
 Field(id: "color", rect: (...), kind: Choice(["Red", "Green", "Blue"])),
 ```
+
+A field's `label` is also what a screen reader says for it, and `tab: Some(n)` gives it a place in the Tab order (section 7.1).
 
 Kinds: `Text(max)`, `Password`, `Number(min, max)`, `Check`, `Choice([...])`, `MultiLine(max)`. A field may open with something in it: `value: "{user.location}"` (placeholders filled; never for `Password` fields). A button submits the form with `Submit(to: "<handler>")`. The handler is a server add-on, or one of the built-in handlers `sign_in`, `guest` (a guest visit, if the board takes guests; the form may be empty), `new_member`, `totp`, `totp_setup`, `change_password` (after a temporary password; for a member already in, the field `current` must hold the password in use), `profile` (fields `location` and `about`, at most 40 and 160 characters), `forget_computers` (every computer that remembers the member but this one) and `forget_this_computer` (all of them; the terminal drops its token too). Field values are visible to conditions and placeholders of the next screen as `form.<id>` (section 10), **except `Password` fields**, which are passed only to the handler and are never shown, stored in `form.*` or logged.
 

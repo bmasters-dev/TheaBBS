@@ -384,6 +384,7 @@ impl Renderer {
                 fit,
                 radius,
                 opacity,
+                ..
             } => {
                 let r = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
                 self.image(c, *asset, r, *fit, *radius, *opacity, c.t, true);

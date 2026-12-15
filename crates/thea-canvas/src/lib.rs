@@ -584,18 +584,23 @@ impl ScreenView {
             .min()
     }
 
-    /// Tab moves between fields and buttons in screen order.
+    /// Tab moves between fields and buttons: those the screen gives a
+    /// place in the Tab order first, by it (D-95), then the rest in screen
+    /// order.
     fn next_control(&mut self, backwards: bool) {
         let Some(s) = &self.screen else { return };
-        let mut controls: Vec<u32> = s
+        let mut order: Vec<(u32, u32)> = s
             .items
             .iter()
             .filter_map(|i| match i {
-                RItem::Button { control, .. } | RItem::Field { control, .. } => Some(*control),
+                RItem::Button { control, tab, .. } | RItem::Field { control, tab, .. } => {
+                    Some((tab.unwrap_or(u32::MAX), *control))
+                }
                 _ => None,
             })
             .collect();
-        controls.sort_unstable();
+        order.sort_unstable();
+        let controls: Vec<u32> = order.into_iter().map(|(_, c)| c).collect();
         if controls.is_empty() {
             return;
         }
@@ -644,6 +649,7 @@ mod tests {
                 pattern: None,
                 hint: String::new(),
                 value: String::new(),
+                tab: None,
             }],
         };
         v.set(screen, BTreeMap::new(), true);
@@ -666,6 +672,35 @@ mod tests {
 
     fn typed(v: &ScreenView) -> String {
         v.state.values.get(&0).cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn tab_follows_the_screens_tab_order_then_the_list() {
+        let mut v = view_with_a_field();
+        let field = |control, tab| RItem::Field {
+            control,
+            rect: (0, 0, 200, 30),
+            kind: FieldKind::Text { max: 40 },
+            label: String::new(),
+            required: false,
+            pattern: None,
+            hint: String::new(),
+            value: String::new(),
+            tab,
+        };
+        let mut screen = v.screen.clone().unwrap();
+        // In the list: 0, 1, 2; in the Tab order: 2, then 0, then 1 (no place).
+        screen.items = vec![field(0, Some(5)), field(1, None), field(2, Some(1))];
+        v.set(screen, BTreeMap::new(), true);
+        v.state.focus = None;
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            v.next_control(false);
+            seen.push(v.state.focus.unwrap());
+        }
+        assert_eq!(seen, [2, 0, 1, 2]);
+        v.next_control(true);
+        assert_eq!(v.state.focus, Some(1));
     }
 
     #[test]

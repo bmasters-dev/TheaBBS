@@ -338,6 +338,9 @@ pub enum RItem {
         fit: Fit,
         radius: u32,
         opacity: f32,
+        /// What a screen reader says; `""` for decoration, `None` unsaid.
+        #[serde(default)]
+        alt: Option<String>,
     },
     Card {
         rect: Rect,
@@ -353,6 +356,12 @@ pub enum RItem {
         look: RButtonLook,
         key: Option<RKey>,
         tip: String,
+        /// What a screen reader says for it: its label, else its caption.
+        #[serde(default)]
+        label: String,
+        /// Its place in the Tab order, if the screen gives one.
+        #[serde(default)]
+        tab: Option<u32>,
         /// Its icon, if it has one (and the picture is there).
         #[serde(default)]
         icon: Option<RIcon>,
@@ -378,6 +387,9 @@ pub enum RItem {
         /// What it holds when the screen opens (placeholders filled).
         #[serde(default)]
         value: String,
+        /// Its place in the Tab order, if the screen gives one.
+        #[serde(default)]
+        tab: Option<u32>,
     },
 }
 
@@ -764,6 +776,7 @@ impl Resolver<'_> {
                 fit,
                 radius,
                 opacity,
+                alt,
                 ..
             } => {
                 let Some(asset) = self.asset(pkg, src) else { return };
@@ -773,6 +786,7 @@ impl Resolver<'_> {
                     fit: *fit,
                     radius: *radius,
                     opacity: opacity.unwrap_or(1.0).clamp(0.0, 1.0),
+                    alt: alt.as_ref().map(|a| self.text(a)),
                 }
             }
             Item::Card { rect, card, .. } => RItem::Card {
@@ -791,6 +805,8 @@ impl Resolver<'_> {
                 style,
                 key,
                 tip,
+                label,
+                tab,
                 icon,
                 on_hover,
                 on_press,
@@ -837,6 +853,11 @@ impl Resolver<'_> {
                     },
                 };
                 let tip = self.text(tip);
+                let label = match (&look, label.is_empty()) {
+                    (_, false) => self.text(label),
+                    (RButtonLook::Raised(c) | RButtonLook::Flat(c), true) => c.text.clone(),
+                    _ => String::new(),
+                };
                 let control = self.control(Control::Button {
                     actions: actions.clone(),
                 });
@@ -846,6 +867,8 @@ impl Resolver<'_> {
                     look,
                     key,
                     tip,
+                    label,
+                    tab: *tab,
                     icon,
                     on_hover,
                     on_press,
@@ -866,6 +889,7 @@ impl Resolver<'_> {
                 pattern,
                 hint,
                 value,
+                tab,
                 ..
             } => {
                 let value = if matches!(kind, FieldKind::Password) {
@@ -886,6 +910,7 @@ impl Resolver<'_> {
                     pattern: pattern.clone(),
                     hint: self.text(hint),
                     value,
+                    tab: *tab,
                 }
             }
             Item::If {
