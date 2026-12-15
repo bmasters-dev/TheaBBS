@@ -17,7 +17,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
 | D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
-| D-83 | **Modern words**: sysop → admin, handle → screen name, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type; the old names stay as aliases | 2026-12-14 |
+| D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type; the old names stay as aliases | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -647,13 +647,13 @@ These affect the first code. The rest can wait until their milestone.
 
 ### D-83 Modern words in place of the old BBS ones (decided 2026-12-14)
 
-- **Asked** (the sysop): a sweep through the whole system, "sysop" to the more modern "admin", "handle" to "screen name", and anything else dated.
+- **Asked** (the sysop): a sweep through the whole system, "sysop" to the more modern "admin", "handle" to "screen name", and anything else dated. On reflection the user chose **username** over "screen name" (which now reads as late-90s), since it is both what members sign in with and what everyone sees.
 - **The words**:
 
   | Old | New |
   |---|---|
   | sysop | admin (the flag `sysop` becomes `admin`; the Sysop menu, the Admin menu) |
-  | handle | screen name (`user.handle` → `user.screen_name`) |
+  | handle | username (`user.handle` → `user.username`) |
   | caller | member; visitor where guests count too |
   | call (a stay on the board) | visit ("30 minutes a visit") |
   | log in, log off | sign in, sign out |
