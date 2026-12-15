@@ -71,7 +71,16 @@ async fn main() -> std::process::ExitCode {
         info!("board key: {pin}");
     }
     info!(board = %name, addresses = ?running.addresses, "listening");
-    wait_for_stop().await;
+    // Asked now: a terminal that has hung up no longer says it is one.
+    let window = {
+        use std::io::IsTerminal;
+        (std::io::stdout().is_terminal(), std::io::stderr().is_terminal())
+    };
+    if wait_for_stop().await {
+        // Its window closed: what would go to it now has nowhere to go, and
+        // a failed write must not stop the board from closing cleanly.
+        quiet_a_closed_window(window);
+    }
     info!("stopping");
     // Bytes on their way are confirmed, and charged, before the database
     // closes: nothing more is sent, and a moment is given for the answers.
@@ -83,7 +92,22 @@ async fn main() -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
-async fn wait_for_stop() {
+/// Points standard output and error at `/dev/null` where they were the
+/// window that has just closed. A log file is left as it is.
+fn quiet_a_closed_window((stdout, stderr): (bool, bool)) {
+    let Ok(null) = std::fs::OpenOptions::new().write(true).open("/dev/null") else {
+        return;
+    };
+    if stdout {
+        let _ = rustix::stdio::dup2_stdout(&null);
+    }
+    if stderr {
+        let _ = rustix::stdio::dup2_stderr(&null);
+    }
+}
+
+/// Waits for Ctrl+C, SIGTERM or a hang-up; true for a hang-up.
+async fn wait_for_stop() -> bool {
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
@@ -95,10 +119,11 @@ async fn wait_for_stop() {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}
                 _ = term.recv() => {}
-                _ = hangup.recv() => {}
+                _ = hangup.recv() => return true,
             }
-            return;
+            return false;
         }
     }
     let _ = tokio::signal::ctrl_c().await;
+    false
 }

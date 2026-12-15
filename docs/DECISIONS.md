@@ -23,6 +23,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-86 | **M8, ready to live with**: the package source on GitHub Pages; a release key whose main key stays offline, with a signing subkey on the build machine; three packages (`theabbs`, `theabbs-terminal`, `theabbs-common`) for amd64 and arm64; install, then `sudo theabbs-setup`; a `theabbs` group for `thea-conf`; `--from` moves an existing board; no firewall rule; tried on a VirtualBox VM (the three packages became two, D-87) | 2026-12-14 |
 | D-87 | **M9 question 1, the install command**: both a one-line `install.sh` for admins (adds the signed source, installs `theabbs`, runs setup) and `.deb`s that add the package source themselves, so a double-clicked terminal keeps itself up to date. To make that work, `theabbs-common` folds into `theabbs-terminal` (fonts, icons, key and source) and `theabbs` depends on it: two packages, not three | 2026-12-15 |
 | D-88 | **The screen builder is M10**, right after M9; the web terminal moves to M11 | 2026-12-15 |
+| D-89 | **Hobby boards: nothing runs unless the admin has it open.** TheaBBS is for small hobby boards on the admin's own computer, not for companies with network administrators. The board runs only while its window is open, and closing it stops the board and everything of it (scheduled jobs included); nothing starts with the computer. The package's board runs in that window inside systemd's sandbox (`theabbs-board`), not as a system service; the launcher's board has a window of its own too. Changes D-86 question 5 | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -710,7 +711,7 @@ The nine questions of `plan-m8.md`, asked one at a time. The user took each reco
 2. A **release key** made for TheaBBS only: its main key offline on a USB stick, a signing subkey on this machine in `~/TheaBBS_Secrets`. Also answers the roadmap's M9 question 5.
 3. **Three packages**: `theabbs` (the board), `theabbs-terminal` (for members), `theabbs-common` (fonts and icons). *Changed by D-87: two packages, `theabbs-common` folded into `theabbs-terminal`.*
 4. Built for **amd64 and arm64** (a Raspberry Pi 4 or 5).
-5. Installing starts nothing; **`sudo theabbs-setup`** asks the questions, makes the board in `/var/lib/theabbs` and starts the service.
+5. Installing starts nothing; **`sudo theabbs-setup`** asks the questions, makes the board in `/var/lib/theabbs` and starts the service. *Changed by D-89: setup starts nothing; the board runs only in its window.*
 6. The board's files belong to the **`theabbs` group**, and setup adds the admin's account to it, so `thea-conf` needs no `sudo`.
 7. **`sudo theabbs-setup --from <folder>`** moves an existing board in, after a backup, leaving the old folder untouched.
 8. **No firewall rule** for the walled garden: the board's own checks keep the promise, and the admin guide shows how to add a rule by hand. Changes D-84's "belt and braces".
@@ -744,3 +745,26 @@ The first of the roadmap's M9 questions, asked one at a time.
 - **Decision**: **M10**, right after M9. Admins can't make their own boards without editing RON
   by hand, the showcase needs it, and the web terminal can reuse what it settles about the
   renderer. The web terminal (D-81) moves to **M11**.
+
+### D-89 Hobby boards: nothing runs unless the admin has it open (decided 2026-12-15)
+
+- **Said by the user**: closing a window is a clear way to stop a board; a service can be
+  overlooked and still be running when the admin thinks it isn't. The board mustn't take over
+  the admin's computer: an admin playing a game with a friend this evening doesn't need a
+  server running all the time. TheaBBS is for small hobby users, not big companies run by
+  network administrators, and should stay in that range.
+- **Decision**:
+  - The board runs **only while its window is open**. Closing the window (or Ctrl+C) stops it
+    cleanly, with **everything** of it: its scheduled jobs run only inside it, and Run now
+    (`thea-conf`, `thea-admin job run`) asks the running board and is refused while it's
+    stopped.
+  - **Nothing starts with the computer.** The Debian package has no system service: **TheaBBS
+    Board** in the menu (`theabbs-board`) runs `thea-server` inside the same systemd sandbox as
+    before (`systemd-run --user --pty`), tied to its window. Closing it hangs up the server,
+    which stops cleanly. Asked separately, the user chose the window with the sandbox kept.
+  - The launcher (`TheaBBS.sh`) gives the board a window of its own that shows its log;
+    closing it also closes the TheaBBS programs the launcher opened.
+  - `thea-conf` and `thea-admin` still change settings with the board closed: that's
+    configuration, not the board running.
+- **Changes** D-86 question 5 ("starts the service").
+

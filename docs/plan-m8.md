@@ -96,6 +96,12 @@ firewall rule (D-86).
 
 ## 8.2 The service
 
+*Replaced by D-89: no system service. The board runs only in its window (`theabbs-board`),
+inside the same sandbox, given to `systemd-run --user --pty` from
+`packaging/board/sandbox.conf`. Tried here: the server runs sandboxed, its log shows in the
+window, and closing the window stops it cleanly. What follows is the first plan, kept as
+written.*
+
 - `theabbs.service`: runs `thea-server` as `theabbs`, restarts on failure, logs to the
   journal, waits for the network.
 - **Done** (`packaging/systemd/theabbs.service`), tried as a user service on this machine with

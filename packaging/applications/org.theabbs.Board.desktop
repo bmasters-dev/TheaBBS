@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TheaBBS Board
+GenericName=Bulletin board server
+Comment=Runs your TheaBBS board while this window is open
+Exec=theabbs-board
+Icon=theabbs
+Terminal=true
+Categories=Network;
+Keywords=BBS;board;server;

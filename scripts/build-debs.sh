@@ -1,7 +1,8 @@
 #!/bin/bash
 # build-debs.sh [amd64|arm64]: the two Debian packages (D-86, D-87,
 # plan-m8.md 8.1) into target/dist/debs/:
-#   theabbs           the board: thea-server, thea-admin, thea-conf, setup;
+#   theabbs           the board: thea-server, thea-admin, thea-conf, setup,
+#                     and theabbs-board, which runs it in a window (D-89);
 #                     needs the terminal
 #   theabbs-terminal  for members: thea-term, thea-view, the fonts and
 #                     icons, and the package source with its key, so a
@@ -150,13 +151,24 @@ shlibs() { # binaries...
 # ----- theabbs ---------------------------------------------------------------
 root=$STAGE/theabbs
 mkdir -p "$root/usr/bin" "$root/usr/sbin" "$root/usr/share/theabbs" "$root/usr/share/man/man1" \
-    "$root/usr/share/man/man8" "$root/usr/lib/systemd/system" "$root/usr/lib/sysusers.d" \
+    "$root/usr/share/man/man8" "$root/usr/share/theabbs/board" "$root/usr/lib/sysusers.d" \
     "$root/usr/lib/tmpfiles.d" "$root/usr/share/applications" "$root/usr/share/doc/theabbs"
 for p in thea-server thea-admin thea-conf; do
     install -m 755 "$BIN/$p" "$root/usr/bin/$p"
     $STRIP "$root/usr/bin/$p"
 done
 install -m 755 packaging/theabbs-setup "$root/usr/sbin/theabbs-setup"
+install -m 755 packaging/board/theabbs-board "$root/usr/bin/theabbs-board"
+install -m 644 packaging/board/sandbox.conf "$root/usr/share/theabbs/board/sandbox.conf"
+{
+    echo '.TH THEABBS-BOARD 1 "" "TheaBBS '"$CRATE_VERSION"'" "TheaBBS"'
+    echo '.SH NAME'
+    echo 'theabbs-board \- runs the TheaBBS board while its window is open'
+    echo '.SH DESCRIPTION'
+    echo '.nf'
+    sed -n '2,6p' packaging/board/theabbs-board | sed 's/^# \{0,1\}//'
+    echo '.fi'
+} | gzip -9n > "$root/usr/share/man/man1/theabbs-board.1.gz"
 man_page thea-server "runs a TheaBBS board" "$root/usr/share/man/man1/thea-server.1.gz"
 man_page thea-admin "sets up and looks after a TheaBBS board from the command line" "$root/usr/share/man/man1/thea-admin.1.gz"
 man_page thea-conf "sets up and looks after a TheaBBS board in a window" "$root/usr/share/man/man1/thea-conf.1.gz"
@@ -166,26 +178,26 @@ man_page thea-conf "sets up and looks after a TheaBBS board in a window" "$root/
     echo 'theabbs-setup \- makes the packaged TheaBBS board, or moves one in'
     echo '.SH DESCRIPTION'
     echo '.nf'
-    sed -n '2,6p' packaging/theabbs-setup | sed 's/^# \{0,1\}//'
+    sed -n '2,8p' packaging/theabbs-setup | sed 's/^# \{0,1\}//'
     echo '.fi'
 } | gzip -9n > "$root/usr/share/man/man8/theabbs-setup.8.gz"
 cp -r starter "$root/usr/share/theabbs/starter"
 rm -f "$root/usr/share/theabbs/starter/gen_starter.py"
-cp packaging/systemd/theabbs.service "$root/usr/lib/systemd/system/"
 cp packaging/theabbs.sysusers "$root/usr/lib/sysusers.d/theabbs.conf"
 cp packaging/theabbs.tmpfiles "$root/usr/lib/tmpfiles.d/theabbs.conf"
-cp packaging/applications/org.theabbs.Conf.desktop "$root/usr/share/applications/"
+cp packaging/applications/org.theabbs.Conf.desktop packaging/applications/org.theabbs.Board.desktop \
+    "$root/usr/share/applications/"
 mkdir -p "$root/usr/share/doc/theabbs/guides"
 cp guides/admin.md guides/conf.md guides/addons.md "$root/usr/share/doc/theabbs/guides/"
 mkdir -p "$root/DEBIAN"
 install -m 755 packaging/debian/theabbs/* "$root/DEBIAN/"
 deps=$(shlibs "$root/usr/bin/thea-server" "$root/usr/bin/thea-admin" "$root/usr/bin/thea-conf")
-finish theabbs "$ARCH" "theabbs-terminal (= $VERSION), $deps, systemd, passwd" \
+finish theabbs "$ARCH" "theabbs-terminal (= $VERSION), $deps, systemd, libpam-systemd, passwd" \
     "ffmpeg" \
     "graphical bulletin board system: the board" \
     "TheaBBS is a bulletin board system for today, drawn in its own terminal: forums, end-to-end encrypted mail and private chat, chat rooms, file libraries, add-ons and screens the admin designs.
 
-This package is the board: the server, run as a hardened system service, and the tools to set it up and look after it (thea-conf in a window, thea-admin on the command line). After installing, make the board with: sudo theabbs-setup"
+This package is the board: the server, which runs in a sandbox only while its window (TheaBBS Board in the menu) is open, and the tools to set it up and look after it (thea-conf in a window, thea-admin on the command line). Nothing starts with the computer. After installing, make the board with: sudo theabbs-setup"
 
 # ----- theabbs-terminal ------------------------------------------------------
 root=$STAGE/theabbs-terminal

@@ -1,18 +1,14 @@
 #!/bin/sh
-# The board's user, group and folders; then the new programs take over a
-# running board (the server updates its database as it starts).
+# The board's group, user and folders. Nothing is started: the board runs
+# only while the admin has its window open (D-89).
 set -e
 if [ "$1" = configure ]; then
     systemd-sysusers theabbs.conf
     systemd-tmpfiles --create theabbs.conf
-    if [ -d /run/systemd/system ]; then
-        systemctl daemon-reload
-        if [ -n "$2" ] && systemctl is-enabled --quiet theabbs.service 2>/dev/null; then
-            systemctl try-restart theabbs.service
-        fi
-    fi
     if [ -z "$2" ] && [ ! -f /var/lib/theabbs/thea-server.toml ]; then
         echo "TheaBBS is installed. Make your board with: sudo theabbs-setup"
+    elif [ -f /var/lib/theabbs/thea-server.lock ] && ! flock -n /var/lib/theabbs/thea-server.lock true 2>/dev/null; then
+        echo "TheaBBS is updated. The board is running: close its window and open TheaBBS Board again to use the new version."
     fi
 fi
 exit 0

@@ -1,0 +1,49 @@
+#!/bin/bash
+# theabbs-board: runs the TheaBBS board in this window (D-89). The board
+# runs only while the window is open: closing it (or Ctrl+C) stops the
+# board cleanly, and nothing of it is left running. Nothing starts with
+# the computer. Opened from the menu as "TheaBBS Board".
+set -uo pipefail
+BOARD=${THEABBS_BOARD_DIR:-/var/lib/theabbs}
+SANDBOX=${THEABBS_SANDBOX:-/usr/share/theabbs/board/sandbox.conf}
+SERVER=${THEABBS_SERVER:-/usr/bin/thea-server}
+UNIT=theabbs-board
+
+# Says why it can't go on, and keeps the window open long enough to read.
+stop_here() {
+    echo "$*"
+    [ -t 0 ] && read -rp "Press Enter to close this window. " _
+    exit 1
+}
+
+printf '\033]0;TheaBBS board\007'
+[ -f "$BOARD/thea-server.toml" ] || stop_here "There is no board yet. Make it first, with: sudo theabbs-setup"
+[ -w "$BOARD" ] || stop_here "Your account can't run the board in $BOARD. If you just ran theabbs-setup, sign out and in again first (it added you to the theabbs group)."
+if [ -f "$BOARD/thea-server.lock" ] && ! flock -n "$BOARD/thea-server.lock" true 2>/dev/null; then
+    stop_here "The board is running already, in another window."
+fi
+
+props=(-p "ReadWritePaths=$BOARD" -p "WorkingDirectory=$BOARD")
+while IFS= read -r line; do
+    case "$line" in ''|'#'*) continue ;; esac
+    props+=(-p "$line")
+done < "$SANDBOX"
+
+echo "== The TheaBBS board ($BOARD)"
+echo "== Close this window, or press Ctrl+C, to stop it."
+echo
+# The board's own window is its terminal: when the window closes, the board
+# hears it hang up and stops cleanly. Should anything be left, it's stopped.
+stop() {
+    trap '' HUP INT TERM
+    systemctl --user stop "$UNIT" 2>/dev/null
+    exit 0
+}
+trap stop HUP INT TERM
+systemd-run --user --pty --quiet --collect --unit="$UNIT" \
+    -E "THEABBS_LOG=${THEABBS_LOG:-info}" "${props[@]}" "$SERVER" "$BOARD"
+status=$?
+systemctl --user stop "$UNIT" 2>/dev/null
+echo
+echo "== The board has stopped."
+[ "$status" = 0 ] || read -rt 60 -p "Press Enter to close this window. " _

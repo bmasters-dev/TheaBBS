@@ -43,7 +43,7 @@ curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash
 The script is short, and worth reading first if you like to know what you
 run as root: open the same address in a browser. It adds the signed
 TheaBBS package source, installs the `theabbs` package with apt, and then
-runs `theabbs-setup` to make the board (below). From then on, TheaBBS
+runs `theabbs-setup` to make the board (below). It starts nothing. From then on, TheaBBS
 updates with the rest of your system (`sudo apt upgrade`, or your
 desktop's updates).
 
@@ -51,7 +51,7 @@ There are two packages:
 
 | Package | What's in it |
 |---|---|
-| `theabbs` | The board: `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, the starter board and the system service. Installs the terminal too |
+| `theabbs` | The board: `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, `theabbs-board`, and the starter board. Installs the terminal too |
 | `theabbs-terminal` | For members: `thea-term`, `thea-view`, the fonts and icons, and the package source (see the terminal guide) |
 
 If you'd rather not pipe a script into a shell, install the
@@ -74,37 +74,47 @@ sudo theabbs-setup
 
 It asks for the board's name, your username and password, how people
 join (by your approval, unless you choose otherwise) and who may connect
-(this computer only, unless you choose otherwise). Then it starts the
-board as the system service `theabbs`, which starts again whenever the
-computer does, and adds you to the `theabbs` group.
+(this computer only, unless you choose otherwise), and adds you to the
+`theabbs` group. **Sign out and in again** after setup, so your account
+picks up the group.
 
-**Sign out and in again** after setup, so your account picks up the
-group. From then on `thea-conf` (in the Settings part of your menu)
-and `thea-admin` work on the system board without being told where it
-is, and without `sudo`.
+### Running the board: its window
 
-The service is run with systemd's usual commands:
+TheaBBS is made for hobby boards on your own computer, so **the board
+runs only while you have it open**. Nothing starts with the computer,
+and nothing keeps running in the background without you knowing. Open
+**TheaBBS Board** from your menu (or type `theabbs-board`): a window
+opens, showing the board's log as it happens, and the board is running.
+**Close that window, or press Ctrl+C in it, and the board stops**,
+cleanly, and nothing of it is left. Its scheduled jobs (section 17) run
+only while it is open too. Playing a game with a friend this evening?
+Open the board for the evening, and close it after.
 
-```
-sudo systemctl status theabbs     # running?
-sudo systemctl restart theabbs    # after editing thea-server.toml
-sudo journalctl -u theabbs -f     # the board's log, as it happens
-```
+Inside the window, the board runs in a sandbox (systemd's): it can
+change only its own folder, `/var/lib/theabbs`, can't gain any
+privileges, and can use only the system calls a server needs. To pick
+up a change to `thea-server.toml`, close the window and open it again.
+
+`thea-conf` (**TheaBBS Configuration**, in the Settings part of your menu)
+and `thea-admin` work on the board without being told where it is, and
+without `sudo`, whether it is open or not.
 
 **Already have a board in a folder of your own?** Stop its
-`thea-server`, then move it into the service with:
+`thea-server`, then move it in with:
 
 ```
 sudo theabbs-setup --from ~/myboard
 ```
 
 That makes a backup of it first (in the board's own `backups` folder),
-copies it to `/var/lib/theabbs`, and starts it there. The old folder is
-left as it was; delete it yourself once you are happy.
+and copies it to `/var/lib/theabbs`; open TheaBBS Board to run it there.
+The old folder is left as it was; delete it yourself once you are happy.
 
 Upgrades are safe: before a new version is unpacked, the package makes
 a backup of the board (section 14), and refuses to go on if it can't.
-`sudo apt remove theabbs` stops the service and keeps the board;
+If the board is open during an update, it goes on with the old version
+until you close its window and open it again.
+`sudo apt remove theabbs` keeps the board;
 `sudo apt purge theabbs` deletes the board as well, backups and all, so
 copy the backups somewhere else first.
 

@@ -1,6 +1,7 @@
 #!/bin/bash
 # theabbs-setup: makes the packaged TheaBBS board, or moves one in (D-86,
-# plan-m8.md 8.3). Run it with sudo, once, after `apt install theabbs`.
+# plan-m8.md 8.3, D-89). Run it with sudo, once, after `apt install theabbs`.
+# It makes the board; it starts nothing (open TheaBBS Board for that).
 #
 #   sudo theabbs-setup                 a new board, with a few questions
 #   sudo theabbs-setup --from <folder> moves an existing board in
@@ -17,7 +18,7 @@ as_board() { runuser -u theabbs -- "$@"; }
 board_admin() { as_board env -C "$BOARD" "$ADMIN" --config "$BOARD" "$@"; }
 
 usage() {
-    sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
     exit "${1:-0}"
 }
 
@@ -98,16 +99,15 @@ fi
 
 ln -sfn "$CONFIG" /etc/theabbs/thea-server.toml
 usermod -aG "$GROUP" "$ME"
-systemctl enable --now theabbs.service
-sleep 1
-systemctl is-active --quiet theabbs.service || die "the board did not start: see journalctl -u theabbs"
 
 cat <<TXT
 
-The board is running, and starts with the computer.
+The board is ready. It runs only while its window is open: nothing starts
+with the computer, and closing the window stops it.
+- First sign out and in again, so $ME is in the $GROUP group (anyone in it
+  is an admin of the board).
+- Then open TheaBBS Board from the menu (or run theabbs-board) to start it.
 - Members connect to this computer's address, port 28800, with the TheaBBS terminal.
-- $ME can open TheaBBS Configuration from the menu after signing out and in once
-  (they are now in the $GROUP group: anyone in it is an admin of the board).
-- thea-admin works for $ME too, without sudo: it finds the board by itself.
-- What it does: journalctl -u theabbs. Stop or start it: sudo systemctl stop|start theabbs.
+- TheaBBS Configuration and thea-admin work for $ME without sudo: they find
+  the board by themselves.
 TXT

@@ -2,6 +2,8 @@
 
 Status: draft, 2026-12-13. A proposed order of work. Each milestone ends with something you can run and see. Nothing is scheduled by date.
 
+TheaBBS is for **small hobby boards** run on the admin's own computer, not for companies with network administrators (D-89): the board runs only while the admin has it open, and nothing of it starts or runs on its own. Every milestone stays in that range.
+
 | # | Milestone | You can… | Main pieces |
 |---|---|---|---|
 | M0 | **Foundations** | build and test an empty workspace | Cargo workspace, toolchain pin, git, lint and test setup, docs folder |

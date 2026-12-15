@@ -9,7 +9,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 ### Added
 
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the
-  board, as a hardened systemd service, with `thea-conf`, `thea-admin` and `sudo
+  board, which runs in a sandbox only while its window, **TheaBBS Board**, is open: nothing
+  starts with the computer (D-89); with `thea-conf`, `thea-admin` and `sudo
   theabbs-setup` to make the board or move one in with `--from`) and `theabbs-terminal`
   (which adds the package source itself, so a downloaded `.deb` keeps itself up to date,
   D-87), a one-line `install.sh`, and `scripts/apt-repo.sh` a signed package source for GitHub Pages, which
