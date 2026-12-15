@@ -1,6 +1,6 @@
 # TheaBBS M8 work plan: ready to live with
 
-Status: **draft** 2026-12-14, questions open (below). Follows `roadmap.md` (M8) and builds on
+Status: **agreed** 2026-12-14, every question answered by the admin (D-86). Follows `roadmap.md` (M8) and builds on
 M7 (`plan-m7.md`). Specs: `architecture.md` §5 (system user, paths, systemd), D-05 (`.deb`
 with a systemd service), D-82 (`.deb` only, from a signed package source, Debian only), D-84
 (the walled garden's firewall rule), D-79 (nightly backups), `releasing.md`.
@@ -20,7 +20,8 @@ updates (M9); Windows ("Whenever"); other Linux systems (D-82).
 
 ## Questions for the admin
 
-Asked one at a time, in this order. Each has a recommendation; the plan below assumes it.
+Asked one at a time on 2026-12-14. The admin took each recommendation except question 8: no
+firewall rule (D-86).
 
 1. **Where the package source lives.** Recommended: **GitHub Pages** on the public
    repository, so `apt` reads `https://bmasters-dev.github.io/TheaBBS/apt`. Free, served over
@@ -49,11 +50,11 @@ Asked one at a time, in this order. Each has a recommendation; the plan below as
 7. **Your board today.** Recommended: `sudo theabbs-setup --from ~/myboard` moves an existing
    board into `/var/lib/theabbs` (settings, database, screens, documents, files, add-ons),
    after a backup, and leaves the old folder untouched for you to delete.
-8. **The walled garden's firewall rule (D-84).** Recommended: the package ships the rule
-   switched off; turning the walled garden on in `thea-conf` or `thea-admin` says it can also
-   be enforced by the system, and `sudo theabbs-setup --firewall on|off` loads or removes it
-   (nftables, dropping new outgoing connections from the `theabbs` user; members connecting in
-   are unaffected).
+8. **The walled garden's firewall rule (D-84).** Recommended: ship an nftables rule, off,
+   loaded by `sudo theabbs-setup --firewall on|off`. **Decided: no firewall rule.** The board's
+   own checks keep the promise; the admin guide shows an admin who wants the system to enforce
+   it too how to write the rule themselves (nftables, dropping new outgoing connections from
+   the `theabbs` user).
 9. **Where it is tried.** Recommended: a Debian 13 virtual machine in VirtualBox that you
    create once from the official image (the guide gives the steps), with a snapshot taken
    before each try, so every run starts from a computer that has never seen TheaBBS. Claude
@@ -96,7 +97,6 @@ Asked one at a time, in this order. Each has a recommendation; the plan below as
 - `theabbs-setup` (Q5): the questions, `thea-admin init` into `/var/lib/theabbs`, the admin
   account, group membership (Q6), enabling and starting the service, and where to go next.
 - `--from <folder>` (Q7): backup, copy, fix owners and paths, check, start.
-- `--firewall on|off` (Q8).
 
 ## 8.4 Updating and removing
 
@@ -118,8 +118,7 @@ Asked one at a time, in this order. Each has a recommendation; the plan below as
 ## 8.6 Trying it
 
 - On the virtual machine (Q9): a fresh install, setup, a member signing in from the host's
-  terminal, an update from the previous package, `remove` and `purge`, the firewall rule with
-  the walled garden on (a test add-on can't reach out; members still connect in), and
+  terminal, an update from the previous package, `remove` and `purge`, and
   `systemd-analyze security`. A script repeats it from the snapshot.
 
 ## 8.7 The guides and the test session

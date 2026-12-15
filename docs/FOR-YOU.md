@@ -6,6 +6,20 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **For M8: a key to sign the packages (D-86, question 2).** When
+  you are at the machine, tell Claude and it walks you through it step
+  by step: a new OpenPGP key for TheaBBS releases only, its main key
+  saved to a USB stick that then lives in a drawer, and a signing
+  subkey left in `~/TheaBBS_Secrets`. Have a USB stick ready, and pick
+  a passphrase you will keep somewhere safe; nobody can recover it.
+- [ ] **For M8: a Debian 13 virtual machine to try the packages on
+  (D-86, question 9).** In VirtualBox, a new VM from the official
+  Debian 13 netinst image (amd64), 2 CPUs, 4 GB memory, 25 GB disk,
+  with the KDE desktop and the SSH server ticked during install, a user
+  `tester`, and the network set to **Bridged** (or NAT with port 2222
+  forwarded to 22). Tell Claude its address and the password, and
+  Claude takes it from there: adds its own SSH key and takes the clean
+  snapshot every test starts from.
 - [ ] **High priority, whenever you get to it: Windows support for the
   terminal.** Not a milestone; nothing waits for it (roadmap,
   "Whenever"). Development stays on Debian: the terminal is

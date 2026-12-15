@@ -20,6 +20,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type, the wiki, and the code; history left as written; the old names stay as aliases | 2026-12-14 |
 | D-84 | **Walled garden**: one board switch, off by default. While on, only the admin makes accounts (joining closed, no guests, no invitations) and the board never connects out to anything, updates included; every feature that would reach out checks it. Built after D-83, before 0.7.0 | 2026-12-14 |
 | D-85 | **Legal and money tools are add-ons only**: payments, verified age, the minimum age at join, DMCA, members' data download and the child-abuse material procedure are each an add-on the admin installs on purpose; the board builds in only the plumbing they connect to (capabilities, hooks and the records it keeps). The duties stay with the admin either way | 2026-12-14 |
+| D-86 | **M8, ready to live with**: the package source on GitHub Pages; a release key whose main key stays offline, with a signing subkey on the build machine; three packages (`theabbs`, `theabbs-terminal`, `theabbs-common`) for amd64 and arm64; install, then `sudo theabbs-setup`; a `theabbs` group for `thea-conf`; `--from` moves an existing board; no firewall rule; tried on a VirtualBox VM | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -681,7 +682,7 @@ The user asked for a mode where "memberships have to be set up by admin only, no
 - **One switch**, `board.walled_garden`, off by default, in `thea-conf` and `thea-admin`, and written to the activity log when it changes.
 - **Accounts**: while it is on, the board behaves as join mode `closed` whatever the join setting says (no joining, no invitation codes, no join screen), and guests are off. Accounts come only from the admin (`thea-admin user create`, `thea-conf`). Turning it off brings back the join settings as they were, untouched.
 - **Nothing goes out**: the board makes no outgoing connection of any kind. Today it makes none anyway (add-ons have no `http`, there is no updater yet), so the rule is mostly for what comes later, and each such feature checks the switch and refuses, saying why: the M9 updater (updates are then installed by hand, from a `.deb` copied in), add-ons asking for `http` (refused at install, or not granted), payments and age checks, the AI sysbot unless its model is on the same machine or local network (decided when it comes), shared forums, relays for reaching home boards, certificates from Let's Encrypt, malware-list downloads.
-- **Belt and braces** (M8): the package ships an optional firewall rule (nftables, matching the board's system user) that drops its new outgoing connections, so the promise holds even if a bug forgot to check the switch. Members connecting in are unaffected.
+- **Belt and braces** (M8): ~~the package ships an optional firewall rule~~. Changed by D-86 (question 8): no firewall rule is shipped; the admin guide shows an admin who wants the system to enforce it how to write one (nftables, dropping new outgoing connections from the board's system user).
 - **Payments and age checks are off entirely** (the user: "in a walled garden, things like paypal payments shouldn't work either"): not just their check-back to the provider, but the whole feature. Their add-ons don't run, no checkout link or button is offered, and nothing sends a member to an outside page to pay or prove their age. The admin can still give credits and memberships by hand.
 - **Not affected**: the terminal on members' computers. It is not part of the board, and whether it looks for its own updates is each member's choice.
 - **Decided 2026-12-14 by the user.**
@@ -690,8 +691,24 @@ The user asked for a mode where "memberships have to be set up by admin only, no
 
 The user: "I want all of that to be installable only as an add-on with the plumbing to connect them hard coded." Asked whether the law requires these in the software: as far as we know it binds the operator (COPPA, 18 U.S.C. § 2258A, GDPR and CCPA, the DMCA safe harbor), and each can be met by hand; TheaBBS gives tools, not legal advice.
 
+And from the user: "many boards may not even have file transfers or payments so there's no reason to include them built in." A board without file libraries needs no DMCA process, and one that sells nothing needs no payments, so neither carries code it never uses.
+
 - **Add-ons, never on a board by default**: payments (one per provider), verified age (one per provider), a date of birth and minimum age at join (under 13 refused), the DMCA process, members downloading what the board holds about them, and the procedure for child sexual abuse material (hide, preserve, report). Replaces the "built into the board" part of the roadmap's payments and legal section.
 - **Built into the board: only the plumbing**, each piece a capability the admin grants: outgoing `http` to the hosts the manifest lists (refused in the walled garden, D-84); opening a link in the member's browser, after the terminal asks; secret settings (API keys) that can't be read back; memberships (a template until a date); a hook at joining that adds fields and may refuse; recording a verified age and a date of birth that conditions can use; report categories add-ons register; hiding, preserving and restoring a file or message and telling its author; assembling the export of everything about one member.
 - **The board keeps the records**, not the add-on: payments and refunds (apart from the credits ledger), age results, takedown notices and counter-notices, preserved items. Uninstalling an add-on never loses them.
 - **The guides say plainly** that the duties stay with the admin whether or not an add-on is installed, and point to doing each by hand.
 - **Decided 2026-12-14 by the user.**
+
+### D-86 M8, ready to live with (decided 2026-12-14)
+
+The nine questions of `plan-m8.md`, asked one at a time. The user took each recommendation except question 8.
+
+1. The package source is **GitHub Pages** on the public repository (`https://bmasters-dev.github.io/TheaBBS/apt`).
+2. A **release key** made for TheaBBS only: its main key offline on a USB stick, a signing subkey on this machine in `~/TheaBBS_Secrets`. Also answers the roadmap's M9 question 5.
+3. **Three packages**: `theabbs` (the board), `theabbs-terminal` (for members), `theabbs-common` (fonts and icons).
+4. Built for **amd64 and arm64** (a Raspberry Pi 4 or 5).
+5. Installing starts nothing; **`sudo theabbs-setup`** asks the questions, makes the board in `/var/lib/theabbs` and starts the service.
+6. The board's files belong to the **`theabbs` group**, and setup adds the admin's account to it, so `thea-conf` needs no `sudo`.
+7. **`sudo theabbs-setup --from <folder>`** moves an existing board in, after a backup, leaving the old folder untouched.
+8. **No firewall rule** for the walled garden: the board's own checks keep the promise, and the admin guide shows how to add a rule by hand. Changes D-84's "belt and braces".
+9. Tried on a **Debian 13 virtual machine in VirtualBox** with a snapshot, driven over SSH.
