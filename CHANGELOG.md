@@ -58,7 +58,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   **Choose…** beside a button's **What it does** picks its steps from lists in plain words
   ("Open another screen", "Ask yes or no first", "Set a flag"…), the board's screens, flags,
   forums, rooms, documents, add-ons and sounds offered for each; the look fields are now
-  **Look when pointed at** and **Look when pressed**.
+  **Look when pointed at** and **Look when pressed**. The looks, **Kind of field** and a
+  condition's **Shown when** have a **Choose…** of their own: looks and field kinds from a list,
+  conditions built from tests (a flag, a fact, a value compared) and read back in words.
   A **screen reader check** lists buttons and fields without words and pictures without alt
   text (publishing waits until there are none) and text hard to read; the Tab order shows as
   numbers on the canvas and is set by clicking the items in turn.

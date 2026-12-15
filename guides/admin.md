@@ -1279,6 +1279,18 @@ stopped while you work.
   typed as screen format, one a line, such as `Goto("games")` or
   `Back`. (**Look when pointed at** and **Look when pressed** are
   how the button looks, not what it does.)
+- Other fields that take screen format have a **Choose…** of their
+  own. The two looks offer lighter, darker, a line round it or a
+  wash of color (with a color picker). **Kind of field** offers a line
+  of text, several lines, a password, a number (smallest and
+  largest), a check box or a choice from a list (one choice a line).
+  **Shown when**, for a condition group, builds the condition from
+  tests: one of the member's flags, a fact (such as "the member is
+  approved" or "there is new mail") or a value compared (such as
+  "the member's visits is over 10"), all of which must hold or any
+  one. **Reads:** says the condition in words, under the screen
+  format it makes. A condition joined both ways, or with brackets, is
+  more than the helper shows: type it in the box instead.
 - **Items** lists everything in drawing order (lower in the list is
   drawn on top). Drag a row to a new place, or onto a condition
   group's **then** or **else**, to put it inside; select several and

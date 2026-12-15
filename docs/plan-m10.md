@@ -351,4 +351,5 @@ next free cell.
 The admin found the Properties panel hard going for a beginner ("When pressed" read as what a
 button does): **Choose…** beside What it does opens a step list in plain words
 (thea_build::steps, helpers.rs), each kind asking only for its parts, with the board's names in
-lists; the look fields were renamed. Helpers for the look, field kinds and conditions follow.
+lists; the look fields were renamed. The looks, field kinds and conditions got helpers too
+(thea_build::plain). Menus and timers (screen settings) still take screen format.

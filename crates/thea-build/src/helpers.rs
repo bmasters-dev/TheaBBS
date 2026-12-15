@@ -19,6 +19,7 @@ use super::Shared;
 pub struct Names {
     screens: Vec<String>,
     flags: Vec<String>,
+    all_flags: Vec<String>,
     rooms: Vec<String>,
     forums: Vec<String>,
     libraries: Vec<String>,
@@ -65,6 +66,14 @@ impl Names {
             Pick::Id => "No items with an id on this screen",
             Pick::Handler => "",
         }
+    }
+
+    /// Every flag a condition may test (not only those screens set).
+    fn flags_all(&self) -> Vec<(String, String)> {
+        self.all_flags
+            .iter()
+            .map(|f| (f.clone(), String::new()))
+            .collect()
     }
 
     /// Conditions often wanted, for the When list.
@@ -118,9 +127,9 @@ pub fn names(app: &Shared) -> Names {
     drop(a);
     if let Ok(b) = thea_conf::board::Board::open(&dir) {
         let s = &b.store;
-        n.flags = b
-            .run(s.flag_definitions())
-            .unwrap_or_default()
+        let defined = b.run(s.flag_definitions()).unwrap_or_default();
+        n.all_flags = defined.iter().map(|f| f.name.clone()).collect();
+        n.flags = defined
             .into_iter()
             .filter(|f| f.screen_settable)
             .map(|f| f.name)
@@ -195,6 +204,7 @@ fn wrapped(text: &str) -> gtk::Label {
         .xalign(0.0)
         .wrap(true)
         .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .max_width_chars(64)
         .build()
 }
 
@@ -408,13 +418,27 @@ pub fn edit_steps(
 
 /// A box to type a name in, with a list of the board's beside it.
 fn pick_entry(words: Vec<String>, now: &str, none: &str) -> (gtk::Box, gtk::Entry) {
+    pick_entry_described(words.into_iter().map(|w| (w, String::new())).collect(), now, none)
+}
+
+/// The same, each name with what it means beside it in the list.
+fn pick_entry_described(words: Vec<(String, String)>, now: &str, none: &str) -> (gtk::Box, gtk::Entry) {
     let entry = gtk::Entry::new();
     entry.set_text(now);
     entry.set_hexpand(true);
     let pop = gtk::Popover::new();
     let list = gtk::ListBox::new();
-    for w in &words {
-        let l = gtk::Label::new(Some(w));
+    for (w, means) in &words {
+        let l = gtk::Label::new(None);
+        if means.is_empty() {
+            l.set_text(w);
+        } else {
+            l.set_markup(&format!(
+                "{}  <span alpha=\"60%\">{}</span>",
+                gtk::glib::markup_escape_text(w),
+                gtk::glib::markup_escape_text(means)
+            ));
+        }
         l.set_xalign(0.0);
         l.set_margin_start(6);
         l.set_margin_end(6);
@@ -426,7 +450,11 @@ fn pick_entry(words: Vec<String>, now: &str, none: &str) -> (gtk::Box, gtk::Entr
         .child(&list)
         .propagate_natural_height(true)
         .max_content_height(320)
-        .min_content_width(220)
+        .min_content_width(if words.iter().any(|(_, m)| !m.is_empty()) {
+            400
+        } else {
+            220
+        })
         .build();
     pop.set_child(Some(&scroll));
     let menu = gtk::MenuButton::builder().popover(&pop).build();
@@ -440,7 +468,7 @@ fn pick_entry(words: Vec<String>, now: &str, none: &str) -> (gtk::Box, gtk::Entr
     {
         let (entry, pop) = (entry.clone(), pop.clone());
         list.connect_row_activated(move |_, row| {
-            if let Some(w) = words.get(row.index() as usize) {
+            if let Some((w, _)) = words.get(row.index() as usize) {
                 entry.set_text(w);
                 entry.set_position(-1);
             }
@@ -789,4 +817,454 @@ fn edit_step(parent: &gtk::Window, names: Rc<Names>, start: Option<Action>, done
     if let Some(r) = kinds.row_at_index(at as i32) {
         r.grab_focus();
     }
+}
+
+/// The OK and Cancel row of a helper, and the window round `body`.
+fn finish(parent: &gtk::Window, title: &str, body: &gtk::Box) -> (gtk::Window, gtk::Button) {
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
+    buttons.set_margin_top(6);
+    let cancel = gtk::Button::with_label("Cancel");
+    let ok = gtk::Button::with_label("OK");
+    ok.add_css_class("suggested-action");
+    buttons.append(&cancel);
+    buttons.append(&ok);
+    body.append(&buttons);
+    let win = window(parent, title, body);
+    closes_on_escape(&win);
+    let w = win.clone();
+    cancel.connect_clicked(move |_| w.close());
+    win.set_default_widget(Some(&ok));
+    (win, ok)
+}
+
+/// A note that the helper can't show what the field holds now, and that
+/// OK replaces it.
+fn replaces(body: &gtk::Box, now: &str) {
+    let l = wrapped(&format!(
+        "What it holds now (“{now}”) is more than this helper shows; OK replaces it."
+    ));
+    l.add_css_class("dim-label");
+    body.append(&l);
+}
+
+fn rgba_of(text: &str) -> gtk::gdk::RGBA {
+    thea_screen::color::parse_color(text)
+        .map(|c| {
+            gtk::gdk::RGBA::new(
+                f32::from(c.0) / 255.0,
+                f32::from(c.1) / 255.0,
+                f32::from(c.2) / 255.0,
+                f32::from(c.3) / 255.0,
+            )
+        })
+        .unwrap_or(gtk::gdk::RGBA::new(1.0, 0.84, 0.0, 0.4))
+}
+
+/// How a button looks while pointed at or pressed.
+pub fn edit_look(parent: &gtk::Window, title: &str, now: &str, done: Rc<dyn Fn(String)>) {
+    use thea_build::plain::{LOOKS, look_split, look_text};
+    let start = look_split(now);
+    let (look, color) = start.clone().unwrap_or_default();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.append(&wrapped(
+        "How the button changes while the pointer is on it or it is pressed. Most useful for a \
+         hotspot, which shows nothing otherwise.",
+    ));
+    let drop = gtk::DropDown::from_strings(LOOKS);
+    drop.set_selected(look as u32);
+    let dialog = gtk::ColorDialog::new();
+    dialog.set_with_alpha(true);
+    dialog.set_title("The look's color");
+    let pick = gtk::ColorDialogButton::new(Some(dialog));
+    pick.set_rgba(&rgba_of(if color.is_empty() { "#ffd70060" } else { &color }));
+    let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    color_row.append(&gtk::Label::new(Some("Color")));
+    color_row.append(&pick);
+    body.append(&drop);
+    body.append(&color_row);
+    if start.is_none() {
+        replaces(&body, now);
+    }
+    let (win, ok) = finish(parent, title, &body);
+    let shows = {
+        let (drop, color_row) = (drop.clone(), color_row.clone());
+        move || color_row.set_visible(drop.selected() >= 3)
+    };
+    shows();
+    drop.connect_selected_notify(move |_| shows());
+    {
+        let w = win.clone();
+        ok.connect_clicked(move |_| {
+            let c = super::panel::rgba_text(&pick.rgba());
+            done(look_text(drop.selected() as usize, &c));
+            w.close();
+        });
+    }
+    win.present();
+}
+
+/// What kind of field it is.
+pub fn edit_field_kind(parent: &gtk::Window, now: &str, done: Rc<dyn Fn(String)>) {
+    use thea_build::plain::{FIELD_KINDS, FieldParts, field_build, field_split};
+    let start = props::ron_value::<thea_screen::types::FieldKind>(now).ok();
+    let parts = start.as_ref().map(field_split).unwrap_or_default();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    body.append(&wrapped("What members fill in here."));
+    let drop = gtk::DropDown::from_strings(FIELD_KINDS);
+    drop.set_selected(parts.kind as u32);
+    body.append(&drop);
+    let grid = gtk::Grid::builder().row_spacing(8).column_spacing(10).build();
+    let max = gtk::SpinButton::with_range(1.0, 100_000.0, 1.0);
+    max.set_value(f64::from(parts.max));
+    let low = gtk::SpinButton::with_range(-1e12, 1e12, 1.0);
+    low.set_value(parts.low as f64);
+    let high = gtk::SpinButton::with_range(-1e12, 1e12, 1.0);
+    high.set_value(parts.high as f64);
+    let choices = gtk::TextView::builder()
+        .top_margin(4)
+        .bottom_margin(4)
+        .left_margin(4)
+        .build();
+    choices.buffer().set_text(&parts.choices.join("\n"));
+    let frame = gtk::Frame::new(None);
+    frame.set_child(Some(&choices));
+    frame.set_size_request(260, 110);
+    let rows: [(&str, gtk::Widget); 4] = [
+        ("Most letters", max.clone().upcast()),
+        ("Smallest", low.clone().upcast()),
+        ("Largest", high.clone().upcast()),
+        ("Choices, one a line", frame.clone().upcast()),
+    ];
+    let mut labels = Vec::new();
+    for (i, (l, w)) in rows.iter().enumerate() {
+        let label = gtk::Label::new(Some(l));
+        label.set_xalign(0.0);
+        label.set_valign(gtk::Align::Start);
+        label.set_margin_top(6);
+        grid.attach(&label, 0, i as i32, 1, 1);
+        grid.attach(w, 1, i as i32, 1, 1);
+        labels.push((label, w.clone()));
+    }
+    body.append(&grid);
+    let problem = wrapped("");
+    problem.add_css_class("error");
+    body.append(&problem);
+    if start.is_none() && !now.trim().is_empty() {
+        replaces(&body, now);
+    }
+    let (win, ok) = finish(parent, "What kind of field", &body);
+    let gather = {
+        let (drop, max, low, high, choices) = (
+            drop.clone(),
+            max.clone(),
+            low.clone(),
+            high.clone(),
+            choices.clone(),
+        );
+        move || {
+            let b = choices.buffer();
+            FieldParts {
+                kind: drop.selected() as usize,
+                max: max.value() as u32,
+                low: low.value() as i64,
+                high: high.value() as i64,
+                choices: b
+                    .text(&b.start_iter(), &b.end_iter(), false)
+                    .lines()
+                    .map(str::to_string)
+                    .collect(),
+            }
+        }
+    };
+    let shows = {
+        let (drop, labels) = (drop.clone(), labels.clone());
+        move || {
+            let k = drop.selected();
+            for (i, (l, w)) in labels.iter().enumerate() {
+                let on = match i {
+                    0 => k <= 1,
+                    1 | 2 => k == 3,
+                    _ => k == 5,
+                };
+                l.set_visible(on);
+                w.set_visible(on);
+            }
+        }
+    };
+    shows();
+    drop.connect_selected_notify(move |_| shows());
+    {
+        let w = win.clone();
+        ok.connect_clicked(move |_| match field_build(&gather()) {
+            Ok(k) => {
+                done(thea_build::props::word_of(&k));
+                w.close();
+            }
+            Err(e) => problem.set_text(&format!("Not yet: {e}")),
+        });
+    }
+    win.present();
+}
+
+/// When an item shows: tests, all of which must hold, or any one.
+pub fn edit_condition(parent: &gtk::Window, names: Rc<Names>, now: &str, done: Rc<dyn Fn(String)>) {
+    use thea_build::plain::{FACTS, OPS, Test, VALUES, condition_say, condition_split, condition_text};
+    let start = condition_split(now);
+    let (tests, any) = start.clone().unwrap_or_default();
+    let tests = Rc::new(RefCell::new(tests));
+    let any = Rc::new(std::cell::Cell::new(any));
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    top.append(&gtk::Label::new(Some("Show it when")));
+    let join = gtk::DropDown::from_strings(&["all of these hold", "any one of these holds"]);
+    join.set_selected(u32::from(any.get()));
+    top.append(&join);
+    body.append(&top);
+    let rows = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    body.append(&rows);
+    let add = gtk::Button::with_label("Add a test");
+    add.set_halign(gtk::Align::Start);
+    body.append(&add);
+    let reads = wrapped("");
+    let text = wrapped("");
+    text.add_css_class("monospace");
+    text.add_css_class("dim-label");
+    text.set_selectable(true);
+    let problem = wrapped("");
+    problem.add_css_class("error");
+    body.append(&reads);
+    body.append(&text);
+    body.append(&problem);
+    if start.is_none() {
+        replaces(&body, now);
+    }
+    let (win, ok) = finish(parent, "Shown when", &body);
+    win.set_default_size(720, -1);
+
+    let update: Rc<dyn Fn()> = {
+        let (tests, any, reads, text, problem, ok) = (
+            tests.clone(),
+            any.clone(),
+            reads.clone(),
+            text.clone(),
+            problem.clone(),
+            ok.clone(),
+        );
+        Rc::new(move || {
+            let t = tests.borrow();
+            let c = condition_text(&t, any.get());
+            reads.set_markup(&format!(
+                "<b>Reads:</b> {}",
+                gtk::glib::markup_escape_text(&condition_say(&t, any.get()))
+            ));
+            text.set_text(&if c.is_empty() {
+                "(empty: always shown)".to_string()
+            } else {
+                c.clone()
+            });
+            let bad = (!c.is_empty())
+                .then(|| props::check_condition(&c).err())
+                .flatten();
+            problem.set_visible(bad.is_some());
+            problem.set_text(&bad.unwrap_or_default());
+            ok.set_sensitive(problem.text().is_empty());
+        })
+    };
+
+    type Fill = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+    let fill: Fill = Rc::new(RefCell::new(None));
+    let make: Rc<dyn Fn()> = {
+        let (rows, tests, update, names, fill2) = (
+            rows.clone(),
+            tests.clone(),
+            update.clone(),
+            names.clone(),
+            fill.clone(),
+        );
+        Rc::new(move || {
+            while let Some(c) = rows.first_child() {
+                rows.remove(&c);
+            }
+            let refill = fill2.borrow().clone();
+            let n = tests.borrow().len();
+            for i in 0..n {
+                let t = tests.borrow()[i].clone();
+                let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+                let what = gtk::DropDown::from_strings(&["The member's flag", "A fact", "A value"]);
+                what.set_selected(match t {
+                    Test::Flag { .. } => 0,
+                    Test::Fact { .. } => 1,
+                    Test::Compare { .. } => 2,
+                });
+                row.append(&what);
+                let (name, list): (String, Vec<(String, String)>) = match &t {
+                    Test::Flag { name, .. } => (name.clone(), names.flags_all()),
+                    Test::Fact { name, .. } => (
+                        name.clone(),
+                        FACTS
+                            .iter()
+                            .map(|(n, m)| (n.to_string(), m.to_string()))
+                            .collect(),
+                    ),
+                    Test::Compare { name, .. } => (
+                        name.clone(),
+                        VALUES
+                            .iter()
+                            .map(|(n, m)| (n.to_string(), m.to_string()))
+                            .collect(),
+                    ),
+                };
+                let (pick, entry) = pick_entry_described(list, &name, "No flags on the board yet");
+                pick.set_hexpand(true);
+                row.append(&pick);
+                let set = {
+                    let (tests, update) = (tests.clone(), update.clone());
+                    move |f: &dyn Fn(&mut Test)| {
+                        if let Some(t) = tests.borrow_mut().get_mut(i) {
+                            f(t);
+                        }
+                        update();
+                    }
+                };
+                let set = Rc::new(set);
+                {
+                    let set = set.clone();
+                    entry.connect_changed(move |e| {
+                        let v = e.text().to_string();
+                        set(&|t: &mut Test| match t {
+                            Test::Flag { name, .. }
+                            | Test::Fact { name, .. }
+                            | Test::Compare { name, .. } => *name = v.clone(),
+                        });
+                    });
+                }
+                match t {
+                    Test::Flag { on, .. } | Test::Fact { on, .. } => {
+                        let words: &[&str] = if matches!(t, Test::Flag { .. }) {
+                            &["is set", "is not set"]
+                        } else {
+                            &["is true", "is not true"]
+                        };
+                        let is = gtk::DropDown::from_strings(words);
+                        is.set_selected(u32::from(!on));
+                        let set = set.clone();
+                        is.connect_selected_notify(move |d| {
+                            let v = d.selected() == 0;
+                            set(&|t: &mut Test| {
+                                if let Test::Flag { on, .. } | Test::Fact { on, .. } = t {
+                                    *on = v;
+                                }
+                            });
+                        });
+                        row.append(&is);
+                    }
+                    Test::Compare { op, value, .. } => {
+                        let words: Vec<&str> = OPS.iter().map(|o| o.1).collect();
+                        let ops = gtk::DropDown::from_strings(&words);
+                        ops.set_selected(op as u32);
+                        {
+                            let set = set.clone();
+                            ops.connect_selected_notify(move |d| {
+                                let v = d.selected() as usize;
+                                set(&|t: &mut Test| {
+                                    if let Test::Compare { op, .. } = t {
+                                        *op = v;
+                                    }
+                                });
+                            });
+                        }
+                        let val = gtk::Entry::new();
+                        val.set_text(&value);
+                        val.set_width_chars(10);
+                        val.set_placeholder_text(Some("such as 10"));
+                        {
+                            let set = set.clone();
+                            val.connect_changed(move |e| {
+                                let v = e.text().to_string();
+                                set(&|t: &mut Test| {
+                                    if let Test::Compare { value, .. } = t {
+                                        *value = v.clone();
+                                    }
+                                });
+                            });
+                        }
+                        row.append(&ops);
+                        row.append(&val);
+                    }
+                }
+                {
+                    let (tests, refill) = (tests.clone(), refill.clone());
+                    what.connect_selected_notify(move |d| {
+                        let new = match d.selected() {
+                            0 => Test::Flag {
+                                name: String::new(),
+                                on: true,
+                            },
+                            1 => Test::Fact {
+                                name: String::new(),
+                                on: true,
+                            },
+                            _ => Test::Compare {
+                                name: String::new(),
+                                op: 4,
+                                value: String::new(),
+                            },
+                        };
+                        if let Some(t) = tests.borrow_mut().get_mut(i) {
+                            *t = new;
+                        }
+                        if let Some(r) = &refill {
+                            gtk::glib::idle_add_local_once({
+                                let r = r.clone();
+                                move || r()
+                            });
+                        }
+                    });
+                }
+                let remove = gtk::Button::with_label("Remove");
+                {
+                    let (tests, refill) = (tests.clone(), refill.clone());
+                    remove.connect_clicked(move |_| {
+                        if i < tests.borrow().len() {
+                            tests.borrow_mut().remove(i);
+                        }
+                        if let Some(r) = &refill {
+                            r();
+                        }
+                    });
+                }
+                row.append(&remove);
+                rows.append(&row);
+            }
+            update();
+        })
+    };
+    *fill.borrow_mut() = Some(make.clone());
+    make();
+    {
+        let (tests, make) = (tests.clone(), make.clone());
+        add.connect_clicked(move |_| {
+            tests.borrow_mut().push(Test::Fact {
+                name: String::new(),
+                on: true,
+            });
+            make();
+        });
+    }
+    {
+        let (any, update) = (any.clone(), update.clone());
+        join.connect_selected_notify(move |d| {
+            any.set(d.selected() == 1);
+            update();
+        });
+    }
+    {
+        let w = win.clone();
+        ok.connect_clicked(move |_| {
+            done(condition_text(&tests.borrow(), any.get()));
+            w.close();
+        });
+    }
+    win.present();
 }

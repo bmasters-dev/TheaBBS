@@ -545,8 +545,63 @@ fn control(
             row.append(&choose);
             row.upcast()
         }
-        Kind::Text | Kind::Condition | Kind::Ron => text_entry(app, ui, prop, &now, mixed, note),
+        Kind::Text => text_entry(app, ui, prop, &now, mixed, note),
+        Kind::Condition | Kind::Ron => {
+            let field = text_entry(app.clone(), ui.clone(), prop, &now, mixed, note);
+            let helped =
+                prop.kind == Kind::Condition || matches!(prop.key, "on_hover" | "on_press" | "field_kind");
+            match field.downcast_ref::<gtk::Entry>().cloned() {
+                Some(entry) if helped => with_helper(app, ui, prop, field, entry),
+                _ => field,
+            }
+        }
     }
+}
+
+/// `field` with a Choose… button beside it that opens its helper.
+fn with_helper(
+    app: Shared,
+    ui: Ui,
+    prop: &'static Prop,
+    field: gtk::Widget,
+    entry: gtk::Entry,
+) -> gtk::Widget {
+    use super::helpers;
+    use std::rc::Rc;
+    field.set_hexpand(true);
+    let choose = gtk::Button::with_label("Choose…");
+    choose.set_valign(gtk::Align::Start);
+    choose.set_tooltip_text(Some(match prop.key {
+        "field_kind" => "Choose the kind of field from a list",
+        "on_hover" | "on_press" => "Choose the look from a list",
+        _ => "Build the condition from tests, in plain words",
+    }));
+    let weak = entry.downgrade();
+    choose.connect_clicked(move |_| {
+        let Some(entry) = weak.upgrade() else { return };
+        let now = entry.text().to_string();
+        let parent = ui.window.clone();
+        let done: Rc<dyn Fn(String)> = {
+            let (app, ui, weak) = (app.clone(), ui.clone(), entry.downgrade());
+            Rc::new(move |new: String| {
+                if let Some(e) = weak.upgrade() {
+                    e.set_text(&new);
+                }
+                apply(&app, &ui, prop, &new);
+            })
+        };
+        let parent = parent.upcast_ref::<gtk::Window>();
+        match prop.key {
+            "on_hover" => helpers::edit_look(parent, "Look when pointed at", &now, done),
+            "on_press" => helpers::edit_look(parent, "Look when pressed", &now, done),
+            "field_kind" => helpers::edit_field_kind(parent, &now, done),
+            _ => helpers::edit_condition(parent, Rc::new(helpers::names(&app)), &now, done),
+        }
+    });
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.append(&field);
+    row.append(&choose);
+    row.upcast()
 }
 
 fn text_entry(
@@ -669,7 +724,7 @@ fn file_control(
     b.upcast()
 }
 
-fn rgba_text(c: &gdk::RGBA) -> String {
+pub(super) fn rgba_text(c: &gdk::RGBA) -> String {
     let to = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let (r, g, b, a) = (to(c.red()), to(c.green()), to(c.blue()), to(c.alpha()));
     if a == 255 {

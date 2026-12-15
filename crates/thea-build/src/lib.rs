@@ -9,6 +9,7 @@ pub mod edit;
 pub mod geom;
 pub mod layouts;
 pub mod make;
+pub mod plain;
 pub mod props;
 pub mod seeas;
 pub mod settings;

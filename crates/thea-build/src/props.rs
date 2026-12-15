@@ -362,6 +362,11 @@ pub fn shared(items: &[&Item]) -> Vec<(&'static Prop, Option<String>)> {
 }
 
 /// A value's word in screen format (`Center`).
+/// A value as screen format, as the fields show it.
+pub fn word_of<T: Serialize>(v: &T) -> String {
+    word(v)
+}
+
 pub(crate) fn word<T: Serialize>(v: &T) -> String {
     // RON writes `None` as a raw name, `r#None`, so it isn't taken for
     // an Option's.
