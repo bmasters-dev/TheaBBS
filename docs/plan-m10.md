@@ -60,6 +60,12 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - `thea-admin screen pack <folder>`, `screen unpack <file>`, `screen check <file or folder>`
   (named in the spec, never built).
 - Live reload follows a packed file replaced (tested), so Publish shows at once.
+- **Done** (2026-12-15): `label`, `alt` and `tab` (wire and terminal Tab order);
+  `thea_screen::write::to_ron` (defaults left out; every starter screen and the kitchen sink
+  read back the same); `pack_in_place` and `unpack_in_place` with `thea-admin screen pack`,
+  `unpack` and `check`; the screen folder's fingerprint now covers every entry's name, size,
+  time and file number, so a screen put back by renaming an older file is noticed too.
+  Still for the terminal: reading labels and alt text out (with 10.9's Orca work).
 
 ## 10.2 The builder window
 

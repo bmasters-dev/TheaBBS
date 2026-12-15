@@ -24,24 +24,24 @@ pub type Rect = (i32, i32, i32, i32);
 #[serde(deny_unknown_fields)]
 pub struct Screen {
     pub format: u32,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub title: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub canvas: Option<(u32, u32)>,
     pub background: Background,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub margin: Option<Background>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub cache: Cache,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub transition: Transition,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub transition_ms: Option<u32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub menus: Vec<MenuBarEntry>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub timers: Vec<Timer>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub items: Vec<Item>,
 }
 
@@ -57,14 +57,14 @@ pub enum Background {
     Solid(Color),
     Image {
         src: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fit: Fit,
         /// 0 to 1; below 1 the color underneath shows through.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         opacity: Option<f32>,
         /// Drawn under the image: shows through transparent and faded parts,
         /// and around `Contain` and `Center` images. Black if not given.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         #[serde(alias = "colour")]
         color: Option<Color>,
     },
@@ -160,7 +160,7 @@ pub enum MenuBarEntry {
     If {
         when: String,
         then: Vec<MenuBarEntry>,
-        #[serde(default, rename = "else")]
+        #[serde(default, rename = "else", skip_serializing_if = "is_default")]
         otherwise: Vec<MenuBarEntry>,
     },
 }
@@ -169,7 +169,7 @@ pub enum MenuBarEntry {
 pub enum MenuEntry {
     Item {
         text: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         tip: String,
         actions: Vec<Action>,
     },
@@ -181,9 +181,15 @@ pub enum MenuEntry {
     If {
         when: String,
         then: Vec<MenuEntry>,
-        #[serde(default, rename = "else")]
+        #[serde(default, rename = "else", skip_serializing_if = "is_default")]
         otherwise: Vec<MenuEntry>,
     },
+}
+
+/// Whether a field still has its default, so a written screen leaves it
+/// out and stays as short as one written by hand.
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 fn one() -> u32 {
@@ -197,7 +203,7 @@ pub struct Pen {
     pub color: Color,
     #[serde(default = "one")]
     pub width: u32,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub style: PenStyle,
 }
 
@@ -255,7 +261,7 @@ pub struct Font {
     pub face: String,
     /// `(width, height)`; width 0 = natural for the height.
     pub size: (u32, u32),
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub style: Vec<FontStyle>,
 }
 
@@ -305,9 +311,9 @@ pub enum ButtonStyle {
     },
     ImageButton {
         normal: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         hover: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pressed: Option<String>,
     },
 }
@@ -320,7 +326,7 @@ pub struct Icon {
     pub src: String,
     #[serde(default = "Icon::default_size")]
     pub size: u32,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub place: IconPlace,
 }
 
@@ -380,52 +386,52 @@ pub enum FieldKind {
 #[serde(deny_unknown_fields)]
 pub enum Item {
     Line {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         points: Vec<Point>,
         pen: Pen,
     },
     Rect {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     RoundRect {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         radius: (i32, i32),
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     Ellipse {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     /// Start and end points lie on rays from the center (the Windows convention).
     Arc {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         start: Point,
@@ -433,190 +439,190 @@ pub enum Item {
         pen: Pen,
     },
     Pie {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         start: Point,
         end: Point,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     Chord {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         start: Point,
         end: Point,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     Polygon {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         points: Vec<Point>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         winding: bool,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     /// Cubic Bézier: a start point, then three points per segment.
     Bezier {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         points: Vec<Point>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         winding: bool,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pen: Option<Pen>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fill: Fill,
     },
     Dots {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         points: Vec<Point>,
         #[serde(alias = "colour")]
         color: Color,
     },
     Text {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         text: String,
         font: Font,
         #[serde(alias = "colour")]
         color: Color,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         align: Align,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         wrap: bool,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         shadow: Option<Shadow>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         relief: Relief,
         /// Degrees, anticlockwise.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         angle: f32,
         /// Translations by language tag.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         lang: BTreeMap<String, String>,
     },
     Image {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         src: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         fit: Fit,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         radius: u32,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         opacity: Option<f32>,
         /// What a screen reader says for it; `""` marks a picture as only
         /// decoration, not to be read (D-95).
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         alt: Option<String>,
     },
     Card {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         card: String,
     },
     Button {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         style: ButtonStyle,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         key: Option<Key>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         tip: String,
         /// What a screen reader says for it (D-95); its caption if empty.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         label: String,
         /// Its place in the Tab order (D-95): lower first; buttons and
         /// fields without one come after, in list order.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         tab: Option<u32>,
         /// A small picture on the button, beside or above its caption.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         icon: Option<Icon>,
         /// Drawn over the button while the mouse is over it.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         on_hover: Option<Highlight>,
         /// Drawn over the button while it is pressed; `on_hover` if not given.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         on_press: Option<Highlight>,
         actions: Vec<Action>,
     },
     Field {
         id: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         rect: Rect,
         kind: FieldKind,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         label: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         required: bool,
         /// A regular expression the whole value must match (D-32).
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         pattern: Option<String>,
         /// Shown when the pattern does not match.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         hint: String,
         /// What the field holds when the screen opens, with placeholders:
         /// `"{user.location}"`. Never for passwords.
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         value: String,
         /// Its place in the Tab order, as for buttons (D-95).
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         tab: Option<u32>,
     },
     If {
         when: String,
         then: Vec<Item>,
-        #[serde(default, rename = "else")]
+        #[serde(default, rename = "else", skip_serializing_if = "is_default")]
         otherwise: Vec<Item>,
     },
     Include(String),
     Generated {
         plugin: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         args: String,
     },
     Sound {
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         note: Option<String>,
         src: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         repeat: bool,
     },
 }
@@ -691,7 +697,7 @@ pub enum Action {
     Confirm {
         text: String,
         yes: Vec<Action>,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         no: Vec<Action>,
     },
     Document {
@@ -725,7 +731,7 @@ pub enum Action {
     Preview(String),
     Plugin {
         name: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "is_default")]
         args: String,
     },
     Purchase {
@@ -766,7 +772,7 @@ pub enum Action {
     If {
         when: String,
         then: Vec<Action>,
-        #[serde(default, rename = "else")]
+        #[serde(default, rename = "else", skip_serializing_if = "is_default")]
         otherwise: Vec<Action>,
     },
 }

@@ -1,6 +1,6 @@
 # TheaBBS screen format, version 1 (draft)
 
-Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** the `thea-admin screen pack`, `screen unpack` and `check` commands named below (to check a screen, open it in `thea-view`, which lists its problems). For running a board, read `guides/admin.md` first; this is the reference behind it.
+Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** `screen pack --embed-shared` (section 3). `thea-admin screen pack`, `screen unpack` and `screen check` came in M10. For running a board, read `guides/admin.md` first; this is the reference behind it.
 
 ## 1. Purpose and scope
 
@@ -25,8 +25,8 @@ Not covered here: the wire protocol, the client's look, and the plugin interface
 - One screen per file, extension `.screen`, written in **RON** (Rusty Object Notation, UTF-8), read with `serde`. RON keeps order, has comments, and maps one-to-one onto Rust types. (Decided 2026-12-13.)
 - **A screen carries its own images, sounds and special fonts** (**D-39**), so copying, moving or sharing one file can never break it. A `.screen` is a **package** in one of two forms, which the loader treats the same:
   - **Packed**: a single zip file. At its root, `screen.ron` (the screen) and the folders `img/`, `snd/` and `fonts/`. Images and sounds are stored without recompression, since they are already compressed.
-  - **Unpacked**: a folder named `main.screen/` with the same contents, for hand-editing and live reload. `thea-admin screen pack` and `screen unpack` switch between the two; the future editor saves packed files.
-- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the admin chooses to keep in one place. `thea-admin check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
+  - **Unpacked**: a folder named `main.screen/` with the same contents, for hand-editing and live reload. `thea-admin screen pack` and `screen unpack` switch between the two, in place; the screen builder saves packed files (D-96).
+- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the admin chooses to keep in one place. `thea-admin screen check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
 - Duplicates cost nothing on the wire: assets travel by content hash (`protocol.md` §7), so a logo carried by fifty screens is sent to a terminal, and cached there, once.
 - Package safety: no paths with `..`, no links, size caps for the whole package (64 MiB) and each entry, and the zip is read with the `zip` crate (9.9.0).
 - A screen is referred to by its **name**: the file name without extension, relative to the screen directory. `main` means `screens/main.screen`; `games/chess` means `screens/games/chess.screen`. Names are lower case: letters, digits, `-`, `_` and `/`.

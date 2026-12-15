@@ -18,6 +18,7 @@ pub mod resolve;
 pub mod shared;
 pub mod types;
 pub mod uses;
+pub mod write;
 
 pub use check::{Board, Problem, check};
 

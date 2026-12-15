@@ -172,6 +172,10 @@ rooms**.
   including names this board doesn't have: a template, chat room,
   document, library, forum or profile field, or a placeholder
   TheaBBS doesn't know.
+  Beside each, **Make one file** or **Make a folder**: a screen is
+  either one file (as the screen builder keeps it) or a folder you
+  can edit by hand (`screen.ron` and its pictures); the button turns it
+  into the other, and members see no difference.
 - **Documents**: each document, checked the same way.
 - **Import a document from Markdown**: **Choose…** a Markdown file, give
   the **Document name** screens will open it by, tick **write over one

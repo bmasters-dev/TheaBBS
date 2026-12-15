@@ -834,10 +834,18 @@ thea-admin doc check
 ## 12. Screens
 
 Screens are what members see between windows: the sign-in, the menus and
-the welcome. Each is a folder in the screens folder (`main.screen/`) with
-a `screen.ron` file, written by hand. The format is in
-`docs/screen-format.md`. The starter screens are a good place to copy
-from (`starter/README.md` lists them).
+the welcome. Each is in the screens folder, as one file (`main.screen`)
+or a folder of the same name holding a `screen.ron` file and its
+pictures. The format is in `docs/screen-format.md`. The starter screens
+are a good place to copy from (`starter/README.md` lists them).
+
+- **One file or a folder.** To edit a screen by hand, turn it into a
+  folder with `thea-admin screen unpack main`, edit `screen.ron` in it,
+  and turn it back into one file with `thea-admin screen pack main`.
+  Both work while the board runs, and members see the change at once.
+- **Check them all** with `thea-admin screen check` (or one:
+  `thea-admin screen check main`): each problem, with the screen's
+  name, against what the board has.
 
 - **Edit them while the board runs.** The board notices a change within
   a second, and members see the new version at once.

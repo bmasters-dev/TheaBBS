@@ -101,12 +101,17 @@ impl Folder {
         self.cache.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Changes whenever a file under the folder is added, removed or saved.
-    pub fn fingerprint(&self) -> (usize, Option<SystemTime>) {
-        let mut count = 0;
-        let mut newest = None;
-        stamp(&self.root, 0, &mut count, &mut newest);
-        (count, newest)
+    /// Changes whenever a file under the folder is added, removed, saved
+    /// or replaced, even by an older file of the same name and size (a
+    /// screen put back from the builder's history).
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut entries = Vec::new();
+        stamp(&self.root, 0, &mut entries);
+        entries.sort();
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        entries.hash(&mut h);
+        h.finish()
     }
 }
 
@@ -131,18 +136,23 @@ fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<String>) {
     }
 }
 
-fn stamp(dir: &Path, depth: usize, count: &mut usize, newest: &mut Option<SystemTime>) {
+/// Each entry under `dir`: its path, size, change time and file number
+/// (which a file put in place by renaming always changes).
+type Stamp = (PathBuf, u64, Option<SystemTime>, u64);
+
+fn stamp(dir: &Path, depth: usize, out: &mut Vec<Stamp>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for e in entries.flatten() {
         let Ok(meta) = e.metadata() else { continue };
-        *count += 1;
-        if let Ok(m) = meta.modified() {
-            *newest = (*newest).max(Some(m));
-        }
+        #[cfg(unix)]
+        let number = std::os::unix::fs::MetadataExt::ino(&meta);
+        #[cfg(not(unix))]
+        let number = 0;
+        out.push((e.path(), meta.len(), meta.modified().ok(), number));
         if meta.is_dir() && depth < MAX_DEPTH + 2 {
-            stamp(&e.path(), depth + 1, count, newest);
+            stamp(&e.path(), depth + 1, out);
         }
     }
 }

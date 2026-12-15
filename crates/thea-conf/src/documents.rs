@@ -45,20 +45,40 @@ pub struct Screen {
     pub name: String,
     /// Empty when it checks clean; a load error is its one problem.
     pub problems: Vec<String>,
+    /// One file (`main.screen`), not a folder (D-96).
+    pub packed: bool,
 }
 
 /// Every screen in the screens folder, checked against the board.
 pub fn screens(board: &Board) -> Result<Vec<Screen>, String> {
-    let folder = Folder::new(&screens_dir(board)?);
+    let dir = screens_dir(board)?;
+    let folder = Folder::new(&dir);
     let config = board.config()?;
     let known = board.run(thea_server::screen_check::Known::read(&board.store, &config));
     Ok(thea_server::screen_check::check_all(&folder, known.as_ref())
         .into_iter()
         .map(|c| Screen {
+            packed: dir.join(format!("{}.screen", c.name)).is_file(),
             name: c.name,
             problems: c.problems,
         })
         .collect())
+}
+
+/// Turns the screen `name` into one file (`packed`) or a folder to edit by
+/// hand, in place, as `thea-admin screen pack` and `unpack` do.
+pub fn set_packed(board: &Board, name: &str, packed: bool) -> Result<String, String> {
+    let path = screens_dir(board)?.join(format!("{name}.screen"));
+    if packed {
+        thea_screen::package::pack_in_place(&path)?;
+        Ok(format!("{name} is one file now."))
+    } else {
+        thea_screen::package::unpack_in_place(&path)?;
+        Ok(format!(
+            "{name} is a folder now: edit screen.ron in {} by hand.",
+            path.display()
+        ))
+    }
 }
 
 /// Where thea-view is: beside this program, else on the PATH.

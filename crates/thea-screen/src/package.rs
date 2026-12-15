@@ -125,6 +125,63 @@ impl Package {
     }
 }
 
+/// Packs the screen folder `path` (`main.screen/`) into one file of the
+/// same name, in place (`thea-admin screen pack`, D-96). The new file is
+/// written beside it first and the folder removed only once it is there,
+/// so a failure leaves the folder as it was. Already packed: nothing to do.
+pub fn pack_in_place(path: &Path) -> Result<bool, String> {
+    if path.is_file() {
+        return Ok(false);
+    }
+    let pkg = Package::load(path).map_err(|e| e.to_string())?;
+    let (new, old) = (beside(path, "packing"), beside(path, "unpacked"));
+    pkg.write_packed(&new).map_err(|e| {
+        let _ = fs::remove_file(&new);
+        e.to_string()
+    })?;
+    swap(path, &new, &old)?;
+    fs::remove_dir_all(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+    Ok(true)
+}
+
+/// Unpacks the screen file `path` into a folder of the same name, in place
+/// (`thea-admin screen unpack`), for editing by hand. Already a folder:
+/// nothing to do.
+pub fn unpack_in_place(path: &Path) -> Result<bool, String> {
+    if path.is_dir() {
+        return Ok(false);
+    }
+    let pkg = Package::load(path).map_err(|e| e.to_string())?;
+    let (new, old) = (beside(path, "unpacking"), beside(path, "packed"));
+    pkg.write_unpacked(&new).map_err(|e| {
+        let _ = fs::remove_dir_all(&new);
+        e.to_string()
+    })?;
+    swap(path, &new, &old)?;
+    fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+    Ok(true)
+}
+
+/// `.main.screen.<what>` beside `main.screen`: a dot name the board's
+/// screen folder passes over.
+fn beside(path: &Path, what: &str) -> PathBuf {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    path.with_file_name(format!(".{name}.{what}"))
+}
+
+/// Puts `new` in `path`'s place, moving `path` to `old`.
+fn swap(path: &Path, new: &Path, old: &Path) -> Result<(), String> {
+    fs::rename(path, old).map_err(|e| format!("{}: {e}", path.display()))?;
+    if let Err(e) = fs::rename(new, path) {
+        let _ = fs::rename(old, path);
+        return Err(format!("{}: {e}", path.display()));
+    }
+    Ok(())
+}
+
 /// Parses `screen.ron` text, with positions in errors.
 pub fn parse(path: &Path, source: &str) -> Result<Screen, LoadError> {
     let screen: Screen = ron::Options::default()

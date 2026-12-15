@@ -22,6 +22,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **Screens for screen readers** (M10, D-95): buttons take a `label` (what a screen reader says;
   a captioned button is read by its caption) and pictures an `alt` (`""` for decoration); buttons
   and fields take `tab`, their place in the Tab order, which the terminal follows.
+- **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
+  file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the
   board, which runs in a sandbox only while its window, **TheaBBS Board**, is open: nothing
   starts with the computer (D-89); with `thea-conf`, `thea-admin` and `sudo
@@ -33,6 +35,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- A board notices a screen replaced by an older file of the same name and size (as when a
+  version is put back), not only newer files.
 - The launcher (`TheaBBS.sh`) runs the board in a window of its own that shows its log.
   Closing that window stops the board cleanly and closes every TheaBBS program the launcher
   opened; the menu can be closed and opened again freely, and "Restart" keeps the terminals

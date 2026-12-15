@@ -90,12 +90,34 @@ fn fill(state: &Shared, holder: &gtk::Box) {
         ui::row(&rows, "No screens", "", &gtk::Label::new(None));
     }
     for s in &screens {
-        ui::row(
-            &rows,
-            &s.name,
-            &problems_text(&s.problems),
-            &verdict(s.problems.len()),
-        );
+        let right = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        right.append(&verdict(s.problems.len()));
+        let (label, tip) = if s.packed {
+            (
+                "Make a folder",
+                "Unpack it into a folder, to edit screen.ron and its pictures by hand",
+            )
+        } else {
+            (
+                "Make one file",
+                "Pack it into one file, as the screen builder keeps screens",
+            )
+        };
+        let button = gtk::Button::with_label(label);
+        button.set_tooltip_text(Some(tip));
+        {
+            let (state, holder, name, packed) = (state.clone(), holder.clone(), s.name.clone(), s.packed);
+            button.connect_clicked(move |_| {
+                let r = state.borrow().board.as_ref().map_or_else(
+                    || Err("No board open.".into()),
+                    |b| docs::set_packed(b, &name, !packed),
+                );
+                fill(&state, &holder);
+                state.borrow().say(r);
+            });
+        }
+        right.append(&button);
+        ui::row(&rows, &s.name, &problems_text(&s.problems), &right);
     }
 
     // ----- documents -----

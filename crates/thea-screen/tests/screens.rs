@@ -892,3 +892,81 @@ fn labels_alt_text_and_tab_order_reach_the_terminal() {
         .collect();
     assert_eq!(alts, [Some("A banner".to_string()), None]);
 }
+
+#[test]
+fn the_kitchen_sink_is_written_and_read_back_the_same() {
+    let p = pkg(KITCHEN_SINK, &[]);
+    let text = thea_screen::write::to_ron(&p.screen).unwrap_or_else(|e| panic!("{e}"));
+    let again =
+        Package::from_source(Path::new("again.screen"), &text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+    assert_eq!(p.screen, again.screen);
+    if std::env::var_os("SHOW_RON").is_some() {
+        println!("{text}");
+    }
+}
+
+#[test]
+fn screens_pack_and_unpack_in_place() {
+    use thea_screen::package::{pack_in_place, unpack_in_place};
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("welcome.screen");
+    write_folder(
+        &path,
+        &[
+            ("screen.ron", appendix_a().as_bytes()),
+            ("img/castle.jpg", b"jpeg"),
+        ],
+    );
+    let before = Package::load(&path).unwrap();
+
+    assert!(pack_in_place(&path).unwrap());
+    assert!(path.is_file(), "packed into one file of the same name");
+    assert!(!pack_in_place(&path).unwrap(), "packed already");
+    let packed = Package::load(&path).unwrap();
+    assert_eq!((&packed.screen, &packed.assets), (&before.screen, &before.assets));
+
+    assert!(unpack_in_place(&path).unwrap());
+    assert!(path.is_dir());
+    assert!(path.join("img/castle.jpg").is_file());
+    assert_eq!(Package::load(&path).unwrap().source, before.source);
+    // Nothing left beside it.
+    let names: Vec<_> = std::fs::read_dir(tmp.path())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(names, ["welcome.screen"]);
+
+    // A broken screen isn't packed, and is left as it was.
+    std::fs::write(path.join("screen.ron"), "(format: 1, oops").unwrap();
+    assert!(pack_in_place(&path).is_err());
+    assert!(path.join("screen.ron").is_file());
+}
+
+#[test]
+fn a_screen_put_back_with_an_older_file_is_noticed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("screens");
+    let back = tmp.path().join("history");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&back).unwrap();
+    let p = pkg(appendix_a(), &["img/castle.jpg"]);
+    p.write_packed(&dir.join("welcome.screen")).unwrap();
+    // The same bytes, with the same time, kept elsewhere (as history keeps them).
+    std::fs::copy(dir.join("welcome.screen"), back.join("welcome.screen")).unwrap();
+    let when = std::fs::metadata(dir.join("welcome.screen"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(back.join("welcome.screen"))
+        .unwrap()
+        .set_modified(when)
+        .unwrap();
+    let folder = thea_screen::folder::Folder::new(&dir);
+    let before = folder.fingerprint();
+    // Put back by renaming: same name, size and time; only the file differs.
+    std::fs::rename(back.join("welcome.screen"), dir.join("welcome.screen")).unwrap();
+    assert_ne!(folder.fingerprint(), before);
+}

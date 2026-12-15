@@ -147,24 +147,30 @@ pub struct Checked {
     pub problems: Vec<String>,
 }
 
+/// One screen of `folder`, checked as [`check_all`] checks each.
+pub fn check_one(folder: &Folder, name: &str, known: Option<&Known>) -> Checked {
+    let problems = match folder.load(name) {
+        Ok(pkg) => {
+            let found = match known {
+                Some(known) => check(name, &pkg, &OnBoard { folder, known }),
+                None => check(name, &pkg, folder),
+            };
+            found.into_iter().map(|p| p.to_string()).collect()
+        }
+        Err(e) => vec![e],
+    };
+    Checked {
+        name: name.to_string(),
+        problems,
+    }
+}
+
 /// Every screen in `folder`, checked against the board; without `known`,
 /// only what a screen shows alone.
 pub fn check_all(folder: &Folder, known: Option<&Known>) -> Vec<Checked> {
     folder
         .screens()
         .into_iter()
-        .map(|name| {
-            let problems = match folder.load(&name) {
-                Ok(pkg) => {
-                    let found = match known {
-                        Some(known) => check(&name, &pkg, &OnBoard { folder, known }),
-                        None => check(&name, &pkg, folder),
-                    };
-                    found.into_iter().map(|p| p.to_string()).collect()
-                }
-                Err(e) => vec![e],
-            };
-            Checked { name, problems }
-        })
+        .map(|name| check_one(folder, &name, known))
         .collect()
 }

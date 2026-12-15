@@ -266,6 +266,16 @@ usage:
       Where scheduled backups go: the board's backups folder by default.
       A relative folder is in the board folder. A folder on another disk
       keeps the backups when this one fails.
+  thea-admin [--config <file or board folder>] screen check [<screen>]
+      Checks every screen of the board (or one), against what the board
+      has: its templates, rooms, documents, libraries and forums.
+  thea-admin [--config <file or board folder>] screen unpack <screen>
+  thea-admin [--config <file or board folder>] screen pack <screen>
+      A screen is one file (main.screen, as the screen builder saves it)
+      or a folder of the same name. `unpack` turns it into the folder,
+      to edit screen.ron and its pictures by hand; `pack` back into one
+      file. Members see the change at once. <screen> is a name (main,
+      admin/console) or a path.
   thea-admin [--config <file or board folder>] restore <backup file>
       Puts the board back as the backup has it. The board must be stopped.
       Nothing is deleted: what the backup replaces is moved to a
@@ -1949,6 +1959,59 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             r
         }
         ["backup", ..] => Err(not_understood(&words, "backup")),
+        ["screen", "check", rest @ ..] if rest.len() <= 1 => {
+            let path = config_path(config.as_deref());
+            let board = thea_server::config::Config::load(&path)?;
+            let folder = thea_screen::folder::Folder::new(&board.path(&board.paths.screens));
+            let store = open(config.as_deref()).await?;
+            let known = thea_server::screen_check::Known::read(&store, &board).await;
+            store.close().await;
+            let checked = match rest {
+                [one] => vec![thea_server::screen_check::check_one(
+                    &folder,
+                    &screen_name(one),
+                    known.as_ref(),
+                )],
+                _ => thea_server::screen_check::check_all(&folder, known.as_ref()),
+            };
+            let bad = checked.iter().filter(|c| !c.problems.is_empty()).count();
+            for c in &checked {
+                for p in &c.problems {
+                    println!("{}: {p}", c.name);
+                }
+            }
+            match bad {
+                0 => {
+                    println!("{} checked: no problems.", screens_word(checked.len()));
+                    Ok(())
+                }
+                n => Err(format!("{} of {} have problems.", screens_word(n), checked.len())),
+            }
+        }
+        ["screen", which @ ("pack" | "unpack"), screen] => {
+            let path = config_path(config.as_deref());
+            let board = thea_server::config::Config::load(&path)?;
+            let target = screen_path(&board.path(&board.paths.screens), screen);
+            if !target.exists() {
+                return Err(format!("no screen at {}", target.display()));
+            }
+            let changed = if *which == "pack" {
+                thea_screen::package::pack_in_place(&target)?
+            } else {
+                thea_screen::package::unpack_in_place(&target)?
+            };
+            match (changed, *which) {
+                (true, "pack") => println!("Packed {} into one file.", target.display()),
+                (true, _) => println!(
+                    "Unpacked {} into a folder: edit screen.ron in it, then `screen pack`.",
+                    target.display()
+                ),
+                (false, "pack") => println!("{} is one file already.", target.display()),
+                (false, _) => println!("{} is a folder already.", target.display()),
+            }
+            Ok(())
+        }
+        ["screen", ..] => Err(not_understood(&words, "screen")),
         ["restore", file] => {
             let path = config_path(config.as_deref());
             let board = thea_server::config::Config::load(&path)?;
@@ -2414,6 +2477,31 @@ fn list_backups(dir: &Path) {
 }
 
 /// What the scheduled backup job does, in words.
+/// A screen's name from what was typed: `main`, `main.screen` or a path
+/// inside the screens folder all name `main`.
+fn screen_name(typed: &str) -> String {
+    let t = typed.trim_end_matches('/');
+    t.strip_suffix(".screen").unwrap_or(t).to_string()
+}
+
+/// The package a typed screen names: a path that exists, else the screen
+/// of that name in `screens`.
+fn screen_path(screens: &Path, typed: &str) -> PathBuf {
+    let as_given = Path::new(typed.trim_end_matches('/'));
+    if as_given.extension().is_some_and(|e| e == "screen") && as_given.exists() {
+        return as_given.to_path_buf();
+    }
+    screens.join(format!("{}.screen", screen_name(typed)))
+}
+
+fn screens_word(n: usize) -> String {
+    if n == 1 {
+        "1 screen".into()
+    } else {
+        format!("{n} screens")
+    }
+}
+
 async fn backup_schedule(store: &Store, board: &thea_server::config::Config) -> Result<(), String> {
     let now = thea_store::now();
     thea_server::scheduler::ensure(store, now).await;

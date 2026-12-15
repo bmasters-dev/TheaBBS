@@ -127,7 +127,7 @@ struct App {
     ui: Ui,
     /// The viewer's generation and moves the view last showed.
     seen: (u64, u64),
-    watched: (usize, Option<std::time::SystemTime>),
+    watched: u64,
     screens: Vec<String>,
     drawn: Drawn,
     dialog_open: bool,
