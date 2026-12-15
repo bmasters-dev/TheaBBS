@@ -987,16 +987,17 @@ fn scheduled_jobs() {
         "",
     );
     assert!(!ok && out.contains("Write it like"), "{out}");
+    // Jobs run only inside the running board: refused while it's stopped,
+    // asked of it while it runs (here, the board's lock held as it would be).
     let (ok, out) = admin(&["--config", b, "job", "run", "records"], "");
-    assert!(
-        ok && out.contains("Clear expired records: Nothing to clear."),
-        "{out}"
-    );
+    assert!(!ok && out.contains("isn't running"), "{out}");
+    {
+        let _running = thea_server::lock::hold(std::path::Path::new(b)).expect("lock");
+        let (ok, out) = admin(&["--config", b, "job", "run", "records"], "");
+        assert!(ok && out.contains("Asked the board to run it"), "{out}");
+    }
     let (ok, out) = admin(&["--config", b, "job", "list"], "");
-    assert!(
-        ok && out.contains("off (daily at 03:40)") && out.contains("last ran"),
-        "{out}"
-    );
+    assert!(ok && out.contains("off (daily at 03:40)"), "{out}");
     let (ok, out) = admin(&["--config", b, "job", "run", "nothing"], "");
     assert!(!ok && out.contains("the jobs are"), "{out}");
     let (ok, out) = admin(&["--config", b, "activity", "days", "30"], "");

@@ -520,11 +520,24 @@ pub async fn described(store: &Store, config: &Config) -> Vec<Described> {
     all
 }
 
+/// Asks the running board to run a job now (thea-conf's Run now,
+/// `thea-admin job run`). Jobs run only inside the open board, never
+/// without it (the admin's rule: nothing of the board runs while its window
+/// is closed), so this is refused while the board is stopped.
+pub async fn ask_running(store: &Store, config: &Config, name: &str, now: i64) -> Result<String, String> {
+    if !crate::lock::running(&config.dir) {
+        return Err(
+            "The board isn't running, and jobs run only inside it. Start the board, then try again.".into(),
+        );
+    }
+    ask(store, name, now).await
+}
+
 /// Asks the running board to run a job now: the only way for an add-on's
 /// job, whose add-on runs inside the board.
 pub async fn ask(store: &Store, name: &str, now: i64) -> Result<String, String> {
     if store.ask_job_run(name, now).await.map_err(words)? {
-        Ok("Asked the board to run it; it does within a minute while it is running.".into())
+        Ok("Asked the board to run it; it does within a minute.".into())
     } else {
         Err(format!("There is no job called {name}."))
     }

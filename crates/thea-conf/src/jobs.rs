@@ -127,11 +127,7 @@ impl Run {
             let db = self.config.path(&self.config.paths.database);
             let store = thea_store::Store::open(&db).await.map_err(|e| e.to_string())?;
             let (job, now) = (&self.job, thea_store::now());
-            let r = if job.addon {
-                scheduler::ask(&store, &job.name, now).await
-            } else {
-                scheduler::run_job(&store, &self.config, &job.name, now).await
-            };
+            let r = scheduler::ask_running(&store, &self.config, &job.name, now).await;
             store.close().await;
             r.map(|text| format!("{}: {text}", job.title))
         })
@@ -161,14 +157,18 @@ mod tests {
         assert_eq!(said, "Clear unsent attachments: weekly on Sunday at 04:00.");
         assert!(set_enabled(&b, "nothing", true).is_err());
 
+        // Jobs run only inside the running board: refused while it's
+        // stopped, asked of it while it runs (its lock held, as it would be).
+        let refused = Run::new(&b, "records").expect("job").run().expect_err("stopped");
+        assert!(refused.contains("isn't running"), "{refused}");
+        let running = thea_server::lock::hold(d.path()).expect("lock");
         let said = Run::new(&b, "records").expect("job").run().expect("run");
-        assert!(said.starts_with("Clear expired records: "), "{said}");
+        assert!(said.contains("Asked the board to run it"), "{said}");
+        drop(running);
         let jobs = list(&b).expect("list");
         let records = jobs.iter().find(|j| j.name == "records").expect("records");
         assert!(!records.enabled);
         assert_eq!(records.next, "off");
-        assert!(records.last_ok);
-        assert!(records.last.contains("Nothing to clear."), "{}", records.last);
         let attachments = jobs.iter().find(|j| j.name == "attachments").expect("a");
         assert_eq!(attachments.timetable, t);
     }

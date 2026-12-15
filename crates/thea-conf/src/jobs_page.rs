@@ -98,7 +98,7 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
     let go = gtk::Button::with_label("Run now");
     {
         let (state, refresh) = (state.clone(), refresh.clone());
-        let ask = if j.addon { "Asking…" } else { "Running…" };
+        let ask = "Asking the board…";
         go.connect_clicked(move |button| {
             let Some(run) = ui::read(&state, |b| jobs::Run::new(b, &name)) else {
                 return;
@@ -116,11 +116,7 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
             });
         });
     }
-    let hint = if j.addon {
-        "Whether it is on or off. The running board does it within a minute."
-    } else {
-        "Whether it is on or off."
-    };
+    let hint = "Whether it is on or off. The board does it within a minute, while it is running.";
     ui::row(&rows, "Run it now", hint, &go);
     refresh();
     refresh

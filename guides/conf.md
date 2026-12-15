@@ -198,12 +198,12 @@ The six jobs that keep the board tidy at night and back it up (the
 admin guide, section 17). Each has **On**, its timetable (hourly, daily, weekly on a
 day, or monthly on a day from 1 to 28, at a time, in the board's time
 zone), **Next run**, **Last run** (when, and what it did), and **Run
-now**.
+now**. Jobs run only inside the running board: **Run now** asks the
+board, which runs the job within a minute, and is refused while the
+board is stopped. **Last run** shows how it went once it has.
 
 Add-ons' own jobs follow, titled with the add-on's title ("Hello:
-Report"). They work the same, except **Run now**: only the running
-board runs an add-on, so it asks the board, which runs the job within a
-minute. **Last run** shows how it went once it has.
+Report"), and work the same.
 
 ## 11. Backups
 

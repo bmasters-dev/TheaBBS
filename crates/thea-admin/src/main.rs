@@ -241,7 +241,8 @@ usage:
       When it runs: daily at 03:15, weekly on Sunday at 04:00,
       monthly on day 1 at 02:30, or hourly at :05.
   thea-admin [--config <file or board folder>] job run <job>
-      Runs it now, on or off. Works while the board runs.
+      Asks the running board to run it now, on or off. Jobs run only
+      inside the running board: refused while it is stopped.
   thea-admin [--config <file or board folder>] backup [--folder <folder>] [--library-files]
       Backs the board up into one new file (the board's backups folder
       unless --folder names another): settings, database, screens, documents,
@@ -2962,11 +2963,7 @@ async fn job(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
         }
         ["run", name] => {
             let j = known(name)?;
-            let r = if j.addon {
-                scheduler::ask(&store, &j.name, now).await
-            } else {
-                scheduler::run_job(&store, &board, &j.name, now).await
-            };
+            let r = scheduler::ask_running(&store, &board, &j.name, now).await;
             if let Ok(text) = &r {
                 println!("{}: {text}", j.title);
             }

@@ -1040,14 +1040,16 @@ thea-admin job run <job>
 - `job list` shows when each runs next and how its last run went.
 - `job at` takes `hourly at :05`, `daily at 03:15`, `weekly on Sunday at
   04:00` or `monthly on day 1 at 02:30` (days 1 to 28).
-- A job that was due while the board was stopped runs once when it
+- Jobs run only inside the running board, never while it is stopped. A
+  job that was due while the board was stopped runs once when it
   starts. Every run is in the activity log.
+- `job run` asks the running board to run the job now, which it does
+  within a minute. While the board is stopped, it's refused.
 - `thea-conf` has a **Scheduled jobs** page with the same.
 - **Add-ons' jobs** are listed after these, named `<add-on>.<job>`
   (`hello.report`), once the add-on has run. You can turn them off and
-  change their times like the board's own. `job run` on one asks the
-  running board to run it, which it does within a minute; the board
-  must be running. Removing the add-on removes its jobs.
+  change their times like the board's own. Removing the add-on removes
+  its jobs.
 
 ## 18. Add-ons
 
