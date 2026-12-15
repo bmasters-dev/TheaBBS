@@ -16,7 +16,7 @@ TheaBBS is for **small hobby boards** run on the admin's own computer, not for c
 | M7 | **Add-ons** | install an add-on and play a multi-user game in its window | Wasmtime host, WIT interface, Rust add-on SDK, one sample game, one form handler |
 | M8 | **Ready to live with** | install from a `.deb`, back up and restore, run the starter board | packaging as `.deb` only (D-82), from a signed package source, systemd hardening, `thea-admin`, starter board; Debian only (Windows: whenever, below) |
 | M9 | **Easy to install, easy to keep up to date** | install a board with one command; install the terminal with a double click; get new versions with the system's own updates, be told by the open board when one is waiting, see what changed, and undo one that can't open the board | `install.sh`, `.deb`s that add the package source, update notices, what's new, undoing an update, for Debian (`plan-m9.md`, D-87, D-90) |
-| M10 | **The screen builder** (D-22, D-88) | make and change the board's screens in a window, see them as members will, and publish them, without writing RON by hand | the designer, with labels for screen readers, drafts and history, previews as a member, a visitor or the admin; the questions are settled when it starts |
+| M10 | **The screen builder** (D-22, D-88) | make and change the board's screens in a window, see them as members will, and publish them, without writing RON by hand | the designer, with labels for screen readers, drafts and history, previews as a member, a visitor or the admin; the questions are below, settled one at a time |
 | M11 | **The web terminal** (D-81) | visit a board from a web browser, with nothing to install, from a link | the screen renderer in WebAssembly on a canvas, a WebSocket way in on the server, the windows (forums, mail, files, chat) rebuilt for the web, a board setting to turn it on, and plain words to members that private mail and chat are safest in the terminal |
 
 From the end of M4, each milestone ends with its two guides (terminal and admin) brought up to date and a test session by the most capable model working from them (**D-46**).
@@ -33,6 +33,38 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 4. **Installing the terminal.** On Linux the `.deb` (D-82), which the desktop's software center can open with a double click; on Windows an installer. Members are not expected to use a command line.
 5. **Signing.** Settled by D-86: a release key whose main key stays offline, with a signing subkey on the build machine.
 6. **The walled garden (D-84).** A board with it on never checks for updates; `thea-conf` says why and how to update by hand.
+
+### M10: questions to settle before it starts
+
+Listed on 2026-12-15, as M10 began; to settle one at a time.
+
+1. **Where the builder lives, and what it edits.** Recommended: a window of its own on the
+   board's computer, grown from `thea-view` (it already draws screens and decides conditions
+   with sample values), opened from `thea-conf`'s Documents and screens page, editing the
+   board's screen folder directly; members see a published change at once (live reload).
+   D-22 first imagined it as a mode of the terminal, editing over the connection from
+   anywhere: more work (a new part of the protocol, and admin rights to change screens
+   remotely), and against the grain of D-89 (the admin is at the board's computer).
+   Remote editing could come later.
+2. **How a screen is edited.** Recommended: on the picture itself (select, drag, resize,
+   draw), with a properties panel for the selected item and the item list beside it (a
+   screen is a sequence: the list is its real structure), and undo. The RON stays readable,
+   so hand-editing and the builder can be mixed.
+3. **Drafts, history and publishing.** Recommended: changes go to a draft members don't see;
+   **Publish** puts it live in one step; each published version is kept (the last 20, say)
+   and any can be put back. Publishing at a set time is a job, so it happens only while the
+   board is open (D-89).
+4. **Previewing as someone.** Recommended: "see it as" a visitor, a member of each of the
+   board's templates, or the admin, using the board's real templates and flags, with
+   `thea-view`'s sample values for the rest.
+5. **Accessibility.** Recommended: every button and field needs a label a screen reader can
+   speak, and the builder won't publish without them; a keyboard order you can see and
+   change.
+6. **Packed or unpacked.** Recommended: screens stay unpacked folders on the board (live
+   reload, hand-editing); the builder exports and imports packed `.screen` files to share
+   screens between boards.
+7. **A first draft from a description**, with the AI sysbot's local model: later, when the
+   sysbot exists.
 
 ### M11: questions to settle before it starts
 
