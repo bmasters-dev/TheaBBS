@@ -41,9 +41,9 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 
 Asked for on 2026-12-14. Before TheaBBS goes out widely, design eye-catching demo screens together: a set that shows what the screen format can do, with pictures made with Flux.3, then screenshots of them in the README and on the GitHub page. To settle when it starts: which Flux.3 model and whether its licence lets its pictures ship in an Apache 2.0 repository and on boards; whether the demo screens become the starter board's (`starter/gen_starter.py` is out of date with the hand-edited screens, so that needs sorting first); and what the screenshots show.
 
-### Whenever: Windows support for the terminal
+### Whenever (high priority): Windows support for the terminal
 
-Decided 2026-12-14: no milestone waits for it, and it is done whenever the user gets to it. When it comes: the terminal cross-compiled on Debian for Windows (`x86_64-pc-windows-gnu` with `mingw-w64`, bundling GTK, `terminal.md`), so development stays on Debian and a Windows guest in VirtualBox is needed only to try the result; an installer; and where its updates come from (it has no `.deb`, D-82). Until then nothing is built that would keep the terminal from Windows (D-27).
+Decided 2026-12-14: a high-priority item on the to-do list (`FOR-YOU.md`), not a milestone. No milestone waits for it, and it is done whenever the user gets to it. When it comes: the terminal cross-compiled on Debian for Windows (`x86_64-pc-windows-gnu` with `mingw-w64`, bundling GTK, `terminal.md`), so development stays on Debian and a Windows guest in VirtualBox is needed only to try the result; an installer; and where its updates come from (it has no `.deb`, D-82). Until then nothing is built that would keep the terminal from Windows (D-27).
 
 ### Later: an AI sysbot
 

@@ -6,6 +6,13 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **High priority, whenever you get to it: Windows support for the
+  terminal.** Not a milestone; nothing waits for it (roadmap,
+  "Whenever"). Development stays on Debian: the terminal is
+  cross-compiled for Windows here, and a Windows 11 guest in VirtualBox
+  is needed only to try the result. When you're ready to start, say so
+  and we plan it together: the build, an installer, and how it gets its
+  updates (Windows has no `.deb`).
 - [ ] **Pin the welcome in Discussions (D-78).** I posted "Welcome to
   TheaBBS" in Announcements
   (https://github.com/bmasters-dev/TheaBBS/discussions/83), but GitHub
