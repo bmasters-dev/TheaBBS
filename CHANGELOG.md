@@ -18,6 +18,10 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- The launcher (`TheaBBS.sh`) runs the board in a window of its own that shows its log.
+  Closing that window stops the board cleanly and closes every TheaBBS program the launcher
+  opened; the menu can be closed and opened again freely, and "Restart" keeps the terminals
+  open. `thea-server` now stops cleanly on a hang-up (its window closing), as on Ctrl+C.
 - Every program makes new files readable and writable by their group and closed to others
   (umask 007). A board's private files (the database, keys, backups) stay their owner's
   alone, except in a board folder shared with a group (set-group-ID, as the packaged board

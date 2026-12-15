@@ -3,8 +3,13 @@
 # The first time, it builds the programs and sets up a board in ~/myboard
 # (another folder: THEABBS_BOARD=/path/to/board ./TheaBBS.sh).
 
+# The board runs in a window of its own, showing its log. Closing that
+# window is the clear way to stop it: the board stops, and so does every
+# TheaBBS program this launcher opened (terminals, viewer, thea-conf and
+# the menu). Nothing else is touched.
+
 # Clicked in the file manager: open in a terminal window, to show the menu.
-if [ ! -t 0 ]; then
+if [ ! -t 0 ] && [ "${1:-}" != --board-window ]; then
     exec x-terminal-emulator -e "$(readlink -f "$0")" "$@"
 fi
 
@@ -24,19 +29,82 @@ else
 fi
 PATH="$HOME/.cargo/bin:$PATH"
 ADDRESS="localhost:28800"
-SERVER_PID=""
+# The programs this launcher opened, one "pid name" a line, so closing
+# the board's window closes them and nothing else.
+OPENED="$BOARD/launcher.pids"
 
 pause() { read -rp "Press Enter to go on. " _; }
 
-stop_board() {
-    if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
-        echo "Stopping the board..."
-        kill -INT "$SERVER_PID"
-        wait "$SERVER_PID" 2>/dev/null
-    fi
-    SERVER_PID=""
+# Is the board running? Its server holds this lock while it runs.
+running() {
+    [ -f "$BOARD/thea-server.lock" ] && ! flock -n "$BOARD/thea-server.lock" true 2>/dev/null
 }
-trap 'stop_board; exit' EXIT INT TERM HUP
+
+# Notes a program opened here, to close with the board.
+opened() { # pid name
+    echo "$1 $2" >> "$OPENED"
+}
+
+# Closes the programs opened here that are still the same programs.
+close_opened() {
+    [ -f "$OPENED" ] || return 0
+    while read -r pid name; do
+        if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "${name:0:15}" ]; then
+            kill -TERM "$pid" 2>/dev/null
+        fi
+    done < "$OPENED"
+    rm -f "$OPENED"
+}
+
+# ----- the board's own window ------------------------------------------------
+if [ "${1:-}" = --board-window ]; then
+    printf '\033]0;TheaBBS board: %s\007' "$BOARD"
+    echo "== The TheaBBS board in $BOARD"
+    echo "== Close this window (or press Ctrl+C) to stop the board"
+    echo "== and every TheaBBS program the launcher opened."
+    echo
+    touch "$BOARD/thea-server.log"
+    tail -n 0 -F "$BOARD/thea-server.log" &
+    TAIL=$!
+    serve() {
+        "$BIN/thea-server" "$BOARD/thea-server.toml" >>"$BOARD/thea-server.log" 2>&1 &
+        SERVER=$!
+        echo "$SERVER" > "$BOARD/thea-server.pid"
+    }
+    echo $$ > "$BOARD/board-window.pid"
+    serve
+    # The menu's "Restart": the board stops and starts again, and the
+    # programs it opened stay open.
+    RESTART=0
+    trap 'RESTART=1; kill -INT "$SERVER" 2>/dev/null' USR1
+    stop() {
+        trap '' HUP INT TERM
+        kill -INT "$SERVER" 2>/dev/null
+        wait "$SERVER" 2>/dev/null
+        rm -f "$BOARD/thea-server.pid" "$BOARD/board-window.pid"
+        close_opened
+        kill "$TAIL" 2>/dev/null
+        exit 0
+    }
+    trap stop HUP INT TERM
+    while true; do
+        wait "$SERVER"
+        # A signal ends the wait early: wait again until the server is gone.
+        kill -0 "$SERVER" 2>/dev/null && continue
+        [ "$RESTART" = 1 ] || break
+        RESTART=0
+        echo "== Restarting the board"
+        serve
+    done
+    # The board stopped by itself (or from the menu): say why, then close.
+    echo
+    echo "== The board has stopped. The end of its log is above."
+    close_opened
+    kill "$TAIL" 2>/dev/null
+    rm -f "$BOARD/thea-server.pid" "$BOARD/board-window.pid"
+    read -rt 30 -p "This window closes in 30 seconds (or press Enter). " _
+    exit 0
+fi
 
 echo "== TheaBBS =="
 echo
@@ -70,24 +138,53 @@ if [ ! -f "$BOARD/thea-server.toml" ]; then
 fi
 
 start_board() {
-    if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
+    if running; then
+        echo "The board is running (its window shows its log)."
         return
     fi
-    "$BIN/thea-server" "$BOARD/thea-server.toml" >>"$BOARD/thea-server.log" 2>&1 &
-    SERVER_PID=$!
-    sleep 1
-    if kill -0 "$SERVER_PID" 2>/dev/null; then
-        echo "The board is running (its log: $BOARD/thea-server.log)."
+    setsid x-terminal-emulator -e "$SRC/TheaBBS.sh" --board-window >/dev/null 2>&1 &
+    for _ in $(seq 20); do
+        sleep 0.5
+        running && break
+    done
+    if running; then
+        echo "The board is running in its own window. Close that window to stop it."
     else
         echo "The board did not start. The end of its log:"
         tail -n 15 "$BOARD/thea-server.log"
-        SERVER_PID=""
+    fi
+}
+
+# Restarts the board in its window (after changing thea-server.toml).
+restart_board() {
+    local pid
+    pid=$(cat "$BOARD/board-window.pid" 2>/dev/null)
+    if [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = TheaBBS.sh ]; then
+        echo "Restarting the board..."
+        kill -USR1 "$pid"
+        sleep 1
+        for _ in $(seq 20); do running && break; sleep 0.5; done
+        running && echo "The board is running again." || echo "The board did not start again: see its window."
+    else
+        start_board
+    fi
+}
+
+# Stops the board the way closing its window does.
+stop_board() {
+    local pid
+    pid=$(cat "$BOARD/thea-server.pid" 2>/dev/null)
+    if [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = thea-server ]; then
+        echo "Stopping the board..."
+        kill -INT "$pid"
+        while running; do sleep 0.3; done
     fi
 }
 
 terminal() {
-    # Its own window; it carries on if this menu is closed.
+    # Its own window; it closes with the board.
     setsid "$BIN/thea-term" "$@" >/dev/null 2>&1 &
+    opened $! thea-term
 }
 
 approve() {
@@ -99,6 +196,10 @@ approve() {
     fi
 }
 
+# A list left from a board that has stopped names nothing of ours now.
+running || rm -f "$OPENED"
+# The board's window closes this menu too.
+opened $$ TheaBBS.sh
 start_board
 terminal "$ADDRESS"
 
@@ -110,17 +211,19 @@ while true; do
     echo "  3) Approve a new member"
     echo "  4) Show the board's log (q to come back)"
     echo "  5) Restart the board (after changing thea-server.toml)"
-    echo "  6) Stop the board and quit"
+    echo "  6) Stop the board and everything TheaBBS (same as closing its window)"
     echo "  7) Configuration (thea-conf: settings and members)"
     read -rp "Choose: " CHOICE
     case "$CHOICE" in
         1) terminal "$ADDRESS" ;;
-        2) setsid "$BIN/thea-view" "$BOARD/screens" >/dev/null 2>&1 & ;;
+        2) setsid "$BIN/thea-view" "$BOARD/screens" >/dev/null 2>&1 &
+           opened $! thea-view ;;
         3) approve ;;
         4) less +G "$BOARD/thea-server.log" ;;
-        5) stop_board; start_board ;;
-        6) exit 0 ;;
-        7) setsid "$BIN/thea-conf" "$BOARD" >/dev/null 2>&1 & ;;
+        5) restart_board ;;
+        6) stop_board; exit 0 ;;
+        7) setsid "$BIN/thea-conf" "$BOARD" >/dev/null 2>&1 &
+           opened $! thea-conf ;;
         *) echo "Type a number from 1 to 7." ;;
     esac
 done

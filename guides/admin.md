@@ -174,7 +174,8 @@ thea-server ~/myboard
   names every sign-in, visit ending, chat request, letter sent and screen problem,
   but never what anyone wrote. `THEABBS_LOG=debug` shows more of the
   board's own steps. `THEABBS_LOG=warn` shows only trouble, which is
-  quiet indeed: not even the board key. Stop it with Ctrl+C.
+  quiet indeed: not even the board key. Stop it with Ctrl+C, or by
+  closing its window: either way it stops cleanly.
 - Call it with `thea-term localhost:28800`.
 - Open the configuration app with `thea-conf ~/myboard`. With no folder,
   it opens the last board it had, or asks for one.
@@ -183,6 +184,15 @@ The launcher in the TheaBBS folder, `TheaBBS.sh`, does all of this from
 a menu: it makes the board the first time, starts it, opens a terminal,
 and has entries for another terminal, `thea-view`, approving a member,
 the board's log, restarting, and **7) Configuration** for `thea-conf`.
+
+The board runs in **a window of its own**, titled "TheaBBS board", which
+shows its log as it happens. **Closing that window stops the board**, and
+with it every TheaBBS program the launcher opened: the terminals, the
+viewer, `thea-conf` and the menu. So there's never a board left running
+that you've forgotten about: if its window is gone, so is the board. Menu
+choice **6** does the same. The menu window itself can be closed at any
+time; run `TheaBBS.sh` again to get it back, and it finds the board
+already running.
 
 Every `thea-admin` command finds the board with
 `--config <file or board folder>`. Without it, the command looks for
