@@ -237,3 +237,12 @@ Asked one at a time; the sysop took each recommendation (D-80).
 
 - The terminal, sysop and `thea-conf` guides brought up to date, then a
   test session from them (D-46), its findings fixed before 0.7.0.
+
+## 7.8 Before 0.7.0: modern words and the walled garden
+
+- The D-83 sweep (the new words everywhere, code included; old names kept
+  as aliases), after the 7.7 test session.
+- The walled garden (D-84): `board.walled_garden`; while on, joining reads
+  as closed and guests as off; a switch in `thea-conf` and in `thea-admin`;
+  the activity log; tests that a join attempt and a guest sign-in are
+  refused while it is on and work again once it is off.

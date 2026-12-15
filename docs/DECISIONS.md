@@ -18,6 +18,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
 | D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type, the wiki, and the code; history left as written; the old names stay as aliases | 2026-12-14 |
+| D-84 | **Walled garden**: one board switch, off by default. While on, only the admin makes accounts (joining closed, no guests, no invitations) and the board never connects out to anything, updates included; every feature that would reach out checks it. Built after D-83, before 0.7.0 | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -670,4 +671,15 @@ These affect the first code. The rest can wait until their milestone.
 - **Code too** (the user, later the same day: "all through the repository as well"): internal names, comments and database columns change as well, so the public code reads the same as the docs; columns and stored names are renamed by migrations (released migrations are never edited).
 - **Left as written**: historical records only (these decisions, past release notes, test reports), since they record what was true when written.
 - **When**: after the end-of-M7 test session, so its report matches what it tested; before 0.7.0.
+- **Decided 2026-12-14 by the user.**
+
+### D-84 A walled-garden mode (decided 2026-12-14)
+
+The user asked for a mode where "memberships have to be set up by admin only, no user side registrations allowed, the system can't call out for anything, not even updates."
+
+- **One switch**, `board.walled_garden`, off by default, in `thea-conf` and `thea-admin`, and written to the activity log when it changes.
+- **Accounts**: while it is on, the board behaves as join mode `closed` whatever the join setting says (no joining, no invitation codes, no join screen), and guests are off. Accounts come only from the admin (`thea-admin user create`, `thea-conf`). Turning it off brings back the join settings as they were, untouched.
+- **Nothing goes out**: the board makes no outgoing connection of any kind. Today it makes none anyway (add-ons have no `http`, there is no updater yet), so the rule is mostly for what comes later, and each such feature checks the switch and refuses, saying why: the M9 updater (updates are then installed by hand, from a `.deb` copied in), add-ons asking for `http` (refused at install, or not granted), payments and age checks, the AI sysbot unless its model is on the same machine or local network (decided when it comes), shared forums, relays for reaching home boards, certificates from Let's Encrypt, malware-list downloads.
+- **Belt and braces** (M8): the package ships an optional firewall rule (nftables, matching the board's system user) that drops its new outgoing connections, so the promise holds even if a bug forgot to check the switch. Members connecting in are unaffected.
+- **Not affected**: the terminal on members' computers. It is not part of the board, and whether it looks for its own updates is each member's choice.
 - **Decided 2026-12-14 by the user.**
