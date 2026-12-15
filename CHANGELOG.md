@@ -75,6 +75,12 @@ The newest is first. While a version is being made, its notes collect under **Un
   the log's advice names `--screen-settable`. `PlaySound` no longer stops a button's other
   steps (the terminal plays no sounds yet).
   In **Items** a condition group's empty else has a row to drag items onto.
+  Fixes from the end-of-M10 test (#116): a plain click in **Items** selects one row; **Same
+  size** goes by the first picked; typing goes where you click; number boxes take digits only
+  and the wheel scrolls the panel past them; the right dock no longer widens itself; **New
+  screen…** makes names lower case and says so, and refuses one too long; the Condition tool
+  checks the condition first; Ctrl+A and Tab take faded items; a line goes the way it's
+  dragged.
   **Delete the screen…** takes a screen off the board after asking, naming the screens that
   lead to it; the screens the board needs can't be deleted, and the published versions are
   kept, so a deleted screen can be put back.

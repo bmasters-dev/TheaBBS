@@ -1224,7 +1224,10 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
             let drawn = app.borrow_mut().band.take().filter(|b| b.2 >= 2 && b.3 >= 2);
             let (w, h) = tool.usual_size();
             let rect = drawn.unwrap_or((from.0.round() as i32, from.1.round() as i32, w, h));
-            new = Some((tool, rect));
+            // Which way it was dragged: a line goes the way the pointer went.
+            let right = f64::from(rect.0) >= from.0 - 1.0;
+            let down = f64::from(rect.1) >= from.1 - 1.0;
+            new = Some((tool, rect, drawn.is_some() && right == down));
         }
         Some(Drag::Band { adding, under, .. }) => {
             let mut a = app.borrow_mut();
@@ -1326,11 +1329,11 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
         ui.canvas.queue_draw();
     }
     match new {
-        Some((Tool::SnapBox, rect)) => {
+        Some((Tool::SnapBox, rect, _)) => {
             super::tools::set_tool(app, ui, None);
             super::boxes::add(app, ui, rect);
         }
-        Some((tool, rect)) => super::tools::draw(app, ui, tool, rect),
+        Some((tool, rect, falling)) => super::tools::draw(app, ui, tool, rect, falling),
         None => {}
     }
 }
@@ -1414,7 +1417,8 @@ fn step(app: &Shared, ui: &Ui, back: bool) {
         let Some(doc) = &a.doc else { return };
         let all: Vec<ItemPath> = geom::placed(&doc.screen, &a.samples)
             .into_iter()
-            .filter(|(p, _, shows)| *shows && !doc.hidden(p))
+            // Faded items too (they can be clicked); not those hidden.
+            .filter(|(p, ..)| !doc.hidden(p))
             .map(|(p, ..)| p)
             .collect();
         if all.is_empty() {
@@ -1441,7 +1445,8 @@ fn select_all(app: &Shared, ui: &Ui) {
         let Some(doc) = &a.doc else { return };
         a.selection = geom::placed(&doc.screen, &a.samples)
             .into_iter()
-            .filter(|(p, _, shows)| *shows && !doc.hidden(p))
+            // Faded items too (they can be clicked); not those hidden.
+            .filter(|(p, ..)| !doc.hidden(p))
             .map(|(p, ..)| p)
             .collect();
     }

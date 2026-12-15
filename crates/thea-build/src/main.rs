@@ -562,10 +562,12 @@ fn side(heading: &str, child: &impl IsA<gtk::Widget>) -> gtk::Box {
     h.set_margin_top(8);
     h.set_margin_bottom(4);
     b.append(&h);
+    // Scrolling sideways if it must: a wide panel never widens the dock
+    // by itself (the guide test's A12); the dock is as wide as it's set.
     let s = gtk::ScrolledWindow::builder()
         .child(child)
         .vexpand(true)
-        .hscrollbar_policy(gtk::PolicyType::Never)
+        .hscrollbar_policy(gtk::PolicyType::Automatic)
         .build();
     b.append(&s);
     b
@@ -663,6 +665,33 @@ fn connect(app: &Shared, ui: &Ui, new: &gtk::Button) {
         ui.window.add_action(&action);
     }
     {
+        // A plain click selects that row alone (Ctrl or Shift add): the
+        // rows' drag source would otherwise leave the others selected.
+        let click = gtk::GestureClick::new();
+        click.set_button(1);
+        click.connect_released(|g, n, _, y| {
+            let mods = g.current_event_state();
+            if n != 1
+                || mods.intersects(gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK)
+            {
+                return;
+            }
+            let Some(list) = g.widget().and_then(|w| w.downcast::<gtk::ListBox>().ok()) else {
+                return;
+            };
+            let Some(row) = list.row_at_y(y as i32).filter(|r| r.is_selectable()) else {
+                return;
+            };
+            glib::idle_add_local_once(move || {
+                if list.selected_rows().len() > 1 || !row.is_selected() {
+                    list.unselect_all();
+                    list.select_row(Some(&row));
+                }
+            });
+        });
+        ui.items.add_controller(click);
+    }
+    {
         let (app, ui2) = (app.clone(), ui.clone());
         ui.items.connect_selected_rows_changed(move |list| {
             if ui2.quiet.get() {
@@ -673,7 +702,22 @@ fn connect(app: &Shared, ui: &Ui, new: &gtk::Button) {
                 .iter()
                 .filter_map(|r| path_of(&r.widget_name()))
                 .collect();
-            app.borrow_mut().selection = picked;
+            // In the order chosen, not the list's: "the first selected"
+            // (Same size) is the one picked first.
+            let mut a = app.borrow_mut();
+            let mut order: Vec<ItemPath> = a
+                .selection
+                .iter()
+                .filter(|p| picked.contains(p))
+                .cloned()
+                .collect();
+            for p in picked {
+                if !order.contains(&p) {
+                    order.push(p);
+                }
+            }
+            a.selection = order;
+            drop(a);
             show_selection(&app, &ui2);
             ui2.canvas.queue_draw();
         });
@@ -879,7 +923,7 @@ fn ask_new(app: &Shared, ui: &Ui) {
     let names: Vec<&str> = starts.iter().map(|(n, _)| n.as_str()).collect();
     let from = gtk::DropDown::from_strings(&names);
     let note = gtk::Label::new(Some(
-        "Letters, digits, _ and -, with / for a folder. It's a draft until you publish it.",
+        "Lower-case letters, digits, _ and -, with / for a folder. It's a draft until you publish it.",
     ));
     note.add_css_class("dim-label");
     note.set_wrap(true);
@@ -932,17 +976,29 @@ fn ask_new(app: &Shared, ui: &Ui) {
             from.clone(),
         );
         make.connect_clicked(move |_| {
-            // Spaces become _, as in change_password.
-            let name = entry.text().split_whitespace().collect::<Vec<_>>().join("_");
+            // Names are lower case, and spaces become _ (as in
+            // change_password): the note says so before anything is made.
+            let typed = entry.text().trim().to_string();
+            let name = typed.split_whitespace().collect::<Vec<_>>().join("_").to_lowercase();
             if !valid_name(&name) {
                 note.add_css_class("error");
                 note.set_text("Not a screen name: letters, digits, _ and -, with / for a folder.");
+                return;
+            }
+            if name.len() > 64 {
+                note.add_css_class("error");
+                note.set_text("That name is too long: 64 letters at most.");
                 return;
             }
             let exists = screen_names(&app.borrow().dirs).iter().any(|(n, _)| *n == name);
             if exists {
                 note.add_css_class("error");
                 note.set_text("There is a screen of that name already: pick it on the left to change it.");
+                return;
+            }
+            if name != typed && note.text() != format!("It will be called {name}: press Make it again.") {
+                note.remove_css_class("error");
+                note.set_text(&format!("It will be called {name}: press Make it again."));
                 return;
             }
             if app.borrow().doc.as_ref().is_some_and(|d| d.dirty) {

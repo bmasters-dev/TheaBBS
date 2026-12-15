@@ -186,15 +186,24 @@ fn now(app: &Shared, ui: &Ui, tool: Tool) {
 }
 
 /// Makes the item `tool` draws in `rect`: for a picture, once its file is
-/// chosen; text is then changed in place.
-pub fn draw(app: &Shared, ui: &Ui, tool: Tool, rect: Rect) {
+/// chosen; text is then changed in place. A line drawn `falling` (dragged
+/// down and right, or up and left) goes from the top left down.
+pub fn draw(app: &Shared, ui: &Ui, tool: Tool, rect: Rect, falling: bool) {
     set_tool(app, ui, None);
     let made = app
         .borrow()
         .doc
         .as_ref()
         .and_then(|d| make::make(tool, rect, &d.screen));
-    let Some(item) = made else { return };
+    let Some(mut item) = made else { return };
+    if falling
+        && let thea_screen::types::Item::Line { points, .. } = &mut item
+        && points.len() == 2
+    {
+        let (a, b) = (points[0].1, points[1].1);
+        points[0].1 = b;
+        points[1].1 = a;
+    }
     let what = format!("Add {}", tool.noun());
     if tool.wants_picture() {
         let (app, ui2) = (app.clone(), ui.clone());
@@ -353,7 +362,7 @@ pub fn dropped(app: &Shared, ui: &Ui, value: &glib::Value, at: (f64, f64)) -> bo
         let (w, h) = tool.usual_size();
         let mut rect = (at.0 as i32 - w / 2, at.1 as i32 - h / 2, w, h);
         snap_corner(app, &mut rect);
-        draw(app, ui, tool, rect);
+        draw(app, ui, tool, rect, false);
         return true;
     }
     false
@@ -649,6 +658,12 @@ pub fn ask_condition(app: &Shared, ui: &Ui) {
         move || {
             let when = e2.text().trim().to_string();
             if when.is_empty() {
+                return false;
+            }
+            // Checked before anything is made: the dialog stays open.
+            if let Err(e) = thea_build::props::check_condition(&when) {
+                say(&ui2, Err(format!("That condition can't be read: {e}")));
+                e2.add_css_class("error");
                 return false;
             }
             let done = {

@@ -312,11 +312,19 @@ fn apply(app: &Shared, ui: &Ui, prop: &Prop, value: &str) {
         // as it was.
         let (app, ui, key) = (app.clone(), ui.clone(), prop.key);
         glib::idle_add_local_once(move || {
-            let to = focused(&ui).unwrap_or(key);
+            // Where the keys went: a field of the panel (found again after
+            // it is built anew), somewhere else (left alone, such as the
+            // As screen format box), or nowhere (back to this field).
+            let now = gtk::prelude::GtkWindowExt::focus(&ui.window);
+            let to = focused(&ui);
             let adj = scroller(&ui).map(|s| s.vadjustment());
             let at = adj.as_ref().map(|a| a.value());
             refresh(&app, &ui);
-            focus(&ui, to);
+            match (to, now) {
+                (Some(k), _) => focus(&ui, k),
+                (None, None) => focus(&ui, key),
+                (None, Some(_)) => {}
+            }
             if let (Some(adj), Some(at)) = (adj, at) {
                 glib::idle_add_local_once(move || adj.set_value(at));
             }
@@ -404,6 +412,8 @@ fn control(
         Kind::Int { .. } | Kind::Num { .. } if mixed => text_entry(app, ui, prop, &now, mixed, note),
         Kind::Int { min, max } => {
             let spin = gtk::SpinButton::with_range(min as f64, max as f64, 1.0);
+            spin.set_numeric(true);
+            wheel_scrolls_panel(&spin);
             spin.set_value(now.parse().unwrap_or(0.0));
             if mixed {
                 spin.set_text("");
@@ -416,6 +426,8 @@ fn control(
         Kind::Num { min, max, step } => {
             let spin = gtk::SpinButton::with_range(min, max, step);
             spin.set_digits(2);
+            spin.set_numeric(true);
+            wheel_scrolls_panel(&spin);
             spin.set_value(now.parse().unwrap_or(0.0));
             if mixed {
                 spin.set_text("");
@@ -841,4 +853,24 @@ fn color_control(
     b.append(&entry);
     b.append(&pick);
     b.upcast()
+}
+
+/// The mouse wheel over a number box scrolls the panel, as everywhere
+/// else in it, instead of changing the number on the way past.
+fn wheel_scrolls_panel(spin: &gtk::SpinButton) {
+    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+    wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+    wheel.connect_scroll(|c, _, dy| {
+        let scroller = c
+            .widget()
+            .and_then(|w| w.ancestor(gtk::ScrolledWindow::static_type()))
+            .and_then(|w| w.downcast::<gtk::ScrolledWindow>().ok());
+        if let Some(s) = scroller {
+            let adj = s.vadjustment();
+            let step = (adj.page_size() / 10.0).max(20.0);
+            adj.set_value(adj.value() + dy * step);
+        }
+        glib::Propagation::Stop
+    });
+    spin.add_controller(wheel);
 }

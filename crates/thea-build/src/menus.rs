@@ -109,8 +109,15 @@ pub fn install(app: &Shared, ui: &Ui) -> gio::Menu {
             "height" => (false, true, "Same height"),
             _ => (true, true, "Same size"),
         };
+        // The one picked first sets the size.
+        let first = app.borrow().selection.first().cloned();
         run(app, ui, what, move |s, sel| {
-            arrange::same_size(s, sel, w, h);
+            let mut sel = sel.to_vec();
+            if let Some(i) = first.as_ref().and_then(|f| sel.iter().position(|p| p == f)) {
+                let f = sel.remove(i);
+                sel.insert(0, f);
+            }
+            arrange::same_size(s, &sel, w, h);
             None
         });
     });

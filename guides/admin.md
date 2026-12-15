@@ -1217,7 +1217,11 @@ draft the board published at its set time.
 
 - Click an item to select it; Ctrl+click or Shift+click adds or
   takes away; drag on the background for a rubber band; Ctrl+A
-  selects all; Tab and Shift+Tab step through them; Esc clears.
+  selects all; Tab and Shift+Tab step through them (faded items
+  too; sounds and includes have no place to step to); Esc clears.
+  The same goes in the **Items** list. Several selected keep the
+  order you picked them in: **Same size as the first** takes the
+  first one's size. A line is drawn the way you drag it.
 - Drag to move, and the eight grab handles to resize (Shift keeps
   the shape, Alt resizes round the middle). Things snap to the grid
   and line up with other items, the middle of the canvas and your
