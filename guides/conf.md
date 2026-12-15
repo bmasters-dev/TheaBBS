@@ -14,6 +14,9 @@ command for it. This guide says where to find it in the window.
   `thea-server.toml`). With no folder, it opens the board it had last
   time, or asks for one.
 - **Open board…** (top left) switches to another board folder.
+- **What's new** (top right) shows what changed in this version of
+  TheaBBS. After an update it opens by itself, once, the first time you
+  open `thea-conf`, with every change since the version you had.
 
 `thea-conf` runs on the board's own computer and works on the board's
 files directly. The board may be running or stopped: **changes reach a

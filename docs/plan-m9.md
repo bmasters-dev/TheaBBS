@@ -49,6 +49,11 @@ Windows ("Whenever"); reaching a board without port forwarding (an idea in the r
 
 - Each program carries the changelog of its own version. `thea-conf` remembers the last
   version it showed, and when it opens on a newer one shows what changed since, once.
+- **Done** (`crates/thea-conf/src/whats_new.rs`): the changelog is built into `thea-conf`;
+  the last version shown is kept per user in `~/.config/theabbs/thea-conf-last-version`.
+  The first run ever shows nothing (there's no earlier version to compare with). A
+  **What's new** button shows this version's notes again. Tried on Xvfb: shown on the first
+  open after going from 0.7.0, not on the next.
 
 ## 9.4 Undoing a bad update
 

@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use thea_conf::board::{self, Board};
 use thea_conf::pages::Page;
+use thea_conf::whats_new;
 
 /// The window's title (Q2).
 const TITLE: &str = "TheaBBS Configuration";
@@ -117,6 +118,9 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
     let open = gtk::Button::with_label("Open board…");
     open.set_tooltip_text(Some("Open a board folder: the one holding thea-server.toml"));
     header.pack_start(&open);
+    let news = gtk::Button::with_label("What's new");
+    news.set_tooltip_text(Some("What changed in this version of TheaBBS"));
+    header.pack_end(&news);
     window.set_titlebar(Some(&header));
 
     let stack = gtk::Stack::new();
@@ -168,6 +172,10 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
         let state = state.clone();
         open.connect_clicked(move |_| choose_board(&state));
     }
+    {
+        let window = window.clone();
+        news.connect_clicked(move |_| show_news(&window, "What's new", &whats_new::this_version()));
+    }
     match start {
         Some(dir) => open_board(&state, dir),
         None => fill_pages(&state),
@@ -202,6 +210,57 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
         });
     }
     window.present();
+    // Once, on the first open of a newer version (M9 step 9.3).
+    let since = whats_new::on_open();
+    if !since.is_empty() {
+        show_news(&window, "TheaBBS was updated", &since);
+    }
+}
+
+/// The changelog's `sections` in a window of their own over `parent`.
+fn show_news(parent: &gtk::ApplicationWindow, title: &str, sections: &[whats_new::Section]) {
+    let text = gtk::Label::new(None);
+    if sections.is_empty() {
+        text.set_text("This version's changelog has no notes.");
+    } else {
+        text.set_markup(&whats_new::markup(sections));
+    }
+    text.set_xalign(0.0);
+    text.set_yalign(0.0);
+    text.set_wrap(true);
+    text.set_margin_start(18);
+    text.set_margin_end(18);
+    text.set_margin_top(12);
+    text.set_margin_bottom(12);
+    let scroll = gtk::ScrolledWindow::builder()
+        .child(&text)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .build();
+    let close = gtk::Button::with_label("Close");
+    close.set_halign(gtk::Align::End);
+    close.set_margin_end(12);
+    close.set_margin_top(6);
+    close.set_margin_bottom(12);
+    let all = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    all.append(&scroll);
+    all.append(&close);
+    let win = gtk::Window::builder()
+        .title(title)
+        .transient_for(parent)
+        .modal(true)
+        .default_width(720)
+        .default_height(560)
+        .child(&all)
+        .build();
+    {
+        let win = win.clone();
+        close.connect_clicked(move |_| win.close());
+    }
+    // Focus on Close, not the text, which would show it all selected.
+    win.set_default_widget(Some(&close));
+    win.present();
+    close.grab_focus();
 }
 
 /// Asks for a board folder.
