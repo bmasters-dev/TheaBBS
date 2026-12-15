@@ -1582,8 +1582,8 @@ impl Session {
                 .await;
                 self.happened(thea_addon::Event::Joined(thea_addon::Member {
                     id: user.id,
-                    handle: user.handle.clone(),
-                    sysop: false,
+                    username: user.handle.clone(),
+                    admin: false,
                 }));
                 if let Err(e) = store.set_real_name(user.id, Some(form.get("real_name"))).await {
                     debug!("real name not kept: {e}");
@@ -2112,7 +2112,7 @@ impl Session {
         let from = format!("from {}", self.caller.address);
         self.log(activity::Kind::Login, from, None).await;
         if let Some(m) = self.me_member() {
-            self.happened(thea_addon::Event::Login(m));
+            self.happened(thea_addon::Event::SignIn(m));
         }
         self.deliver_mail().await;
         self.send_unread().await;

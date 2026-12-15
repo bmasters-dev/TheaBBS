@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use thea_addon::{Caller, Capability, Error, Hook, Host, Input, Instance, Level, Member, Out, Services};
+use thea_addon::{Capability, Error, Hook, Host, Input, Instance, Level, Member, Out, Services, Visitor};
 
 /// Builds `hello` once, and gives the folder holding it.
 fn built() -> &'static Path {
@@ -88,13 +88,13 @@ impl Services for Seen {
     }
 }
 
-fn bob() -> Caller {
-    Caller {
+fn bob() -> Visitor {
+    Visitor {
         session: 7,
         member: Some(Member {
             id: 2,
-            handle: "Bob".into(),
-            sysop: false,
+            username: "Bob".into(),
+            admin: false,
         }),
     }
 }
@@ -173,10 +173,10 @@ fn loads_draws_and_keeps_notes() {
     assert!(i.broken().is_none(), "an add-on saying no is not broken");
     let ann = thea_addon::Member {
         id: 3,
-        handle: "Ann".into(),
-        sysop: false,
+        username: "Ann".into(),
+        admin: false,
     };
-    i.event(&thea_addon::Event::Login(ann.clone())).expect("login");
+    i.event(&thea_addon::Event::SignIn(ann.clone())).expect("login");
     i.event(&thea_addon::Event::Chat(ann, "Lobby".into()))
         .expect("chat");
     assert_eq!(

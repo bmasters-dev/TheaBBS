@@ -1,26 +1,26 @@
 /// The interface between a TheaBBS board and its add-ons (docs/addons.md).
 ///
 /// An add-on imports one interface per capability it uses, and the board
-/// refuses to load it unless the sysop granted every one. It exports one
+/// refuses to load it unless the admin granted every one. It exports one
 /// interface per hook it implements, and `lifecycle`.
 package theabbs:addon@1.0.0;
 
 /// What the other interfaces share.
 interface types {
-    /// One call on the board: a caller with the add-on open, or about to
-    /// open it.
+    /// One visit to the board: a visitor with the add-on open, or about
+    /// to open it.
     type session = u64;
 
     /// A member, as add-ons see them.
     record member {
         id: s64,
-        handle: string,
-        /// Whether they hold the sysop's powers.
-        sysop: bool,
+        username: string,
+        /// Whether they hold the admin's powers.
+        admin: bool,
     }
 
     /// Who is asking.
-    record caller {
+    record visitor {
         session: session,
         /// Nobody for a guest.
         member: option<member>,
@@ -33,7 +33,7 @@ interface types {
         yes-no(bool),
     }
 
-    /// What a caller did in an add-on's window.
+    /// What a visitor did in an add-on's window.
     variant input {
         /// A button with `Callback(name)` was clicked.
         callback(string),
@@ -49,7 +49,7 @@ interface log {
     /// A line in the server log.
     info: func(text: string);
     warn: func(text: string);
-    /// A line in the board's activity log, which the sysop reads.
+    /// A line in the board's activity log, which the admin reads.
     activity: func(text: string);
 }
 
@@ -79,7 +79,7 @@ interface storage {
 /// Drawing in the add-on's windows. Granted with a window.
 interface ui {
     use types.{session};
-    /// Shows `screen` in the caller's window: a screen in the board's
+    /// Shows `screen` in the visitor's window: a screen in the board's
     /// format (RON), `Screen(format: 1, title: ..., canvas: (w, h),
     /// background: ..., items: [...])`; the window keeps the add-on's
     /// title. Buttons
@@ -87,7 +87,7 @@ interface ui {
     /// with `screens.navigate`; no menus, timers, includes, generated
     /// items, pictures or sounds. Says why when the screen is refused.
     show: func(session: session, screen: string) -> result<_, string>;
-    /// Closes the caller's window.
+    /// Closes the visitor's window.
     close: func(session: session);
 }
 
@@ -95,7 +95,7 @@ interface ui {
 interface users-read {
     use types.{member};
     by-id: func(id: s64) -> option<member>;
-    by-handle: func(handle: string) -> option<member>;
+    by-username: func(username: string) -> option<member>;
 }
 
 /// Members' flags. `users.flags`.
@@ -109,7 +109,7 @@ interface users-flags {
 interface users-credits {
     balance: func(member: s64) -> s64;
     /// Adds `amount` (taken when below zero) with a reason the member and
-    /// the sysop see. Says the new balance, or why not.
+    /// the admin see. Says the new balance, or why not.
     give: func(member: s64, amount: s64, reason: string) -> result<s64, string>;
 }
 
@@ -122,15 +122,15 @@ interface mail-send {
 /// Notices. `notify`.
 interface notify {
     use types.{session};
-    /// A notice to one caller.
-    caller: func(session: session, text: string);
+    /// A notice to one visitor.
+    visitor: func(session: session, text: string);
     /// A notice to a member, if they are on.
     member: func(member: s64, text: string);
     /// A notice to everyone on.
     everyone: func(text: string);
 }
 
-/// Sending callers to screens. `screens.navigate`.
+/// Sending visitors to screens. `screens.navigate`.
 interface screens-navigate {
     use types.{session};
     goto: func(session: session, screen: string) -> result<_, string>;
@@ -141,19 +141,19 @@ interface screens-navigate {
 /// Every add-on exports this.
 interface lifecycle {
     /// Called once when the add-on is loaded, with its settings as the
-    /// sysop set them (each setting's default otherwise).
+    /// admin set them (each setting's default otherwise).
     init: func(settings: list<tuple<string, string>>) -> result<_, string>;
     /// Called before the add-on is unloaded or replaced.
     shutdown: func();
 }
 
 /// A window, opened by `Plugin(name, args)` on a screen. One instance of the
-/// add-on serves every caller.
+/// add-on serves every visitor.
 interface window {
-    use types.{caller, session, input};
-    open: func(caller: caller, args: string) -> result<_, string>;
+    use types.{visitor, session, input};
+    open: func(visitor: visitor, args: string) -> result<_, string>;
     on-input: func(session: session, input: input);
-    /// The caller closed the window or left the board.
+    /// The visitor closed the window or left the board.
     close: func(session: session);
     /// Once a second while any window is open.
     tick: func(now: s64);
@@ -161,36 +161,36 @@ interface window {
 
 /// Values and functions for screens: `{name.value}`, `name.f(x)`.
 interface values {
-    use types.{caller, value};
-    get: func(caller: caller, name: string) -> option<value>;
-    call: func(caller: caller, name: string, args: list<value>) -> result<value, string>;
+    use types.{visitor, value};
+    get: func(visitor: visitor, name: string) -> option<value>;
+    call: func(visitor: visitor, name: string, args: list<value>) -> result<value, string>;
 }
 
-/// Items made for one caller: `Generated(plugin, args)`.
+/// Items made for one visitor: `Generated(plugin, args)`.
 interface generator {
-    use types.{caller};
+    use types.{visitor};
     /// Screen items as RON, a list, under the same rule as `ui.show`.
-    generate: func(caller: caller, args: string) -> result<string, string>;
+    generate: func(visitor: visitor, args: string) -> result<string, string>;
 }
 
 /// Forms sent with `Submit(to: "<add-on>")`.
 interface form-handler {
-    use types.{caller};
+    use types.{visitor};
     variant reply {
         /// Go to the screen named.
         goto(string),
         /// Stay, saying this.
         say(string),
     }
-    submit: func(caller: caller, fields: list<tuple<string, string>>) -> result<reply, string>;
+    submit: func(visitor: visitor, fields: list<tuple<string, string>>) -> result<reply, string>;
 }
 
 /// What happens on the board.
 interface events {
     use types.{member};
     variant event {
-        login(member),
-        logoff(member),
+        sign-in(member),
+        sign-out(member),
         joined(member),
         /// A member's flag was set (true) or cleared.
         flag(tuple<member, string, bool>),
@@ -200,7 +200,7 @@ interface events {
         upload(tuple<member, string, string>),
         /// A file fetched: its name.
         download(tuple<member, string>),
-        /// A forum message: the conference and the topic.
+        /// A forum message: the forum and the topic.
         post(tuple<member, string, string>),
         /// A member got a letter. Who sent it and what it says are not
         /// told: mail is private.

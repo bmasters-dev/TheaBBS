@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
-use thea_addon::{Caller, Member, Out};
+use thea_addon::{Member, Out, Visitor};
 use thea_server::addons;
 use thea_server::board::Board;
 use thea_server::config::Config;
@@ -114,12 +114,12 @@ async fn install_grant_run_reload_and_remove() {
     until("hello to start", async || version(&b).as_deref() == Some("0.1.0")).await;
     assert_eq!(problem(&b).await, "");
 
-    let bob = Caller {
+    let bob = Visitor {
         session: 7,
         member: Some(Member {
             id: 2,
-            handle: "Bob".into(),
-            sysop: false,
+            username: "Bob".into(),
+            admin: false,
         }),
     };
     let caller = bob.clone();
@@ -270,15 +270,15 @@ async fn events_and_jobs() {
 
     let bob = Member {
         id: 2,
-        handle: "Bob".into(),
-        sysop: false,
+        username: "Bob".into(),
+        admin: false,
     };
-    b.addons.event(&b, thea_addon::Event::Login(bob.clone()));
+    b.addons.event(&b, thea_addon::Event::SignIn(bob.clone()));
     b.addons.event(
         &b,
         thea_addon::Event::Post(bob.clone(), "General".into(), "Hi all".into()),
     );
-    let caller = Caller {
+    let caller = Visitor {
         session: 1,
         member: Some(bob),
     };

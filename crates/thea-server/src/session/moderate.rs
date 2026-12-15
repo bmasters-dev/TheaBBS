@@ -92,8 +92,8 @@ impl Session {
         {
             let m = thea_addon::Member {
                 id: u.id,
-                handle: u.handle,
-                sysop: u.sysop,
+                username: u.handle,
+                admin: u.sysop,
             };
             self.happened(thea_addon::Event::Upload(
                 m,

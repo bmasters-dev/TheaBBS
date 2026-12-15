@@ -442,7 +442,7 @@ impl Drop for Session {
         }
         // The caller has left the board.
         if let Some(m) = self.me_member().filter(|_| self.node().is_some()) {
-            self.happened(thea_addon::Event::Logoff(m));
+            self.happened(thea_addon::Event::SignOut(m));
         }
         let addons: Vec<String> = self.slots.values().filter_map(|s| s.addon.clone()).collect();
         for a in &addons {

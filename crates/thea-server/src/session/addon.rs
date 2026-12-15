@@ -11,7 +11,7 @@ use crate::facts::{Table, call_key};
 use crate::form::Form;
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use thea_addon::{Caller, Capability, Error, Hook, Input, Member, Out, Reply};
+use thea_addon::{Capability, Error, Hook, Input, Member, Out, Reply, Visitor};
 use thea_expr::Expression;
 use thea_proto::msg::{self, CONTROL, ScreenHash, SlotKind, ToTerminal};
 use thea_screen::package::Package;
@@ -77,8 +77,8 @@ impl Session {
     }
 
     /// Who asks an add-on for values: before logging in, nobody (session 0).
-    fn asker(&self) -> Caller {
-        self.addon_caller().unwrap_or(Caller {
+    fn asker(&self) -> Visitor {
+        self.addon_visitor().unwrap_or(Visitor {
             session: 0,
             member: None,
         })
@@ -88,8 +88,8 @@ impl Session {
     pub(super) fn me_member(&self) -> Option<Member> {
         self.user().filter(|_| !self.guest).map(|u| Member {
             id: u.id,
-            handle: u.handle.clone(),
-            sysop: u.sysop,
+            username: u.handle.clone(),
+            admin: u.sysop,
         })
     }
 
@@ -98,14 +98,14 @@ impl Session {
         self.board.addons.event(&self.board, e);
     }
 
-    fn addon_caller(&self) -> Option<Caller> {
+    fn addon_visitor(&self) -> Option<Visitor> {
         let session = self.addon_session()?;
         let member = self.user().filter(|_| !self.guest).map(|u| Member {
             id: u.id,
-            handle: u.handle.clone(),
-            sysop: u.sysop,
+            username: u.handle.clone(),
+            admin: u.sysop,
         });
-        Some(Caller { session, member })
+        Some(Visitor { session, member })
     }
 
     /// The channel of this caller's window on `addon`, if open.
@@ -126,7 +126,9 @@ impl Session {
             self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
             return;
         }
-        let Some(caller) = self.addon_caller() else { return };
+        let Some(caller) = self.addon_visitor() else {
+            return;
+        };
         let Some(title) = self.board.addons.window_title(name) else {
             warn!(
                 addon = name,

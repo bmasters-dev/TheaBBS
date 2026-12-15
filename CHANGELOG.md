@@ -60,6 +60,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   `chat-hours`, `admin-messages` and `two-step admins`; a profile field is shown to
   `admins`. The old names all still work, and a board's `login.screen` stays its sign-in
   screen (`screen-format.md` §11).
+- The add-on interface (still unreleased) says `visitor` for who is asking, a member's
+  `username` and `admin`, `users-read.by-username`, `notify.visitor`, and the events
+  `sign-in` and `sign-out`. Add-ons built for an earlier 0.7 test build must be rebuilt.
 
 ## [0.6.0] - 2026-12-14
 

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
-use thea_addon::{Caller, Capability, Host, Input, Instance, Level, Member, Out, Services, Value};
+use thea_addon::{Capability, Host, Input, Instance, Level, Member, Out, Services, Value, Visitor};
 
 /// Builds the samples once; the folder holding their components.
 fn built() -> &'static Path {
@@ -102,13 +102,13 @@ impl Services for Board {
     }
 }
 
-fn member(session: u64, id: i64, handle: &str) -> Caller {
-    Caller {
+fn member(session: u64, id: i64, handle: &str) -> Visitor {
+    Visitor {
         session,
         member: Some(Member {
             id,
-            handle: handle.into(),
-            sysop: false,
+            username: handle.into(),
+            admin: false,
         }),
     }
 }

@@ -1074,7 +1074,7 @@ fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
     for o in out {
         if matches!(
             o,
-            Out::NotifyCaller { .. } | Out::NotifyMember { .. } | Out::NotifyEveryone { .. }
+            Out::NotifyVisitor { .. } | Out::NotifyMember { .. } | Out::NotifyEveryone { .. }
         ) {
             let mut all = lock(&board.addons.notices);
             if let Err(e) = within(all.entry(name.to_string()).or_default(), "notices") {
@@ -1092,7 +1092,7 @@ fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
                     },
                 );
             }
-            Out::NotifyCaller { session, text } => {
+            Out::NotifyVisitor { session, text } => {
                 board.post(session as u32, notice(&text));
             }
             Out::NotifyMember { member, text } => {
@@ -1169,8 +1169,8 @@ impl BoardServices {
 fn member_of(u: thea_store::User) -> Member {
     Member {
         id: u.id,
-        handle: u.handle,
-        sysop: u.sysop,
+        username: u.handle,
+        admin: u.sysop,
     }
 }
 
@@ -1256,7 +1256,7 @@ impl Services for BoardServices {
             .flatten()
     }
 
-    fn by_handle(&mut self, handle: &str) -> Option<Member> {
+    fn by_username(&mut self, handle: &str) -> Option<Member> {
         self.on(async |b| b.store.user_by_handle(handle).await.ok().flatten().map(member_of))
             .flatten()
     }

@@ -64,18 +64,18 @@ fn list(caps: &[Capability]) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Member {
     pub id: i64,
-    pub handle: String,
-    pub sysop: bool,
+    pub username: String,
+    pub admin: bool,
 }
 
-/// Who is asking: a call on the board.
+/// Who is asking: a visit to the board.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Caller {
+pub struct Visitor {
     pub session: u64,
     pub member: Option<Member>,
 }
 
-/// What a caller did in an add-on's window.
+/// What a visitor did in an add-on's window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Input {
     Callback(String),
@@ -100,8 +100,8 @@ pub enum Reply {
 /// Something that happened on the board, for add-ons with `events`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
-    Login(Member),
-    Logoff(Member),
+    SignIn(Member),
+    SignOut(Member),
     Joined(Member),
     /// A flag set (true) or cleared.
     Flag(Member, String, bool),
@@ -111,7 +111,7 @@ pub enum Event {
     Upload(Member, String, String),
     /// A file downloaded: its name.
     Download(Member, String),
-    /// A forum message: the conference and the topic.
+    /// A forum message: the forum and the topic.
     Post(Member, String, String),
     /// A member got a letter (nothing about it is told).
     Mail(Member),
@@ -135,7 +135,7 @@ pub enum Out {
         session: u64,
         screen: String,
     },
-    NotifyCaller {
+    NotifyVisitor {
         session: u64,
         text: String,
     },
@@ -202,7 +202,7 @@ pub trait Services: Send {
     fn window_open(&mut self, _session: u64) -> bool {
         true
     }
-    fn by_handle(&mut self, _handle: &str) -> Option<Member> {
+    fn by_username(&mut self, _handle: &str) -> Option<Member> {
         None
     }
     fn has_flag(&mut self, _member: i64, _flag: &str) -> bool {
@@ -594,9 +594,9 @@ impl Instance {
     }
 
     /// A caller opens the add-on's window with `args`.
-    pub fn open(&mut self, caller: &Caller, args: &str) -> Result<(), Error> {
+    pub fn open(&mut self, caller: &Visitor, args: &str) -> Result<(), Error> {
         self.window()?;
-        let caller = to_caller(caller);
+        let caller = to_visitor(caller);
         let r = self.call(|ex, s| ex.window.as_ref().expect("window").call_open(s, &caller, args))?;
         r.map_err(Error::Said)
     }
@@ -626,21 +626,21 @@ impl Instance {
     }
 
     /// A value for screens: `{name.value}`. Nothing when it has none.
-    pub fn value(&mut self, caller: &Caller, name: &str) -> Result<Option<Value>, Error> {
+    pub fn value(&mut self, caller: &Visitor, name: &str) -> Result<Option<Value>, Error> {
         if self.ex.values.is_none() {
             return Ok(None);
         }
-        let caller = to_caller(caller);
+        let caller = to_visitor(caller);
         let v = self.call(|ex, s| ex.values.as_ref().expect("values").call_get(s, &caller, name))?;
         Ok(v.map(from_value))
     }
 
     /// An add-on function in an expression: `name.f(args)`.
-    pub fn function(&mut self, caller: &Caller, name: &str, args: &[Value]) -> Result<Value, Error> {
+    pub fn function(&mut self, caller: &Visitor, name: &str, args: &[Value]) -> Result<Value, Error> {
         if self.ex.values.is_none() {
             return Err(Error::NoHook("values"));
         }
-        let caller = to_caller(caller);
+        let caller = to_visitor(caller);
         let args: Vec<_> = args.iter().map(to_value).collect();
         let r = self.call(|ex, s| {
             ex.values
@@ -652,11 +652,11 @@ impl Instance {
     }
 
     /// Items for `Generated(plugin, args)`, as RON.
-    pub fn generate(&mut self, caller: &Caller, args: &str) -> Result<String, Error> {
+    pub fn generate(&mut self, caller: &Visitor, args: &str) -> Result<String, Error> {
         if self.ex.generator.is_none() {
             return Err(Error::NoHook("generator"));
         }
-        let caller = to_caller(caller);
+        let caller = to_visitor(caller);
         let r = self.call(|ex, s| {
             ex.generator
                 .as_ref()
@@ -667,11 +667,11 @@ impl Instance {
     }
 
     /// A form sent with `Submit(to: name)`.
-    pub fn submit(&mut self, caller: &Caller, fields: &[(String, String)]) -> Result<Reply, Error> {
+    pub fn submit(&mut self, caller: &Visitor, fields: &[(String, String)]) -> Result<Reply, Error> {
         if self.ex.form_handler.is_none() {
             return Err(Error::NoHook("form handler"));
         }
-        let caller = to_caller(caller);
+        let caller = to_visitor(caller);
         let r = self.call(|ex, s| {
             ex.form_handler
                 .as_ref()
@@ -691,8 +691,8 @@ impl Instance {
             return Ok(());
         }
         let e = match event {
-            Event::Login(m) => ex::events::Event::Login(to_member(m)),
-            Event::Logoff(m) => ex::events::Event::Logoff(to_member(m)),
+            Event::SignIn(m) => ex::events::Event::SignIn(to_member(m)),
+            Event::SignOut(m) => ex::events::Event::SignOut(to_member(m)),
             Event::Joined(m) => ex::events::Event::Joined(to_member(m)),
             Event::Flag(m, f, on) => ex::events::Event::Flag((to_member(m), f.clone(), *on)),
             Event::Credits(m, n, b) => ex::events::Event::Credits((to_member(m), *n, *b)),
@@ -739,13 +739,13 @@ fn from_value(v: ab::types::Value) -> Value {
 fn to_member(m: &Member) -> ab::types::Member {
     ab::types::Member {
         id: m.id,
-        handle: m.handle.clone(),
-        sysop: m.sysop,
+        username: m.username.clone(),
+        admin: m.admin,
     }
 }
 
-fn to_caller(c: &Caller) -> ab::types::Caller {
-    ab::types::Caller {
+fn to_visitor(c: &Visitor) -> ab::types::Visitor {
+    ab::types::Visitor {
         session: c.session,
         member: c.member.as_ref().map(to_member),
     }
@@ -835,8 +835,8 @@ impl ab::users_read::Host for State {
     fn by_id(&mut self, id: i64) -> Option<ab::types::Member> {
         self.services.member(id).map(from_member)
     }
-    fn by_handle(&mut self, handle: String) -> Option<ab::types::Member> {
-        self.services.by_handle(&handle).map(from_member)
+    fn by_username(&mut self, handle: String) -> Option<ab::types::Member> {
+        self.services.by_username(&handle).map(from_member)
     }
 }
 
@@ -868,8 +868,8 @@ impl ab::mail_send::Host for State {
 }
 
 impl ab::notify::Host for State {
-    fn caller(&mut self, session: u64, text: String) {
-        self.out.push(Out::NotifyCaller { session, text });
+    fn visitor(&mut self, session: u64, text: String) {
+        self.out.push(Out::NotifyVisitor { session, text });
     }
     fn member(&mut self, member: i64, text: String) {
         self.out.push(Out::NotifyMember { member, text });

@@ -7069,7 +7069,7 @@ async fn addon_values_generated_items_and_forms() {
     // too. (A dropped line is held for a while in case they come back.)
     let board = b.running.board.clone();
     let seen = async || {
-        let caller = thea_addon::Caller {
+        let caller = thea_addon::Visitor {
             session: 0,
             member: None,
         };
@@ -7101,7 +7101,7 @@ async fn probe(
     session: u32,
     command: &str,
 ) -> Result<String, String> {
-    let caller = thea_addon::Caller {
+    let caller = thea_addon::Visitor {
         session: u64::from(session),
         member: None,
     };
@@ -7194,10 +7194,10 @@ async fn addons_reach_the_board_through_their_capabilities() {
     let run = async |command: &str| probe(&board, node, command).await;
 
     // users.read
-    assert_eq!(run("who Sam").await, Ok(format!("Sam #{} sysop=false", sam.id)));
+    assert_eq!(run("who Sam").await, Ok(format!("Sam #{} admin=false", sam.id)));
     assert_eq!(
         run(&format!("who #{owl}")).await,
-        Ok(format!("Night Owl #{owl} sysop=true"))
+        Ok(format!("Night Owl #{owl} admin=true"))
     );
     assert_eq!(run("who Nobody").await, Err("no member Nobody".into()));
 
@@ -7390,12 +7390,12 @@ async fn two_members_play_a_game_of_trivia() {
     assert_eq!(store.balance(owl_id).await.expect("balance"), 7);
     assert_eq!(store.balance(bob.id).await.expect("balance"), 0);
     let value = async |member: i64, name: &'static str| {
-        let caller = thea_addon::Caller {
+        let caller = thea_addon::Visitor {
             session: 0,
             member: Some(thea_addon::Member {
                 id: member,
-                handle: String::new(),
-                sysop: false,
+                username: String::new(),
+                admin: false,
             }),
         };
         board

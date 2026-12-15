@@ -298,8 +298,8 @@ impl Session {
                         for (id, h) in &recipients {
                             self.happened(thea_addon::Event::Mail(thea_addon::Member {
                                 id: *id,
-                                handle: h.clone(),
-                                sysop: false,
+                                username: h.clone(),
+                                admin: false,
                             }));
                             self.board
                                 .post_user(Some(*id), &Live::Mail { from: handle.clone() });

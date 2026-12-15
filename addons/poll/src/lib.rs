@@ -1,6 +1,6 @@
 //! A sample add-on: a poll (M7 step 7.6).
 //!
-//! The sysop sets the question and its answers in the settings. On a
+//! The admin sets the question and its answers in the settings. On a
 //! screen, `Generated(plugin: "poll", args: "x y width")` makes the
 //! voting form for a member who has not voted (a choice and a Vote button
 //! that sends the form back here), and the results as bars for everyone
@@ -30,7 +30,7 @@ thea_addon_sdk::wit_bindgen::generate!({
 
 use exports::theabbs::addon::form_handler::Reply;
 use exports::theabbs::addon::{form_handler, generator, lifecycle, values};
-use theabbs::addon::types::{Caller, Value};
+use theabbs::addon::types::{Value, Visitor};
 use theabbs::addon::{log, storage};
 
 struct Poll {
@@ -203,12 +203,12 @@ impl lifecycle::Guest for Plugin {
 }
 
 impl values::Guest for Plugin {
-    fn get(caller: Caller, name: String) -> Option<Value> {
+    fn get(visitor: Visitor, name: String) -> Option<Value> {
         POLL.with(|p| {
             let p = p.borrow();
             match name.as_str() {
                 "question" => Some(Value::Text(p.question.clone())),
-                "voted" => Some(Value::YesNo(caller.member.is_some_and(|m| p.voted(m.id)))),
+                "voted" => Some(Value::YesNo(visitor.member.is_some_and(|m| p.voted(m.id)))),
                 "votes" => Some(Value::Number(p.counts().iter().sum())),
                 "leading" => Some(Value::Text(p.leading())),
                 _ => None,
@@ -216,13 +216,13 @@ impl values::Guest for Plugin {
         })
     }
 
-    fn call(_caller: Caller, name: String, _args: Vec<Value>) -> Result<Value, String> {
+    fn call(_visitor: Visitor, name: String, _args: Vec<Value>) -> Result<Value, String> {
         Err(format!("no function {name}"))
     }
 }
 
 impl generator::Guest for Plugin {
-    fn generate(caller: Caller, args: String) -> Result<String, String> {
+    fn generate(visitor: Visitor, args: String) -> Result<String, String> {
         let numbers: Vec<i32> = args.split_whitespace().filter_map(|n| n.parse().ok()).collect();
         let (x, y, w) = match numbers[..] {
             [x, y, w] => (x, y, w.max(600)),
@@ -230,7 +230,7 @@ impl generator::Guest for Plugin {
         };
         POLL.with(|p| {
             let p = p.borrow();
-            let items = match &caller.member {
+            let items = match &visitor.member {
                 Some(m) if !p.voted(m.id) => p.form(x, y, w),
                 Some(_) => p.results(x, y, w, "Thank you for voting."),
                 None => p.results(x, y, w, "Members vote."),
@@ -241,8 +241,8 @@ impl generator::Guest for Plugin {
 }
 
 impl form_handler::Guest for Plugin {
-    fn submit(caller: Caller, fields: Vec<(String, String)>) -> Result<Reply, String> {
-        let Some(member) = caller.member else {
+    fn submit(visitor: Visitor, fields: Vec<(String, String)>) -> Result<Reply, String> {
+        let Some(member) = visitor.member else {
             return Err("Log in as a member to vote.".into());
         };
         POLL.with(|p| {

@@ -8,6 +8,6 @@ pub mod manifest;
 
 pub use capability::{Capability, PACKAGE, WIT_VERSION};
 pub use host::{
-    Caller, Error, Event, Hook, Host, Input, Instance, Level, Loaded, Member, Out, Reply, Services, Value,
+    Error, Event, Hook, Host, Input, Instance, Level, Loaded, Member, Out, Reply, Services, Value, Visitor,
 };
 pub use manifest::{Declared, Function, JobDecl, Manifest, ValueKind};

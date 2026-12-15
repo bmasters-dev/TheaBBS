@@ -8,7 +8,7 @@
 //! - `balance <handle>`, `give <handle> <amount> <reason>`
 //! - `mail <handle> <subject> | <body>`
 //! - `tell me <text>`, `tell <handle> <text>`, `tell all <text>`
-//! - `go <screen>` (the caller), `note <text>` (the activity log)
+//! - `go <screen>` (the visitor), `note <text>` (the activity log)
 
 thea_addon_sdk::wit_bindgen::generate!({
     inline: "
@@ -32,7 +32,7 @@ thea_addon_sdk::wit_bindgen::generate!({
 });
 
 use exports::theabbs::addon::{lifecycle, values};
-use theabbs::addon::types::{Caller, Member, Value};
+use theabbs::addon::types::{Member, Value, Visitor};
 use theabbs::addon::{log, mail_send, notify, screens_navigate, users_credits, users_flags, users_read};
 
 struct Probe;
@@ -40,7 +40,7 @@ struct Probe;
 fn member(who: &str) -> Result<Member, String> {
     let found = match who.strip_prefix('#') {
         Some(id) => users_read::by_id(id.parse().map_err(|_| "not a number")?),
-        None => users_read::by_handle(who),
+        None => users_read::by_username(who),
     };
     found.ok_or_else(|| format!("no member {who}"))
 }
@@ -51,12 +51,12 @@ fn word(s: &str) -> (&str, &str) {
     s.split_once(' ').map_or((s, ""), |(a, b)| (a, b.trim()))
 }
 
-fn run(caller: &Caller, command: &str) -> Result<String, String> {
+fn run(visitor: &Visitor, command: &str) -> Result<String, String> {
     let (verb, rest) = word(command);
     match verb {
         "who" => {
             let m = member(rest)?;
-            Ok(format!("{} #{} sysop={}", m.handle, m.id, m.sysop))
+            Ok(format!("{} #{} admin={}", m.username, m.id, m.admin))
         }
         "has" => {
             let (who, flag) = word(rest);
@@ -89,14 +89,14 @@ fn run(caller: &Caller, command: &str) -> Result<String, String> {
         "tell" => {
             let (who, text) = word(rest);
             match who {
-                "me" => notify::caller(caller.session, text),
+                "me" => notify::visitor(visitor.session, text),
                 "all" => notify::everyone(text),
                 _ => notify::member(member(who)?.id, text),
             }
             Ok("told".into())
         }
         "go" => {
-            screens_navigate::goto(caller.session, rest)?;
+            screens_navigate::goto(visitor.session, rest)?;
             Ok("going".into())
         }
         "note" => {
@@ -108,13 +108,13 @@ fn run(caller: &Caller, command: &str) -> Result<String, String> {
 }
 
 impl values::Guest for Probe {
-    fn get(_caller: Caller, _name: String) -> Option<Value> {
+    fn get(_visitor: Visitor, _name: String) -> Option<Value> {
         None
     }
 
-    fn call(caller: Caller, name: String, args: Vec<Value>) -> Result<Value, String> {
+    fn call(visitor: Visitor, name: String, args: Vec<Value>) -> Result<Value, String> {
         match (name.as_str(), args.as_slice()) {
-            ("run", [Value::Text(command)]) => run(&caller, command).map(Value::Text),
+            ("run", [Value::Text(command)]) => run(&visitor, command).map(Value::Text),
             _ => Err(format!("no function {name} for those values")),
         }
     }

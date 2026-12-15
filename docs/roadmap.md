@@ -59,6 +59,21 @@ Asked for on 2026-12-14; a later to-do, not a milestone. **Nothing is on by defa
 
 What add-ons need for it, each its own capability the sysop grants: outgoing `http` to the hosts the manifest lists; opening a link in the caller's browser (the terminal shows the address and asks); settings kept secret (API keys); putting a member on a template until a date; recording a verified age. Questions, one at a time, when it starts: which providers first; what can be bought; which age providers; which legal parts.
 
+### Later: the control panel from another computer
+
+Asked for on 2026-12-14; a to-do, not a milestone (issue #109). **The security questions below are talked through with the user before anything is built.** Today `thea-conf` opens the board's folder and database directly, so only someone signed in on the board's computer can use it. Reaching it over the network opens a new way in to every admin power.
+
+- **Two ways to do it.** (a) Through SSH, which the admin may already use: `thea-conf` reaches the board over an SSH connection, and no new door is opened on the board; its safety is SSH's. (b) Through the board's own encrypted port: the admin signs in to an admin connection, and the server carries out what the control panel asks.
+- **What (b) brings with it:** anyone on the internet can try to sign in as the admin, so two-step sign-in must be required, failed tries slowed down and logged, and the admin connection off by default. A control panel could be paired once, on the board's computer, and only paired computers let in, with a way to remove one whose laptop was lost. The admin connection could listen only on the home network or a VPN. A flaw in it gives away the whole board, so it gets its own review.
+- **Some things could stay on the board's computer only:** the paths, keys and certificate, restoring a backup, and maybe erasing members.
+- **Every remote change goes in the activity log**, with where it came from.
+- **A walled-garden board (D-84)** takes the admin connection only from its own network.
+- **Getting locked out:** at the board's computer, `thea-admin` always still works.
+
+### Wish: an Android terminal
+
+Asked for on 2026-12-14; a wish, not a milestone (issue #108). A terminal for Android phones and tablets, so members can visit from mobile. To settle when it comes: whether it shares the Rust screen renderer (as the web terminal will, M10) or starts as the web terminal on the phone; how screens made for a 1920×1080 window fit a phone; touch in place of keys and hover tips; and how it's published (an APK from the releases, F-Droid, or the Play Store).
+
 ### Later: other languages, the way Leah does it
 
 Asked for on 2026-12-14; a to-do, not a milestone (issue #105). Modeled on the Leah app (its `src/userlang.rs` and its spec's "The user's language"):

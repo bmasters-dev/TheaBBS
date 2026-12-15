@@ -8,7 +8,7 @@
 //! kept for each member: `{trivia.points}`, `{trivia.wins}`, and
 //! `{trivia.playing}` for how many have it open.
 //!
-//! What it shows: one add-on instance serves every caller, so the game is
+//! What it shows: one add-on instance serves every visitor, so the game is
 //! plain shared state, drawn again for each player whenever it changes,
 //! and moved on by `tick`, once a second while any window is open.
 
@@ -38,7 +38,7 @@ thea_addon_sdk::wit_bindgen::generate!({
 });
 
 use exports::theabbs::addon::{lifecycle, values, window};
-use theabbs::addon::types::{Caller, Input, Member, Value};
+use theabbs::addon::types::{Input, Member, Value, Visitor};
 use theabbs::addon::{clock, log, notify, storage, ui, users_credits};
 
 /// Seconds the right answer stays up, and the final scores.
@@ -213,7 +213,7 @@ impl Game {
                     if prize > 0
                         && let Err(e) = users_credits::give(m.id, prize, "won a game of trivia")
                     {
-                        log::warn(&format!("the prize for {}: {e}", m.handle));
+                        log::warn(&format!("the prize for {}: {e}", m.username));
                     }
                 }
             }
@@ -429,18 +429,18 @@ impl lifecycle::Guest for Trivia {
 }
 
 impl window::Guest for Trivia {
-    fn open(caller: Caller, _args: String) -> Result<(), String> {
-        let name = caller
+    fn open(visitor: Visitor, _args: String) -> Result<(), String> {
+        let name = visitor
             .member
             .as_ref()
-            .map_or_else(|| format!("Guest {}", caller.session), |m| m.handle.clone());
+            .map_or_else(|| format!("Guest {}", visitor.session), |m| m.username.clone());
         GAME.with(|g| {
             let mut g = g.borrow_mut();
             let asking = matches!(g.phase, Phase::Asking { .. });
             g.players.insert(
-                caller.session,
+                visitor.session,
                 Player {
-                    member: caller.member,
+                    member: visitor.member,
                     name,
                     score: 0,
                     // A player who comes in during a question waits for the next.
@@ -499,15 +499,15 @@ impl window::Guest for Trivia {
 }
 
 impl values::Guest for Trivia {
-    fn get(caller: Caller, name: String) -> Option<Value> {
+    fn get(visitor: Visitor, name: String) -> Option<Value> {
         match name.as_str() {
             "playing" => Some(Value::Number(GAME.with(|g| g.borrow().players.len() as i64))),
-            "points" | "wins" => Some(Value::Number(caller.member.map_or(0, |m| get(m.id, &name)))),
+            "points" | "wins" => Some(Value::Number(visitor.member.map_or(0, |m| get(m.id, &name)))),
             _ => None,
         }
     }
 
-    fn call(_caller: Caller, name: String, _args: Vec<Value>) -> Result<Value, String> {
+    fn call(_visitor: Visitor, name: String, _args: Vec<Value>) -> Result<Value, String> {
         Err(format!("no function {name}"))
     }
 }

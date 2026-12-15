@@ -2,7 +2,7 @@
 //! Screens can show the count (`{hello.clicks}`), shout
 //! (`hello.shout("hi")`), have an Again button made for them
 //! (`Generated(plugin: "hello")`) and send it a form with a `name` field.
-//! One instance serves every caller, so a click shows in every open
+//! One instance serves every visitor, so a click shows in every open
 //! window: "Clicked 3 times, last by Bob."
 //! It also hears what members do (`{hello.seen}` is the last thing), and
 //! has a job, `report`, that says how things stand.
@@ -36,7 +36,7 @@ thea_addon_sdk::wit_bindgen::generate!({
 use exports::theabbs::addon::events::Event;
 use exports::theabbs::addon::form_handler::Reply;
 use exports::theabbs::addon::{events, form_handler, generator, lifecycle, scheduled, values, window};
-use theabbs::addon::types::{Caller, Input, Value};
+use theabbs::addon::types::{Input, Value, Visitor};
 use theabbs::addon::{log, storage, ui};
 
 thread_local! {
@@ -78,7 +78,7 @@ fn count() -> u64 {
 }
 
 impl values::Guest for Hello {
-    fn get(_caller: Caller, name: String) -> Option<Value> {
+    fn get(_visitor: Visitor, name: String) -> Option<Value> {
         match name.as_str() {
             "clicks" => Some(Value::Number(clicks() as i64)),
             "greeting" => Some(Value::Text(GREETING.with(|g| g.borrow().clone()))),
@@ -88,7 +88,7 @@ impl values::Guest for Hello {
         }
     }
 
-    fn call(_caller: Caller, name: String, args: Vec<Value>) -> Result<Value, String> {
+    fn call(_visitor: Visitor, name: String, args: Vec<Value>) -> Result<Value, String> {
         match (name.as_str(), args.as_slice()) {
             ("shout", [Value::Text(t)]) => Ok(Value::Text(format!("{}!", t.to_uppercase()))),
             _ => Err(format!("no function {name} for those values")),
@@ -103,23 +103,27 @@ fn logins() -> u64 {
 impl events::Guest for Hello {
     fn happened(event: Event) {
         let seen = match event {
-            Event::Login(m) => {
+            Event::SignIn(m) => {
                 keep("logins", &(logins() + 1).to_string());
-                format!("{} came in", m.handle)
+                format!("{} came in", m.username)
             }
-            Event::Logoff(m) => format!("{} left", m.handle),
-            Event::Joined(m) => format!("{} joined", m.handle),
+            Event::SignOut(m) => format!("{} left", m.username),
+            Event::Joined(m) => format!("{} joined", m.username),
             Event::Flag((m, flag, on)) => {
-                format!("{}'s {flag} was {}", m.handle, if on { "set" } else { "cleared" })
+                format!(
+                    "{}'s {flag} was {}",
+                    m.username,
+                    if on { "set" } else { "cleared" }
+                )
             }
-            Event::Credits((m, by, left)) => format!("{} got {by} credits, {left} left", m.handle),
-            Event::Upload((m, library, file)) => format!("{} sent {file} to {library}", m.handle),
-            Event::Download((m, file)) => format!("{} fetched {file}", m.handle),
-            Event::Post((m, conference, topic)) => {
-                format!("{} wrote in {conference}: {topic}", m.handle)
+            Event::Credits((m, by, left)) => format!("{} got {by} credits, {left} left", m.username),
+            Event::Upload((m, library, file)) => format!("{} sent {file} to {library}", m.username),
+            Event::Download((m, file)) => format!("{} fetched {file}", m.username),
+            Event::Post((m, forum, topic)) => {
+                format!("{} wrote in {forum}: {topic}", m.username)
             }
-            Event::Mail(m) => format!("{} got mail", m.handle),
-            Event::Chat((m, room)) => format!("{} talked in {room}", m.handle),
+            Event::Mail(m) => format!("{} got mail", m.username),
+            Event::Chat((m, room)) => format!("{} talked in {room}", m.username),
         };
         keep("seen", &seen);
     }
@@ -135,7 +139,7 @@ impl scheduled::Guest for Hello {
 }
 
 impl generator::Guest for Hello {
-    fn generate(_caller: Caller, args: String) -> Result<String, String> {
+    fn generate(_visitor: Visitor, args: String) -> Result<String, String> {
         Ok(format!(
             "[Button(rect: (20, 20, 260, 56), style: Raised(caption: \"&Again {args}\"), actions: [Callback(\"again\")])]"
         ))
@@ -143,7 +147,7 @@ impl generator::Guest for Hello {
 }
 
 impl form_handler::Guest for Hello {
-    fn submit(_caller: Caller, fields: Vec<(String, String)>) -> Result<Reply, String> {
+    fn submit(_visitor: Visitor, fields: Vec<(String, String)>) -> Result<Reply, String> {
         let name = fields
             .iter()
             .find(|(k, _)| k == "name")
@@ -173,7 +177,7 @@ impl lifecycle::Guest for Hello {
 }
 
 impl window::Guest for Hello {
-    fn open(caller: Caller, args: String) -> Result<(), String> {
+    fn open(visitor: Visitor, args: String) -> Result<(), String> {
         match args.as_str() {
             "spin" => {
                 // black_box, or the optimizer sees through it.
@@ -197,10 +201,10 @@ impl window::Guest for Hello {
             }
             "refuse" => Err("not today".into()),
             _ => {
-                let who = caller.member.map_or_else(|| "guest".to_string(), |m| m.handle);
+                let who = visitor.member.map_or_else(|| "guest".to_string(), |m| m.username);
                 let greeting = GREETING.with(|g| g.borrow().clone());
-                draw(caller.session, &format!("{greeting}, {who}!"));
-                OPEN.with(|o| o.borrow_mut().insert(caller.session, who));
+                draw(visitor.session, &format!("{greeting}, {who}!"));
+                OPEN.with(|o| o.borrow_mut().insert(visitor.session, who));
                 Ok(())
             }
         }
