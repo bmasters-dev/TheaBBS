@@ -19,6 +19,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
 | D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type, the wiki, and the code; history left as written; the old names stay as aliases | 2026-12-14 |
 | D-84 | **Walled garden**: one board switch, off by default. While on, only the admin makes accounts (joining closed, no guests, no invitations) and the board never connects out to anything, updates included; every feature that would reach out checks it. Built after D-83, before 0.7.0 | 2026-12-14 |
+| D-85 | **Legal and money tools are add-ons only**: payments, verified age, the minimum age at join, DMCA, members' data download and the child-abuse material procedure are each an add-on the admin installs on purpose; the board builds in only the plumbing they connect to (capabilities, hooks and the records it keeps). The duties stay with the admin either way | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -683,4 +684,14 @@ The user asked for a mode where "memberships have to be set up by admin only, no
 - **Belt and braces** (M8): the package ships an optional firewall rule (nftables, matching the board's system user) that drops its new outgoing connections, so the promise holds even if a bug forgot to check the switch. Members connecting in are unaffected.
 - **Payments and age checks are off entirely** (the user: "in a walled garden, things like paypal payments shouldn't work either"): not just their check-back to the provider, but the whole feature. Their add-ons don't run, no checkout link or button is offered, and nothing sends a member to an outside page to pay or prove their age. The admin can still give credits and memberships by hand.
 - **Not affected**: the terminal on members' computers. It is not part of the board, and whether it looks for its own updates is each member's choice.
+- **Decided 2026-12-14 by the user.**
+
+### D-85 Legal and money tools as add-ons only (decided 2026-12-14)
+
+The user: "I want all of that to be installable only as an add-on with the plumbing to connect them hard coded." Asked whether the law requires these in the software: as far as we know it binds the operator (COPPA, 18 U.S.C. § 2258A, GDPR and CCPA, the DMCA safe harbor), and each can be met by hand; TheaBBS gives tools, not legal advice.
+
+- **Add-ons, never on a board by default**: payments (one per provider), verified age (one per provider), a date of birth and minimum age at join (under 13 refused), the DMCA process, members downloading what the board holds about them, and the procedure for child sexual abuse material (hide, preserve, report). Replaces the "built into the board" part of the roadmap's payments and legal section.
+- **Built into the board: only the plumbing**, each piece a capability the admin grants: outgoing `http` to the hosts the manifest lists (refused in the walled garden, D-84); opening a link in the member's browser, after the terminal asks; secret settings (API keys) that can't be read back; memberships (a template until a date); a hook at joining that adds fields and may refuse; recording a verified age and a date of birth that conditions can use; report categories add-ons register; hiding, preserving and restoring a file or message and telling its author; assembling the export of everything about one member.
+- **The board keeps the records**, not the add-on: payments and refunds (apart from the credits ledger), age results, takedown notices and counter-notices, preserved items. Uninstalling an add-on never loses them.
+- **The guides say plainly** that the duties stay with the admin whether or not an add-on is installed, and point to doing each by hand.
 - **Decided 2026-12-14 by the user.**
