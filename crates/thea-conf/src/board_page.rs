@@ -128,7 +128,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
     }
     ui::row(
         &time,
-        "Paging hours",
+        "Chat hours",
         "When “Ask the admin to chat” reaches you: always, never, or 18:00-23:00.",
         &chat_request,
     );

@@ -138,7 +138,7 @@ impl Store {
             return Ok(Vec::new());
         };
         let rows = sqlx::query(
-            "SELECT m.id, m.topic_id, t.title AS topic, t.forum_id, c.title AS conference,
+            "SELECT m.id, m.topic_id, t.title AS topic, t.forum_id, c.title AS forum,
                     u.username AS author, m.created_at,
                     snippet(messages_fts, 1, '', '', '…', 16) AS snippet
              FROM messages_fts
@@ -162,7 +162,7 @@ impl Store {
                 topic_id: r.get("topic_id"),
                 topic: r.get("topic"),
                 forum_id: r.get("forum_id"),
-                forum: r.get("conference"),
+                forum: r.get("forum"),
                 author: r.get("author"),
                 at: r.get("created_at"),
                 snippet: r.get("snippet"),

@@ -1,9 +1,9 @@
 # Setting up a TheaBBS board: the configuration guide
 
-This guide is for the **sysop**. It covers `thea-conf`, the
+This guide is for the **admin**. It covers `thea-conf`, the
 configuration app, as of TheaBBS 0.7 (milestone M7): one window where you
-set up the whole board without typing a command. The sysop guide
-(`sysop.md`) explains what each thing does and gives the `thea-admin`
+set up the whole board without typing a command. The admin guide
+(`admin.md`) explains what each thing does and gives the `thea-admin`
 command for it. This guide says where to find it in the window.
 
 ## 1. Opening it
@@ -19,7 +19,7 @@ command for it. This guide says where to find it in the window.
 files directly. The board may be running or stopped: **changes reach a
 running board within a second**, as the status bar at the bottom says.
 The few things that need the board stopped (a restore) say so. What you
-change is written to the activity log, ending "(by the sysop, with
+change is written to the activity log, ending "(by the admin, with
 thea-conf)".
 
 The pages are listed on the left. Text boxes save when you press
@@ -36,19 +36,19 @@ itself.
 How people join and call, the time, and the settings file.
 
 - **Joining and calling**: **How people join** (open, approval, invite,
-  closed), **Guests**, **Hide locked tiles** (gray or hide what callers
-  can't use yet), **Two-step login** (up to each member, sysops, or
+  closed), **Guests**, **Hide locked tiles** (gray or hide what members
+  can't use yet), **Two-step sign-in** (up to each member, admins, or
   everyone), **Who may call** (this computer and the local network, or the
-  internet too), **Reserved handles**.
+  internet too), **Reserved usernames**.
 - **Invitations**, for the invite way of joining: **Make an invitation**
   for so many joins and so many days (0: no end date) and **Make one**.
   The new code is shown at the top, with its number, until you leave the
   page: give it to whoever you invite. The codes still good are listed
   by number, each with **Revoke**.
 - **Time**: the board's **Time zone** (a name such as
-  `America/Chicago`; empty for the server's own), **Paging hours**
+  `America/Chicago`; empty for the server's own), **Chat hours**
   (`always`, `never`, or `18:00-23:00`), and **Accounts past their last
-  day** (kept as they are, refused at login, or put on a template).
+  day** (kept as they are, refused at sign-in, or put on a template).
 - **The settings file**: every setting of `thea-server.toml`, section by
   section (`[board]`, `[server]`, `[files]`, `[time]` and so on). A change
   is checked the way the board checks the file and saved with your
@@ -61,27 +61,27 @@ The member list is on the left; **Find a member** narrows it. Choose one
 to see their details on the right:
 
 - **Account**: approved or waiting, template, flags (all, and their own),
-  calls, last call, credits, two-step, last day.
+  visits, last visit, credits, two-step, last day.
 - **About them**: their picture (with **Remove**), where they are, their
-  line, and their answers to the profile fields ("only the sysop sees
+  line, and their answers to the profile fields ("only the admin sees
   it" under the private ones). If reports hid their profile, **Hidden**
   has **Looks fine**.
 - **Allowances**: each limit with what is used and left.
 - **Change**: **Approve**, or **Back to the waiting room**; **Turn
-  two-step login off**; a **Temporary password** (type it and press
-  Enter: they choose their own at their next login); **Template** (with
+  two-step sign-in off**; a **Temporary password** (type it and press
+  Enter: they choose their own at their next sign-in); **Template** (with
   **only what is better** for the gentle way) and **Apply**; **Their own
   flags**; **Credits** to **Give** or **Take**, with a reason; and their
   **last day** (`2027-06-30`, or `never`).
 - **Remove**: **Remove…** asks how: **Remove** (what they wrote for
   others stays, as by "a former member") or **Remove and erase** (for a
-  member who asks you to erase their data). The sysop guide, section 5,
+  member who asks you to erase their data). The admin guide, section 5,
   says what each deletes.
 
 Under the list:
 
 - **Profile fields…** opens the fields members fill in about themselves
-  (the sysop guide, section 5): the fields in order, with **↑** **↓**,
+  (the admin guide, section 5): the fields in order, with **↑** **↓**,
   **Change** and **Remove…**, and a form to add one: **Key** (how screens
   name it; it can't change later), **Name** (shown over the box and over
   each answer in Search, so "Age" rather than "Your age"), **Kind** (a line of text, a
@@ -106,7 +106,7 @@ Three tabs at the top.
   - **Gives**: its **Flags**, its **Starting credits**, and whether
     **Screens may apply it** (for `ApplyTemplate`, as in a `Purchase`).
   - **Allowances**: minutes online, download size, files downloaded,
-    streamed size and files viewed, per call, day, week, month and ever.
+    streamed size and files viewed, per visit, day, week, month and ever.
     Type amounts as you'd say them (`30 min`, `5 MB`, `10`); empty is
     unlimited.
   - **Ratios**: download ratio by size and by files (`3:1`), and the free
@@ -115,29 +115,29 @@ Three tabs at the top.
 - **Flags**: the **Defined flags**, each with **Change…**, and **Define a
   flag, or change one**: its name, **What it means**, and **Who has it**
   (**everyone has it**; **screens may set it**).
-- **Permissions**: who may do what on the whole board. **Sysop powers**
+- **Permissions**: who may do what on the whole board. **Admin powers**
   (`admin.users`, `admin.files`, `admin.forums`, `admin.screens`,
   `admin.settings`, `admin.chat`, `admin.monitor`) and **Files and
   forums** (read, write, upload and the rest), each a condition such as
-  `sysop or cosysop`, checked as you type. Empty goes back to the
+  `admin or coadmin`, checked as you type. Empty goes back to the
   default.
 
 ## 5. Areas
 
-Four tabs: **Conferences**, **Libraries**, **Waiting files** and **Chat
+Four tabs: **Forums**, **Libraries**, **Waiting files** and **Chat
 rooms**.
 
-- **Conferences**: the list in the order callers see it; make one with
+- **Forums**: the list in the order members see it; make one with
   a short name (what screens use, such as `games`) and a title (what
-  callers see). Choose one for its **Title**, **Description**, **Order**,
-  its libraries, and **Who may, in this conference** (read, write, start
+  members see). Choose one for its **Title**, **Description**, **Order**,
+  its libraries, and **Who may, in this forum** (read, write, start
   topics, delete).
-- **Libraries**: make one (name, title, conference, **callers may
+- **Libraries**: make one (name, title, forum, **members may
   upload**); its folder is `files/<name>` in the board folder, to change
-  on the library's page. Choose one for its title and description, **Callers**
+  on the library's page. Choose one for its title and description, **Members**
   (**Uploads**; **Uploads wait for approval**; **Shown as** a list or a
   gallery at first), **Who may, in this library** (view, download, upload
-  and the rest, each a condition, empty to follow the conference),
+  and the rest, each a condition, empty to follow the forum),
   **Folder and library** (**Scan** reads the folder for new and
   changed files, in the background; **Remove…** forgets the library but
   keeps the folder), and **Files**. Choose a file (**Open…**) for its
@@ -150,22 +150,22 @@ rooms**.
 - **Chat rooms**: make one, and set each room's **Topic**, **Who may come
   in** (a condition, or empty for every member) and **Keep a log**
   (turning it off deletes what was kept). A new room
-  needs a button on a screen before callers can reach it.
+  needs a button on a screen before members can reach it.
 
 ## 6. Messages
 
 - **Broadcast**: a **Message** (up to 500 characters) **To** one member
-  or, left empty, everyone who is on now; **Send**. Callers who come
+  or, left empty, everyone who's online now; **Send**. Members who come
   later don't see it.
-- **Left for you**: what callers left when nobody answered "Page the
-  sysop", newest first, each with **Delete…**.
+- **Left for you**: what members left when nobody answered "Page the
+  admin", newest first, each with **Delete…**.
 
 ## 7. Documents and screens
 
 - **Screens**: the screens folder, with **Open thea-view** to see them
-  as callers do, and each screen with "checks clean" or its problems,
+  as members do, and each screen with "checks clean" or its problems,
   including names this board doesn't have: a template, chat room,
-  document, library, conference or profile field, or a placeholder
+  document, library, forum or profile field, or a placeholder
   TheaBBS doesn't know.
 - **Documents**: each document, checked the same way.
 - **Import a document from Markdown**: **Choose…** a Markdown file, give
@@ -175,7 +175,7 @@ rooms**.
 ## 8. Statistics
 
 Views, streams and downloads of the board's files. Choose what about
-(**the whole board**, **one member** by handle, or **one file** as
+(**the whole board**, **one member** by username, or **one file** as
 `library/file`, such as `main/welcome.txt`), how far back the lists go
 (ever, or the last 7, 30 or 365 days),
 and **Show**: the counts today, this week, this month and ever, then the
@@ -193,7 +193,7 @@ first; older entries go each night).
 ## 10. Scheduled jobs
 
 The six jobs that keep the board tidy at night and back it up (the
-sysop guide, section 17). Each has **On**, its timetable (hourly, daily, weekly on a
+admin guide, section 17). Each has **On**, its timetable (hourly, daily, weekly on a
 day, or monthly on a day from 1 to 28, at a time, in the board's time
 zone), **Next run**, **Last run** (when, and what it did), and **Run
 now**.
@@ -234,7 +234,7 @@ minute. **Last run** shows how it went once it has.
 ## 12. Add-ons
 
 Games, forms and more, each in a sandbox that can do only what you
-grant it (the sysop guide, section 18).
+grant it (the admin guide, section 18).
 
 - **Install an add-on**: type the add-on's folder or its `.theaaddon`
   file, or **Choose a file…**, then **Install**. A newer version by the

@@ -3,10 +3,10 @@
 An add-on brings a board something TheaBBS doesn't have built in: a game,
 a poll, a form, values to show on screens, a nightly job. It runs on the
 board's computer, in a sandbox: a WebAssembly component that can do only
-what the sysop grants it, and never runs on a caller's computer.
+what the admin grants it, and never runs on a member's computer.
 
-This guide is for people who write add-ons, in Rust. The sysop's side
-(installing, granting, settings) is in the sysop guide, section 18. The
+This guide is for people who write add-ons, in Rust. The admin's side
+(installing, granting, settings) is in the admin guide, section 18. The
 interface itself, with every function, is
 `crates/thea-addon/wit/addon.wit`; the design is `docs/addons.md`.
 
@@ -65,7 +65,7 @@ name = "trivia"
 title = "Trivia"
 version = "1.0.0"
 author = "Your name"
-about = "One or two sentences the sysop reads before installing it."
+about = "One or two sentences the admin reads before installing it."
 capabilities = ["ui", "users.credits", "notify"]
 # flags = ["champion"]     # with users.flags: the only flags it may set
 
@@ -76,7 +76,7 @@ about = "Credits for the winner."
 
 [values.points]
 kind = "number"            # text, number or yes-no
-about = "The caller's points."
+about = "The member's points."
 
 [functions.rank]
 args = ["text"]
@@ -91,21 +91,21 @@ when = "weekly on Sunday at 04:00"
 
 - **version** is written `1.2.3` (or `1`, `1.2`, `1.2.3-beta.1`). A
   board replaces an installed add-on only with a newer version by the
-  same author; anything else the sysop must ask for.
+  same author; anything else the admin must ask for.
 - **title** (at most 40 characters), **author** (60) and **about** (500)
-  are one line each: no line breaks or control characters. The sysop
+  are one line each: no line breaks or control characters. The admin
   reads them before granting.
 - **capabilities** lists what it asks to do (section 5). The board reads
   the component's imports when it loads it and refuses it if they ask
   for more than this list, so the list is always honest.
-- **settings** are the sysop's to change, with `thea-conf` or
+- **settings** are the admin's to change, with `thea-conf` or
   `thea-admin addon set`. The add-on gets them in `init`, and is started
   again when one changes.
 - **values** and **functions** are what screens may use. The board checks
   screens against them, so a screen asking for a value you don't declare
-  is reported to the sysop. Declaring any means exporting `values`.
+  is reported to the admin. Declaring any means exporting `values`.
 - **jobs** run on the board's scheduler, beside its own, as
-  `trivia.tidy`. The sysop can turn them off, move them and run them now.
+  `trivia.tidy`. The admin can turn them off, move them and run them now.
   Declaring any means exporting `scheduled`.
 
 ## 4. The code
@@ -136,7 +136,7 @@ the `lifecycle` hook it must export (`init` with the settings, and
 `export!(YourType);`.
 
 **One instance serves everybody.** The board loads the add-on once and
-calls it for every caller, one call at a time, so its state is plain
+calls it for every member, one call at a time, so its state is plain
 Rust data (a `thread_local!` holding a `RefCell`, as the samples do). A
 game is one value that every player's window shows. What must outlast a
 restart goes in storage.
@@ -146,11 +146,11 @@ restart goes in storage.
 | Hook | Called | For |
 |---|---|---|
 | `lifecycle` | at start, with the settings; before it stops | every add-on |
-| `window` | `open` when a caller presses a `Plugin(name: "trivia")` button; `on-input` for clicks and keys; `close`; `tick` once a second while any window is open | games, anything with its own window |
+| `window` | `open` when a member presses a `Plugin(name: "trivia")` button; `on-input` for clicks and keys; `close`; `tick` once a second while any window is open | games, anything with its own window |
 | `values` | `get` for `{trivia.points}` and conditions; `call` for `trivia.rank("Bob")` | screens |
-| `generator` | `generate` for `Generated(plugin: "poll", args: "...")` | items made for each caller |
+| `generator` | `generate` for `Generated(plugin: "poll", args: "...")` | items made for each member |
 | `form-handler` | `submit` for `Submit(to: "poll")` | forms |
-| `events` | `happened` when members log in or off, join, post, upload, download, get mail, chat, or have a flag or credits changed; needs `events` in `capabilities` | keeping track |
+| `events` | `happened` when members sign in or off, join, post, upload, download, get mail, chat, or have a flag or credits changed; needs `events` in `capabilities` | keeping track |
 | `scheduled` | `run` for each job when it is due | nightly work |
 
 A visitor is a session number (their connection to the board) and,
@@ -159,7 +159,7 @@ are an admin.
 
 Events never carry what a letter or chat line says, or who sent a
 letter. Only members' own actions make them, never another add-on's or
-the sysop's (a flag set with `thea-admin` makes none).
+the admin's (a flag set with `thea-admin` makes none).
 
 ### Details the samples show
 
@@ -174,7 +174,7 @@ the sysop's (a flag set with `thea-admin` makes none).
 - **Settings** arrive in `init` as text: a number as digits, a yes-no
   setting as `yes` or `no`, a choice as the word chosen. A `choice`
   needs `choices = ["easy", "hard"]`; a `number` may have `min` and
-  `max`, which the board holds the sysop to.
+  `max`, which the board holds the admin to.
 - **`Plugin(name: "trivia", args: "...")`** passes `args` to
   `window.open`; `Plugin(name: "trivia")` passes nothing.
 - **Keys** reach `on-input` by name: `Enter`, `Backspace`, `Space`,
@@ -190,25 +190,25 @@ the sysop's (a flag set with `thea-admin` makes none).
 | `log`, `clock`, `storage` | Always granted: write to the server log and the activity log; read the time and the board's time zone; keep notes, for the board and for each member |
 | `ui` | Draw in its own windows |
 | `users.read` | Look members up by number or username (`by-username`) |
-| `users.flags` | Read members' flags; set and clear the ones `flags` lists in `addon.toml`, never `sysop` |
+| `users.flags` | Read members' flags; set and clear the ones `flags` lists in `addon.toml`, never `admin` |
 | `users.credits` | Read balances; give or take credits, with a reason the member sees |
 | `mail.send` | Send board mail to a member, signed with the add-on's title |
-| `notify` | Show a notice to a caller, to a member, or to everyone on |
-| `screens.navigate` | Send a caller to a screen; `Goto`, `Back` and `Home` in its items |
+| `notify` | Show a notice to a member, to a member, or to everyone on |
+| `screens.navigate` | Send a member to a screen; `Goto`, `Back` and `Home` in its items |
 
-The sysop grants all of what an add-on asks for, or nothing. Ask for no
-more than you need: every capability is one more reason for a sysop to
+The admin grants all of what an add-on asks for, or nothing. Ask for no
+more than you need: every capability is one more reason for an admin to
 say no. What changes something (flags, credits, letters) is written to
 the board's activity log under your add-on's title.
 
 The board keeps limits whatever is granted: at most 1,000,000 credits at
-a time and never below zero; callers are sent only to screens that
-exist, never to the login screens or `out_of_time`, and only once
-logged in.
+a time and never below zero; members are sent only to screens that
+exist, never to the sign-in screens or `out_of_time`, and only once
+signed in.
 
 ## 6. Drawing
 
-`ui.show(session, screen)` shows a whole screen in that caller's window,
+`ui.show(session, screen)` shows a whole screen in that member's window,
 written in the board's screen format (`docs/screen-format.md`) as RON
 text:
 
@@ -225,7 +225,7 @@ The `canvas` is the drawing's own size in units (100 to 4000 each way):
 the window opens at 720 × 480 points, or the size the member last gave
 it, and the drawing is scaled to fit, keeping its shape. Rust's `{:?}`
 writes a string the way RON reads it. The board resolves
-the screen for each caller, so placeholders such as `{user.username}` and
+the screen for each member, so placeholders such as `{user.username}` and
 `If` work in it.
 
 **The item rule.** Buttons an add-on draws may only use `Callback(name)`,
@@ -252,12 +252,12 @@ trivia shows a question to all its players at once.
   poll does).
 - **Forms**: `Submit(to: "poll")` sends the form's fields to `submit`
   (check boxes as `yes` or `no`, a choice as the words picked). Reply
-  `goto` to move the caller, `say` to show a message (the screen is shown
+  `goto` to move the member, `say` to show a message (the screen is shown
   again first), or refuse with a reason, which the form shows as
   `{form.error}`.
 
 A screen asks the add-ons at most 64 things; the board asks before it
-shows the screen, so the caller never waits on a slow add-on. Past 64,
+shows the screen, so the member never waits on a slow add-on. Past 64,
 the rest go unasked: values show blank and conditions take their `else`.
 
 Functions work in conditions only; in text, give a value. Buttons you
@@ -269,7 +269,7 @@ generated items are left out.
 
 - Each call may use 64 MB of memory and a fixed budget of work. An
   add-on that runs past either is stopped, the activity log says so, and
-  it starts again 30 seconds later; its windows close and their callers
+  it starts again 30 seconds later; its windows close and their members
   are told.
 - No files, no network, no programs: only the board's functions.
 - A job's answer, and an activity log line, are kept short (300 and 500
@@ -280,7 +280,7 @@ generated items are left out.
 - In a minute, at most 10 letters, 30 notices, 30 activity lines, 60
   credit changes and 60 flag changes; past that the call is refused (or,
   for notices and log lines, dropped and logged).
-- `ui::show` refuses a caller who doesn't have your window open.
+- `ui::show` refuses a member who doesn't have your window open.
 - Text values are shown on one line: line breaks and direction marks are
   taken out.
 - When the board stops, or a new version or a changed setting replaces
@@ -314,6 +314,6 @@ without a board, with a pretend board behind the capabilities; that is
 the quickest way to try a game's rules. `crates/thea-addon/tests/samples.rs`
 does it for trivia and the poll.
 
-To hand it to a sysop, zip the folder as `myaddon.theaaddon`. Add-ons
-aren't signed: the sandbox and the sysop's grant are the protection, so
+To hand it to an admin, zip the folder as `myaddon.theaaddon`. Add-ons
+aren't signed: the sandbox and the admin's grant are the protection, so
 say plainly in `about` what yours does.

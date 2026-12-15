@@ -1,14 +1,14 @@
 # Calling a TheaBBS board: the terminal guide
 
-This guide is for callers: the people who use a board. It covers
-`thea-term`, the program you call with, as of version 0.7 (milestone M7).
+This guide is for members: the people who use a board. It covers
+`thea-term`, the program you connect with, as of version 0.7 (milestone M7).
 Board screens differ from board to board. This guide describes the
 **starter board** every new board begins with, so your board's menus may
 look different.
 
 ## 1. Getting the terminal
 
-There are no ready-made packages yet. Ask your sysop for the `thea-term`
+There are no ready-made packages yet. Ask your admin for the `thea-term`
 program, or build it from the TheaBBS source with
 `cargo build --release` (it ends up in `target/release/thea-term`).
 Videos play through GStreamer: on Debian, install `gstreamer1.0-plugins-base`,
@@ -31,83 +31,83 @@ the address; you can rename it there.
 The terminal opens on your **board list**.
 
 - **Add a board**: give it a **Name** (anything you like), an
-  **Address** (`host` or `host:port`, as your sysop gave it) and any
+  **Address** (`host` or `host:port`, as your admin gave it) and any
   **Notes**. Then **Save**.
 - **Connect** calls the board. **Edit** changes its entry.
   **Remove** asks again before it removes the board.
-- **Someone else** shows once this computer remembers your login
+- **Someone else** shows once this computer remembers your sign-in
   (section 3). It calls without it, so another member at the same
-  computer can log in; your remembered login stays for next time.
+  computer can sign in; your remembered sign-in stays for next time.
 - The **Key** column shows the start of the board's key (point at it to
   see the whole key). The terminal learns the key
-  the first time it connects and checks it on every call after that. If
+  the first time it connects and checks it on every visit after that. If
   you want to be sure you reached the real board, compare the key with
-  the one your sysop published.
+  the one your admin published.
 - If a board ever shows a different key, you get a red warning,
   **"this board's key has changed"**. Someone may be pretending to be
-  the board. Choose **Don't connect**, unless the sysop told you the key
+  the board. Choose **Don't connect**, unless the admin told you the key
   changed and the new key matches the one they gave you. In that case,
   choose **Trust the new key**.
 
-If the line drops during a call, the terminal offers **Call again**, or
-**Back to the board list**. A call that comes back within about a minute
+If the line drops during a visit, the terminal offers **Connect again**, or
+**Back to the board list**. A visit that comes back within about a minute
 carries on where it was, windows and all. Later, or after the board has
-restarted, you are back at the login screen: the windows of the old call
-close, and you log in again.
+restarted, you are back at the sign-in screen: the windows of the old call
+close, and you sign in again.
 
-## 3. Logging in and joining
+## 3. Signing in and joining
 
-- **Log in** with your **handle** (your name on the board) and your
+- **Sign in** with your **username** (your name on the board) and your
   password. **Tab** moves from field to field, and **Enter** in a field
   logs you in. The board's fields are simple: you type at the end and
   **Backspace** takes back the last letter; **Ctrl+A** selects the whole
   field, so what you type next replaces it. Tick **Remember this computer** if this computer is yours
-  alone: next time it logs you in without asking. You can be logged in
+  alone: next time it logs you in without asking. You can be signed in
   on two computers at once.
-- **New user** opens the joining form: a handle, a password twice, and
+- **New member** opens the joining form: a username, a password twice, and
   optionally your real name and an invitation code (some boards need one).
   The house rules are on the right; tick **I agree to the house rules**
   to join.
-  - A **handle** has 2 to 24 characters: it starts with a letter, and
+  - A **username** has 2 to 24 characters: it starts with a letter, and
     may have letters, digits, spaces, `_`, `-` and `.`. Case doesn't
-    matter when you log in (`ann` is `Ann`), and nobody else can take a
-    handle that differs from yours only in case.
+    matter when you sign in (`ann` is `Ann`), and nobody else can take a
+    username that differs from yours only in case.
   - A **password** has at least 10 characters. A few words make a good
     one.
-  - If the board turns the form down for something else (a handle
+  - If the board turns the form down for something else (a username
     already taken, say), your passwords stay filled in; if the passwords
     were the problem, type them again.
-- On most boards, a new account is **waiting for the sysop's approval**.
+- On most boards, a new account is **waiting for the admin's approval**.
   You can look around, read and post in the forums. Files, Mail and Chat
-  show as closed ("after approval") until the sysop approves you, and they
-  open at once, without logging in again, with a notice that you were
-  approved. Meanwhile **F5 Page sysop**
-  lets you leave the sysop a message.
+  show as closed ("after approval") until the admin approves you, and they
+  open at once, without signing in again, with a notice that you were
+  approved. Meanwhile **F5 Chat with admin**
+  lets you leave the admin a message.
 - Some boards let you **visit as a guest**, without an account: choose
-  **Visit as a guest**, with the handle and password left empty. Guests
-  can read but not write. Their **F5 Page sysop** leaves the sysop a
+  **Visit as a guest**, with the username and password left empty. Guests
+  can read but not write. Their **F5 Chat with admin** leaves the admin a
   message.
-- If the sysop has reset your password, the board asks you to choose a
-  new one when you log in.
+- If the admin has reset your password, the board asks you to choose a
+  new one when you sign in.
 
-**Two-step login.** With two-step login, the board asks for a six-digit
+**Two-step sign-in.** With two-step sign-in, the board asks for a six-digit
 code from an app on your phone after your password. Any authenticator
 app that reads a QR code works (Aegis, FreeOTP, Google Authenticator,
 1Password and others). Turn it on in **Settings → Turn two-step on**: scan
 the QR code, then type a code to prove it works. Some boards require it,
-and take you to set it up when you log in. If you lose your phone, ask
-the sysop to turn it off for you: you can't turn it off yourself.
+and take you to set it up when you sign in. If you lose your phone, ask
+the admin to turn it off for you: you can't turn it off yourself.
 **Remember this computer** also skips the code on that computer. Choosing
-**Log out** on the set-up screen makes the board forget that computer.
+**Sign out** on the set-up screen makes the board forget that computer.
 
 ## 4. Finding your way around
 
 - The **main menu** has eight tiles. Click one, or press its key (the
   tile's tip shows it): **F** Forums, **I** Files, **M** Mail, **C** Chat,
-  **W** Who is on, **R** House rules, **B** Bulletins and **L** Log off.
+  **W** Who's online, **R** House rules, **B** Announcements and **L** Sign out.
   Forums and Files say how many messages and files are new for you.
 - The bar along the bottom: **Back** (Backspace), **F2 Main menu**,
-  **F3 Mail**, **F4 Who is on**, **F5 Page sysop** and **F10 Log off**.
+  **F3 Mail**, **F4 Who's online**, **F5 Chat with admin** and **F10 Sign out**.
 - The menu bar at the top:
   - **Terminal → Disconnect** hangs up.
   - **Go → Back, Forward, Home** (Alt+Left, Alt+Right, Alt+Home) move
@@ -117,67 +117,67 @@ the sysop to turn it off for you: you can't turn it off yourself.
     the front**, **Keys and safety numbers** (section 11) and **Try the
     editor** (section 14).
   - **Board** is the board's own menu: Main menu, Back, Forums, Files,
-    Mail, Chat, Who is on, Settings and Log off. House rules and
-    Bulletins are on the main menu only, and so is its **Sysop** button
-    (the sysop's notes), for those who may use it.
-- The **status bar** at the very bottom shows the board, your handle, the
+    Mail, Chat, Who's online, Settings and Sign out. House rules and
+    Announcements are on the main menu only, and so is its **Admin** button
+    (the admin's notes), for those who may use it.
+- The **status bar** at the very bottom shows the board, your username, the
   screen you're on, the last notice, **Do not disturb**, whether your keys
   for private messages are ready, and **N new letters**.
 - Forums, files, mail, chats, search and documents open in **windows of their own**. You
   can move them, resize them and keep several open at once. The terminal
   remembers their sizes.
-- **Notices** (a page, new mail, a forum message to you, a word from the
-  sysop, the time left) pop up in the top corner of every window, so you
+- **Notices** (a chat request, new mail, a forum message to you, a word from the
+  admin, the time left) pop up in the top corner of every window, so you
   see them while you write in one, and stay in the status bar. Click
   one to put it away.
-- Members the sysop has given sysop powers also have a **Sysop** menu
-  at the top; the sysop guide describes it.
+- Members the admin has given admin powers also have a **Admin** menu
+  at the top; the admin guide describes it.
 - **Add-ons** are extras a board adds: games, polls, forms, and things
   shown on its screens. They run on the board, never on your computer.
   A button for one may open it in a **window of its own**, titled with
   its name; on the starter board that is the **Games corner** (section
-  15). Several callers can have the same add-on open at once and see
+  15). Several members can have the same add-on open at once and see
   each other's moves. Close its window like any other. Pressing a button
   for one that is switched off says "That is not running on this board
-  just now." If the sysop switches it off while its window is open, the
+  just now." If the admin switches it off while its window is open, the
   window closes with a notice saying so; if it stops working, the window
   closes with "… stopped working. Please try again in a minute." Notices
   from an add-on start with its name ("Trivia: Bob won …"), and when one
   gives or takes credits you get a notice with the reason. Add-on windows need this
   version of the terminal or later; an older one is told to update.
 
-**Time on the board.** A board can limit how long you are on: per call,
+**Time on the board.** A board can limit how long you are on: per visit,
 day, week, month or ever. The bar at the bottom of the starter screens
 says how long you have been on and how long you have left. Notices tell
-you when **5 minutes** and **1 minute** are left, and as you log in if
+you when **5 minutes** and **1 minute** are left, and as you sign in if
 you start with that little. When the time is up, you get a few minutes to finish
 (two on the starter board: "Your time is up. You have 2 minutes to
-finish."), then the **Out of time** screen, with **Log off** and **Page
-the sysop**. Your other windows close, and nothing else opens. Two
-minutes later the board hangs up, unless the sysop took your page: a
-chat with them goes on, and the call ends a minute after it. Your time comes back
+finish."), then the **Out of time** screen, with **Sign out** and **Ask the
+admin to chat**. Your other windows close, and nothing else opens. Two
+minutes later the board hangs up, unless the admin took your chat request: a
+chat with them goes on, and the visit ends a minute after it. Your time comes back
 at the start of the next day, week or month, whichever ran out. On the
 starter board the clock stops while you upload.
 
 An account can also have a **last day**, for example a paid-up month on
 a club board. What happens after it is up to the board: you may be put
-back on what new members get, or be told at login that the account has
+back on what new members get, or be told at sign-in that the account has
 ended.
 
-## 5. Bulletins and house rules
+## 5. Announcements and house rules
 
-**Bulletins** and **House rules** open as formatted documents in a
+**Announcements** and **House rules** open as formatted documents in a
 window: headings, bold, lists, pictures and links. Links to the web ask
 before they open your browser. Pressing the button again brings the
 open window to the front rather than opening another.
 
 ## 6. Forums
 
-Open **Forums**, then a conference (on the starter board, **General
+Open **Forums**, then a forum (on the starter board, **General
 discussion**). The window shows the topics on the left and the open
 topic on the right.
 
-- The conference menu at the top left shows **(N new)** for messages you
+- The forum menu at the top left shows **(N new)** for messages you
   haven't read. **Next unread** jumps to the next one. **Mark all read**
   clears them. **Refresh** fetches the latest.
 - A topic shows each message with **new** beside the ones you haven't
@@ -240,10 +240,10 @@ new name, such as `notes (2).txt`, and characters some systems refuse
 in names (such as `"`) become `_`. **Cancel** stops one and takes it off
 the list: what had arrived is thrown away (and still counts against your
 allowance), so sending it again starts from the beginning. A transfer the
-board refused shows why, with **Retry** to try again (say, once the sysop
+board refused shows why, with **Retry** to try again (say, once the admin
 has given you more) and **Remove**; it waits for you, even at your next
 call. **Clear finished** tidies up. If the line drops, the queue is kept:
-the next call carries on from where it stopped. Unfinished downloads wait
+the next visit carries on from where it stopped. Unfinished downloads wait
 in the same folder as hidden `.part` files. Sizes are counted in 1024s:
 the terminal's MB is the settings' MiB.
 
@@ -254,14 +254,14 @@ download are the files as sent, with anything the camera stored in them
 (such as where a photo was taken); the board's thumbnails and viewing
 copies leave that out, the originals don't. So check your own photos
 before uploading them. On the starter board, the
-sysop or a moderator looks at new files first: until then, only you and
-they see yours. (Some libraries, or some members, the sysop lets in
+admin or a moderator looks at new files first: until then, only you and
+they see yours. (Some libraries, or some members, the admin lets in
 without a check: the Send a file dialog says so.) You get a letter from the board when it is approved, or
 turned down (with the reason; a file turned down is deleted). A file the
 board already has is refused, with where to find it. On some boards you
 earn download allowance each time another member downloads your file.
 
-**Moderators** (members the sysop has made moderators) also see **Waiting
+**Moderators** (members the admin has made moderators) also see **Waiting
 for approval** in the Files window. Click an upload to check it:
 **Download**, **View** and **Play** cost nothing while it waits, and
 **Looks like** names files on the board it resembles. Then choose
@@ -270,7 +270,7 @@ the uploader), or type a **Reason** and choose **Reject…**, then
 **Reject** to confirm.
 
 **Allowances.** A board can limit how much you download, stream and view
-(per call, day, week, month or ever). A download that would go past what
+(per visit, day, week, month or ever). A download that would go past what
 you have left is refused before it starts, and an interrupted download
 costs only what arrived. Watching a video counts against streaming and
 looking at pictures against viewing, never against downloads; both are
@@ -305,18 +305,18 @@ it: a file opens in its library, a forum message in its topic, scrolled to
 the message and framed in yellow, and a document in its window. At most
 50 of each kind come back: add a word to narrow the search.
 
-**Members** are found by their handle and by what they wrote about
+**Members** are found by their username and by what they wrote about
 themselves (section 15): where they are, their line and the board's
 own profile fields. Each shows their picture, when they joined and
-last called, and those answers. Fields only the sysop may see are not
+last called, and those answers. Fields only the admin may see are not
 shown to you, and not searched. Guests don't get members.
 
 - **Write to …** starts a letter to them.
-- **Report…** tells the sysop something is wrong with that profile (a
+- **Report…** tells the admin something is wrong with that profile (a
   rude picture, say). Say what in the box (one line) and choose
   **Report**. The member isn't told who reported them. You can report a
   profile once. When enough members have, the board hides it until the
-  sysop has looked: you then see the handle with "Hidden from members
+  admin has looked: you then see the username with "Hidden from members
   after reports" and nothing else.
 
 ## 9. Chat rooms
@@ -327,7 +327,7 @@ Open **Chat**, then a room (the starter board has **the Lobby** and
 - Type a line and press **Enter** (or **Send**).
 - **/me** at the start makes an action: `/me waves` shows as
   "* Ann waves".
-- **@handle** mentions someone: they get a notice wherever they are on
+- **@username** mentions someone: they get a notice wherever they are on
   the board.
 - Some rooms keep a log, and show the last lines when you come in. The
   room says so at the top right.
@@ -337,31 +337,31 @@ Open **Chat**, then a room (the starter board has **the Lobby** and
 - **/me** is the only command. Anything else starting with a slash, and
   "/me" with nothing after it, is not sent.
 
-## 10. Who is on, paging and do not disturb
+## 10. Who's online, chat requests and do not disturb
 
-**Who is on** (F4, then **Show the list**) lists everyone on the board:
-their node number, handle, what they're doing ("in the forums,
+**Who's online** (F4, then **Show the list**) lists everyone on the board:
+their connection number, username, what they're doing ("in the forums,
 chatting") and how long they've been on. It updates by itself.
 
-- **Page** asks someone to chat privately. A private chat is sealed like
+- **Invite** asks someone to chat privately. A private chat is sealed like
   mail, so both of you need your keys (section 11); the terminal tells you
   if either side has none yet. You can add a short **note**
-  with the page first. The other caller sees "Ann would like to chat with
+  with the request first. The other member sees "Ann would like to chat with
   you" and can **Accept**, choose **Not now** or choose **Do not disturb**.
-  You hear the answer as a notice. A page rings for a minute.
+  You hear the answer as a notice. A chat request rings for a minute.
 - **Accept** opens a private chat (section 13) on both sides.
-- **F5 Page sysop** rings the sysop, if the board's paging hours allow.
-  Otherwise it offers to take a message for the sysop.
-- **Do not disturb**, in the status bar, refuses pages until you turn it
-  off or log off. Others see "(do not disturb)" beside you.
+- **F5 Chat with admin** rings the admin, if the board's chat hours allow.
+  Otherwise it offers to take a message for the admin.
+- **Do not disturb**, in the status bar, refuses chat requests until you turn it
+  off or sign out. Others see "(do not disturb)" beside you.
 
 ## 11. Your keys for private messages
 
 Mail and private chats are **sealed on your own computer**. Only the
-people you write to can open them: not the board, not even the sysop.
+people you write to can open them: not the board, not even the admin.
 For this, the terminal makes **keys** for you on each board.
 
-**The first time** you log in, the terminal makes your keys and asks you
+**The first time** you sign in, the terminal makes your keys and asks you
 to choose a **key passphrase** (a few words). The passphrase locks a
 backup copy of your keys that the board keeps, so you can read your mail
 on another computer. The board never sees the passphrase, and nobody can
@@ -397,8 +397,8 @@ computer's keys the ones others write to, and the other computer's stop
 working for new mail. **Later** decides nothing for now.
 
 **"Keys from before on this computer"** means this computer has keys
-for your handle on this board, but the board has none for your account:
-usually a new account with a handle used before. **Make new keys** puts
+for your username on this board, but the board has none for your account:
+usually a new account with a username used before. **Make new keys** puts
 the old file aside (renamed, beside the new one) and starts fresh; **Use
 the old keys** sends them to the board if they really are yours.
 
@@ -410,7 +410,7 @@ new passphrase replaces the old one both on this computer and in the
 board's backup. It also replaces the recovery code:
 the old code stops working, and with **Also make a recovery code**
 unticked you are left with no code at all.
-It also shows **safety numbers**: type someone's handle and choose
+It also shows **safety numbers**: type someone's username and choose
 **Show**. If you and they see the same number (compare by phone or in
 person), nobody is in the middle of your private messages.
 
@@ -422,7 +422,7 @@ then, the terminal won't send them anything private.
 ## 12. Mail
 
 **F3 Mail** (or the Mail tile), then **Open my mail**. On the starter
-board, **Write to the sysop** starts a letter to the sysop.
+board, **Write to the admin** starts a letter to the admin.
 
 - **Inbox**, **Sent** and **Archive** are your folders. Search finds
   letters in the open folder by their words, which the terminal checks on
@@ -435,11 +435,11 @@ board, **Write to the sysop** starts a letter to the sysop.
   original quoted (Forward leaves attachments behind: save them and
   attach them again). **Archive** moves a letter out of the inbox.
   **Delete** asks first. Deleting changes only your copy.
-- **Write**: **To** takes handles separated by commas. Then a
+- **Write**: **To** takes usernames separated by commas. Then a
   **Subject**, and the letter in the editor (section 14). **Send** seals it
   for each person and sends it.
 - You can only write to members who have keys. A new member gets keys at
-  their first call.
+  their first visit.
 - Letters from the board itself are marked as system mail.
 - New mail shows as a notice and as **N new letters** in the status bar.
   The welcome screen has **You have mail!**.
@@ -456,13 +456,13 @@ board, **Write to the sysop** starts a letter to the sysop.
 
 ## 13. Private chat
 
-When a page is accepted, both callers get a **"Private chat with …"**
+When a chat request is accepted, both members get a **"Private chat with …"**
 window. It says **Connecting…** and then **Connected. Only you and Ann
 can read this chat**. Lines are sealed on your computer; the board only
 passes them along and keeps nothing.
 
 - Type and press **Enter**. **/me** works here too.
-- When the other caller closes the window or hangs up, you see
+- When the other member closes the window or hangs up, you see
   "Ann left the chat."
 - **History** stays only on your computer, sealed with your keys. It
   comes back the next time you chat with the same person.
@@ -502,9 +502,9 @@ on the starter board:
   a window of its own, where everyone with it open plays together
   (anyone presses **Start a game**; answer with **A** to **D**), and the
   board's poll is beside it: pick an answer and press **Vote**, and the
-  results show as bars. If the sysop hasn't switched them on, trivia
+  results show as bars. If the admin hasn't switched them on, trivia
   says it isn't working and the poll shows nothing.
-- **Two-step login** (section 3).
+- **Two-step sign-in** (section 3).
 - **About you**: **Where you are** (a town, a state or a country, at
   most 40 characters) and **A line about you** (at most 160). **Save**
   keeps them. Other members see them when they find you in Search.
@@ -513,31 +513,31 @@ on the starter board:
     (PNG, JPEG, GIF, WebP or BMP). The board makes a square of its middle
     and keeps nothing else of the file, camera notes and all. It shows at
     once. **Remove the picture** takes it away.
-  - Where you are and your line again, then the fields your sysop added
+  - Where you are and your line again, then the fields your admin added
     (a birthday, your first computer, a paragraph about you…). All are
     optional; a list or yes-or-no left at "(not said)" says nothing.
-    Fields marked **sysop only** are seen by you and the sysop alone.
+    Fields marked **admin only** are seen by you and the admin alone.
   - **Save** keeps everything at once. If one answer isn't right (a date
     that doesn't exist, say), nothing is saved and the window says which.
   - If members reported your profile and the board hid it, a red line at
-    the top says so. Other members don't see it until the sysop has
+    the top says so. Other members don't see it until the admin has
     looked.
-- **Your login**: **Change your password** asks for the one you use now,
-  then the new one twice. Other computers that remember you must log in
+- **Your sign-in**: **Change your password** asks for the one you use now,
+  then the new one twice. Other computers that remember you must sign in
   again; this one carries on. Below, the **computers that remember you**,
   newest first, with what each terminal calls itself and the day it last
-  logged in; the one you are at says "(this computer)". **Forget the
+  signed in; the one you are at says "(this computer)". **Forget the
   others** (or **Forget them all**, when this computer isn't remembered)
   asks first, then makes them ask for the password again;
   **Forget this one too** also forgets this computer.
 
-## 16. Logging off
+## 16. Signing out
 
-**F10 Log off**, then **Log off now** (or **Stay a while**). The
+**F10 Sign out**, then **Sign out now** (or **Stay a while**). The
 terminal goes back to your board list. Closing the window hangs up too.
 
 If a letter or forum message you have typed into is still unsent, the
-terminal asks first ("Not sent yet"), whether you log off, use
+terminal asks first ("Not sent yet"), whether you sign out, use
 **Terminal → Disconnect**, close the main window or close the window
 the letter is in. **Go back to it** (or Escape) keeps it; **Throw it
 away** goes on. A half-typed line in Chat is not asked about.
@@ -561,7 +561,7 @@ Your keys, contacts, chat histories and window sizes are filed under the
 **board's key**, not its address. The same board reached as `localhost`
 and as `127.0.0.1`, or after it moves to a new host name, finds the same
 keys. A new entry or a changed address learns the board key again on its
-first call (section 2), so check it then as for any new board.
+first visit (section 2), so check it then as for any new board.
 
 Pictures and screens the boards send are cached in `~/.cache/theabbs`
 (or `cache/` inside the `THEA_TERM_HOME` folder). That cache can be

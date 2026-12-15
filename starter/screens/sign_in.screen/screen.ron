@@ -24,6 +24,6 @@ Screen(
         Button(rect: (650, 820, 290, 56), style: Raised(caption: "&Sign in"), tip: "Sign in with your username and password", actions: [Submit(to: "sign_in")]),
         Button(rect: (980, 820, 290, 56), style: Raised(caption: "&New member"), tip: "Join this board", actions: [Goto("new_member")]),
         If(when: "bbs.guests", then: [ Button(rect: (810, 900, 300, 48), style: Raised(caption: "Visit as a &guest"), tip: "Look around without an account", actions: [Submit(to: "guest")]) ]),
-        Text(rect: (0, 960, 1920, 40), text: "{bbs.users:count(member)} · {bbs.online} online now · {bbs.visits_today:count(call)} today", font: Font(face: "sans", size: (0, 28), style: []), color: "#c0d8ff", align: Center),
+        Text(rect: (0, 960, 1920, 40), text: "{bbs.users:count(member)} · {bbs.online} online now · {bbs.visits_today:count(visit)} today", font: Font(face: "sans", size: (0, 28), style: []), color: "#c0d8ff", align: Center),
     ],
 )

@@ -1,34 +1,34 @@
-# Running a TheaBBS board: the sysop guide
+# Running a TheaBBS board: the admin guide
 
-This guide is for the **sysop**, the person who runs a board. It covers
+This guide is for the **admin**, the person who runs a board. It covers
 TheaBBS 0.7 as of milestone M7: forums, file libraries, search, mail
-with attachments, chat rooms, private chat, paging, documents, time
-limits, credits, members' profiles, add-ons, and the sysop's own tools.
+with attachments, chat rooms, private chat, chat requests, documents, time
+limits, credits, members' profiles, add-ons, and the admin's own tools.
 
 You run the board three ways, and can mix them freely:
 
 - **`thea-conf`**, the configuration app, on the board's own computer:
   every setting, member, template, area and backup, in one window, with
   the board running or stopped. It has its own guide, `conf.md`.
-- The **Sysop menu** in the terminal, for the day-to-day work while you
-  are on the board: who is on, the activity log, what waits for your
+- The **Admin menu** in the terminal, for the day-to-day work while you
+  are on the board: who's online, the activity log, what waits for your
   approval, broadcasts (section 16).
 - **`thea-admin`** on the command line. Everything `thea-conf` does,
   `thea-admin` does too; this guide gives the commands, since they are
   short to write down.
 
-Callers use the terminal described in `terminal.md`. Read that guide
-too: a sysop is also a caller.
+Members use the terminal described in `terminal.md`. Read that guide
+too: an admin is also a member.
 
 ## 1. The programs
 
 | Program | What it is |
 |---|---|
-| `thea-server` | The board itself: the server callers connect to |
+| `thea-server` | The board itself: the server members connect to |
 | `thea-conf` | The configuration app: the board's settings, members and areas in a window |
 | `thea-admin` | The same on the command line, plus `init` |
-| `thea-term` | The terminal callers (and you) call the board with |
-| `thea-view` | A viewer for screens, so you can check them before callers see them |
+| `thea-term` | The terminal members (and you) call the board with |
+| `thea-view` | A viewer for screens, so you can check them before members see them |
 
 There are no packages or system service yet (they come in M8). Build
 everything from the source: you need Rust (1.99 or newer, from
@@ -56,16 +56,16 @@ thea-server ~/myboard
 
 - `init` makes the board folder: the settings file `thea-server.toml`, the
   database, a certificate, and the **starter board**: its screens,
-  documents, templates, flags, the **General** forum conference, and the
+  documents, templates, flags, the **General** forum forum, and the
   **Lobby** and **Games room** chat rooms. It prints the board's **key**:
-  publish it where your callers can check it, since their terminals show
+  publish it where your members can check it, since their terminals show
   it in their board list.
 - `user create … --admin` asks for the password twice and makes your
-  account. The board's first sysop account also posts a **welcome topic**
-  in General, signed by you, for the first callers to answer.
+  account. The board's first admin account also posts a **welcome topic**
+  in General, signed by you, for the first members to answer.
 - `thea-server` runs the board in the foreground and logs to the window it
   runs in (in color there; plain when you send it to a file). The log
-  names every login, call ending, page, letter sent and screen problem,
+  names every sign-in, visit ending, chat request, letter sent and screen problem,
   but never what anyone wrote. `THEABBS_LOG=debug` shows more of the
   board's own steps. `THEABBS_LOG=warn` shows only trouble, which is
   quiet indeed: not even the board key. Stop it with Ctrl+C.
@@ -93,7 +93,7 @@ a second. Changes to `thea-server.toml` itself need `thea-server` restarted.
 ```
 [board]
 name = "Harbor Light BBS"   # {bbs.name} on screens
-admin = "Admin"             # {bbs.admin}: the name callers know you by
+admin = "Admin"             # {bbs.admin}: the name members know you by
 
 [server]
 listen = ["0.0.0.0:28800"]  # addresses and ports to listen on
@@ -116,7 +116,7 @@ addons = "addons"           # installed add-ons
 edit_minutes = 15           # how long a member may change their own message
 
 [chat]
-flood_lines = 5             # at most this many lines from one caller…
+flood_lines = 5             # at most this many lines from one member…
 flood_seconds = 10          # …in this many seconds
 
 [mail]
@@ -141,21 +141,21 @@ hide_documents = []         # documents (or folders, "staff/") Search never show
 
 [time]
 finish_minutes = 2          # minutes to finish after time runs out
-stop_for_uploads = true     # the clock stops while a caller uploads
+stop_for_uploads = true     # the clock stops while a member uploads
 ```
 
 - A misspelled setting is refused with its name, so the board doesn't
   start with a setting quietly ignored.
 - `greeting` is what a program that isn't the TheaBBS terminal sees
   before the line drops.
-- `home`: callers always see the **welcome** screen first; its Continue
+- `home`: members always see the **welcome** screen first; its Continue
   button and its 20-second timer lead to `home`, as does Go → Home.
 - `min_terminal` (optional; `init` leaves it out): a terminal older than this is told it should update
   (screens can test `client.current`). You won't need it until there
   are several versions about.
-- `sysop` is a display name. On the starter board, **Write to the
-  sysop** sends a letter to everyone holding the `sysop` flag, unless
-  `sysop` is set to a member's handle.
+- `admin` is a display name. On the starter board, **Write to the
+  admin** sends a letter to everyone holding the `admin` flag, unless
+  `admin` is set to a member's username.
 
 ## 4. Who may call and join
 
@@ -165,7 +165,7 @@ thea-admin join [open | approval | invite | closed]
 thea-admin guests [on | off]
 thea-admin two-step [none | admins | everyone]
 thea-admin locked [gray | hide]
-thea-admin usernames [reserve | allow <handle>]
+thea-admin usernames [reserve | allow <username>]
 ```
 
 Each command with no value after it shows the current setting.
@@ -175,11 +175,11 @@ Each command with no value after it shows the current setting.
   addresses such as 192.168.x.x.
 - **join**: `approval` (the default): anyone may join, but new accounts
   are on the `restricted` template until you approve them. Until then
-  they can't use Mail, Chat or paging; their **F5 Page sysop** leaves you
+  they can't use Mail, Chat or chat requests; their **F5 Chat with admin** leaves you
   a message instead. `open` approves
   at once; `invite` needs an invitation code; `closed` takes no one new.
 - **Approving**: `user pending` lists the accounts waiting.
-  `user approve <handle>` puts one on the `new user` template, at once,
+  `user approve <username>` puts one on the `new member` template, at once,
   even if they are online: they get a notice saying so, and the board's
   log notes "approved while on". (The launcher, `TheaBBS.sh` in the
   TheaBBS folder, has this in its menu as **Approve a new member**.)
@@ -187,42 +187,42 @@ Each command with no value after it shows the current setting.
   14 days unless you say otherwise, `--days 0` for no end date; the
   code is shown once, with its number),
   `invite list`, `invite revoke <number>`. In `invite` mode,
-  someone who joins with a code is approved at once (on `new user`).
+  someone who joins with a code is approved at once (on `new member`).
   Codes work in capitals or small letters.
-- **guests**: `on` lets callers visit without an account on the `guest`
-  template: read-only, with no mail, chat or paging. A guest's **F5 Page
-  sysop** leaves you a message. The template gives them 30 minutes a
+- **guests**: `on` lets members visit without an account on the `guest`
+  template: read-only, with no mail, chat or chat requests. A guest's **F5 Chat
+  admin** leaves you a message. The template gives them 30 minutes a
   call.
-- **two-step**: who must use two-step login. `none` (the default) leaves
-  it to each member; `sysops` or `everyone` sends those people to set it
-  up at their next login. Requiring it for sysops is wise.
-- **locked**: what callers see of areas they can't use yet. `gray` shows
+- **two-step**: who must use two-step sign-in. `none` (the default) leaves
+  it to each member; `admins` or `everyone` sends those people to set it
+  up at their next sign-in. Requiring it for admins is wise.
+- **locked**: what members see of areas they can't use yet. `gray` shows
   them grayed out ("after approval"); `hide` hides them.
-- **handles**: names nobody may join with (`sysop` and the like).
-  `handles reserve <handle>` adds one; `handles allow <handle>` removes it.
+- **usernames**: names nobody may join with (`admin` and the like).
+  `usernames reserve <username>` adds one; `usernames allow <username>` removes it.
 
 ## 5. Members
 
 ```
 thea-admin user list [<search>]
-thea-admin user create <handle> [--admin]
-thea-admin user password <handle>
-thea-admin user show <handle>
-thea-admin user flag <handle> +<flag> -<flag> ...
-thea-admin user template <handle> <template> [--minimum]
-thea-admin user two-step <handle> off
-thea-admin user expires <handle> <YYYY-MM-DD | never>
+thea-admin user create <username> [--admin]
+thea-admin user password <username>
+thea-admin user show <username>
+thea-admin user flag <username> +<flag> -<flag> ...
+thea-admin user template <username> <template> [--minimum]
+thea-admin user two-step <username> off
+thea-admin user expires <username> <YYYY-MM-DD | never>
 thea-admin expired [<template> | refuse | keep]
-thea-admin user wait <handle>
-thea-admin user remove <handle> [--erase [--yes]]
+thea-admin user wait <username>
+thea-admin user remove <username> [--erase [--yes]]
 ```
 
 - **password** sets a temporary password. The member picks a new one at
-  their next login. Passwords are never typed on the command line.
+  their next sign-in. Passwords are never typed on the command line.
 - **create** makes an approved account with no template, so no limits.
-  The handle rules are the same as for joining (2 to 24 characters,
+  The username rules are the same as for joining (2 to 24 characters,
   starting with a letter).
-- **list** lists members by handle, or those whose handle or name
+- **list** lists members by username, or those whose username or name
   contains a word.
 - **show** prints the account: the real name they gave when joining,
   whether they are approved, template, flags (all, and their own), calls,
@@ -233,31 +233,31 @@ thea-admin user remove <handle> [--erase [--yes]]
 - **template** puts a member on a template. Without `--minimum`, their
   own flags and allowances are replaced by the template's. With it, they
   get only what is better than what they have.
-- **two-step … off** helps someone who lost their phone. They log in
+- **two-step … off** helps someone who lost their phone. They sign in
   with their password alone. A computer where they ticked **Remember this
   computer** still logs them in.
 - **password** also signs the member out of every remembered computer
-  (a call already on carries on to its end).
+  (a visit already on carries on to its end).
 - Members waiting for approval appear in `user pending`; a member you
   put on the `restricted` template by hand does not, and keeps whatever
   the screens show members who are approved (on the starter board, Mail
   and Chat): `restricted` only takes their downloads away. Approving
-  sends a member who is on a notice, and the closed tiles open.
+  sends a member who's online a notice, and the closed tiles open.
 - **expires** gives an account a **last day**, in the board's time zone
   (`never` takes it away). What happens after it is the board's choice,
   `expired`: put the account on a template (it then no longer expires,
-  so a lapsed club member drops back to `new user`, say), `refuse` it at
+  so a lapsed club member drops back to `new member`, say), `refuse` it at
   the door, or `keep` it as it is (the default; screens can test
   `session.expired` and say something). Each is in the activity log.
 - **wait** puts a member back in the waiting room, as if new, until you
   approve them again; approving them then gives back what they had
-  (their template and their own flags), not the `new user` template.
-- **remove** closes an account. They can no longer log on, and if they
-  are on they are logged off within a second. What they wrote for others
+  (their template and their own flags), not the `new member` template.
+- **remove** closes an account. They can no longer sign in, and if they
+  are on they are signed out within a second. What they wrote for others
   stays, shown as by "a former member": posts, uploads, chat lines, and
   their entries in the activity log. What
   was theirs alone goes: their copies of mail, keys, flags, allowances,
-  credits and remembered logins. **`--erase`** is for a member who asks
+  credits and remembered sign-ins. **`--erase`** is for a member who asks
   you to erase their data (the GDPR, and laws like it, give people that
   right): it also deletes their posts (each keeps its place in the
   thread, empty), uploads and files, chat lines, the messages they left
@@ -267,16 +267,16 @@ thea-admin user remove <handle> [--erase [--yes]]
   can't change them: the copies others hold (the board's letters that
   passed on the messages they left you too) keep what was written in
   them, but the board no longer names the sender. It first lists the
-  files that will go and asks you to type the handle; a script gives
+  files that will go and asks you to type the username; a script gives
   `--yes` instead.
   Either way nobody may join with the
-  handle for 90 days, so nobody can pass for them (`handles` lists the
-  handles held and until when; `handles allow <handle>` lets one go
-  sooner). The board's only sysop can't be removed,
-  and can't lose `sysop` either: taking the flag away, a template without
+  username for 90 days, so nobody can pass for them (`usernames` lists the
+  usernames held and until when; `usernames allow <username>` lets one go
+  sooner). The board's only admin can't be removed,
+  and can't lose `admin` either: taking the flag away, a template without
   it, or sending them back to the waiting room is refused until someone
-  else is a sysop too.
-  Backups made before still hold the member. Rooms, conferences,
+  else is an admin too.
+  Backups made before still hold the member. Rooms, forums,
   templates and flags can't be removed yet.
 
 **What members say about themselves.** Each member has **where they
@@ -288,19 +288,19 @@ no longer fit it, and says how many.
 
 ```
 thea-admin profile-field list
-thea-admin profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|sysop]
+thea-admin profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|admins]
 thea-admin profile-field set <key> name|kind|help|choices|shown-to <value>
 thea-admin profile-field up|down <key>
 thea-admin profile-field remove <key>
-thea-admin user field <handle> <key> [<value>]
+thea-admin user field <username> <key> [<value>]
 ```
 
-- `user field <handle> <key>` shows a member's answer, with a value
+- `user field <username> <key>` shows a member's answer, with a value
   sets it, and with `""` clears it. `user show` lists every answer.
 - Kinds are `text`, `paragraph`, `number`, `date`, `yes-no` and
   `choice`. For example: `profile-field add computer choice "First
   computer" --choices "Amiga,Atari ST,C64"`, or `profile-field add
-  birthday date Birthday --shown-to sysop`.
+  birthday date Birthday --shown-to admin`.
 - The **key** is how screens show an answer (`{user.field.computer}`). It
   can't change later. Up to 40 fields.
 - The **name** shows over the box as a member fills it in, and over
@@ -309,7 +309,7 @@ thea-admin user field <handle> <key> [<value>]
 - Members fill them in from **Settings → More about you…**. All are
   optional. Search shows and finds the ones every member may see; fields
   only you see are shown and searched for members holding `admin.users`,
-  marked "sysop only". A Search window that is open follows a profile
+  marked "admin only". A Search window that is open follows a profile
   as it is hidden, shown again or cleared.
 - Removing a field removes every member's answer to it.
 
@@ -320,20 +320,20 @@ and keeps nothing else of the file (no camera notes, no GPS position).
 Since nobody checks pictures first, every member's profile in Search has
 **Report…**: a member says what is wrong. Whoever holds `admin.users`
 and is on sees a notice at once, with the reason, and another when
-reports hide a profile; later, **Sysop**, then **Waiting for approval**,
+reports hide a profile; later, **Admin**, then **Waiting for approval**,
 lists every report. A member
 reports a profile once, never their own. When **3** different members
 have reported a profile, it is **hidden**: other members see the
-handle, when they joined and called, a line saying it is hidden until
+username, when they joined and called, a line saying it is hidden until
 you look at it, and **Write to**, but not the picture, the words or the
 answers; Search no longer finds them by what they wrote. Its member
 sees a note in their About you window.
 
 ```
 thea-admin report list
-thea-admin report fine|hide <handle>
+thea-admin report fine|hide <username>
 thea-admin report limit [<n>]
-thea-admin user picture <handle> <file> | remove
+thea-admin user picture <username> <file> | remove
 ```
 
 - `report list` shows the reported profiles, with each reason.
@@ -341,9 +341,9 @@ thea-admin user picture <handle> <file> | remove
   the profile is shown again. `report hide` hides one yourself.
 - `report limit` sets how many reports hide a profile; `0` means reports
   never hide anything, and you decide alone.
-- `user picture … remove` takes a picture away; `user picture <handle>
+- `user picture … remove` takes a picture away; `user picture <username>
   <file>` gives a member one.
-- The same is in the terminal's **Sysop → Waiting for approval**
+- The same is in the terminal's **Admin → Waiting for approval**
   (section 16) and in `thea-conf`'s Members page (**Reports…**), with
   **Clear what they wrote** as well. Every report, hiding and answer is
   in the activity log.
@@ -352,19 +352,19 @@ thea-admin user picture <handle> <file> | remove
 
 A **template** is a bundle of flags and allowances that accounts are put
 on. A **flag** is a named switch that screens and permissions can test
-(`flag.games`, `sysop`).
+(`flag.games`, `admin`).
 
 The starter board has these templates:
 
 | Template | Who |
 |---|---|
-| `new user` | Approved members: everything open |
+| `new member` | Approved members: everything open |
 | `restricted` | Members waiting for approval: no downloads |
-| `guest` | Visitors without an account: 30 minutes a call, no downloads |
+| `guest` | Visitors without an account: 30 minutes a visit, no downloads |
 
-(30 minutes a call is the only time limit on the starter board.)
+(30 minutes a visit is the only time limit on the starter board.)
 
-It also has these flags: `sysop` (every admin power) and `games` (an
+It also has these flags: `admin` (every admin power) and `games` (an
 example that members turn on and off themselves in Settings).
 
 ```
@@ -389,16 +389,16 @@ thea-admin flag define <name> [--description <text>] [--screen-settable] [--ever
   `stream_bytes` and opening a picture against `view_files`, never
   against the download allowances; downloading either still counts as a
   download.
-- **Minutes** are counted while the caller is on (not while they upload,
+- **Minutes** are counted while the member is on (not while they upload,
   unless `[time] stop_for_uploads` is false). They are told at 5 minutes
   and at 1 minute left. At zero they get `[time] finish_minutes` (2) to
-  finish, then the **out_of_time** screen (with Log off and Page the
-  sysop) that they can't leave; their other windows close. Two minutes
-  later they are logged off, or a minute after a private chat with you
-  ends, if you took their page. The activity log gets one "ran out of
-  time" entry when the screen appears; the logoff that follows is a
-  plain "logged off". **Who is on
-  (sysop)** shows each caller's minutes left.
+  finish, then the **out_of_time** screen (with Sign out and Ask the
+  admin to chat) that they can't leave; their other windows close. Two minutes
+  later they are signed out, or a minute after a private chat with you
+  ends, if you took their chat request. The activity log gets one "ran out of
+  time" entry when the screen appears; the sign-out that follows is a
+  plain "signed out". **Who's online
+  (admin)** shows each member's minutes left.
 - **Ratios** ask for uploads in return, for the period `ever` only:
   `template allow <name> ratio_bytes ever 3:1` lets a member download 3
   bytes for each byte of their approved uploads (`ratio_files` counts
@@ -413,12 +413,12 @@ thea-admin flag define <name> [--description <text>] [--screen-settable] [--ever
   whatever the permissions say. New boards give the `guest` template 0 of
   all four file allowances to show it.
 - `--screen-settable` lets screens set and clear the flag (`SetFlag`).
-  Only such flags can be changed by callers. `--everyone` gives a flag to
+  Only such flags can be changed by members. `--everyone` gives a flag to
   every account.
-- `template screens <name> on` lets screens put a caller on that template
+- `template screens <name> on` lets screens put a member on that template
   (`ApplyTemplate`). Leave it off for any template that carries power.
 
-## 7. Permissions and forum conferences
+## 7. Permissions and forum forums
 
 ```
 thea-admin permission [list]
@@ -430,29 +430,29 @@ thea-admin forum rename <name> <title> [--description <text>]
 thea-admin forum order <name> <name> ...
 ```
 
-- A permission is a **condition**: `sysop`, `sysop or cosysop`,
+- A permission is a **condition**: `admin`, `admin or coadmin`,
   `flag.games`, `user.visits >= 10` and so on (see
   `docs/expressions.md`).
 - The admin powers (`admin.users`, `admin.files`, `admin.forums`,
   `admin.screens`, `admin.settings`, `admin.chat`, `admin.monitor`) are
-  `sysop` unless you set them. Whoever holds `admin.chat` is rung by
-  **Page the sysop**. Whoever holds `admin.forums` moderates the forums.
+  `admin` unless you set them. Whoever holds `admin.chat` is rung by
+  **Asks the admin to chat**. Whoever holds `admin.forums` moderates the forums.
   In the forum window they have, on any topic: **Pin to the top**,
   **Lock** (no more replies), **Rename**, **Move to** another
-  conference, and **Change** and **Delete** on anyone's messages.
+  forum, and **Change** and **Delete** on anyone's messages.
 - `permission list` also shows the file permissions (section 8). In the
-  list for one conference, a `write` or `add_topic` you haven't set shows
+  list for one forum, a `write` or `add_topic` you haven't set shows
   as `true`, but it follows `read` all the same.
-- For one conference: `read`, `write`, `add_topic`, `delete_own` and
-  `delete_any`. A caller who may not `read` a conference never sees it.
+- For one forum: `read`, `write`, `add_topic`, `delete_own` and
+  `delete_any`. A member who may not `read` a forum never sees it.
   If `write` and `add_topic` aren't set, they follow `read`. So
-  `permission set read sysop --forum staff` makes a staff-only room,
-  and closes the conference's file libraries too (section 8).
-- A conference's **name** is what screens use
-  (`OpenForums(forum: "main", …)`); its **title** is what callers
+  `permission set read admin --forum staff` makes a staff-only room,
+  and closes the forum's file libraries too (section 8).
+- A forum's **name** is what screens use
+  (`OpenForums(forum: "main", …)`); its **title** is what members
   see. The starter board's forums screen opens `main` (General). A new
-  conference shows up by itself in the forum window's list of
-  conferences, for everyone who may read it.
+  forum shows up by itself in the forum window's list of
+  forums, for everyone who may read it.
 
 ## 8. File libraries and uploads
 
@@ -476,11 +476,11 @@ thea-admin file remove <library> <name>
 - A **library** is a folder: `files/<name>` in the board folder unless
   `--folder` says otherwise (a relative path is under the board
   folder). The starter board has **Main** (`main`, with
-  a welcome note and a picture) and **Uploads** (`uploads`, which callers
+  a welcome note and a picture) and **Uploads** (`uploads`, which members
   may upload to).
-- Libraries belong to a forum **conference** (`main` unless
+- Libraries belong to a forum **forum** (`main` unless
   `--forum` says otherwise). A screen opens the libraries of one
-  conference: `OpenLibraries(forum: "main", title: "Main
+  forum: `OpenLibraries(forum: "main", title: "Main
   libraries")`. A new library shows up there by itself.
 - To add files, copy them into the folder and run `library scan`: new
   files come in approved, changed ones are checked again, and ones that
@@ -488,13 +488,13 @@ thea-admin file remove <library> <name>
   description (Markdown). `library remove` forgets the records but keeps
   the folder; `file remove` deletes the file too.
 - `--view thumbnails` shows a library as a picture gallery at first.
-  Callers can switch between that and the list, and guests always get the
+  Members can switch between that and the list, and guests always get the
   list.
 - Thumbnails and the large copies for the viewer are made by the board and
   kept in `files/.media/`. Pictures are made again from scratch, which also
   drops whatever else the file carried. Video thumbnails need `ffmpeg`
   installed; `[files] video_frames = false` keeps ffmpeg away from
-  uploaded files. Videos are streamed as they are: the caller's computer
+  uploaded files. Videos are streamed as they are: the member's computer
   must be able to play them.
 - **Uploads** go to libraries made `--writable yes`, up to `[files]
   max_upload_mib`. A file the board already has is refused, with where
@@ -513,7 +513,7 @@ thea-admin file remove <library> <name>
     uploader that many MiB of download allowance at once.
   - **Reject…** deletes it, with an optional **Reason**.
   - Either way the uploader gets a letter from the board, at once if they
-    are on, else at their next call. A member who hasn't set up keys yet
+    are on, else at their next visit. A member who hasn't set up keys yet
     gets a notice with what happened; the letter waits for their keys.
   - On the command line: `file pending` (with any look-alikes),
     `file approve --bonus 50`, `file reject --reason "…"`.
@@ -535,36 +535,36 @@ thea-admin file remove <library> <name>
 - **Who may do what**, per library: `permission set <permission>
   <expression> --library <name>`, with `view`, `download`, `view_new`,
   `download_new`, `upload` and `replace`. Unset ones follow the
-  library's conference, then the whole board; an unset `view` or
-  `upload` also follows a `read` set for the library's conference, so a
-  library in a staff-only room is staff-only too. A caller who may not
+  library's forum, then the whole board; an unset `view` or
+  `upload` also follows a `read` set for the library's forum, so a
+  library in a staff-only room is staff-only too. A member who may not
   `view` a library never sees it, in the Files window or in Search.
-  `view_new` and `download_new` let callers see and download uploads
+  `view_new` and `download_new` let members see and download uploads
   still waiting for approval (closed until you set them: only the
   uploader and moderators see those); `replace` lets them replace or
   delete files (closed until set). `library show` lists them under "who
   may", apart from the library's own settings.
-- **Another conference.** `--forum <name>` puts a library in another
-  conference. Screens open one conference's libraries at a time, and the
+- **Another forum.** `--forum <name>` puts a library in another
+  forum. Screens open one forum's libraries at a time, and the
   starter files screen opens `main`'s: add a button with
-  `OpenLibraries(forum: "<name>", ...)` for another (callers' **New
-  files** and Search cover every conference they may see anyway).
-- How much callers may download, stream and view is set per template
+  `OpenLibraries(forum: "<name>", ...)` for another (members' **New
+  files** and Search cover every forum they may see anyway).
+- How much members may download, stream and view is set per template
   (section 6).
 - **Search** finds files, forum messages, documents and members, each
-  only for callers who may see it. Documents have no permissions of their
+  only for members who may see it. Documents have no permissions of their
   own, so every document in the documents folder can be found, except
   those listed in `[search] hide_documents`. List there any document
-  meant for only some callers (`"sysop"`, or a folder such as
+  meant for only some members (`"admin"`, or a folder such as
   `"staff/"`); screens can still open them.
 - The starter board's main menu shows "N new" on the Files tile
-  (`{user.new.files}`). A library counts as seen when the caller opens it.
+  (`{user.new.files}`). A library counts as seen when the member opens it.
 
 **Statistics.**
 
 ```
 thea-admin stats [--days <n>] [--top <n>]
-thea-admin stats user <handle> [--days <n>] [--top <n>]
+thea-admin stats user <username> [--days <n>] [--top <n>]
 thea-admin stats file <library> <name> [--days <n>] [--top <n>]
 ```
 
@@ -582,7 +582,7 @@ thea-admin stats file <library> <name> [--days <n>] [--top <n>]
 - Members can see in the starter house rules that you can see what they
   download and watch. Keep that line if you change the rules.
 
-## 9. Chat rooms, paging and broadcasts
+## 9. Chat rooms, chat requests and broadcasts
 
 ```
 thea-admin room [list]
@@ -592,29 +592,29 @@ thea-admin room access <name> <expression | everyone>
 thea-admin room log <name> on|off
 thea-admin chat-hours [always | never | <from>-<to>]
 thea-admin admin-messages [delete <number>]
-thea-admin broadcast "<text>" [--to <handle>]
+thea-admin broadcast "<text>" [--to <username>]
 ```
 
-- Rooms open from screens with `Chat("lobby")`. Unlike a conference, a
+- Rooms open from screens with `Chat("lobby")`. Unlike a forum, a
   new room can't be reached until a screen has a button for it (copy the
   Lobby button on `chat.screen` and change the name). A room with a **log**
-  keeps its lines and shows latecomers the last 30. Turning the log off
+  keeps its lines and shows latecomers the last 30. Turning the sign out
   deletes what was kept. Without a log, nothing said in a room is stored.
-- Guests, and members waiting for approval, can't chat or page. The
+- Guests, and members waiting for approval, can't chat or send chat requests. The
   flood limit is in `[chat]`.
-- **Paging hours**, such as `18:00-23:00` in the board's time zone,
-  decide when **Page the sysop** rings. Outside them, or when no one
-  holding `admin.chat` is on, callers may leave a message instead. You
+- **Chat hours**, such as `18:00-23:00` in the board's time zone,
+  decide when **Asks the admin to chat** rings. Outside them, or when no one
+  holding `admin.chat` is on, members may leave a message instead. You
   read those messages with `admin-messages`, and they also arrive as
-  system mail to everyone with the `sysop` flag.
-- **Broadcast** shows a notice to everyone who is on, or to one member
-  with `--to`. Callers who come later don't see it.
-- **Private chats** between callers pass through the board sealed. The
+  system mail to everyone with the `admin` flag.
+- **Broadcast** shows a notice to everyone who's online, or to one member
+  with `--to`. Members who come later don't see it.
+- **Private chats** between members pass through the board sealed. The
   board can't read them and keeps nothing of them.
 
 ## 10. Mail, and what you can't see
 
-Mail is **end to end encrypted**. Each caller's terminal makes their
+Mail is **end to end encrypted**. Each member's terminal makes their
 keys, and letters are sealed on the sender's computer for each recipient.
 
 - The board stores each letter sealed. You can see who wrote to whom,
@@ -625,9 +625,9 @@ keys, and letters are sealed on the sender's computer for each recipient.
   and their recovery code can make new keys, but loses their old letters.
 - Mail the board writes itself (for example, a message left for you)
   arrives as **system mail**. System mail to a member who has no keys yet
-  waits, and is sealed when they get keys at their next call. A
+  waits, and is sealed when they get keys at their next visit. A
   **member's** letter to someone without keys is refused instead: the
-  writer is told to try after the other's next call.
+  writer is told to try after the other's next visit.
 - Limits are in `[mail]`. **Attachments** are sealed on the sender's
   computer like the letter, each with a key of its own that only the
   letter's readers get. The board keeps them in the `attachments` folder,
@@ -640,7 +640,7 @@ keys, and letters are sealed on the sender's computer for each recipient.
 
 Documents are the formatted pages screens open with
 `Document(name: "rules", title: "House rules")`. They live in the
-documents folder as `.rtext` files: `rules`, `bulletins` and `sysop` on the
+documents folder as `.rtext` files: `rules`, `announcements` and `admin` on the
 starter board.
 
 ```
@@ -651,40 +651,40 @@ thea-admin doc check
 - Write a document in Markdown and `doc import` it. Headings, bold,
   italic, lists, quotes, links, tables and pictures all carry over.
 - Placeholders such as `{bbs.name}`, `{user.username}` and
-  `{user.visits:thousands}` are filled in for each caller.
-- A **folder** of documents, such as `documents/bulletins/`, takes the
-  place of the single document of that name (`bulletins.rtext` is then
+  `{user.visits:thousands}` are filled in for each member.
+- A **folder** of documents, such as `documents/announcements/`, takes the
+  place of the single document of that name (`announcements.rtext` is then
   not used). It shows one of its documents at random each time it is
   opened. Put an empty file called `in-turn` in the folder to show them
-  in name order instead, one more each call.
+  in name order instead, one more each visit.
 - **Pictures** for documents and for the editor's Picture button go in
   `documents/pictures/`.
 - `doc check` checks every document, and that its pictures are in
-  `documents/pictures/`. Fix what it reports before callers see it.
+  `documents/pictures/`. Fix what it reports before members see it.
 
 ## 12. Screens
 
-Screens are what callers see between windows: the login, the menus and
+Screens are what members see between windows: the sign-in, the menus and
 the welcome. Each is a folder in the screens folder (`main.screen/`) with
 a `screen.ron` file, written by hand. The format is in
 `docs/screen-format.md`. The starter screens are a good place to copy
 from (`starter/README.md` lists them).
 
 - **Edit them while the board runs.** The board notices a change within
-  a second, and callers see the new version at once.
+  a second, and members see the new version at once.
 - **Check them first** with `thea-view ~/myboard/screens` (or
   `thea-view ~/myboard/screens welcome` to start on one screen). It draws
-  screens as callers see them, lists each screen's problems, and lets you
+  screens as members see them, lists each screen's problems, and lets you
   tick conditions on and off to see every version.
 - A screen that can't be read (a typing mistake in `screen.ron`, a wrong
-  kind of value) is never shown. The board finds that out when a caller
+  kind of value) is never shown. The board finds that out when a member
   opens it: they get the `error` screen, and the log names the file, line
   and column. A screen that doesn't exist gives the `missing` screen.
 - Smaller problems that `thea-view` lists, such as a `Goto` to a screen
   that isn't there, don't stop the screen: only that button fails.
 - When it starts, and each time the screens change, the board checks
   them all against itself too: a template, chat room, document,
-  library, conference or profile field a screen names must exist, and a
+  library, forum or profile field a screen names must exist, and a
   `{placeholder}` must be a name TheaBBS knows. Each problem is a
   "screen problem" warning in the log; thea-conf's **Documents and
   screens** page lists the same. (`thea-view` sees only the screens
@@ -706,12 +706,12 @@ from (`starter/README.md` lists them).
   `hello.shout(user.username) == "HI"` (text can't call a function, and the
   check says so); `thea-admin addon show <name>` lists them.
   `Generated(plugin: "poll", args: "...")` puts items the add-on makes
-  for each caller on the screen, and `Submit(to: "poll")` sends a form
+  for each member on the screen, and `Submit(to: "poll")` sends a form
   to it. The board's check (above) reports an add-on that isn't
   installed, and a value it doesn't have. An add-on that is off leaves
   its values blank and its generated items out; its buttons say it isn't
   running. A screen shows the values as they were when it was drawn: a
-  caller sees new ones when the screen is shown again. Buttons an add-on
+  member sees new ones when the screen is shown again. Buttons an add-on
   generates come after the screen's own, so where they overlap the
   screen's buttons (the footer's too) take the click. The starter's `games` screen is an example.
 - **Icons.** A button can carry a small picture beside or above its
@@ -721,7 +721,7 @@ from (`starter/README.md` lists them).
   and BMP work, Windows `.ico` files don't (save them as PNG). The size
   is in screen pixels (16, 32, 48, 64…) and scales with the screen. A
   button with an empty caption shows just the icon; give it a `tip` so
-  callers know what it does. `thea-view` reports an `.ico` or an odd
+  members know what it does. `thea-view` reports an `.ico` or an odd
   size.
 
 ## 13. Time zone
@@ -785,12 +785,12 @@ Three things matter most:
 
 - `tls/key.pem` is the board's identity. If it's lost, the board makes
   a new one when it starts, saying only "board key:" with the new key in
-  its log, and every caller sees the red "key has changed" warning. The
+  its log, and every member sees the red "key has changed" warning. The
   key is printed at each start, so you can always find it there.
 - `keys/secret.key` protects members' two-step secrets. If it's lost,
   the board quietly makes a new one, and members with two-step get "The
   board could not check that just now". Turn two-step off for each of
-  them (`user two-step <handle> off`).
+  them (`user two-step <username> off`).
 - The database holds the accounts, forums, rooms and sealed mail. Mail
   in a backup stays sealed: a stolen backup reveals who wrote to whom,
   not what they wrote.
@@ -801,12 +801,12 @@ Credits are points, not money. A member's balance changes only by
 entries in a ledger, which you can read.
 
 ```
-thea-admin credits <handle>
-thea-admin credits give|take <handle> <credits> [--reason <text>]
+thea-admin credits <username>
+thea-admin credits give|take <username> <credits> [--reason <text>]
 thea-admin template balance <name> <credits>
 thea-admin library price <name> <credits>
 thea-admin file price <library> <name> <credits>
-thea-admin file uploader <library> <name> <handle | nobody>
+thea-admin file uploader <library> <name> <username | nobody>
 ```
 
 - **credits** shows a member's balance and their latest entries; **give**
@@ -822,9 +822,9 @@ thea-admin file uploader <library> <name> <handle | nobody>
   With `[files] credit_share_percent` above 0, that percent of what others
   pay goes to the file's uploader (`file uploader` sets who that is; files
   you put in the folder have nobody).
-- **Buying things on screens**: a `Purchase` button asks the caller to
+- **Buying things on screens**: a `Purchase` button asks the member to
   confirm, spends the credits, tells them what they bought and what is
-  left, then does what it says. What gives only flags the caller holds
+  left, then does what it says. What gives only flags the member holds
   and the template they are on already is not sold again ("You have …
   already"). For example, VIP
   membership:
@@ -832,25 +832,25 @@ thea-admin file uploader <library> <name> <handle | nobody>
   [ApplyTemplate(id: "VIP", mode: Absolute), Message("You are VIP now.")]),
   …])`. The template needs `template screens VIP on`, and a flag that a
   purchase sets needs `flag define <flag> --screens`; until they have it,
-  the caller is told the purchase isn't ready and nothing is spent (the
+  the member is told the purchase isn't ready and nothing is spent (the
   board's log says what to set). A purchase has no end of its own: a
   template has no last day, so to sell a month, give each buyer one with
-  `user expires <handle> <date>` and say in `expired` (section 5) what
+  `user expires <username> <date>` and say in `expired` (section 5) what
   happens after it. Screens read the balance as `{user.balance}`, which
   follows at once when you give or take credits.
 
-## 16. The Sysop menu in the terminal
+## 16. The Admin menu in the terminal
 
-When you call your board, the terminal's menu bar has a **Sysop** menu.
+When you call your board, the terminal's menu bar has a **Admin** menu.
 Each item is a window of its own, and shown only to members holding its
 power (section 7), so you can give a helper just one:
 
-- **Who is on (sysop)** (`admin.monitor`): every call, with node, member,
+- **Who's online (admin)** (`admin.monitor`): every visit, with connection, member,
   address, the screen they are on, what their windows are doing, minutes
   on and left. Type in the box at the top, then **Message** sends it to
-  them as a notice from the sysop, or **Disconnect** ends their call
+  them as a notice from the admin, or **Disconnect** ends their visit
   with it as the reason they see. Your own line has neither, and only
-  a sysop can disconnect a sysop: a helper who tries is told so.
+  an admin can disconnect an admin: a helper who tries is told so.
 - **Activity log** (`admin.monitor`): what happened on the board, newest
   first, chosen by kind, member and how many days; new entries appear
   within a second (section 17).
@@ -865,7 +865,7 @@ power (section 7), so you can give a helper just one:
   fine**, **Hide it**, **Remove the picture** and **Clear what they
   wrote** (`admin.users`).
 - **Broadcast** (`admin.chat`): type the notice, then **Send to
-  everyone**. Callers who come later don't see it.
+  everyone**. Members who come later don't see it.
 
 A window closes by itself if its power is taken away while it is open.
 Moderating forum topics and chat rooms stays where it is, in the Forums
@@ -873,14 +873,14 @@ and Chat windows.
 
 ## 17. The activity log and scheduled jobs
 
-The board keeps an **activity log**: logins and logoffs, lost lines, bad
-logins, new members and approvals, uploads and what became of them,
-downloads, posts and replies, letters sent (never their words), pages,
+The board keeps an **activity log**: sign-ins and logoffs, lost lines, bad
+sign-ins, new members and approvals, uploads and what became of them,
+downloads, posts and replies, letters sent (never their words), chat requests,
 disconnects, running out of time, credits, settings you changed, ended
 accounts, scheduled jobs, reports and pictures.
 
 ```
-thea-admin activity [user <handle>] [--days <n>] [--kind <kind>] [--top <n>]
+thea-admin activity [user <username>] [--days <n>] [--kind <kind>] [--top <n>]
 thea-admin activity kinds
 thea-admin activity keep all|<kind>,<kind>,...
 thea-admin activity days <n>
@@ -888,9 +888,9 @@ thea-admin activity days <n>
 
 - `activity` shows the last day, oldest first (`--days` for more, `--top`
   for more than 50). Changes made with `thea-admin` or `thea-conf` end
-  "(by the sysop, with thea-admin)".
+  "(by the admin, with thea-admin)".
 - `activity keep` chooses which kinds are written; `activity days` how
-  long entries are kept (90 days at first). Login records, which hold
+  long entries are kept (90 days at first). Sign-in records, which hold
   addresses, go after the same number of days.
 
 **Scheduled jobs** keep the board tidy, and back it up, on their own,
@@ -902,7 +902,7 @@ at night in the board's time zone:
 | `time-records` | daily at 03:20 | folds old minute-by-minute time records into days |
 | `end-dates` | daily at 00:05 | applies `expired` to accounts past their last day |
 | `attachments` | daily at 03:30 | deletes unsent attachments and half-done uploads |
-| `records` | daily at 03:40 | deletes expired remembered logins, invitations and held handles |
+| `records` | daily at 03:40 | deletes expired remembered sign-ins, invitations and held usernames |
 | `backup` | daily at 04:00 | backs the board up and keeps the newest 7 (section 14) |
 
 ```
@@ -930,7 +930,7 @@ Add-ons bring what the board doesn't have built in: games, forms,
 things to show on screens. An add-on runs on the board's computer, in a
 sandbox: it can't read your files, reach the network or run programs,
 and it can do on the board only what you grant it. It never runs on a
-caller's computer.
+member's computer.
 
 ```
 thea-admin addon list
@@ -951,7 +951,7 @@ thea-admin addon remove <name>
   time and write to the logs without asking.
 - **on** starts it on a running board within a second; **off** stops
   it. `addon list` says why one that is on isn't running, for example
-  "It asks for users.credits, which the sysop has not granted".
+  "It asks for users.credits, which the admin has not granted".
 - **A new version** (a higher version number, by the same author)
   replaces the old one when you install it. Anything else with the same
   name, an older or the same version, or another author's add-on, is
@@ -976,15 +976,15 @@ thea-admin addon remove <name>
   activity log, under `addon` or `credit`. An add-on gives or takes at
   most 1,000,000 credits at a time, and never takes a balance below
   nothing.
-- An add-on allowed to send callers to screens (`screens.navigate`)
-  can't send them to the login screens, to `out_of_time` or to a shared
-  part in `parts/`, moves only callers who are logged in, and can move
-  a caller at most three times before the caller does something.
+- An add-on allowed to send members to screens (`screens.navigate`)
+  can't send them to the sign-in screens, to `out_of_time` or to a shared
+  part in `parts/`, moves only members who are signed in, and can move
+  a member at most three times before the member does something.
 - An add-on allowed to set flags (`users.flags`) sets only the flags it
-  names, which `install` and `grant` list, and never `sysop`.
+  names, which `install` and `grant` list, and never `admin`.
 - **Events**: an add-on that asks for `events` (listed with what it asks
-  to do, like the others) hears what members do: log in and off, join,
-  upload, download, post (the conference and topic), get mail, talk in
+  to do, like the others) hears what members do: sign in and off, join,
+  upload, download, post (the forum and topic), get mail, talk in
   a chat room, have a flag changed or credits given. It never hears what
   a letter or a chat line says, or who sent a letter. It doesn't hear
   what add-ons or you do (a flag you set with `thea-admin` is not an

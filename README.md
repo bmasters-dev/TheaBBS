@@ -2,18 +2,18 @@
 
 # TheaBBS
 
-A graphical bulletin board system for Linux, written in Rust, in the spirit of
-the graphical BBSes of the mid-1990s. The sysop designs the board as a world of
-screens with buttons and hotspots, and callers reach it with a terminal of its
+A graphical announcement board system for Linux, written in Rust, in the spirit of
+the graphical BBSes of the mid-1990s. The admin designs the board as a world of
+screens with buttons and hotspots, and members reach it with a terminal of its
 own. Inside are forums, mail, file libraries with a picture gallery, live chat,
-bulletins, search and add-ons. Private mail and private chat are sealed end to
-end, so not even the sysop can read them.
+announcements, search and add-ons. Private mail and private chat are sealed end to
+end, so not even the admin can read them.
 
 > **Alpha.** TheaBBS works end to end and runs a real board, but it is young: formats and
 > the database can still change between versions, and there is no release yet. Try it, and
 > expect rough edges.
 
-<p align="center"><img src="docs/images/main-menu.png" width="800" alt="The main menu of a TheaBBS board in the terminal: eight big buttons for forums, files, mail, chat, who is on, house rules, bulletins and log off"></p>
+<p align="center"><img src="docs/images/main-menu.png" width="800" alt="The main menu of a TheaBBS board in the terminal: eight big buttons for forums, files, mail, chat, who's online, house rules, announcements and sign out"></p>
 
 The guides and specifications are also on the [wiki](https://github.com/bmasters-dev/TheaBBS/wiki).
 Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcome in
@@ -25,7 +25,7 @@ Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcom
 | Path | What |
 |---|---|
 | `crates/thea-server` | The server |
-| `crates/thea-term` | The terminal callers use (GTK4) |
+| `crates/thea-term` | The terminal members use (GTK4) |
 | `crates/thea-admin` | Admin tool for the host |
 | `crates/thea-conf` | Configuration app for the host: the admin tool's work as pages (GTK4) |
 | `crates/thea-view` | Screen viewer for screen authors (GTK4) |
@@ -40,7 +40,7 @@ Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcom
 | `crates/thea-spell` | Spell checker with bundled English word lists |
 | `crates/thea-e2e` | Keys for end-to-end encrypted private mail and chat |
 | `starter/` | The starter board a new board begins with |
-| `guides/` | The callers' and the sysop's guides |
+| `guides/` | The members' and the admin's guides |
 | `docs/` | Specifications. Start with `docs/README.md`; every decision is in `docs/DECISIONS.md` |
 | `scripts/check.sh` | Everything a change must pass |
 

@@ -1,5 +1,5 @@
 //! `thea-admin`: the admin's tool on the board's own machine
-//! (docs/sysop.md, plan-m2.md §2.5).
+//! (docs/admin.md, plan-m2.md §2.5).
 //!
 //! M2 talks to the database directly; the admin socket comes with M6.
 

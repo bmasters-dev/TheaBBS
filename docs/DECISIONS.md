@@ -255,7 +255,7 @@ These affect the first code. The rest can wait until their milestone.
 - **Recommendation: A, after M8.**
 - **Decided 2026-12-13: A, after M8.**
 
-### D-22 Screen editor (`sysop.md`)
+### D-22 Screen editor (`admin.md`)
 - **A. After M8**, as a mode of the terminal. Until then: hand-written screens with live reload, error overlays and coordinate helpers.
 - B. Build the editor early, before the board itself.
 - **Recommendation: A.**
@@ -593,7 +593,7 @@ These affect the first code. The rest can wait until their milestone.
 
 - **Asked** (#62, step 6.5): when the sysop removes a member, what happens to their posts, mail and uploads? Options: keep what they wrote for others, shown as by a former member, and delete the rest; delete everything they wrote; or only lock the account.
 - **Decision**: **keep what they wrote for others, with an erase option for data-protection requests**, "taking into consideration any legal requirements". **Remove** deletes the account row: posts, uploads and chat lines stay, unlinked, shown as by "a former member"; their own copies of mail, keys, flags, allowances, credits and sessions go; letters others hold stay with them. **Remove and erase**, for a member who asks for their data to be erased (the GDPR's right to erasure, and laws like it), also deletes their posts (each keeps its place in the thread, empty, as a moderator's delete does), uploads with their files, chat lines, the messages they left for the sysop, their activity-log entries and login records, and takes their name off letters others hold.
-- **With it**: either way the handle is held for 90 days (`retired_handles`, migration 0023), so nobody can join as them at once and pass for them; a join is told only that the handle is taken. `thea-admin handles allow` lets go of it sooner. The board's only sysop cannot be removed. A member who is on is logged off within a second. The log keeps "removed the member Ann", but an erasure is logged without the name. Backups made before a removal still hold the member (sysop.md §2a).
+- **With it**: either way the handle is held for 90 days (`retired_handles`, migration 0023), so nobody can join as them at once and pass for them; a join is told only that the handle is taken. `thea-admin handles allow` lets go of it sooner. The board's only sysop cannot be removed. A member who is on is logged off within a second. The log keeps "removed the member Ann", but an erasure is logged without the name. Backups made before a removal still hold the member (admin.md §2a).
 
 ### D-75 Profile pictures and reports (decided 2026-12-14)
 

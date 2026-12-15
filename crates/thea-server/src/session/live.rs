@@ -224,8 +224,8 @@ impl Session {
                             admin: false,
                         },
                     );
-                    info!(from = %username, to = %c.username, "page");
-                    self.log(Kind::ChatRequest, format!("paged {}", c.username), None)
+                    info!(from = %username, to = %c.username, "chat request");
+                    self.log(Kind::ChatRequest, format!("asked {} to chat", c.username), None)
                         .await;
                     self.notify(NoticeKind::ChatRequest, format!("Asking {} to chat…", c.username));
                     self.chat_request = Some(ChatRequest {
@@ -285,7 +285,7 @@ impl Session {
         hours.open(thea_store::now(), &facts::time_zone(None, board_tz.as_deref()))
     }
 
-    /// Whether "Page the admin" would ring someone now (`bbs.admin_available`).
+    /// Whether "Ask the admin to chat" would ring someone now (`bbs.admin_available`).
     pub(super) async fn admin_available(&self) -> bool {
         self.paging_open().await && !self.board.chat_admins(self.connection()).is_empty()
     }

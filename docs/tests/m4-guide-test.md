@@ -1,7 +1,7 @@
 # End-of-M4 test session (D-46)
 
 Fable 5.2 at max effort worked through `guides/terminal.md` and
-`guides/sysop.md` on 2026-12-13, on a private test board, reading no
+`guides/admin.md` on 2026-12-13, on a private test board, reading no
 source code. This is its report, kept as the list the fixes after it work
 from; `ISSUES.md` records what was fixed. Its screenshots were in a
 temporary folder and are not kept.

@@ -82,7 +82,7 @@ impl values::Guest for Hello {
         match name.as_str() {
             "clicks" => Some(Value::Number(clicks() as i64)),
             "greeting" => Some(Value::Text(GREETING.with(|g| g.borrow().clone()))),
-            "logins" => Some(Value::Number(sign_ins() as i64)),
+            "sign_ins" => Some(Value::Number(sign_ins() as i64)),
             "seen" => Some(Value::Text(storage::get("seen").unwrap_or_default())),
             _ => None,
         }

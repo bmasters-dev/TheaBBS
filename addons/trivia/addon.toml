@@ -28,11 +28,11 @@ about = "Credits for the winner of a game with two players or more; 0 for none."
 
 [values.points]
 kind = "number"
-about = "The caller's points from every game played."
+about = "The member's points from every game played."
 
 [values.wins]
 kind = "number"
-about = "The games the caller has won."
+about = "The games the member has won."
 
 [values.playing]
 kind = "number"

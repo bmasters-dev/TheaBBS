@@ -49,7 +49,7 @@ HELPER = (
 PAGES = {
     "README.md": "Home",
     "guides/terminal.md": "Terminal-Guide",
-    "guides/sysop.md": "Sysop-Guide",
+    "guides/admin.md": "Admin-Guide",
     "guides/conf.md": "Configuration-Guide",
     "guides/addons.md": "Add-on-Guide",
     "docs/README.md": "Specifications",
@@ -63,7 +63,7 @@ PAGES = {
     "docs/e2e.md": "End-to-End-Encryption",
     "docs/addons.md": "Add-ons",
     "docs/terminal.md": "Terminal-Design",
-    "docs/sysop.md": "Sysop-Design",
+    "docs/admin.md": "Admin-Design",
     "docs/DECISIONS.md": "Decisions",
     "docs/roadmap.md": "Roadmap",
     "CHANGELOG.md": "Changelog",
@@ -81,7 +81,7 @@ PAGES = {
 }
 
 SIDEBAR = [
-    ("Guides", ["Terminal-Guide", "Sysop-Guide", "Configuration-Guide", "Add-on-Guide"]),
+    ("Guides", ["Terminal-Guide", "Admin-Guide", "Configuration-Guide", "Add-on-Guide"]),
     (
         "Specifications",
         [
@@ -96,7 +96,7 @@ SIDEBAR = [
             "End-to-End-Encryption",
             "Add-ons",
             "Terminal-Design",
-            "Sysop-Design",
+            "Admin-Design",
         ],
     ),
     (

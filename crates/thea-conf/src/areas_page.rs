@@ -14,7 +14,7 @@ use thea_store::permissions::Scope;
 pub fn build(state: &Shared) -> gtk::Widget {
     let views = gtk::Stack::new();
     views.set_vexpand(true);
-    views.add_titled(&forums_view(state), Some("conferences"), "Forums");
+    views.add_titled(&forums_view(state), Some("forums"), "Forums");
     let libraries = libraries_view(state);
     views.add_titled(&libraries.body, Some("libraries"), "Libraries");
     let waiting = gtk::Box::new(gtk::Orientation::Vertical, 0);

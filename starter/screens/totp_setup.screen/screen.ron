@@ -21,7 +21,7 @@ Screen(
         Text(rect: (380, 182, 1160, 40), text: "Set up two-step sign-in", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
         Text(rect: (400, 250, 1120, 80), text: "Scan the code below with an authenticator app on your phone, then type the six-digit code it shows. From then on the board asks for a code when you sign in.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
         Rect(rect: (760, 350, 400, 400), pen: Some(Pen(color: "black")), fill: Solid("white")),
-        // The QR code for this caller, made by the server (ISSUES.md #16): args are x y width height.
+        // The QR code for this member, made by the server (ISSUES.md #16): args are x y width height.
         Generated(plugin: "totp_qr", args: "770 360 380 380"),
         Text(rect: (400, 770, 1120, 40), text: "Or type this key into the app: {totp.secret}", font: Font(face: "mono", size: (0, 26), style: []), color: "black", align: Center),
         Field(id: "code", rect: (810, 830, 300, 60), kind: Text(max: 6), label: "123456", required: true),

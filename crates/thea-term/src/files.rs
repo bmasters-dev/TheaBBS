@@ -696,7 +696,7 @@ fn cell(f: &FileInfo, sort: Sort) -> String {
         Sort::Date => day(f.uploaded_at),
         Sort::Downloads => f.downloads.to_string(),
         Sort::Library => f.library_title.clone(),
-        Sort::By => f.uploader.clone().unwrap_or_else(|| "sysop".into()),
+        Sort::By => f.uploader.clone().unwrap_or_else(|| "admin".into()),
         Sort::About => f.summary.clone(),
     }
 }
@@ -1847,7 +1847,7 @@ pub fn arrange<'a>(files: &'a [FileInfo], sort: Sort, ascending: bool, filter: &
                 .cmp(&b.library_title.to_lowercase()),
             // The admin's own files are shown as "admin".
             Sort::By => {
-                let by = |f: &FileInfo| f.uploader.as_deref().unwrap_or("sysop").to_lowercase();
+                let by = |f: &FileInfo| f.uploader.as_deref().unwrap_or("admin").to_lowercase();
                 by(a).cmp(&by(b))
             }
             Sort::About => a.summary.to_lowercase().cmp(&b.summary.to_lowercase()),
@@ -1991,7 +1991,7 @@ mod tests {
         by[2].uploader = Some("ann".into());
         assert_eq!(
             names(&arrange(&by, Sort::By, true, "")),
-            ["gamma.png", "Alpha.txt", "beta.zip"]
+            ["Alpha.txt", "gamma.png", "beta.zip"]
         );
         assert_eq!(names(&arrange(&files, Sort::Name, true, "GAME")), ["beta.zip"]);
         assert_eq!(names(&arrange(&files, Sort::Name, true, " sun ")), ["gamma.png"]);

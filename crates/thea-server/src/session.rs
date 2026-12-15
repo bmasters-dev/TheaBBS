@@ -141,7 +141,7 @@ struct Shown {
 enum Pending {
     /// A `Confirm`: the actions for Yes and for No.
     Actions { yes: Vec<Action>, no: Vec<Action> },
-    /// The `Ask` after "Page the admin" found nobody.
+    /// The `Ask` after "Ask the admin to chat" found nobody.
     AdminMessage,
     /// A `Purchase` to confirm (M6 step 6.3).
     Purchase {
@@ -1480,7 +1480,7 @@ impl Session {
         {
             Ok(user) => {
                 self.board.limiter().succeeded(&key);
-                info!(user = %user.username, address = %self.visitor.address, "login");
+                info!(user = %user.username, address = %self.visitor.address, "sign in");
                 self.proceed(user, form.is_on("remember"), false).await;
             }
             Err(SignInErrorOr::SignIn(why)) => {
@@ -2397,7 +2397,7 @@ impl Session {
         let forum = match self.board.store.forum_by_name(name).await {
             Ok(Some(c)) => c,
             Ok(None) => {
-                warn!(forum = %name, "OpenLibraries names a conference that does not exist: \
+                warn!(forum = %name, "OpenLibraries names a forum that does not exist: \
                     thea-admin conference create {name} \"Title\"");
                 return self.message("Those libraries are not on this board.");
             }
@@ -2587,7 +2587,7 @@ impl Session {
         let forum = match store.forum_by_name(name).await {
             Ok(Some(c)) => c,
             Ok(None) => {
-                warn!(forum = %name, "OpenForums names a conference that does not exist: \
+                warn!(forum = %name, "OpenForums names a forum that does not exist: \
                     thea-admin conference create {name} \"Title\"");
                 return self.message("That forum is not on this board.");
             }

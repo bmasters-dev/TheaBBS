@@ -93,7 +93,7 @@ pub struct Inputs<'a> {
     /// The connection number, once signed in.
     pub connection: Option<u32>,
     pub user: Option<&'a User>,
-    /// When the member last called before this call.
+    /// When the member last visited before this visit.
     pub previous_visit: Option<i64>,
     pub form: &'a BTreeMap<String, String>,
     /// The member's effective allowances (missing ones are unlimited).

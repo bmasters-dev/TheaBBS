@@ -57,12 +57,12 @@ if [ ! -f "$BOARD/thea-server.toml" ]; then
     read -rp "The board's name [My TheaBBS]: " NAME
     NAME="${NAME:-My TheaBBS}"
     "$BIN/thea-admin" init "$BOARD" --name "$NAME" || { pause; exit 1; }
-    # For testing at home: only this computer and your own network may call.
+    # For testing at home: only this computer and your own network may connect.
     "$BIN/thea-admin" --config "$BOARD" access local
     echo
-    read -rp "Your handle (your name on the board, e.g. Sam): " HANDLE
-    until "$BIN/thea-admin" --config "$BOARD" user create "$HANDLE" --sysop; do
-        read -rp "Try again. Your handle: " HANDLE
+    read -rp "Your username (your name on the board, e.g. Sam): " ADMIN_NAME
+    until "$BIN/thea-admin" --config "$BOARD" user create "$ADMIN_NAME" --admin; do
+        read -rp "Try again. Your username: " ADMIN_NAME
     done
     echo
     echo "Done. Write down the board key printed above: your terminal shows it too."
@@ -93,7 +93,7 @@ terminal() {
 approve() {
     echo "Waiting for your approval:"
     "$BIN/thea-admin" --config "$BOARD" user pending
-    read -rp "Handle to approve (Enter for none): " WHO
+    read -rp "Username to approve (Enter for none): " WHO
     if [ -n "$WHO" ]; then
         "$BIN/thea-admin" --config "$BOARD" user approve "$WHO"
     fi

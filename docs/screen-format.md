@@ -1,12 +1,12 @@
 # TheaBBS screen format, version 1 (draft)
 
-Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** the `thea-admin screen pack`, `screen unpack` and `check` commands named below (to check a screen, open it in `thea-view`, which lists its problems). For running a board, read `guides/sysop.md` first; this is the reference behind it.
+Status: the specification of version 1, written before the code (2026-12-13) and built in M1 to M4. Its open questions are decided or moved to `DECISIONS.md` (section 12). **Not built yet:** the `thea-admin screen pack`, `screen unpack` and `check` commands named below (to check a screen, open it in `thea-view`, which lists its problems). For running a board, read `guides/admin.md` first; this is the reference behind it.
 
 ## 1. Purpose and scope
 
-A TheaBBS screen is what a caller sees and clicks: a drawing, buttons, menus and the rules that decide what appears for whom. This document defines how a screen is written down. It is the contract between:
+A TheaBBS screen is what a member sees and clicks: a drawing, buttons, menus and the rules that decide what appears for whom. This document defines how a screen is written down. It is the contract between:
 
-- the **TheaBBS server**, which loads screens, works out the conditions for each caller and sends the result;
+- the **TheaBBS server**, which loads screens, works out the conditions for each member and sends the result;
 - the **TheaBBS client**, which draws what it receives and reports clicks and keys;
 - **tools** that write screens, such as a future screen editor.
 
@@ -15,10 +15,10 @@ Not covered here: the wire protocol, the client's look, and the plugin interface
 ## 2. Design principles
 
 1. **A screen is a sequence.** Items are drawn in list order and there is no separate depth order. The list is the real structure of a screen.
-2. **Conditions are decided on the server.** Only the parts a caller is allowed to see leave the server, and only the actions a button is allowed to run are run. The client never receives hidden content or the conditions themselves.
-3. **A virtual canvas.** Coordinates are in a virtual canvas, 1920 × 1080 by default, scaled to the caller's window with the aspect ratio kept. A screen may declare another size, such as 800 × 600. Space left over when the window has another shape is filled by the background, never by black bars (section 6.5).
+2. **Conditions are decided on the server.** Only the parts a member is allowed to see leave the server, and only the actions a button is allowed to run are run. The client never receives hidden content or the conditions themselves.
+3. **A virtual canvas.** Coordinates are in a virtual canvas, 1920 × 1080 by default, scaled to the member's window with the aspect ratio kept. A screen may declare another size, such as 800 × 600. Space left over when the window has another shape is filled by the background, never by black bars (section 6.5).
 4. **Readable text files.** A screen is a text file a person can read, diff and keep in git. Binary encodings for the wire are the protocol's business.
-5. **Nothing in the format runs code on the caller's machine.** Plugins run on the server; the client only draws and reports input.
+5. **Nothing in the format runs code on the member's machine.** Plugins run on the server; the client only draws and reports input.
 
 ## 3. Files and encoding
 
@@ -26,13 +26,13 @@ Not covered here: the wire protocol, the client's look, and the plugin interface
 - **A screen carries its own images, sounds and special fonts** (**D-39**), so copying, moving or sharing one file can never break it. A `.screen` is a **package** in one of two forms, which the loader treats the same:
   - **Packed**: a single zip file. At its root, `screen.ron` (the screen) and the folders `img/`, `snd/` and `fonts/`. Images and sounds are stored without recompression, since they are already compressed.
   - **Unpacked**: a folder named `main.screen/` with the same contents, for hand-editing and live reload. `thea-admin screen pack` and `screen unpack` switch between the two; the future editor saves packed files.
-- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the sysop chooses to keep in one place. `thea-admin check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
+- Asset paths in a screen (`img/main-bg.jpg`) are **inside the package**. The only exceptions are the bundled fonts and an explicit `shared:` prefix (`shared:img/logo.png`) for board-wide assets that the admin chooses to keep in one place. `thea-admin check` reports every `shared:` link that does not resolve, and `screen pack --embed-shared` copies them in.
 - Duplicates cost nothing on the wire: assets travel by content hash (`protocol.md` §7), so a logo carried by fifty screens is sent to a terminal, and cached there, once.
 - Package safety: no paths with `..`, no links, size caps for the whole package (64 MiB) and each entry, and the zip is read with the `zip` crate (9.9.0).
 - A screen is referred to by its **name**: the file name without extension, relative to the screen directory. `main` means `screens/main.screen`; `games/chess` means `screens/games/chess.screen`. Names are lower case: letters, digits, `-`, `_` and `/`.
 - Every file starts with `format: 1`. A loader rejects any version it does not know.
 - Any field shown with a default in this document can be left out. `Option` fields default to `None`, lists to empty.
-- Required screens: `sign_in` (first screen of a session, configurable per listener), `new_member` (joining), `totp`, `totp_setup` and `change_password` (login steps, `protocol.md` §5), `out_of_time`, `missing` (shown when a named screen does not exist) and `error`. The starter board supplies them all.
+- Required screens: `sign_in` (first screen of a session, configurable per listener), `new_member` (joining), `totp`, `totp_setup` and `change_password` (sign-in steps, `protocol.md` §5), `out_of_time`, `missing` (shown when a named screen does not exist) and `error`. The starter board supplies them all.
 
 ## 4. Top-level structure
 
@@ -59,9 +59,9 @@ There are three kinds of screen:
 |---|---|
 | `None` | Sent each time it is shown |
 | `Session` | Sent once per session, then reused |
-| `Persistent` | Kept on the caller's machine between sessions and reused until it changes |
+| `Persistent` | Kept on the member's machine between sessions and reused until it changes |
 
-There is no screen ID or revision number to keep up: TheaBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the caller can be cached. Conditions are resolved per caller, so the server caches each distinct result, not the source.
+There is no screen ID or revision number to keep up: TheaBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the member can be cached. Conditions are resolved per member, so the server caches each distinct result, not the source.
 
 ### 4.2 Transitions
 
@@ -135,9 +135,9 @@ Text(
 - **Size** is `(width, height)` in canvas units; a width of 0 means "natural for this height".
 - **Style**: any of `Bold`, `Italic`, `Underline`, `Strike`.
 - **`&` hot keys**: in a button caption, `&` before a letter underlines it and makes it the key (`&&` is a literal `&`). In other text `&` is literal.
-- **Faces** are logical names that TheaBBS maps to bundled fonts, so every caller sees the same thing: `serif`, `sans`, `mono`, `symbol`, `dingbats`, `script`, `logotype`, plus any font the sysop installs in `assets/fonts/`. The bundled fonts (`assets/fonts/README.md`): Liberation Serif, Sans and Mono; Noto Sans Math for `symbol`; Noto Sans Symbols 2 for `dingbats`; Great Vibes for `script`; Cinzel for `logotype`.
+- **Faces** are logical names that TheaBBS maps to bundled fonts, so every member sees the same thing: `serif`, `sans`, `mono`, `symbol`, `dingbats`, `script`, `logotype`, plus any font the admin installs in `assets/fonts/`. The bundled fonts (`assets/fonts/README.md`): Liberation Serif, Sans and Mono; Noto Sans Math for `symbol`; Noto Sans Symbols 2 for `dingbats`; Great Vibes for `script`; Cinzel for `logotype`.
 - **Placeholders** in `{...}` are filled in on the server before sending (section 10). `{{` and `}}` are literal braces.
-- **Languages**: `text` is the system default; `lang` gives translations by language tag. The caller sees their own language when there is one.
+- **Languages**: `text` is the system default; `lang` gives translations by language tag. The member sees their own language when there is one.
 - No length limit.
 
 ### 6.4 Images
@@ -171,7 +171,7 @@ When the window's shape differs from the canvas, the canvas is scaled to fit and
 
 ### 6.7 Sound
 
-`Sound(src: "snd/welcome.ogg", repeat: false)`. Formats: Ogg Vorbis, WAV, MP3, FLAC. The file does not have to exist on the caller's machine already: it is sent and cached like an image.
+`Sound(src: "snd/welcome.ogg", repeat: false)`. Formats: Ogg Vorbis, WAV, MP3, FLAC. The file does not have to exist on the member's machine already: it is sent and cached like an image.
 
 ## 7. Buttons and forms
 
@@ -214,7 +214,7 @@ Button(rect: (460, 960, 64, 64), style: Raised(caption: ""), tip: "Mail",
 ```
 - **Overlap**: where buttons overlap, the one **earlier** in the list wins.
 - **Actions** run in order when the button is pressed. They may contain `If` groups, which the server checks at the moment of the press.
-- A button may be inside an `If`. Then it exists only for callers for whom the condition holds.
+- A button may be inside an `If`. Then it exists only for members for whom the condition holds.
 
 ### 7.2 Button state
 
@@ -230,7 +230,7 @@ Field(id: "agree", rect: (...), kind: Check, label: "I agree to the rules"),
 Field(id: "color", rect: (...), kind: Choice(["Red", "Green", "Blue"])),
 ```
 
-Kinds: `Text(max)`, `Password`, `Number(min, max)`, `Check`, `Choice([...])`, `MultiLine(max)`. A field may open with something in it: `value: "{user.location}"` (placeholders filled; never for `Password` fields). A button submits the form with `Submit(to: "<handler>")`. The handler is a server add-on, or one of the built-in handlers `sign_in`, `guest` (a guest call, if the board takes guests; the form may be empty), `new_member`, `totp`, `totp_setup`, `change_password` (after a temporary password; for a member already in, the field `current` must hold the password in use), `profile` (fields `location` and `about`, at most 40 and 160 characters), `forget_computers` (every computer that remembers the member but this one) and `forget_this_computer` (all of them; the terminal drops its token too). Field values are visible to conditions and placeholders of the next screen as `form.<id>` (section 10), **except `Password` fields**, which are passed only to the handler and are never shown, stored in `form.*` or logged.
+Kinds: `Text(max)`, `Password`, `Number(min, max)`, `Check`, `Choice([...])`, `MultiLine(max)`. A field may open with something in it: `value: "{user.location}"` (placeholders filled; never for `Password` fields). A button submits the form with `Submit(to: "<handler>")`. The handler is a server add-on, or one of the built-in handlers `sign_in`, `guest` (a guest visit, if the board takes guests; the form may be empty), `new_member`, `totp`, `totp_setup`, `change_password` (after a temporary password; for a member already in, the field `current` must hold the password in use), `profile` (fields `location` and `about`, at most 40 and 160 characters), `forget_computers` (every computer that remembers the member but this one) and `forget_this_computer` (all of them; the terminal drops its token too). Field values are visible to conditions and placeholders of the next screen as `form.<id>` (section 10), **except `Password` fields**, which are passed only to the handler and are never shown, stored in `form.*` or logged.
 
 ## 8. Menus
 
@@ -254,13 +254,13 @@ Menu items take the same actions as buttons. A menu may be inside an `If` in the
 
 ```ron
 If(when: "session.new_member", then: [ ... ], else: [ ... ]),
-If(when: "flag.sysop and not session.local", then: [ ... ]),
+If(when: "flag.admin and not session.local", then: [ ... ]),
 If(when: "user.visits > 50 or user.age >= 21", then: [ ... ]),
 ```
 
 - `then` and `else` hold items (in an item list) or actions (in an action list). `If`s nest.
 - **Expressions** are text in a small language (full grammar in a separate document):
-  - names of **user flags**: `sysop`, `games`, or explicitly `flag.games`;
+  - names of **user flags**: `admin`, `games`, or explicitly `flag.games`;
   - **run-time facts**: `session.new_member`, `session.local`, `session.expired`, `session.adult`, `session.out_of_time`, `session.new_mail`, `client.current`, `client.version`, … (full list in `expressions.md` §3);
   - **values** for comparison: `user.*` (every account field: calls, uploads, downloads, balance, allowances and what is left of them, dates, the name), `bbs.*`, and the **clock**: `time.hour`, `time.minute`, `date.weekday`, `date.month`, `date.day`;
   - operators `and`, `or`, `not`, parentheses, `== != < <= > >=`, `in` for lists, string matching that ignores case, and `blank` for an empty value (which is not zero);
@@ -271,7 +271,7 @@ If(when: "user.visits > 50 or user.age >= 21", then: [ ... ]),
 
 - `Include("parts/common-buttons")` inserts another screen's items when the screen is loaded. Shared parts can be changed in one place. The included items take their images and sounds from the **included** screen's package, so a shared part carries its own pictures. Includes may nest 16 deep; a cycle is reported by `check` and skipped when shown.
 - `Generated(plugin: "stats", args: "top10")` asks a server plugin for items at send time. The plugin returns items in this format, which the server validates before sending. Items from add-ons (here and in `AddOn` windows) may carry only the `Callback(name)` action, which hands the click back to the add-on, plus `Goto`, `Back` and `Home` if the add-on holds the `screens.navigate` capability. Any other action from an add-on is rejected, so an add-on cannot hand out flags, templates or credits through a button (`addons.md` §4).
-- One generator is built into the server: `Generated(plugin: "totp_qr", args: "x y width height")` on the `totp_setup` screen draws the caller's two-step QR code in that rectangle (`accounts.md` §2). It returns an `Image` whose `src` is `generated:totp_qr`: a `generated:` asset is made by the server for one caller, so a screen file may not name one itself.
+- One generator is built into the server: `Generated(plugin: "totp_qr", args: "x y width height")` on the `totp_setup` screen draws the member's two-step QR code in that rectangle (`accounts.md` §2). It returns an `Image` whose `src` is `generated:totp_qr`: a `generated:` asset is made by the server for one member, so a screen file may not name one itself.
 
 ### 9.3 Timers
 
@@ -287,7 +287,7 @@ A timer runs its actions after `after` seconds; 0 means at once. A screen may ha
 
 - `{user.username}`, `{user.real_name}`, `{user.visits}`, `{user.last_visit_at}`, `{user.left.minutes}`, `{user.left.download_bytes}`, `{user.balance}`, … (any value under `user.`);
 - `{bbs.name}`, `{bbs.admin}`, `{bbs.users}`, `{bbs.visits_today}`, `{bbs.online}`, `{bbs.files}`, …;
-- `{time.now}`, `{date.today}`, `{date.weekday}` (formatted for the caller's language);
+- `{time.now}`, `{date.today}`, `{date.weekday}` (formatted for the member's language);
 - `{form.<id>}` (the previous form's values, never passwords) and `{<addon>.<name>}` (a value an add-on provides).
 
 The names are the value names of `expressions.md` §3. Formatting: `{user.balance:thousands}`, `{user.last_visit_at:date}`, `{user.last_visit_at:relative}`, `{bbs.users:thousands}`, `{bbs.files:count(file)}` (the full list is in `expressions.md` §4). An unknown placeholder shows as itself and is logged.
@@ -306,25 +306,25 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `Jump` | Ask for a keyword and go to its screen (keywords in the screen index) |
 | `Message(text)` | A message box with OK |
 | `Confirm(text: "Sure?", yes: [...], no: [...])` (`no` may be left out) | Yes/no question, then actions |
-| `Document(name, title)` | Open a bulletin/document in a viewer window |
-| `SetFlag(name)`, `ClearFlag(name)`, `ToggleFlag(name)` | Change one of the caller's own flags (takes effect at once). Only flags the sysop defined as screen-settable (**D-41**); a flag from the caller's template cannot be cleared this way |
-| `OpenLibraries(conference, title)` | Open a conference's file libraries |
-| `OpenForums(conference, title)` | Open a conference's message topics |
+| `Document(name, title)` | Open an announcement/document in a viewer window |
+| `SetFlag(name)`, `ClearFlag(name)`, `ToggleFlag(name)` | Change one of the member's own flags (takes effect at once). Only flags the admin defined as screen-settable (**D-41**); a flag from the member's template cannot be cleared this way |
+| `OpenLibraries(forum, title)` | Open a forum's file libraries |
+| `OpenForums(forum, title)` | Open a forum's message topics |
 | `Mail` | Open the mail window |
-| `WriteMail(to)` | Open the mail window with a new letter to `to` (handles separated by commas; placeholders such as `{bbs.admin}` are filled in) |
-| `WhosOnline` | Open the who-is-on list |
-| `ChatWithAdmin` | Page the sysop |
+| `WriteMail(to)` | Open the mail window with a new letter to `to` (usernames separated by commas; placeholders such as `{bbs.admin}` are filled in) |
+| `WhosOnline` | Open the who's-online list |
+| `ChatWithAdmin` | Asks the admin to chat |
 | `Download(file)`, `Preview(file)` | Queue a file, or preview it |
 | `Plugin(name, args)` | Start a server plugin in its own window or slot |
 | `Purchase(item, price, then: [...])` | Spend `price` credits (points) after a confirmation, then run the `then` actions (for example `ApplyTemplate`) |
 | `Chat(room)` | Open a chat room window |
-| `ChatWithMember` | Ask for a handle and page that user |
+| `ChatWithMember` | Ask for a username and page that user |
 | `Search` | Open the search window |
 | `Profile` | Open the About you window, where a member fills in the board's profile fields (`accounts.md` §2) |
 | `Transfers` | Open the transfer queue |
 | `Upload(library)` | Open the upload dialog for a library |
 | `Callback(name)` | Hand the click back to the add-on that drew the item (add-on items only) |
-| `ApplyTemplate(id, Absolute \| Minimum)` | Apply a membership template; only templates the sysop marked screen-applicable (**D-41**) |
+| `ApplyTemplate(id, Absolute \| Minimum)` | Apply a membership template; only templates the admin marked screen-applicable (**D-41**) |
 | `PlaySound(src)` | Play a sound |
 | `Submit(to)` | Send the form's fields to a handler |
 | `Select(id, on)`, `SetText(id, text)`, `Repaint` | Change the shown screen |
@@ -339,7 +339,7 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 - **Q3 Client.** Decided 2026-12-13: a dedicated native graphical terminal (desktop program), not a web browser, for the retro version.
 - **Q4 Modern extras.** Moved to `DECISIONS.md` as D-31.
 - **Q5 Forms.** Moved to `DECISIONS.md` as D-32.
-- **Q6 Text-only callers.** Decided 2026-12-13: no text view of screens. A plain telnet/SSH caller gets a short text greeting saying where to get the TheaBBS terminal (protocol document).
+- **Q6 Text-only members.** Decided 2026-12-13: no text view of screens. A plain telnet/SSH member gets a short text greeting saying where to get the TheaBBS terminal (protocol document).
 - **Q7 Wire encoding.** Answered in `protocol.md` §4 and §7: resolved screens travel as CBOR (D-10).
 
 ## Appendix A. Small complete example
@@ -373,8 +373,8 @@ Screen(
         ], else: [
             Button(rect: (760, 640, 400, 90), style: Raised(caption: "&Continue"), actions: [ Goto("main") ]),
         ]),
-        If(when: "flag.sysop", then: [
-            Button(rect: (1720, 1010, 180, 50), style: Flat(caption: "Sysop"), actions: [ Goto("sysop/console") ]),
+        If(when: "flag.admin", then: [
+            Button(rect: (1720, 1010, 180, 50), style: Flat(caption: "Admin"), actions: [ Goto("admin/console") ]),
         ]),
     ],
 )

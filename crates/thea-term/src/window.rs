@@ -754,7 +754,7 @@ fn board_dialog(parent: &gtk::Window, board: &str, kind: &DialogKind) -> gtk::Wi
 }
 
 fn line_dropped(parent: &gtk::Window, reason: &str) -> gtk::Window {
-    let again = button("Call again", "", || act(App::redial));
+    let again = button("Connect again", "", || act(App::redial));
     again.add_css_class("suggested-action");
     let list = button("Back to the board list", "", || act(App::give_up));
     let w = question(

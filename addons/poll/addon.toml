@@ -21,7 +21,7 @@ about = "The question."
 
 [values.voted]
 kind = "yes-no"
-about = "Whether the caller has voted."
+about = "Whether the member has voted."
 
 [values.votes]
 kind = "number"

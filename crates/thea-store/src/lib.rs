@@ -448,7 +448,7 @@ impl Store {
         )
     }
 
-    /// Counts a call: first and last call times and the call counter.
+    /// Counts a visit: first and last visit times and the visit counter.
     pub async fn record_visit(&self, user_id: i64) -> Result<(), StoreError> {
         let t = now();
         sqlx::query(

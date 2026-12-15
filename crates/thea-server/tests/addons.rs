@@ -296,7 +296,7 @@ async fn events_and_jobs() {
         ask("seen").await == Some(thea_addon::Value::Text("Bob wrote in General: Hi all".into()))
     })
     .await;
-    assert_eq!(ask("logins").await, Some(thea_addon::Value::Number(1)));
+    assert_eq!(ask("sign_ins").await, Some(thea_addon::Value::Number(1)));
 
     // The job gets its row on the next tick, and shows with the board's.
     let now = thea_store::now();

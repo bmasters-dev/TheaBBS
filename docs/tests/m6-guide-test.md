@@ -1,6 +1,6 @@
 # End-of-M6 test session (D-46)
 
-Fable 5.2 at max effort worked through `guides/terminal.md`, `guides/sysop.md`
+Fable 5.2 at max effort worked through `guides/terminal.md`, `guides/admin.md`
 and `guides/conf.md` on 2026-12-14, on a private test board, reading no source
 code. This is its report, kept as the list the fixes after it work from. Its
 screenshots and logs were in a temporary folder and are not kept.
@@ -39,7 +39,7 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 - Note: I had no real keyboard. If one does the same, this belongs at the top of the list. Typing a comma into "Where you are" settles it.
 
 **A4. A library in a staff-only conference can be found and downloaded by every member.**
-- Where: sysop.md §7: "A caller who may not `read` a conference never sees it. … So `permission set read sysop --conference staff` makes a staff-only room." §8: "Libraries belong to a forum **conference**".
+- Where: admin.md §7: "A caller who may not `read` a conference never sees it. … So `permission set read sysop --conference staff` makes a staff-only room." §8: "Libraries belong to a forum **conference**".
 - Did: in thea-conf Areas made the conference `games` and set its read to `sysop`; made the library `gamefiles` in it, put `staffsecret.txt` in its folder, **Scan**. As Dot, an ordinary member, searched for "staffsecret".
 - Expected: nothing found.
 - Got: "Files (1) staffsecret.txt — Game files · 46 bytes". Clicking it opened the library's window with **Download** and **Upload…**; the download worked (log: "download Dot (node 3): staffsecret.txt"). The file also showed under new files. The forum side is right: the conference is not in her dropdown and Search finds none of its posts.
@@ -48,11 +48,11 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 **A5. Closing a chat room to members leaves those already inside reading and talking.**
 - Where: thea-conf, Areas, Chat rooms, **Who may come in**.
 - Did: Dot and Sam were in the Lobby. Set Who may come in to `sysop`: "Lobby is open to members for whom sysop."
-- Expected: Dot is put out of the room (sysop.md §16 says of the Sysop windows: "A window closes by itself if its power is taken away while it is open.").
+- Expected: Dot is put out of the room (admin.md §16 says of the Sysop windows: "A window closes by itself if its power is taken away while it is open.").
 - Got: Dot stayed in. She still received "Sam: staff only line three", and her own line "Dot can still talk here" went to the room. Only after she left and tried to come back: "That chat room is not open to you."
 
 **A6. The board's only sysop can be demoted with no question.**
-- Where: sysop.md §5: "The board's only sysop can't be removed." (That part holds, in both tools: "Sam is the board's only sysop: make someone else a sysop first".)
+- Where: admin.md §5: "The board's only sysop can't be removed." (That part holds, in both tools: "Sam is the board's only sysop: make someone else a sysop first".)
 - Did: thea-conf, Members, Sam (the only sysop). (a) Emptied **Their own flags** and pressed Enter. (b) Pressed **Back to the waiting room**, then **Approve**.
 - Expected: the same refusal, or at least a question.
 - Got: (a) "Sam holds: no flags of their own." (b) "Sam is back in the waiting room until approved.", and the approval put him on new user: `user show Sam` then says "template: new user / flags: helper / own: none". Either way the board has no sysop. `thea-admin user flag Sam -sysop` ("Sam no longer has sysop.") and `user wait Sam` do the same. It is easy to do by accident: typing one new flag into the box replaces the list. (To mend: type `sysop` back into the box, or `thea-admin user flag Sam +sysop`.)
@@ -84,13 +84,13 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 - Got: thea-conf still listed the old members and said "Ann now has 8 credits."; on the live board `thea-admin credits Ann` says `no user called "Ann"`. thea-conf's open files were `board/before-restore-2026-12-14-084255/board.db`, `-wal` and `-shm`, and that `-wal` changed at the moment of the Give. Everything done in thea-conf from then on goes to the dead copy until it is restarted, with no sign of it. (After a restore done in thea-conf itself, it shows the restored board correctly.)
 
 **A10. Purchase takes the credits when its `ApplyTemplate` is refused.**
-- Where: sysop.md §15, a `Purchase` button: `Purchase(item: "VIP with a message", price: 2, then: [ApplyTemplate(id: "VIP", mode: Absolute), Message("You are VIP now.")])`.
+- Where: admin.md §15, a `Purchase` button: `Purchase(item: "VIP with a message", price: 2, then: [ApplyTemplate(id: "VIP", mode: Absolute), Message("You are VIP now.")])`.
 - Did: `thea-admin template screens VIP off`, then pressed the button as a member and answered Yes.
 - Expected: nothing spent when what is sold cannot be given.
 - Got: 2 credits spent, template unchanged, and the caller is told "You are VIP now." Only the server's log knows: a WARN "a screen tried to apply a template that is not screen-applicable".
 
 **A11. Remove and erase leaves the member's name and words behind.**
-- Where: thea-conf's dialog: "Remove and erase: for when bob asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and letters others hold no longer show their name." sysop.md §5 adds "the messages they left you".
+- Where: thea-conf's dialog: "Remove and erase: for when bob asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and letters others hold no longer show their name." admin.md §5 adds "the messages they left you".
 - Did: erased Cat in thea-conf (while she was on) and Ann with `thea-admin user remove Ann --erase`.
 - Expected: no trace of either on the live board.
 - Got: what the dialog lists does go, but:
@@ -119,7 +119,7 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 - Got: Board still showed "How people join: approval" while the board was in `invite` mode, "Paging hours: always" after `paging-hours 09:00-10:00`, and "Accounts past their last day: carry on as they are" while it was `lapsed`. Templates lacked `lapsed` and `VIP`. Members lacked Cat and Dot until I typed in Find a member. Leaving and returning does not reload these pages (Messages, Documents and screens and Backups do reload); no page updates while it is open, and there is no Refresh. A stale box left alone does not write its old value back (checked), but the sysop is reading wrong settings.
 
 **A15. Changes missing from the activity log.**
-- Where: conf.md §1: "What you change is written to the activity log"; sysop.md §17: "Changes made with `thea-admin` or `thea-conf` end "(by the sysop, with thea-admin)"."
+- Where: conf.md §1: "What you change is written to the activity log"; admin.md §17: "Changes made with `thea-admin` or `thea-conf` end "(by the sysop, with thea-admin)"."
 - Did: made each change, then read `thea-admin activity`.
 - Expected: an entry for each.
 - Got no entry for:
@@ -130,7 +130,7 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 - And one wrong entry: **Take** 10 from a member who holds 5 takes 5 (ledger −5), but the log says "took 10 credits from Dot".
 
 **A16. The sysop is not told about profile reports.**
-- Where: sysop.md §5: "**Report…**: a member says what is wrong, and you are told."
+- Where: admin.md §5: "**Report…**: a member says what is wrong, and you are told."
 - Did: three members reported Ann's profile while Sam was on.
 - Expected: a notice.
 - Got: Sam's status line did not change. The reports are found only by opening Waiting for approval, thea-conf's Reports… or `report list`.
@@ -172,13 +172,13 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 - Got: "Nobody is waiting." more than 70 seconds later. Choosing the menu item again only raises the stale window; it has to be closed and opened again.
 
 **A22. Out of time: other windows keep working, and a page to the sysop is cut off.**
-- Where: sysop.md §6: the out_of_time screen "that they can't leave".
+- Where: admin.md §6: the out_of_time screen "that they can't leave".
 - Did: as bob, with a forum window open, let the time run out. In another run pressed **Page the sysop** on the Out of time screen.
 - Expected: nothing more can be done except log off or page; a chat the sysop accepts is allowed to go on.
 - Got: bob posted a forum reply from the open window after the Out of time screen appeared. The sysop accepted the page and the private chat opened, but the board hung up 60 seconds after the screen appeared (Sam saw "bob left the chat.").
 
 **A23. `thea-admin`: the word `help` anywhere on the line prints the whole usage and does nothing.**
-- Where: `thea-admin profile-field set <key> help <value>` (its own usage text names it); sysop.md §2.
+- Where: `thea-admin profile-field set <key> help <value>` (its own usage text names it); admin.md §2.
 - Did: `profile-field set <key> help "<text>"`; also `broadcast "help"`, `credits give Ann 1 --reason help`, `room topic lobby help`.
 - Expected: the command runs.
 - Got: the full usage, exit 0, nothing done. A field's help line can be set only in thea-conf.
@@ -218,13 +218,13 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 
 ## B. Guide errors (the program is right, the guide is wrong)
 
-**B1. Out of time: "two minutes later".** terminal.md §4 ("two minutes later the board hangs up") and sysop.md §6 ("two minutes later they are logged off"). The starter `out_of_time` screen logs off after one minute (`Timer(after: 60, actions: [Logoff])`; its own comment says "Logs off by itself after a minute."; measured 60 seconds twice). The server's own stop comes at two.
+**B1. Out of time: "two minutes later".** terminal.md §4 ("two minutes later the board hangs up") and admin.md §6 ("two minutes later they are logged off"). The starter `out_of_time` screen logs off after one minute (`Timer(after: 60, actions: [Logoff])`; its own comment says "Logs off by itself after a minute."; measured 60 seconds twice). The server's own stop comes at two.
 
-**B2. sysop.md §6: "Each is an `out_of_time` entry in the activity log."** There is one entry per run, "ran out of time", written when the screen appears. The warnings are not entries, and the logoff is a plain "logged off".
+**B2. admin.md §6: "Each is an `out_of_time` entry in the activity log."** There is one entry per run, "ran out of time", written when the screen appears. The warnings are not entries, and the logoff is a plain "logged off".
 
 **B3. conf.md §5: "Libraries: make one (name, title, conference, folder, callers may upload)".** The form has no folder box. The library gets `files/<name>` ("Made the library Game files. Put files in …/board/files/gamefiles and press Scan."), and the folder is changed afterward on the library's page.
 
-**B4. sysop.md §5, a hidden profile: "other members see only the handle".** They also see "Hidden from members after reports, until the sysop looks at it.", "member since … · 1 call · last call …" and **Write to Ann**.
+**B4. admin.md §5, a hidden profile: "other members see only the handle".** They also see "Hidden from members after reports, until the sysop looks at it.", "member since … · 1 call · last call …" and **Write to Ann**.
 
 **B5. conf.md §1: "the box shows what is kept."** A member's **Their own flags** box keeps the refused text (after `"Games!" is not a flag name: use letters, digits and _`), even after leaving the box. The Templates page's flags box does go back to what is kept.
 
@@ -232,17 +232,17 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 
 **B7. terminal.md §1: a board called from the command line is "named after the address until the board says its name".** The entry stayed "127.0.0.1:28830" after many calls.
 
-**B8. sysop.md §7: "In the list for one conference, `write` and `add_topic` without a value of their own follow `read`."** `permission list --conference games` shows "read sysop / write true / add_topic true".
+**B8. admin.md §7: "In the list for one conference, `write` and `add_topic` without a value of their own follow `read`."** `permission list --conference games` shows "read sysop / write true / add_topic true".
 
-**B9. sysop.md §14: "Library folders the backup didn't hold … stay as they are."** Restoring a backup made with library files moved `files/gamefiles`, a library made after that backup, into the before-restore folder. Nothing is lost, but it does not stay.
+**B9. admin.md §14: "Library folders the backup didn't hold … stay as they are."** Restoring a backup made with library files moved `files/gamefiles`, a library made after that backup, into the before-restore folder. Nothing is lost, but it does not stay.
 
-**B10. sysop.md §15: "Give the VIP template a last day with `expired` (section 5) if a month should end."** A template has no last day: `user expires` sets one member's, and `expired` says what happens to every account past its day. A screen cannot set a last day, so a bought month ends only if the sysop sets `user expires` for each buyer by hand.
+**B10. admin.md §15: "Give the VIP template a last day with `expired` (section 5) if a month should end."** A template has no last day: `user expires` sets one member's, and `expired` says what happens to every account past its day. A screen cannot set a last day, so a bought month ends only if the sysop sets `user expires` for each buyer by hand.
 
 **B11. Starter welcome screen under `expired keep`:** "Your membership has run out: some areas are closed until the sysop renews it." Nothing is closed on the starter board; keep means carry on as before.
 
 **B12. conf.md §11: Restore "is grayed out while it runs".** Only if the board was running when the page was opened; a page opened while the board was stopped keeps the button live after the board starts. The lock refuses the restore either way: "the board in … is in use: thea-server is running it, or a restore is under way".
 
-**B13. sysop.md §2: "a command it doesn't understand shows the usage of that command only".** True for a wrong word after the command (`"user bogus" is not a command this tool knows. For user: …`), but see A23.
+**B13. admin.md §2: "a command it doesn't understand shows the usage of that command only".** True for a wrong word after the command (`"user bogus" is not a command this tool knows. For user: …`), but see A23.
 
 ## C. Confusing or missing (suggestions)
 
@@ -254,7 +254,7 @@ How it was run: Xvfb with no window manager, so every window opened at 0,0, and 
 
 **C4. Boxes keep their text.** In Who is on (sysop), the message just sent becomes the reason of the next **Disconnect**. The Turn down reason stays for the next file.
 
-**C5. A helper holding `admin.monitor` can disconnect the sysop,** who is told "The sysop disconnected you: …". sysop.md §16 says of your own window "Your own line has neither."; the helper's window has both buttons on the sysop's line.
+**C5. A helper holding `admin.monitor` can disconnect the sysop,** who is told "The sysop disconnected you: …". admin.md §16 says of your own window "Your own line has neither."; the helper's window has both buttons on the sysop's line.
 
 **C6. Waiting for approval shows little.** Members by handle only (no real name, time or address); uploads without their title and with no way to open the file; the turn-down reason is not written to the log. thea-conf's Reports… does not show what the member wrote (the terminal's does). The **Reject…** question does not name the file.
 

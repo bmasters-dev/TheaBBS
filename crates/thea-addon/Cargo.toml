@@ -1,6 +1,6 @@
 [package]
 name = "thea-addon"
-description = "Add-ons: WebAssembly components run by Wasmtime, in a sandbox, with only what the sysop granted (docs/addons.md)."
+description = "Add-ons: WebAssembly components run by Wasmtime, in a sandbox, with only what the admin granted (docs/addons.md)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

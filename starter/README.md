@@ -1,6 +1,6 @@
 # The starter board
 
-The screens a new board starts with (`docs/sysop.md`, plan step 1.4). They
+The screens a new board starts with (`docs/admin.md`, plan step 1.4). They
 are drafts in a deliberately 1990s style: silver windows with navy title
 bars, a gradient banner with the board's name, and a bar of function-key
 buttons along the bottom. Every picture is drawn with shapes and the bundled

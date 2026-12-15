@@ -526,7 +526,7 @@ pub fn area_permissions(board: &Board, scope: Scope) -> Result<Vec<AreaPermissio
         Scope::System => return Err("the whole board's are on the Templates and flags page".into()),
     };
     let (kind, id) = match scope {
-        Scope::Forum(id) => ("conference", id),
+        Scope::Forum(id) => ("forum", id),
         Scope::Library { id, .. } => ("library", id),
         Scope::System => unreachable!("refused above"),
     };

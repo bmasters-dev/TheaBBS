@@ -79,6 +79,15 @@ The newest is first. While a version is being made, its notes collect under **Un
   admin, username, visitor, forum, connection, sign in and chat request. The protocol keeps
   its old wire names, so a 0.6 terminal still talks to a newer server and the other way
   around. Saved window sizes of the who's-online and admin windows carry over.
+- The guides and specifications use the new words. The admin guide is now `guides/admin.md`
+  (the wiki page "Admin Guide"), and the design notes `docs/admin.md`. The starter screens say
+  "first visit", the welcome post and the new `thea-server.toml` say forum, member and visit,
+  and the terminal's reconnect button says **Connect again**. The `hello` sample add-on's
+  value is `hello.sign_ins` (was `hello.logins`).
+
+### Fixed
+
+- `thea-conf` showed no forum-level permissions after the database update to 0032.
 
 ## [0.6.0] - 2026-12-14
 

@@ -478,7 +478,7 @@ async fn tokens_sign_in_once_each() {
     assert_eq!(t.screen().await, "Welcome");
     drop(t);
 
-    // "Call again" after the board forgot the session: the resume token
+    // "Connect again" after the board forgot the session: the resume token
     // is stale, and the remembered computer still signs in without asking.
     let (mut t, _) = Term::dial(b.port, Some(fresh), Some("stale".into())).await;
     t.next().await; // OpenSlot
@@ -592,7 +592,9 @@ async fn joining_checks_the_form() {
     assert!(!ann.approved);
     assert!(t.texts().iter().any(|s| s == "Welcome, Ann!"), "{:?}", t.texts());
     assert!(
-        t.texts().iter().any(|s| s.starts_with("This is your first call")),
+        t.texts()
+            .iter()
+            .any(|s| s.starts_with("This is your first visit")),
         "session.new_member holds"
     );
     assert_eq!(
@@ -1551,7 +1553,7 @@ async fn guests_when_the_board_takes_them() {
     assert_eq!(t.screen().await, "Welcome");
     let texts = t.texts();
     assert!(texts.iter().any(|s| s == "Welcome, Guest!"), "{texts:?}");
-    assert!(!texts.iter().any(|s| s.starts_with("Call number")), "{texts:?}");
+    assert!(!texts.iter().any(|s| s.starts_with("Visit number")), "{texts:?}");
     assert_eq!(store.user_count().await.expect("count"), users, "no account made");
 
     // A second guest at the same time.
@@ -2810,7 +2812,7 @@ impl Term {
         self.control(ToServer::ChatAnswer { page, answer }).await;
     }
 
-    /// Presses F5 ("Page admin" in the footer).
+    /// Presses F5 ("Chat with admin" in the footer).
     async fn ask_admin_to_chat(&mut self) {
         let hash = self.hash.expect("screen");
         self.send(ToServer::Key {
@@ -2917,7 +2919,7 @@ async fn pages_are_accepted_refused_and_blocked_by_do_not_disturb() {
         })
         .await;
     assert_eq!(over, page);
-    assert_eq!(logged(&b, "chat_request", 4).await, ["Pat: paged Ann"; 4]);
+    assert_eq!(logged(&b, "chat_request", 4).await, ["Pat: asked Ann to chat"; 4]);
 }
 
 #[tokio::test]

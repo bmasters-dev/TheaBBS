@@ -32,7 +32,7 @@ Screen(
         Line(points: [(361, 948), (1558, 948), (1558, 191)], pen: Pen(color: "gray", width: 2)),
         Rect(rect: (366, 196, 1188, 48), fill: Gradient(Linear(from: (360, 0), to: (1560, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (380, 202, 1160, 40), text: "Forums", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
-        Text(rect: (400, 270, 1120, 120), text: "{user.new.messages:count(new message)} since your last call. Forums are open to every member; be kind, stay on topic.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
+        Text(rect: (400, 270, 1120, 120), text: "{user.new.messages:count(new message)} since your last visit. Forums are open to every member; be kind, stay on topic.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
         Button(rect: (560, 420, 800, 76), style: Raised(caption: "&General discussion"), tip: "The main forum", actions: [OpenForums(forum: "main", title: "General")]),
         Button(rect: (560, 520, 800, 76), style: Raised(caption: "&Search the forums"), tip: "Find a message", actions: [Search]),
         Button(rect: (560, 620, 800, 76), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),

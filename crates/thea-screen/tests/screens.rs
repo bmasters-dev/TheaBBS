@@ -150,14 +150,14 @@ fn names_the_board_does_not_have_are_reported() {
 
 #[test]
 fn appendix_a_loads_and_checks_clean() {
-    let board = TestBoard::with(&["main", "new_member", "sysop/console"]);
+    let board = TestBoard::with(&["main", "new_member", "admin/console"]);
     let problems = messages(appendix_a(), &["img/castle.jpg"], &board);
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
 #[test]
 fn appendix_a_without_its_picture_is_reported() {
-    let board = TestBoard::with(&["main", "new_member", "sysop/console"]);
+    let board = TestBoard::with(&["main", "new_member", "admin/console"]);
     let problems = messages(appendix_a(), &[], &board);
     assert_eq!(problems, ["background: \"img/castle.jpg\" is not in the package"]);
 }

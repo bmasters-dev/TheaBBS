@@ -14,9 +14,9 @@ about = "What it says first."
 kind = "number"
 about = "How many times Again was clicked, ever."
 
-[values.logins]
+[values.sign_ins]
 kind = "number"
-about = "How many times members have logged in since it was installed."
+about = "How many times members have signed in since it was installed."
 
 [values.seen]
 kind = "text"
@@ -33,5 +33,5 @@ about = "The text in capitals, with a bang."
 
 [jobs.report]
 title = "Report"
-about = "Says how many clicks and logins there have been."
+about = "Says how many clicks and sign-ins there have been."
 when = "daily at 04:30"

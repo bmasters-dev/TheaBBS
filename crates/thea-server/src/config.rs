@@ -334,7 +334,7 @@ addons = "addons"
 edit_minutes = 15
 
 [chat]
-# The flood limit: at most this many lines from one caller...
+# The flood limit: at most this many lines from one member...
 flood_lines = 5
 # ...in this many seconds. Lines past it are not passed on.
 flood_seconds = 10
@@ -379,12 +379,12 @@ credit_share_percent = 0
 hide_documents = []
 
 [time]
-# A caller's time is set by their template (minutes per call, day, week,
+# A member's time is set by their template (minutes per visit, day, week,
 # month and ever; unlimited until set). They are warned at 5 minutes and
 # at 1 minute left. When it runs out they get this many minutes to
-# finish, then the out_of_time screen, then they are logged off.
+# finish, then the out_of_time screen, then they are signed out.
 finish_minutes = 2
-# Stop the clock while a caller is uploading.
+# Stop the clock while a member is uploading.
 stop_for_uploads = true
 "#
     )

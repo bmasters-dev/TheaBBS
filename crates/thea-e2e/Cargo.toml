@@ -1,6 +1,6 @@
 [package]
 name = "thea-e2e"
-description = "TheaBBS end-to-end encryption keys: making them, backing them up, keeping them on the caller's computer, and checking contacts' keys (e2e.md, D-37, D-48)."
+description = "TheaBBS end-to-end encryption keys: making them, backing them up, keeping them on the member's computer, and checking contacts' keys (e2e.md, D-37, D-48)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

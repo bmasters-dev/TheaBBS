@@ -68,7 +68,7 @@ impl Page {
     /// What it holds, in a line.
     pub fn about(self) -> &'static str {
         match self {
-            Page::Board => "The board's name, joining, guests, access, time zone, paging hours and settings.",
+            Page::Board => "The board's name, joining, guests, access, time zone, chat hours and settings.",
             Page::Members => "Members: find, approve, passwords, templates, credits and end dates.",
             Page::Templates => "Templates, flags, permissions and the admin powers.",
             Page::Areas => "Forums, file libraries (scans, prices, pending uploads) and chat rooms.",

@@ -14,6 +14,6 @@
       [[(text: "doc import <file.md> <name>", style: (font: "mono"))], [(text: "Turns a Markdown file into a document")]],
     ]),
     Para(runs: [(text: "Documents are "), (text: ".rtext", style: (font: "mono")), (text: " files in the board's "), (text: "documents", style: (font: "mono")), (text: " folder. Edit them by hand, or write Markdown and import it.")]),
-    Para(runs: [(text: "The admin guide that comes with TheaBBS ("), (text: "guides/sysop.md", style: (font: "mono")), (text: ") describes every command; "), (text: "thea-admin help", style: (font: "mono")), (text: " lists them; "), (text: "guides/conf.md", style: (font: "mono")), (text: " walks through thea-conf.")]),
+    Para(runs: [(text: "The admin guide that comes with TheaBBS ("), (text: "guides/admin.md", style: (font: "mono")), (text: ") describes every command; "), (text: "thea-admin help", style: (font: "mono")), (text: " lists them; "), (text: "guides/conf.md", style: (font: "mono")), (text: " walks through thea-conf.")]),
   ],
 )

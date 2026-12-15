@@ -119,12 +119,12 @@ pub async fn welcome(store: &Store, admin: i64, board: &str) -> Result<bool, Sto
     }
     let md = format!(
         "Welcome to **{board}**!\n\n\
-         This is the General conference: anything and everything. \
+         This is the General forum: anything and everything. \
          Say hello with a reply here, and tell us what brought you.\n\n\
          A few things to try:\n\n\
-         - **Chat** has the Lobby and the Games room; **Who is on** lets you page someone for a private chat.\n\
+         - **Chat** has the Lobby and the Games room; **Who's online** lets you invite someone to a private chat.\n\
          - **Mail** is private: letters are sealed on your computer and only the people you write to can open them.\n\
-         - **House rules** and **Bulletins** are on the main menu.\n"
+         - **House rules** and **News** are on the main menu.\n"
     );
     let body = thea_rtext::from_markdown(&md).to_cbor();
     store

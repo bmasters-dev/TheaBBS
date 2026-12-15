@@ -1,6 +1,6 @@
 [package]
 name = "thea-admin"
-description = "Admin tool for the host: init, backup, check, users, add-ons (docs/sysop.md)."
+description = "Admin tool for the host: init, backup, check, users, add-ons (docs/admin.md)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

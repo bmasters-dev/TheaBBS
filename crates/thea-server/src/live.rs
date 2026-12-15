@@ -1,4 +1,4 @@
-//! Paging hours (M4 step 4.5): when "Page the admin" rings.
+//! Chat hours (M4 step 4.5): when "Ask the admin to chat" rings.
 //!
 //! The board setting `chat_request.hours` is a JSON string: `"always"`,
 //! `"never"`, or `"HH:MM-HH:MM"` in the board's time zone. A range whose

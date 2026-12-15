@@ -183,7 +183,10 @@ fn loads_draws_and_keeps_notes() {
         i.value(&bob(), "seen"),
         Ok(Some(thea_addon::Value::Text("Ann talked in Lobby".into())))
     );
-    assert_eq!(i.value(&bob(), "logins"), Ok(Some(thea_addon::Value::Number(1))));
+    assert_eq!(
+        i.value(&bob(), "sign_ins"),
+        Ok(Some(thea_addon::Value::Number(1)))
+    );
     let report = i.run_job("report").expect("report");
     assert!(report.ends_with(" clicks, 1 sign-ins."), "{report}");
     assert_eq!(i.run_job("nightly"), Err(Error::Said("no job nightly".into())));

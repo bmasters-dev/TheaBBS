@@ -193,7 +193,7 @@ runs, optionally with library files; the backups in a folder; **Restore**
 with the board stopped, setting aside what it replaces; the same as
 `thea-admin backup`, `backup list` and `restore`; `thea-server` now holds
 a lock on its board folder, so a second server or a restore is refused;
-the two-step key stays out of backups, sysop.md §2a). Every page is
+the two-step key stays out of backups, admin.md §2a). Every page is
 built. Part 9 is done: **removing a member** (#62, D-74, accounts.md
 §8): Remove keeps what they wrote for others, shown as by a former
 member; Remove and erase, for a data-protection request, deletes that

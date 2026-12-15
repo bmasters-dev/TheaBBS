@@ -36,7 +36,7 @@ list       = "[" (expr ("," expr)*)? "]"
 - `and` binds tighter than `or`; parentheses as usual.
 - **Keywords** `and`, `or`, `not`, `in`, `true`, `false` and `blank` cannot be flag names.
 - **Reserved first names**: `user`, `session`, `client`, `bbs`, `time`, `date`, `form` and `flag`, the function names in this document, and the keywords. Add-ons cannot take these names (`addons.md` §5).
-- A **bare name** (no dot, no brackets) is a **flag**: true if the caller holds it. `flag.<name>` says the same thing explicitly.
+- A **bare name** (no dot, no brackets) is a **flag**: true if the member holds it. `flag.<name>` says the same thing explicitly.
 - A **dotted name** is a value (section 3). A name followed by brackets is a function call; add-on functions are dotted (`trivia.score(…)`).
 - Identifiers use ASCII letters, digits and `_`. That matches the rule for flag names (`accounts.md` §3), so every flag can be written bare.
 - Strings use double quotes. Comparisons of text ignore case.
@@ -45,44 +45,44 @@ list       = "[" (expr ("," expr)*)? "]"
 ### 2.1 Types and checking
 
 - Types: boolean, integer, text, date-time, duration, list.
-- Built-in names have fixed types, so a mismatch such as `user.username > 5` is an error when the screen or permission is **loaded**, not when it runs. Mistakes show up when the sysop saves the file.
+- Built-in names have fixed types, so a mismatch such as `user.username > 5` is an error when the screen or permission is **loaded**, not when it runs. Mistakes show up when the admin saves the file.
 - **Add-on values and functions** declare their types in the add-on's manifest, so they are checked at load time too.
-- **`form.*` values** are typed by the `Field` that produced them where the server can tell (the form was submitted from a known screen); otherwise they are text. A comparison that fails at run time evaluates to `false` and is logged for the sysop.
+- **`form.*` values** are typed by the `Field` that produced them where the server can tell (the form was submitted from a known screen); otherwise they are text. A comparison that fails at run time evaluates to `false` and is logged for the admin.
 - Evaluation cannot loop and has no side effects. Expressions longer than 2,000 characters are rejected.
 
 ### 2.2 Functions
 
-`date("2027-01-31")`, `days(n)`, `hours(n)`, `minutes(n)`, `len(list)`, `lower(text)`, `contains(text, part)`, `starts_with(text, part)`, `has_flag(handle, flag)` (another user), `online(handle)`. Add-ons add functions under their own name: `trivia.score(handle)`.
+`date("2027-01-31")`, `days(n)`, `hours(n)`, `minutes(n)`, `len(list)`, `lower(text)`, `contains(text, part)`, `starts_with(text, part)`, `has_flag(username, flag)` (another user), `online(username)`. Add-ons add functions under their own name: `trivia.score(username)`.
 
 ## 3. Names
 
-### 3.1 The caller: `user.*`
+### 3.1 The member: `user.*`
 
 | Name | Type | Meaning |
 |---|---|---|
 | `user.id`, `user.username`, `user.real_name` | | identity |
-| `user.approved` | boolean | false while a new account waits for the sysop's approval (join mode `approval`) |
-| `user.two_step` | boolean | two-step login is on for this account |
+| `user.approved` | boolean | false while a new account waits for the admin's approval (join mode `approval`) |
+| `user.two_step` | boolean | two-step sign-in is on for this account |
 | `user.visits`, `user.created_at`, `user.first_visit_at`, `user.last_visit_at` | | history |
 | `user.age` | integer | from the birth date; `blank` if unknown |
 | `user.expires_at`, `user.days_left` | | expiry, and days until it |
 | `user.language`, `user.template` | text | |
 | `user.balance` | integer | credits (points) |
 | `user.uploads`, `user.upload_bytes`, `user.downloads`, `user.download_bytes` | integer | lifetime counters |
-| `user.flags` | list | the caller's flags |
+| `user.flags` | list | the member's flags |
 | `user.allow.<resource>.<period>` | integer | the allowance; `blank` = unlimited |
 | `user.left.<resource>.<period>` | integer | what is left in that period |
 | `user.left.<resource>` | integer | what is left now: the smallest of all periods |
 | `user.ratio.bytes`, `user.ratio.files` | integer | the download ratio, N to 1 (D-72); `blank` = no ratio |
 | `user.left.ratio_bytes`, `user.left.ratio_files` | integer | what the ratio leaves: the free start plus N per approved upload, less everything downloaded; `user.left.download_bytes` and `_files` already count it |
 | `user.new.mail`, `user.new.files`, `user.new.messages` | integer | counts since the last call |
-| `user.field.<key>` | text | a profile field the sysop defined (`accounts.md` §2), as the member filled it in; blank if not. Dates read `YYYY-MM-DD`, yes or no `yes`/`no` |
+| `user.field.<key>` | text | a profile field the admin defined (`accounts.md` §2), as the member filled it in; blank if not. Dates read `YYYY-MM-DD`, yes or no `yes`/`no` |
 | `user.location`, `user.about` | text | where the member is and their line about themselves (#77), set on the Settings screen; Search finds members by them |
-| `user.remembered` | integer | how many computers remember this member's login |
+| `user.remembered` | integer | how many computers remember this member's sign-in |
 | `user.remembered.list` | text | those computers, one per line, newest first: "thea-term 0.6.0 on Linux, last here December 14, 2026" (at most six) |
-| `user.may.admin.<power>` | boolean | the caller holds that sysop power (`accounts.md` §4.2): `users`, `files`, `forums`, `screens`, `settings`, `chat` or `monitor` |
+| `user.may.admin.<power>` | boolean | the member holds that admin power (`accounts.md` §4.2): `users`, `files`, `forums`, `screens`, `settings`, `chat` or `monitor` |
 
-`<resource>` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` (bytes of video watched in the viewer) or `view_files` (pictures opened in the viewer); `<period>` is `call`, `day`, `week`, `month` or `ever`. Example: `user.left.minutes` is the time the caller has left right now.
+`<resource>` is `minutes`, `download_bytes`, `download_files`, `stream_bytes` (bytes of video watched in the viewer) or `view_files` (pictures opened in the viewer); `<period>` is `call`, `day`, `week`, `month` or `ever`. Example: `user.left.minutes` is the time the member has left right now.
 
 ### 3.2 The session: `session.*`
 
@@ -105,12 +105,12 @@ list       = "[" (expr ("," expr)*)? "]"
 
 `client.current` (terminal at or above the board's minimum version), `client.version`, `client.os`, `client.window_width`, `client.window_height` (kept up to date as the window is resized; `protocol.md` §7).
 
-There are no line-speed or Caller ID facts; they have no meaning on the Internet.
+There are no line-speed or Member ID facts; they have no meaning on the Internet.
 
 ### 3.4 The board and the clock
 
 - `bbs.*`: `name`, `admin` (the admin's username), `users`, `online`, `visits_today`, `files`, `messages`, `admin_available` (inside chat-request hours, and a member holding `admin.chat` is on and not on "do not disturb"), `join_mode` (`"open"`, `"approval"`, `"invite"` or `"closed"`), `guests` (the board takes guests), `hide_locked` (the admin wants things a member may not use yet hidden rather than grayed out; `thea-admin locked`).
-- `time.*` and `date.*` in the **caller's** time zone: `time.now`, `time.hour`, `time.minute`, `date.today`, `date.weekday` (`"mon"`…`"sun"`), `date.day`, `date.month`, `date.year`.
+- `time.*` and `date.*` in the **member's** time zone: `time.now`, `time.hour`, `time.minute`, `date.today`, `date.weekday` (`"mon"`…`"sun"`), `date.day`, `date.month`, `date.year`.
 
 ### 3.5 Forms and add-ons
 
@@ -135,4 +135,4 @@ Boards written before 0.7 used older words (D-83). These still work everywhere a
 
 ## 4. Placeholders
 
-`{name}` in screen text is any value name from section 3, with an optional format after a colon: `{user.last_visit_at:date}`, `{user.last_visit_at:relative}` ("3 days ago"), `{bbs.users:thousands}`, `{user.username:upper}`, `{user.username:lower}`, and `{bbs.files:count(file)}` ("1 file", "1,204 files"; `count(person, people)` gives the plural itself). Formats are `date`, `time`, `relative`, `thousands`, `upper`, `lower` and `count(...)`; checking a screen reports any other. Flags cannot be placeholders. Placeholders are filled in on the server and the result is plain text. In screens it goes into a text item. In rich-text documents it is inserted inside text runs only (`content.md` §1.3), so a caller's handle can never inject formatting or links.
+`{name}` in screen text is any value name from section 3, with an optional format after a colon: `{user.last_visit_at:date}`, `{user.last_visit_at:relative}` ("3 days ago"), `{bbs.users:thousands}`, `{user.username:upper}`, `{user.username:lower}`, and `{bbs.files:count(file)}` ("1 file", "1,204 files"; `count(person, people)` gives the plural itself). Formats are `date`, `time`, `relative`, `thousands`, `upper`, `lower` and `count(...)`; checking a screen reports any other. Flags cannot be placeholders. Placeholders are filled in on the server and the result is plain text. In screens it goes into a text item. In rich-text documents it is inserted inside text runs only (`content.md` §1.3), so a member's username can never inject formatting or links.

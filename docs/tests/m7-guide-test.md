@@ -1,6 +1,6 @@
 # End-of-M7 test session (D-46)
 
-Fable 5.2 at max effort worked through `guides/addons.md`, `guides/sysop.md`,
+Fable 5.2 at max effort worked through `guides/addons.md`, `guides/admin.md`,
 `guides/terminal.md` and `guides/conf.md` on 2026-12-14 and the small hours of
 2026-12-15, on a private test board of its own (Quokka Cove BBS, 127.0.0.1:28830),
 reading no source code beyond the add-on samples and `crates/thea-addon/wit/addon.wit`,
@@ -80,7 +80,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 **A3. An add-on with `users.flags` can make a member a sysop.**
 - Where: the probe sample (`users.flags`), used from a screen condition as Sam.
 - Did: `probe.run("flag Ann sysop on")` from a screen: 1 of 1. Also `flag Bob trusted_uploader on` and `flag Bob nosuchflag on` (a flag no template or screen defines): both taken.
-- Expected: something narrower. Screens may only set flags "the sysop defined as screen-settable" (`screen-format.md` §11, D-41), and `sysop.md` §18 is careful about credits (capped) and screens (login screens refused), so an add-on handing out the board's own powers is out of step.
+- Expected: something narrower. Screens may only set flags "the sysop defined as screen-settable" (`screen-format.md` §11, D-41), and `admin.md` §18 is careful about credits (capped) and screens (login screens refused), so an add-on handing out the board's own powers is out of step.
 - Got: "Ann: Probe gave the flag sysop" in the activity log, and Ann's next screen had the **Sysop** menu and the Sysop button. The one guard that is there: taking `sysop` from the only sysop is refused ("that would leave the board with no sysop: make someone else a sysop first").
 - Note: what the sysop reads before granting says only "read, set and clear members' flags (users.flags)". It should say that this includes `sysop`, or the capability should refuse `sysop` and unknown flags.
 
@@ -88,7 +88,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 - Where: `thea-admin addon install <folder>`.
 - Did: made a folder called `foo` whose `addon.toml` said `name = "hello"`, `version = "0.2.0"`, `author = "Tester"`, with a different wasm, and installed it while the real hello was installed, granted and running: 1 of 1.
 - Expected: at least a question, or a refusal: `addons.md` §2 says an add-on lives "in a folder named after the add-on", and nothing warns that the name alone decides what is replaced.
-- Got: "Updated Hello from foo 0.2.0 by Tester." The new code was running within a second with the old grant and the old settings and notes, and callers who had the window open kept using it. The folder's name is not looked at. Installing 0.1.0 over 0.2.0 is also accepted without a word ("Updated Hello 0.1.0 by TheaBBS."), though `sysop.md` §18 speaks only of "a new version".
+- Got: "Updated Hello from foo 0.2.0 by Tester." The new code was running within a second with the old grant and the old settings and notes, and callers who had the window open kept using it. The folder's name is not looked at. Installing 0.1.0 over 0.2.0 is also accepted without a word ("Updated Hello 0.1.0 by TheaBBS."), though `admin.md` §18 speaks only of "a new version".
 - Note: add-ons are not signed, which the guide says plainly; but a sysop who installs a second, innocent-looking package should not silently lose the grant decision they made for the first.
 
 **A5. Manifest text and error text are printed raw, so a package can fake what the sysop reads.**
@@ -111,15 +111,15 @@ matter I say so. Nothing outside my own test folder was changed except this file
 
 **A8. An add-on that is off leaves raw `{braces}` on screens, not blank values.**
 - Where: any board screen using an add-on's values; the starter's `games` screen on a new board.
-- Did: a new board, as `sysop.md` §18 describes (trivia and poll installed but off), Games corner on, looked at the games screen: 1 of 1. The same for my own screens after `addon off` and after `addon remove`.
-- Expected: `sysop.md` §12: "An add-on that is off leaves its values blank and its generated items out."
+- Did: a new board, as `admin.md` §18 describes (trivia and poll installed but off), Games corner on, looked at the games screen: 1 of 1. The same for my own screens after `addon off` and after `addon remove`.
+- Expected: `admin.md` §12: "An add-on that is off leaves its values blank and its generated items out."
 - Got: the panel reads "Playing now: {trivia.playing}" and "Your points: {trivia.points} · games won: {trivia.wins}". Conditions do go the "else" way, with a warning in the log (`condition "hello.clicks > 2": at character 1: hello.clicks is not known (add-on values come with add-ons)`), and generated items are left out as promised; only the text placeholders show through. This is the first thing a sysop sees on a new board if they switch the games corner on before granting the samples.
 - Note: `screen-format.md` §10 says an unknown placeholder "shows as itself and is logged", which is what happens for a removed add-on; for an add-on that is merely off the two guides disagree, and the sysop guide is the kinder rule.
 
 **A9. A changed setting, and a new version, wait for every window to close, with nothing saying so.**
 - Where: `thea-admin addon set`, `thea-admin addon install` of a new version; thea-conf's Settings boxes.
 - Did: (a) Changed `seconds` while one caller had the trivia window open: the game kept saying "20 seconds each" until the window was closed, then the log showed the restart: 2 of 2. (b) Changed two settings of an add-on with one window open and watched `addon list`: no sign of anything pending; the new settings arrived only when the window closed, minutes later.
-- Expected: `sysop.md` §18, "A changed setting starts the add-on again with it"; thea-conf says the same ("A running add-on starts again with it") and `addons.md` §9 mentions the wait only for a new version ("once nobody has its window open").
+- Expected: `admin.md` §18, "A changed setting starts the add-on again with it"; thea-conf says the same ("A running add-on starts again with it") and `addons.md` §9 mentions the wait only for a new version ("once nobody has its window open").
 - Got: the wait is real and can be long, and neither program says the change is waiting. `addon list` and `addon show` show the new value as though it were in force.
 
 **A10. One long "Last run" message stretches the whole thea-conf window off the screen.**
@@ -131,7 +131,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 **A11. A job from an older version keeps being scheduled, and fails with the wrong reason.**
 - Where: `thea-admin job list`, `job run`, after installing a version whose manifest no longer declares that job.
 - Did: hello 0.1.0 with a job `report`, then a 0.2.0 without it: 1 of 1.
-- Expected: `sysop.md` §17: "Removing the add-on removes its jobs" — the same should hold for a job the add-on no longer has.
+- Expected: `admin.md` §17: "Removing the add-on removes its jobs" — the same should hold for a job the add-on no longer has.
 - Got: `job list` still shows "hello.report  (hello.report)" (the title is gone, so it falls back to the name) and it stays on the timetable. `job run hello.report` answers "Failed: its add-on is not running." while the add-on is running happily.
 
 **A12. thea-conf's add-on list keeps the pre-grant line after granting.**
@@ -181,7 +181,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 - Where: board screens, `{hello.shout(user.handle)}` in `Text`.
 - Did: put it on a screen and reloaded: 1 of 1, and the same for my own add-on's functions.
 - Expected: either the answer, or a screen problem.
-- Got: the caller sees `{hello.shout(user.handle)}`. The board's screen check says nothing, the log says nothing, and thea-conf's Documents and screens page says "checks clean". The same function in a condition works. No guide says functions are for conditions only (`sysop.md` §12 lists "its functions as `hello.shout(user.handle)`" right beside the values that do work in text).
+- Got: the caller sees `{hello.shout(user.handle)}`. The board's screen check says nothing, the log says nothing, and thea-conf's Documents and screens page says "checks clean". The same function in a condition works. No guide says functions are for conditions only (`admin.md` §12 lists "its functions as `hello.shout(user.handle)`" right beside the values that do work in text).
 
 **A20. An add-on can send a caller to a screen part.**
 - Where: `screens.navigate`, and a form handler's `goto` reply.
@@ -199,7 +199,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 **A22. A new add-on's jobs cannot be seen or run for about twenty seconds.**
 - Where: `thea-admin job list`, `job run`.
 - Did: installed, granted and switched on an add-on that declares a job, then asked at once: 2 of 2.
-- Expected: `sysop.md` §17: add-on jobs appear "once the add-on has run", which it had.
+- Expected: `admin.md` §17: add-on jobs appear "once the add-on has run", which it had.
 - Got: for about 20 seconds `job list` does not show it and `job run hello.report` answers `there is no job called "hello.report": the jobs are activity-log, …`. After that it appears and runs. Nothing says to wait.
 
 **A23. `ui.show` answers "ok" for a caller with no window, and for sessions that do not exist.**
@@ -225,17 +225,17 @@ matter I say so. Nothing outside my own test folder was changed except this file
 
 **B2. `terminal.md` §4: "and any window it had open closes".** Only when the add-on stops working by itself. See A7.
 
-**B3. `sysop.md` §12: "An add-on that is off leaves its values blank".** It leaves `{the.placeholder}` on the screen. See A8.
+**B3. `admin.md` §12: "An add-on that is off leaves its values blank".** It leaves `{the.placeholder}` on the screen. See A8.
 
-**B4. `sysop.md` §18: "A new version replaces the old one when you install it".** Any version replaces any other, older ones included, with no warning; and the name in the manifest, not the folder, decides what is replaced (A4).
+**B4. `admin.md` §18: "A new version replaces the old one when you install it".** Any version replaces any other, older ones included, with no warning; and the name in the manifest, not the folder, decides what is replaced (A4).
 
-**B5. `sysop.md` §18: "A changed setting starts the add-on again with it".** Not while anyone has its window open, and nothing says so (A9).
+**B5. `admin.md` §18: "A changed setting starts the add-on again with it".** Not while anyone has its window open, and nothing says so (A9).
 
-**B6. `sysop.md` §3, the `thea-server.toml` listing.** The file `thea-admin init` writes has a `[paths]` key the section does not show: `addons = "addons"`.
+**B6. `admin.md` §3, the `thea-server.toml` listing.** The file `thea-admin init` writes has a `[paths]` key the section does not show: `addons = "addons"`.
 
-**B7. `sysop.md` §14, what a backup holds.** "the settings, a snapshot of the database …, the screens, documents, certificates and mail attachments" leaves out the add-ons, which are in it: a backup of my board held `board/addons/<name>/addon.toml` and the `.wasm` of every installed add-on.
+**B7. `admin.md` §14, what a backup holds.** "the settings, a snapshot of the database …, the screens, documents, certificates and mail attachments" leaves out the add-ons, which are in it: a backup of my board held `board/addons/<name>/addon.toml` and the `.wasm` of every installed add-on.
 
-**B8. `sysop.md` §18: "Events: an add-on can ask to hear what members do".** There is no asking: an add-on that exports the `events` hook is given every event, `events` is not a capability, and nothing in `addon install`, `addon show`, `addon list` or thea-conf tells the sysop that this add-on watches the members. `addons.md` §4 is the honest one ("Only members' own actions make them"): a flag the sysop set with `thea-admin user flag` made no event at all, though §18's list reads as though it would.
+**B8. `admin.md` §18: "Events: an add-on can ask to hear what members do".** There is no asking: an add-on that exports the `events` hook is given every event, `events` is not a capability, and nothing in `addon install`, `addon show`, `addon list` or thea-conf tells the sysop that this add-on watches the members. `addons.md` §4 is the honest one ("Only members' own actions make them"): a flag the sysop set with `thea-admin user flag` made no event at all, though §18's list reads as though it would.
 
 **B9. `addons.md` §9: "thea-admin addon install addons/myaddon-folder".** That folder holds `Cargo.toml`, `src/` and `addon.toml`, but not the built `.wasm`, which cargo puts in `target/addons/wasm32-wasip2/release/`. The install fails with "…/guestbook.wasm: No such file or directory (os error 2)" until you copy the wasm next to the manifest. The step the guide is missing is the one everybody will hit first.
 
@@ -249,7 +249,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 
 ## C. Confusing or missing (suggestions)
 
-**C1. Nothing on a screen is live.** A screen already drawn keeps its add-on values until the caller leaves and comes back: the Games corner said "Playing now: 0" and "Your points: 0" while the same caller was in a game with 39 points, and switching an add-on on, off or removing it changes nothing on screens already shown. The guides never promise live values, but `sysop.md` §12's "callers see the new version at once" (of screens) sets the opposite expectation.
+**C1. Nothing on a screen is live.** A screen already drawn keeps its add-on values until the caller leaves and comes back: the Games corner said "Playing now: 0" and "Your points: 0" while the same caller was in a game with 39 points, and switching an add-on on, off or removing it changes nothing on screens already shown. The guides never promise live values, but `admin.md` §12's "callers see the new version at once" (of screens) sets the opposite expectation.
 
 **C2. Notices from an add-on are signed "Board".** Trivia's "Ann won a game of trivia with 15 points." and my own add-on's notices all show under the title "Board", so a caller cannot tell which add-on is talking, and a sysop reading a complaint cannot either.
 
@@ -295,7 +295,7 @@ matter I say so. Nothing outside my own test folder was changed except this file
 
 **D6. Restoring a backup.** I made one and read its contents (B7) but did not restore it; restore needs the board stopped and was covered at the end of M6.
 
-**D7. thea-view.** `sysop.md` §12 recommends it for checking screens; I used the board's own check and thea-conf's Documents and screens page instead.
+**D7. thea-view.** `admin.md` §12 recommends it for checking screens; I used the board's own check and thea-conf's Documents and screens page instead.
 
 **D8. The internet.** Everything ran on 127.0.0.1; the board's own `listen` was moved to port 28830 for this session.
 
@@ -306,6 +306,6 @@ matter I say so. Nothing outside my own test folder was changed except this file
 - **A3 (board-screen fields drop punctuation): not seen.** "Hello, chat! It works: yes?" and a full file path with `/` and `.` arrived whole.
 - **A14 (thea-conf pages show old values): still happens**, now on the Add-ons page after a grant (A12 above).
 - **A15 / C16 (changes missing from the activity log; a take beyond the balance logs the amount asked for): partly fixed, partly still there.** `thea-admin user flag` is logged now ("gave the flag games to Bob (by the sysop, with thea-admin)"); the credits mismatch still happens through an add-on (A18 above).
-- **A24 (a changed timetable shows a "Next run" in the past): still happens.** After the board was restarted, `job list` showed "next 2026-12-14 21:38 MST" for a job whose time had passed while the board was stopped; it then ran at once, which is what `sysop.md` §17 promises, so only the display is wrong.
+- **A24 (a changed timetable shows a "Next run" in the past): still happens.** After the board was restarted, `job list` showed "next 2026-12-14 21:38 MST" for a job whose time had passed while the board was stopped; it then ran at once, which is what `admin.md` §17 promises, so only the display is wrong.
 - **C22 (`thea-server` given the board folder fails): fixed.** `thea-server <board folder>` is what I used all session.
 - The other M6 findings were not re-checked; this session's lighter pass covered logging in, forums, files and an upload, mail, chat, who is on, the Settings screen, the Sysop menu and thea-conf's pages, and nothing else from the M6 list turned up on the way.

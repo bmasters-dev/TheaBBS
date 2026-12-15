@@ -80,7 +80,7 @@ struct WhoEntry {
     guest: bool,
     doing: Vec<SlotKind>,
     since: Instant,
-    /// Holds `admin.chat`: "Page the admin" rings here.
+    /// Holds `admin.chat`: "Ask the admin to chat" rings here.
     chat_admin: bool,
     /// "Do not disturb": pages are refused.
     busy: bool,

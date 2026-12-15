@@ -1,6 +1,6 @@
 [package]
 name = "poll"
-description = "A sample add-on: a poll the sysop sets, voted on with a form."
+description = "A sample add-on: a poll the admin sets, voted on with a form."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

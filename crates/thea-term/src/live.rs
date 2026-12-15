@@ -32,7 +32,7 @@ pub struct Live {
 fn label(kind: NoticeKind) -> &'static str {
     match kind {
         NoticeKind::Broadcast => "From the admin",
-        NoticeKind::ChatRequest => "Page",
+        NoticeKind::ChatRequest => "Chat request",
         NoticeKind::Forum => "Forums",
         NoticeKind::Mail => "Mail",
         NoticeKind::Chat => "Chat",

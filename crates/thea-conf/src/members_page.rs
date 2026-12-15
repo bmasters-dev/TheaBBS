@@ -200,7 +200,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             d.own_flags.join(", ")
         },
     );
-    fact(&facts, "Calls", &u.visits.to_string());
+    fact(&facts, "Visits", &u.visits.to_string());
     fact(&facts, "Last call", d.last_visit.as_deref().unwrap_or("never"));
     fact(&facts, "Credits", &d.credits.to_string());
     fact(&facts, "Two-step sign-in", if u.two_step { "on" } else { "off" });
@@ -513,9 +513,9 @@ fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i
         )
     };
     let detail = format!(
-        "Remove: {username} can no longer log on. Their posts, uploads and chat lines stay, shown as by a former member; their mail, keys, flags, allowances and credits are deleted.\n\n\
+        "Remove: {username} can no longer sign in. Their posts, uploads and chat lines stay, shown as by a former member; their mail, keys, flags, allowances and credits are deleted.\n\n\
          Remove and erase: for when {username} asks you to erase their data. Their posts, uploads (files too), chat lines and activity-log entries are deleted as well, and the log no longer names them. {files} Letters are sealed so the board can't change them: the copies others hold keep what was written in them, but no longer name the sender.\n\n\
-         Either can be undone only by restoring a backup. If they are on now, they are logged off."
+         Either can be undone only by restoring a backup. If they are on now, they are signed out."
     );
     let (state2, pane, refill) = (state.clone(), pane.clone(), refill.clone());
     ui::choose(

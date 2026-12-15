@@ -1,4 +1,4 @@
-# For the sysop, when you are back at the machine
+# For the admin, when you are back at the machine
 
 Things only you can do, and choices I made on your behalf so work could
 go on. Nothing here blocks the work; each choice can be changed later.
@@ -24,22 +24,35 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   alerts** and **Dependabot security updates**. All three are off (I
   checked). The `main` branch is already protected from force pushes and
   deletion by your "Protect main" ruleset.
+- [ ] **Your board and the modern words (D-83, #103).** Updating the
+  server renames everything in your board's database by itself (admin,
+  username, forums, visits…), and old names in your own screens and
+  settings keep working. Two things it can't do for you:
+  - Your board keeps its own copy of the screens, so its tiles still say
+    "Who is on", "Bulletins" and "Log off". For the new words, copy
+    `starter/screens/` over `~/myboard/screens/` (keep a copy of any
+    screen you changed yourself and put it back), and copy
+    `starter/documents/announcements.rtext` and `admin.rtext` into
+    `~/myboard/documents/`.
+  - Add-ons built before the change don't load any more (the add-on
+    interface uses the new words too). If you installed any, install
+    them again from `starter/addons/` with `thea-conf`'s Add-ons page.
 - [ ] **Your board's Out of time screen (guide test A22).** Its copy of
-  `out_of_time.screen` still logs callers off after one minute by
-  itself, which also cuts off a chat with you when you take their page.
+  `out_of_time.screen` still logs members off after one minute by
+  itself, which also cuts off a chat with you when you take their chat request.
   The starter copy no longer does: the board hangs up two minutes
   later, or a minute after your chat with them ends. To have that, copy
   `starter/screens/out_of_time.screen` over `~/myboard/screens/`
   (or just delete its `timers: [...]` lines).
 - [ ] **Optional: starter files that changed since your board was made.** When a membership has
-  run out, it says "some areas are closed until the sysop renews it",
+  run out, it says "some areas are closed until the admin renews it",
   which is wrong if accounts past their day carry on (`expired keep`).
-  The starter now says "Your membership has run out: ask the sysop to
+  The starter now says "Your membership has run out: ask the admin to
   renew it." Change that line in
   `~/myboard/screens/welcome.screen/screen.ron` with a text editor, or
   leave it. Likewise the starter `settings.screen` now asks before
   **Forget the others** (copy `starter/screens/settings.screen` over
-  yours if you haven't changed it), `documents/sysop.rtext` now
+  yours if you haven't changed it), `documents/admin.rtext` now
   names thea-conf, and `screens/parts/footer.screen` shows the time
   left under "on for N min" (copy it over yours the same way).
 - [ ] **Try pictures and reports (D-75).** In **Settings → More about
@@ -47,7 +60,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   and beside you in Search. From a second terminal, as another member,
   find yourself in Search and press **Report…**; with 3 reports (or
   fewer if you lower the number in the configuration app, Members →
-  **Reports…**) the profile is hidden from members. **Sysop → Waiting for
+  **Reports…**) the profile is hidden from members. **Admin → Waiting for
   approval** lists reported profiles with Looks fine, Hide it, Remove the
   picture and Clear what they wrote. Choices I made: pictures are 256
   pixels square, cropped from the middle; a member reports a profile
@@ -65,9 +78,9 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   **Settings** from the main menu: fill in **About you** and Save, then
   find yourself in Search (Write to … starts a letter). **Change your
   password** asks for the one you use now. With "Remember this computer"
-  ticked at login, Settings lists the computers that remember you; the
-  terminal's board list then has **Someone else**, to log in as another
-  member without losing your remembered login. Your board's Settings
+  ticked at sign-in, Settings lists the computers that remember you; the
+  terminal's board list then has **Someone else**, to sign in as another
+  member without losing your remembered sign-in. Your board's Settings
   screen is a copy made when the board was set up: it gets the new
   panels only if you copy `starter/screens/settings.screen` and
   `starter/screens/password.screen` into `~/myboard/screens/`.
@@ -76,17 +89,17 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   five clean-up jobs that run at night by themselves. Nothing to set up;
   each can be turned off, moved to another time, or run now. The Activity
   log page also has a "Keep entries for … days" box now (90 at first).
-- [ ] **Try the Sysop menu in the terminal (M6 step 6.4).** Call your
-  board as yourself (a sysop): the menu bar has a **Sysop** menu with
-  **Who is on (sysop)**, **Activity log**, **Waiting for approval** and
+- [ ] **Try the Admin menu in the terminal (M6 step 6.4).** Call your
+  board as yourself (an admin): the menu bar has a **Admin** menu with
+  **Who's online (admin)**, **Activity log**, **Waiting for approval** and
   **Broadcast**. Call a second time as an ordinary member from another
   terminal window to have someone to look at: send them a message,
   then disconnect them with a reason, and watch the log follow along.
-  An ordinary member sees no Sysop menu at all.
+  An ordinary member sees no Admin menu at all.
 - [ ] **Try the configuration app (M6 step 6.5, first part).** Quit the
   launcher with 6 and start it again, then choose **7) Configuration**.
   `thea-conf` opens your board in a window. Two pages are built so far:
-  **Board** (joining, guests, two-step, who may call, time zone, paging
+  **Board** (joining, guests, two-step, who may call, time zone, chat
   hours, expired accounts, and every setting in `thea-server.toml`, with
   the same checks the board makes) and **Members** (search, the details of
   each member with what they have used and have left, approve, waiting
@@ -94,13 +107,13 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   **Templates and flags** (part 2) edits templates (flags, allowances
   typed as 30 min or 5 MB, ratios, starting credits), defines flags, and
   sets who may do what for the whole board; a condition turns red while
-  it is not one yet. **Areas** (part 3) has conferences, libraries
+  it is not one yet. **Areas** (part 3) has forums, libraries
   (Scan reads the folder while the window stays usable), files, uploads
   waiting for approval, and chat rooms. One path I could only test in
   code: call as a member, upload into a library whose uploads wait for
   approval, then approve or reject it on **Areas → Waiting files**.
   **Messages** (part 4) sends a broadcast to everyone on, or to one
-  member, and lists what callers left you when nobody answered a page.
+  member, and lists what members left you when nobody answered a chat request.
   **Documents and screens** (part 5) checks every screen and document
   and imports Markdown; worth trying its **Choose…** button, which opens
   KDE's file dialog (I never open file dialogs on my test screen).
@@ -155,7 +168,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   window full screen (there's no desktop there to ask), so please check
   it fills your screen on KDE and that F11 again brings the window back.
 - [ ] **Try approving a new member (M3, D-17).** In the launcher's menu
-  choose 1 for a second terminal and press **New user** there (call it
+  choose 1 for a second terminal and press **New member** there (call it
   Pat, say). Pat sees only Forums. Back in the launcher, choose 3,
   "Approve a new member", and type `Pat`: Pat's Files, Mail and Chat
   open. (Optional, later: `join open`, `join invite`, `join closed` and
@@ -166,19 +179,19 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   (any IANA name; `time-zone` alone shows it).
 - [ ] **Try sample values in `thea-view` (M3).** `target/release/thea-view
   starter/screens main`, then tick "Sample values in placeholders" and the
-  `sysop` box in the side panel (I sent you a screenshot of this).
+  `admin` box in the side panel (I sent you a screenshot of this).
 
-- [ ] **Two-step login with your phone (M3).** Install an authenticator
+- [ ] **Two-step sign-in with your phone (M3).** Install an authenticator
   app (any that takes a QR code: Aegis, FreeOTP, Google Authenticator,
-  1Password and so on), then make it compulsory for sysops and log in:
-  `target/release/thea-admin --config ~/myboard two-step sysops`.
+  1Password and so on), then make it compulsory for admins and sign in:
+  `target/release/thea-admin --config ~/myboard two-step admins`.
   The set-up screen shows a QR code to scan; tell me if your app does not
   take it. There is no menu entry for members who want it by choice yet
   (that comes with the starter board's end check, step 3.8).
 - [ ] **Back up `~/myboard/keys/secret.key` (M3).** The server made it on
   its first start; two-step secrets in the database are sealed with it. If
-  it is lost, everyone with two-step login needs
-  `thea-admin user two-step <handle> off`. Keep it out of anything
+  it is lost, everyone with two-step sign-in needs
+  `thea-admin user two-step <username> off`. Keep it out of anything
   that also holds `board.db`, or a stolen backup gives both away. The
   board's own backups (M6) leave it out for that reason, so copy it once,
   by hand, somewhere apart (a USB stick will do).
@@ -195,15 +208,15 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   where the terminal keeps private keys, attachments now or with files)
   will each be logged below as I reach them.
 
-- [ ] **Documents (M4 step 4.2).** House rules, Bulletins and the Sysop
+- [ ] **Documents (M4 step 4.2).** House rules, Announcements and the Admin
   button now open real documents in their own windows. They live in your
   board's `documents/` folder; to try writing one in Markdown:
-  `target/release/thea-admin --config ~/myboard doc import news.md bulletins --replace`.
+  `target/release/thea-admin --config ~/myboard doc import news.md announcements --replace`.
   A board made before this step has no `documents/` folder: copy
   `starter/documents/` into it (or the three tiles say the document is
   not on the board).
 
-- [ ] **Try the editor (M4 step 4.3).** Once logged in, Window → Try the
+- [ ] **Try the editor (M4 step 4.3).** Once signed in, Window → Try the
   editor. Nothing you write there is sent. Markdown shortcuts work as you
   type (`# `, `- `, `**bold**`), misspelled words get a red wave, and a
   right click offers fixes. To offer pictures, put PNG or JPEG files in
@@ -211,50 +224,50 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   is the editor forums and mail will use.
 
 - [ ] **Forums (M4 step 4.4).** A board made before this step has no
-  conference, so the Forums screen's "General discussion" says it is not
+  forum, so the Forums screen's "General discussion" says it is not
   on the board. Make it once:
-  `target/release/thea-admin --config ~/myboard conference create main "General"`.
-  More conferences: `conference create games "Games"`, and to keep one
-  for sysops only:
-  `permission set read sysop --conference staff`. How long members may
+  `target/release/thea-admin --config ~/myboard forum create main "General"`.
+  More forums: `forum create games "Games"`, and to keep one
+  for admins only:
+  `permission set read admin --forum staff`. How long members may
   change a message after posting is `[forums] edit_minutes` in
   `thea-server.toml` (15 unless you add it).
 
-- [ ] **Paging and broadcasts (M4 step 4.5).** With two terminals
-  logged in as different members: Who is on → Show the list → Page.
-  F5 pages you as sysop. "Do not disturb" is in the status bar. To send
+- [ ] **Chat requests and broadcasts (M4 step 4.5).** With two terminals
+  signed in as different members: Who's online → Show the list → Page.
+  F5 asks you, the admin, to chat. "Do not disturb" is in the status bar. To send
   everyone a notice:
   `target/release/thea-admin --config ~/myboard broadcast "Back in ten minutes"`
-  (`--to <handle>` for one member). Your paging hours:
-  `paging-hours 18:00-23:00` (or `always`, the default, or `never`);
-  messages left outside them: `sysop-messages`.
+  (`--to <username>` for one member). Your chat hours:
+  `chat-hours 18:00-23:00` (or `always`, the default, or `never`);
+  messages left outside them: `admin-messages`.
 
 - [ ] **Chat rooms (M4 step 4.6).** A board made before this step has
   no rooms, so the chat screen's buttons say the room is not on the
   board. Make them once:
   `target/release/thea-admin --config ~/myboard room create lobby "Lobby" --topic "Say hello"`
   and `room create games "Games room"`. To keep a log (latecomers see
-  the last lines): `room log lobby on`. A sysops-only room:
-  `room create staff "Staff" ` then `room access staff sysop`.
+  the last lines): `room log lobby on`. An admins-only room:
+  `room create staff "Staff" ` then `room access staff admin`.
 
-- [ ] **Keys for private messages (M4 step 4.7).** Log in with the new
+- [ ] **Keys for private messages (M4 step 4.7).** Sign in with the new
   terminal on your own desktop: it makes your keys, saves the master key
   in your keyring (an item called "thea-term master key"; your desktop may
   ask to unlock the keyring once), and asks for a **key passphrase**. Pick
   a few words you won't forget, and write down the recovery code it shows.
-  Then Window → "Keys and safety numbers": type another member's handle
+  Then Window → "Keys and safety numbers": type another member's username
   to see your safety number with them. I tested only with a throwaway
   keyring in a test session, never yours, so this is the first time it
   meets your real one.
 
 - [ ] **Private mail (M4 step 4.8).** Main menu → Mail → Open my mail,
   then Write. The person you write to needs keys first (they get them at
-  their next call). Your board's `thea-server.toml` has no `[mail]` section
+  their next visit). Your board's `thea-server.toml` has no `[mail]` section
   yet, so the defaults apply (20 recipients, 256 KiB, 50 letters a day);
   copy the section from a new template if you want to change them.
 
 - [ ] **Private chat (M4 step 4.9).** Have someone page you (or page
-  them from Who is on) and accept: a "Private chat with …" window opens
+  them from Who's online) and accept: a "Private chat with …" window opens
   on both sides. Both of you need keys. The history stays on each
   computer only, beside the keys.
 
@@ -266,8 +279,8 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   rest go) or **Remove and erase** (for someone who asks you to erase
   their data, as the GDPR and similar laws allow: their posts, uploads,
   chat lines and log entries go too, and an erasure is logged without
-  their name). Their handle is held for 90 days; `thea-admin handles
-  allow <handle>` lets it go sooner. The starter house rules for new
+  their name). Their username is held for 90 days; `thea-admin usernames
+  allow <username>` lets it go sooner. The starter house rules for new
   boards now say how to leave; your board's own `rules.rtext` is yours
   to change. Not legal advice: if you run the board for the public, say
   in your rules how to ask, and answer within a month. Backups made
@@ -284,7 +297,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   another one is already running the same board folder.
 
 - **After the M5 test session (2026-12-14):** a duplicate upload of a
-  file the caller can't see is refused with just "The board has that
+  file the member can't see is refused with just "The board has that
   file already." (it can't say less without letting copies in).
   **Cancel** in Transfers still throws away what arrived; I changed the
   guide to say so rather than keep half-files around. A download or
@@ -294,10 +307,10 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 - **What Search covers (M5 step 5.6, D-58):** every document in your
   `documents/` folder can be found, because documents have no
-  permissions of their own. If one is meant only for some callers (say,
-  sysop notes linked from a sysop-only screen), hide it from Search in
-  `thea-server.toml`: `[search]` then `hide_documents = ["sysop-notes"]`
-  (a folder's name hides everything in it). Members are found by handle,
+  permissions of their own. If one is meant only for some members (say,
+  admin notes linked from an admin-only screen), hide it from Search in
+  `thea-server.toml`: `[search]` then `hide_documents = ["admin-notes"]`
+  (a folder's name hides everything in it). Members are found by username,
   location and the first line of their "about", never by real name or
   e-mail, and guests don't get members at all.
 
@@ -307,7 +320,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   viewer makes. Video thumbnails come from `ffmpeg` (you have it), only
   ever reading the one file; `[files] video_frames = false` keeps it away
   from uploads altogether, and videos then get a plain tile. Opening a
-  picture counts once a call against `view_files`; the thumbnails
+  picture counts once a visit against `view_files`; the thumbnails
   themselves cost nothing. The Details list gained **By** and **About**
   (the title, or the description's first line).
 - **Uploads (M5 step 5.4):** the largest upload is 100 MiB
@@ -338,23 +351,23 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   (`thea-admin flag define games --screen-settable`). I added the same
   rule for templates (`thea-admin template screens <name> on`),
   because otherwise a screen's `ApplyTemplate` could hand out any flag a
-  template carries, `sysop` included.
+  template carries, `admin` included.
 - **Q3, the two "Go" menus (M3, #24):** I took the recommendation: the
   starter screens' menu is now called "Board", and the terminal's own Go
   menu (Back, Forward, Home) is unchanged.
-- **D-44, closing a conference (M4 4.4):** The rule that `write`
+- **D-44, closing a forum (M4 4.4):** The rule that `write`
   and `add_topic` imply `read` meant that, with our open defaults,
-  setting only `read` to `sysop` left a conference open to all. I made
+  setting only `read` to `admin` left a forum open to all. I made
   unset `write` and `add_topic` follow `read` instead, so
-  `permission set read sysop --conference staff` hides the staff room as
+  `permission set read admin --forum staff` hides the staff room as
   you would expect. Setting `write` for someone still lets them read.
-- **D-45, paging (M4 4.5):** paging hours are "always" until you set
-  them; "do not disturb" lasts one call; guests may page you but not
-  other members; a page rings for a minute; F5 rings everyone holding
+- **D-45, paging (M4 4.5):** chat hours are "always" until you set
+  them; "do not disturb" lasts one visit; guests may ask you to chat but not
+  other members; a chat request rings for a minute; F5 rings everyone holding
   `admin.chat`, and the first to accept takes it.
-- **D-47, chat (M4 4.6):** guests can't chat; `@handle` mentions send a
+- **D-47, chat (M4 4.6):** guests can't chat; `@username` mentions send a
   notice; 5 lines in 10 seconds is the flood limit (`[chat]` in
-  `thea-server.toml`); turning a room's log off deletes what it kept.
+  `thea-server.toml`); turning a room's sign out deletes what it kept.
 - **D-49, keys (M4 4.7):** the plan said X25519 keys, but the encryption
   library now treats those as legacy, so I used its post-quantum hybrid
   keys instead (still X25519 inside, plus ML-KEM). Bigger public keys,
@@ -363,7 +376,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   for all, still with a single keyring entry.
 - **D-51, mail (M4 4.8):** each person's copy of a letter is their own;
   limits are in `[mail]`; mail the board writes to someone without keys
-  waits for them; messages left for you outside paging hours now also
+  waits for them; messages left for you outside chat hours now also
   arrive as mail; a letter signed with an unexpected key shows a red
   warning rather than being hidden.
 - **D-52, private chat (M4 4.9):** the plan put spare one-time chat keys
@@ -374,14 +387,14 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 - **After the end-of-M4 test session (2026-12-13):** the report is in
   `docs/tests/m4-guide-test.md`; fixes go in three batches, each logged
   in `ISSUES.md` (#37 on). Choices in the first batch:
-  - Members waiting for approval can't use Mail, Chat or paging (the
+  - Members waiting for approval can't use Mail, Chat or chat requests (the
     guides already said so; the board didn't hold to it). Their **F5**
     leaves you a message, so they can still ask you for approval.
-  - Guests can no longer page you live: a page is now an encrypted
+  - Guests can no longer ask you to chat live: their request is now an encrypted
     private chat, and guests have no keys. Their **F5** leaves you a
     message instead (a change to D-45).
   - Time limits (the guest template's 30 minutes) are not counted yet,
-    so the footer now shows how long the caller has been on, not
+    so the footer now shows how long the member has been on, not
     "30 min left". Counting comes with allowances in a later milestone.
   - Existing boards keep their own copy of the screens: to get the new
     footer on your board, copy
@@ -409,8 +422,8 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 - **Statistics (D-60):** `thea-admin stats` (whole board), `stats
   user Ann` and `stats file main big.bin`, with `--days 7` and `--top 25`.
-  The window comes with the other sysop windows in M6. The starter house
-  rules now say the sysop can see what members download and watch: to
+  The window comes with the other admin windows in M6. The starter house
+  rules now say the admin can see what members download and watch: to
   put that line on your own board, copy `starter/documents/rules.rtext`
   over yours (or add the line to your own rules).
 
@@ -429,26 +442,26 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   every library instead: `thea-admin user flag Pat +trusted_uploader`.
   Credit is still earned only by other members' downloads.
 
-- **The activity log (M6 6.1):** the board now keeps a log of logins,
-  logoffs, dropped lines, bad logins, joins and approvals, uploads,
+- **The activity log (M6 6.1):** the board now keeps a log of sign-ins,
+  logoffs, dropped lines, bad sign-ins, joins and approvals, uploads,
   downloads, posts and replies, mail sent (who to, never the words),
   pages, bonuses and setting changes. `thea-admin activity` shows the
   last day (`--days 7`, `--kind download`, `--top 200`, or `activity
   user Pat`). `activity kinds` lists what is kept, and `activity keep
-  login,logout,bad_login` keeps only those (`activity keep all` undoes
+  sign-in,sign-out,bad_login` keeps only those (`activity keep all` undoes
   it). Entries older than 90 days get pruned once the scheduler arrives
   (6.6). I chose to write a page's target but not its note, and a mail's
   recipients but not its subject.
 
-- **Time limits work now (M6 6.2):** a template's minutes (per call,
-  day, week, month, ever) are really counted. Callers get a notice at 5
+- **Time limits work now (M6 6.2):** a template's minutes (per visit,
+  day, week, month, ever) are really counted. Members get a notice at 5
   minutes and at 1 minute left. When time runs out they keep 2 minutes
-  to finish, then the Out of time screen (they can only log off or page
+  to finish, then the Out of time screen (they can only sign out or page
   you), and the board hangs up 2 minutes later. Change it in
   `thea-server.toml` under a new `[time]` section: `finish_minutes = 2`,
   `stop_for_uploads = true`. Your board's file has no `[time]` section
   yet, and the defaults apply until you add one. Watch for this: the
-  starter **guest** template allows 30 minutes a call, and that limit is
+  starter **guest** template allows 30 minutes a visit, and that limit is
   now real.
 
 - **Download ratios (D-72, your "free start" choice):** off until you set
@@ -464,8 +477,8 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 - **End dates and typed amounts (M6 6.2, #78):** `thea-admin user
   expires Pat 2027-06-30` (or `never`) sets an account's last day. What
   happens after it is yours to choose with `thea-admin expired`: `keep`
-  (the default, nothing changes), `refuse` (turned away at login), or a
-  template name (put on it at the next login, after which it no longer
+  (the default, nothing changes), `refuse` (turned away at sign-in), or a
+  template name (put on it at the next sign-in, after which it no longer
   expires). Amounts can now be typed like `30 min`, `2 h`, `5 MB`,
   `1.5 GB` or `3:1`. `user show Pat` lists each allowance with what is
   used and left. `user wait Pat` puts someone back in the waiting room.
@@ -480,10 +493,10 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   a `Purchase` button, e.g. VIP for a month that applies a template, and
   show `{user.balance}`. Credit history is in the activity log too.
 
-- **Screens can never hand out `sysop` (M6 6.5):** building the Flags
-  view showed that nothing stopped the `sysop` flag being marked
+- **Screens can never hand out `admin` (M6 6.5):** building the Flags
+  view showed that nothing stopped the `admin` flag being marked
   "everyone has it" or "screens may set it", or a template that gives
-  `sysop` being applied by screens. Any of those would have made every
-  caller a sysop. The board now refuses all three, in `thea-conf` and
+  `admin` being applied by screens. Any of those would have made every
+  member an admin. The board now refuses all three, in `thea-conf` and
   `thea-admin` alike. A flag you use in a power's condition yourself
   (`cosysop`, say) is still yours to keep off screens.
