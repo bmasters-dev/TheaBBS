@@ -74,7 +74,8 @@ sudo theabbs-setup
 
 It asks for the board's name, your username and password, how people
 join (by your approval, unless you choose otherwise) and who may connect
-(this computer only, unless you choose otherwise), and adds you to the
+(this computer and your own network, unless you choose the whole
+internet), and adds you to the
 `theabbs` group. **Sign out and in again** after setup, so your account
 picks up the group.
 
@@ -110,16 +111,43 @@ That makes a backup of it first (in the board's own `backups` folder),
 and copies it to `/var/lib/theabbs`; open TheaBBS Board to run it there.
 The old folder is left as it was; delete it yourself once you are happy.
 
-Upgrades are safe: before a new version is unpacked, the package makes
-a backup of the board (section 14), and refuses to go on if it can't.
-If the board is open during an update, it goes on with the old version
-until you close its window and open it again.
-The next time you open `thea-conf` after an update, it shows what
-changed in the new version, once; **What's new** at the top right shows
-it again.
 `sudo apt remove theabbs` keeps the board;
 `sudo apt purge theabbs` deletes the board as well, backups and all, so
 copy the backups somewhere else first.
+
+**Walled garden and firewall.** The package doesn't touch your firewall.
+If you want the computer itself to turn away other networks as well as
+the board (section 4), allow port 28800 only from your own network, for
+example with `nftables`:
+
+```
+table inet theabbs {
+  chain input {
+    type filter hook input priority 0; policy accept;
+    tcp dport 28800 ip saddr != 192.168.1.0/24 drop
+  }
+}
+```
+
+Change `192.168.1.0/24` to your own network.
+
+### Updates
+
+TheaBBS updates come with your system's own updates (`sudo apt
+upgrade`, or your desktop's software updates); TheaBBS itself never
+looks for them. Before a new version is unpacked, the package makes a
+backup of the board (section 14), and refuses to go on if it can't.
+
+If the board is open during an update, it goes on with the old version.
+Within a minute it notices the new one and says, once, "TheaBBS 0.9.0
+is installed: close the board and open it again to use it": in its
+window, to admins signed in, in the activity log, and as a bar at the
+top of `thea-conf`. Close the board's window and open it again when it
+suits you.
+
+The next time you open `thea-conf` after an update, it shows what
+changed in the new version, once; **What's new** at the top right shows
+it again.
 
 **Undoing an update.** If a new version can't open the board (its
 database update fails, say), TheaBBS Board stops at once and its window
@@ -145,22 +173,6 @@ the version you had first, then restore.
 delete the file: the package would add it again when next installed).
 A board in the walled garden (section 4) never looks for updates itself
 either.
-
-**Walled garden and firewall.** The package doesn't touch your firewall.
-If you want the computer itself to turn away other networks as well as
-the board (section 4), allow port 28800 only from your own network, for
-example with `nftables`:
-
-```
-table inet theabbs {
-  chain input {
-    type filter hook input priority 0; policy accept;
-    tcp dport 28800 ip saddr != 192.168.1.0/24 drop
-  }
-}
-```
-
-Change `192.168.1.0/24` to your own network.
 
 ### Building from the source
 

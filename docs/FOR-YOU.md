@@ -47,6 +47,11 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   forwarded to 22). Tell Claude its address and the password, and
   Claude takes it from there: adds its own SSH key and takes the clean
   snapshot every test starts from.
+  What waits for it (2026-12-15: you'll be testing later, so the work
+  goes on without it): M8's package tests and M9's guide test session
+  (9.5): installing with one command, the terminal `.deb` double-clicked,
+  a real `apt upgrade` under an open board (the notice and the bar in
+  `thea-conf`), and a real `sudo theabbs-setup --undo-update` downgrade.
 - [ ] **High priority, whenever you get to it: Windows support for the
   terminal.** Not a milestone; nothing waits for it (roadmap,
   "Whenever"). Development stays on Debian: the terminal is
