@@ -29,5 +29,6 @@ The files in the repository are the master copy. The wiki is published from them
 | `plan-m5.md` | Work plan for M5: files (done) |
 | `plan-m6.md` | Work plan for M6: the admin's chair (done) |
 | `plan-m7.md` | Work plan for M7: add-ons (done, 0.7.0) |
-| `plan-m8.md` | Work plan for M8: ready to live with (draft, questions open) |
+| `plan-m8.md` | Work plan for M8: ready to live with (agreed, D-86; D-89 replaced the service) |
+| `plan-m9.md` | Work plan for M9: easy to install, easy to keep up to date (agreed, D-87, D-90) |
 | `tests/m4-guide-test.md` to `tests/m7-guide-test.md` | Walks through the guides, step by step, at the end of M4 to M7 |

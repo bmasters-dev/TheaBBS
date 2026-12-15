@@ -24,6 +24,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-87 | **M9 question 1, the install command**: both a one-line `install.sh` for admins (adds the signed source, installs `theabbs`, runs setup) and `.deb`s that add the package source themselves, so a double-clicked terminal keeps itself up to date. To make that work, `theabbs-common` folds into `theabbs-terminal` (fonts, icons, key and source) and `theabbs` depends on it: two packages, not three | 2026-12-15 |
 | D-88 | **The screen builder is M10**, right after M9; the web terminal moves to M11 | 2026-12-15 |
 | D-89 | **Hobby boards: nothing runs unless the admin has it open.** TheaBBS is for small hobby boards on the admin's own computer, not for companies with network administrators. The board runs only while its window is open, and closing it stops the board and everything of it (scheduled jobs included); nothing starts with the computer. The package's board runs in that window inside systemd's sandbox (`theabbs-board`), not as a system service; the launcher's board has a window of its own too. Changes D-86 question 5 | 2026-12-15 |
+| D-90 | **M9 question 2, updating the board**: only through the system's software updates; TheaBBS never looks for updates itself. It adds notices (the open board says a newer version is installed, `thea-conf` shows what changed) and a way back (`sudo theabbs-setup --undo-update` when a new version can't open the board) | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -767,4 +768,22 @@ The first of the roadmap's M9 questions, asked one at a time.
   - `thea-conf` and `thea-admin` still change settings with the board closed: that's
     configuration, not the board running.
 - **Changes** D-86 question 5 ("starts the service").
+
+### D-90 M9 question 2: updating the board (decided 2026-12-15)
+
+- **Asked**: how the board gets updated, now that the package source brings new versions
+  with the system's software updates (D-87), the package backs the board up first (M8), and
+  the board is often closed (D-89).
+- **Decision**: **through the system's updates only.** TheaBBS has no updater and never looks
+  for updates itself, so the walled garden (D-84) needs nothing more: M9's question 6 is
+  answered too. TheaBBS adds:
+  - the open board noticing a newer version installed, and saying to close and reopen it,
+    in its window, to signed-in admins, in the Admin menu and in `thea-conf`;
+  - `thea-conf` showing what changed after an update;
+  - a way back when a new version can't open the board: the board's window names
+    `sudo theabbs-setup --undo-update`, which puts back the previous version and the backup
+    taken before the update.
+- **Why**: the system already updates TheaBBS with everything else, and a hobby board
+  shouldn't run its own updater (D-89). Replaces the roadmap's first recommendation
+  (`thea-conf` installing updates and restarting the server).
 
