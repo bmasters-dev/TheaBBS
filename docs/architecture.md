@@ -54,7 +54,7 @@ A single async Rust process runs the whole board, with no separate database serv
 - **Async runtime**: Tokio.
 - **Sessions**: one task per caller. A session owns its slots. Each slot is a task or a state machine that talks to the terminal over its own channel (`protocol.md`).
 - **Event bus**: an in-process bus (Tokio broadcast channels) that carries events such as "user logged on", "new mail for X", "file uploaded", "chat message", "flag changed". Add-ons listen to the events they want.
-- **Scheduler** (`thea_server::scheduler`, M6 6.6): built-in jobs (pruning the activity log, folding old time records, end dates, unsent attachments, expired records; nightly backups from M8) on plain timetables (hourly, daily, weekly, monthly) in the board's time zone, checked every 30 seconds; add-on jobs from M7.
+- **Scheduler** (`thea_server::scheduler`, M6 6.6): built-in jobs (pruning the activity log, folding old time records, end dates, unsent attachments, expired records, the nightly backup) on plain timetables (hourly, daily, weekly, monthly) in the board's time zone, checked every 30 seconds; add-on jobs from M7.
 - **Storage**: SQLite in WAL mode for all records, with plain directories for file libraries, assets and screens (`data-model.md`, **D-03**).
 - **Logging**: `tracing` to the systemd journal, plus the activity log table that the sysop sees.
 - **Configuration**: one TOML file `/etc/theabbs/thea-server.toml` for host-level settings (ports, paths, TLS). Board settings (name, policies) live in the database and are edited from sysop screens.

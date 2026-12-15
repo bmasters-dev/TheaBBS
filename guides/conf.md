@@ -192,8 +192,8 @@ first; older entries go each night).
 
 ## 10. Scheduled jobs
 
-The five jobs that keep the board tidy at night (the sysop guide,
-section 17). Each has **On**, its timetable (hourly, daily, weekly on a
+The six jobs that keep the board tidy at night and back it up (the
+sysop guide, section 17). Each has **On**, its timetable (hourly, daily, weekly on a
 day, or monthly on a day from 1 to 28, at a time, in the board's time
 zone), **Next run**, **Last run** (when, and what it did), and **Run
 now**.
@@ -210,5 +210,18 @@ now**.
   tried while it runs is refused either way ("the board in … is in
   use"). It deletes nothing: what it replaces is moved to a
   `before-restore-<time>` folder in the board folder.
+- **Scheduled backups** are made every night by the job **Back up the
+  board** (04:00 at first). **When** and **Last run** show what it does;
+  change the time, or turn it off, on the Scheduled jobs page.
+  - **Keep**: how many it keeps (7 at first). After each run the oldest
+    past that number are deleted. Only scheduled backups are counted:
+    one made with **Back up now** is never deleted.
+  - **Library files**: whether they take library files too.
+  - **Folder**: where they go. Empty is the board's `backups/`; a name
+    without a `/` is a folder in the board folder. A folder on another
+    disk keeps them safe if this one fails.
+
+  When the scheduled backups go to another folder, the list below shows
+  that folder too.
 - The two-step key, `keys/secret.key`, is never in a backup. Keep a copy
   of it somewhere apart, and copy backups off this computer now and then.

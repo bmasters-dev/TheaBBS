@@ -724,6 +724,10 @@ log (what `thea-server` prints) always uses UTC, ending in `Z`.
 thea-admin backup [--folder <folder>] [--library-files]
 thea-admin backup list [--folder <folder>]
 thea-admin restore <backup file>
+thea-admin backup schedule
+thea-admin backup keep <number>
+thea-admin backup library-files on|off
+thea-admin backup folder <folder>|default
 ```
 
 - **backup** makes one zip file holding the whole board: the settings, a
@@ -743,6 +747,19 @@ thea-admin restore <backup file>
   `files` folder as a whole, so a library folder made after the backup
   moves to `before-restore-<time>` with the rest. Library folders
   outside the board folder, and the two-step key, stay as they are.
+- **The board backs itself up every night** at 04:00 (the job
+  `backup`, section 17). `backup schedule` says when it runs next, what
+  it keeps and how the last run went.
+  - It keeps the newest 7 of its own backups, deleting older ones after
+    each run; `backup keep` changes the number. Its files are called
+    `theabbs-auto-…zip`. Backups you make by hand are called
+    `theabbs-backup-…zip` and are never deleted.
+  - `backup library-files on` makes it take library files too (off at
+    first).
+  - `backup folder` sends them elsewhere: a folder on another disk is
+    best. `backup list` shows that folder too.
+  - `job at backup weekly on Sunday at 04:00` makes it weekly; `job off
+    backup` stops it.
 - `thea-conf`'s **Backups** page does the same with buttons.
 - Copy backups to another disk or computer now and then: a backup on the
   same disk as the board goes with it.
@@ -859,8 +876,8 @@ thea-admin activity days <n>
   long entries are kept (90 days at first). Login records, which hold
   addresses, go after the same number of days.
 
-**Scheduled jobs** keep the board tidy on their own, at night in the
-board's time zone:
+**Scheduled jobs** keep the board tidy, and back it up, on their own,
+at night in the board's time zone:
 
 | Job | Runs | Does |
 |---|---|---|
@@ -869,6 +886,7 @@ board's time zone:
 | `end-dates` | daily at 00:05 | applies `expired` to accounts past their last day |
 | `attachments` | daily at 03:30 | deletes unsent attachments and half-done uploads |
 | `records` | daily at 03:40 | deletes expired remembered logins, invitations and held handles |
+| `backup` | daily at 04:00 | backs the board up and keeps the newest 7 (section 14) |
 
 ```
 thea-admin job list

@@ -34,6 +34,158 @@ const FORMAT: u32 = 1;
 pub const ASIDE_PREFIX: &str = "before-restore-";
 const STAGING_PREFIX: &str = ".restoring-";
 
+/// What backups made by hand are called, then a time.
+pub const HAND_PREFIX: &str = "theabbs-backup-";
+/// What scheduled backups are called, then a time. Only these are ever
+/// deleted, when there are more than the schedule keeps.
+pub const SCHEDULED_PREFIX: &str = "theabbs-auto-";
+/// How many scheduled backups are kept unless the sysop says.
+pub const KEEP: u32 = 7;
+pub const MAX_KEEP: u32 = 365;
+const KEEP_SETTING: &str = "backup.keep";
+const FILES_SETTING: &str = "backup.library_files";
+const FOLDER_SETTING: &str = "backup.folder";
+
+/// What the scheduled backup job does (its timetable is the job's).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Schedule {
+    /// The newest this many scheduled backups are kept.
+    pub keep: u32,
+    pub library_files: bool,
+    /// As typed: empty is the board's `backups` folder, and a relative
+    /// folder is in the board folder.
+    pub folder: String,
+}
+
+impl Schedule {
+    /// The folder scheduled backups go to.
+    pub fn dir(&self, config: &Config) -> PathBuf {
+        let typed = self.folder.trim();
+        if typed.is_empty() {
+            config.path(Path::new(BACKUPS_DIR))
+        } else {
+            config.path(Path::new(typed))
+        }
+    }
+}
+
+/// "the newest 7", or "only the newest" when one is kept.
+pub fn keep_words(keep: u32) -> String {
+    if keep == 1 {
+        "only the newest".into()
+    } else {
+        format!("the newest {keep}")
+    }
+}
+
+/// What the scheduled backup job does, as the sysop set it.
+pub async fn schedule(store: &Store) -> Result<Schedule, String> {
+    let get = |key| async move { store.setting(key).await.map_err(|e| e.to_string()) };
+    Ok(Schedule {
+        keep: get(KEEP_SETTING)
+            .await?
+            .and_then(|v| serde_json::from_str::<u32>(&v).ok())
+            .map_or(KEEP, |n| n.clamp(1, MAX_KEEP)),
+        library_files: get(FILES_SETTING)
+            .await?
+            .and_then(|v| serde_json::from_str::<bool>(&v).ok())
+            .unwrap_or(false),
+        folder: get(FOLDER_SETTING)
+            .await?
+            .and_then(|v| serde_json::from_str::<String>(&v).ok())
+            .unwrap_or_default(),
+    })
+}
+
+/// Keeps the newest `n` scheduled backups (1 to [`MAX_KEEP`]).
+pub async fn set_keep(store: &Store, n: u32) -> Result<(), String> {
+    if !(1..=MAX_KEEP).contains(&n) {
+        return Err(format!("Keep 1 to {MAX_KEEP} scheduled backups."));
+    }
+    store
+        .set_setting(KEEP_SETTING, &n.to_string())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Whether scheduled backups take library files too.
+pub async fn set_library_files(store: &Store, on: bool) -> Result<(), String> {
+    store
+        .set_setting(FILES_SETTING, if on { "true" } else { "false" })
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Where scheduled backups go: empty for the board's `backups` folder.
+pub async fn set_folder(store: &Store, folder: &str) -> Result<(), String> {
+    let json = serde_json::to_string(folder.trim()).map_err(|e| e.to_string())?;
+    store
+        .set_setting(FOLDER_SETTING, &json)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// The scheduled backup job: makes a backup as the schedule says, then
+/// deletes the oldest scheduled backups past the number kept. Says what
+/// it did.
+pub async fn scheduled(store: &Store, config: &Config) -> Result<String, String> {
+    let s = schedule(store).await?;
+    let dir = s.dir(config);
+    let made = make(store, config, Some(&dir), s.library_files, SCHEDULED_PREFIX).await?;
+    let name = made
+        .file
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut said = format!(
+        "Made {name} ({}){}.",
+        crate::files::size_words(made.bytes),
+        if s.library_files {
+            " with library files"
+        } else {
+            ""
+        }
+    );
+    let (gone, problems) = prune(&dir, s.keep);
+    match gone {
+        0 => {}
+        1 => said.push_str(" Deleted 1 older one."),
+        n => said.push_str(&format!(" Deleted {n} older ones.")),
+    }
+    if !problems.is_empty() {
+        return Err(format!("{said} Could not delete {}.", problems.join("; ")));
+    }
+    Ok(said)
+}
+
+/// Deletes the scheduled backups in `dir` past the newest `keep`; leaves
+/// every other file. Says how many went, and what could not.
+fn prune(dir: &Path, keep: u32) -> (u32, Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return (0, Vec::new());
+    };
+    let mut ours: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && p.extension().is_some_and(|x| x == "zip")
+                && p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().starts_with(SCHEDULED_PREFIX))
+        })
+        .collect();
+    // Newest first: the names start with the time.
+    ours.sort_by_key(|p| std::cmp::Reverse(when_of(p)));
+    let (mut gone, mut problems) = (0, Vec::new());
+    for old in ours.iter().skip(keep as usize) {
+        match fs::remove_file(old) {
+            Ok(()) => gone += 1,
+            Err(e) => problems.push(format!("{}: {e}", old.display())),
+        }
+    }
+    (gone, problems)
+}
+
 /// What a backup says about itself.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Manifest {
@@ -135,6 +287,16 @@ pub async fn back_up(
     to: Option<&Path>,
     library_files: bool,
 ) -> Result<Made, String> {
+    make(store, config, to, library_files, HAND_PREFIX).await
+}
+
+async fn make(
+    store: &Store,
+    config: &Config,
+    to: Option<&Path>,
+    library_files: bool,
+    prefix: &str,
+) -> Result<Made, String> {
     let board_dir = if config.dir.as_os_str().is_empty() {
         PathBuf::from(".")
     } else {
@@ -143,10 +305,10 @@ pub async fn back_up(
     let to = to.map_or_else(|| board_dir.join(BACKUPS_DIR), Path::to_path_buf);
     private_dir(&to).map_err(|e| format!("{}: {e}", to.display()))?;
     let when = stamp("%Y-%m-%d-%H%M%S");
-    let mut file = to.join(format!("theabbs-backup-{when}.zip"));
+    let mut file = to.join(format!("{prefix}{when}.zip"));
     let mut n = 2;
     while file.exists() {
-        file = to.join(format!("theabbs-backup-{when}-{n}.zip"));
+        file = to.join(format!("{prefix}{when}-{n}.zip"));
         n += 1;
     }
     let part = file.with_extension("zip.part");
@@ -164,11 +326,16 @@ pub async fn back_up(
     let database = config.path(&config.paths.database);
     let secret_key = config.path(&config.paths.secret_key);
     let board = config.board.name.clone();
+    // Neither kind of backup takes the other's folder.
+    let mut skip_dirs = vec![to.clone()];
+    if let Ok(s) = schedule(store).await {
+        skip_dirs.push(s.dir(config));
+    }
     let (made_file, part2, snap2) = (file.clone(), part.clone(), snapshot.clone());
     let made = tokio::task::spawn_blocking(move || {
         let r = write_zip(
             &board_dir,
-            &to,
+            &skip_dirs,
             &part2,
             &snap2,
             &database,
@@ -202,7 +369,7 @@ pub async fn back_up(
 #[allow(clippy::too_many_arguments)]
 fn write_zip(
     board_dir: &Path,
-    to: &Path,
+    skip_dirs: &[PathBuf],
     part: &Path,
     snapshot: &Path,
     database: &Path,
@@ -219,7 +386,8 @@ fn write_zip(
 
     // What the walk passes over: the database (the snapshot stands in for
     // it), the lock, backups, and what restores left behind.
-    let mut skip: Vec<PathBuf> = vec![board_dir.join(lock::LOCK_FILE), to.to_path_buf()];
+    let mut skip: Vec<PathBuf> = vec![board_dir.join(lock::LOCK_FILE)];
+    skip.extend(skip_dirs.iter().cloned());
     for end in ["", "-wal", "-shm", "-journal"] {
         let mut p = database.as_os_str().to_owned();
         p.push(end);
@@ -386,8 +554,25 @@ pub fn list(dir: &Path) -> Vec<Found> {
             file,
         })
         .collect();
-    found.sort_by(|a, b| b.file.cmp(&a.file));
+    found.sort_by_key(|f| std::cmp::Reverse(when_of(&f.file)));
     found
+}
+
+/// The time a backup's name starts with, after its prefix (made by hand
+/// or by the schedule), to sort the two kinds together.
+fn when_of(file: &Path) -> String {
+    let name = file
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    // Without ".zip", so a second one in the same second ("…-2") sorts
+    // after the first.
+    let stem = name.strip_suffix(".zip").unwrap_or(&name);
+    [HAND_PREFIX, SCHEDULED_PREFIX]
+        .iter()
+        .find_map(|p| stem.strip_prefix(p))
+        .unwrap_or(stem)
+        .to_string()
 }
 
 /// Moves `from` to `to`, making `to`'s folder.

@@ -233,7 +233,21 @@ usage:
       runs. The two-step key (keys/secret.key) is never in it: keep a copy
       of that apart; a restore leaves the board's own key in place.
   thea-admin [--config <file or board folder>] backup list [--folder <folder>]
-      The backups in the folder, newest first.
+      The backups in the folder, newest first (and in the scheduled
+      backups' folder when that is another).
+  thea-admin [--config <file or board folder>] backup schedule
+      What the scheduled backup does: when it runs, how many it keeps,
+      whether library files are in it, and where it puts them. It is the
+      job backup (job on|off backup, job at backup daily at 04:00).
+  thea-admin [--config <file or board folder>] backup keep <number>
+      Keeps the newest this many scheduled backups (7 at first; 1 to 365).
+      Older ones go after each run. Backups made by hand are never deleted.
+  thea-admin [--config <file or board folder>] backup library-files on|off
+      Whether scheduled backups take library files too (off at first).
+  thea-admin [--config <file or board folder>] backup folder <folder> | default
+      Where scheduled backups go: the board's backups folder by default.
+      A relative folder is in the board folder. A folder on another disk
+      keeps the backups when this one fails.
   thea-admin [--config <file or board folder>] restore <backup file>
       Puts the board back as the backup has it. The board must be stopped.
       Nothing is deleted: what the backup replaces is moved to a
@@ -1797,33 +1811,97 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["backup", "list"] => {
             let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
-            let dir = match &folder {
+            let mut dirs = vec![match &folder {
                 Some(d) => PathBuf::from(d),
                 None => board.dir.join(thea_server::backup::BACKUPS_DIR),
-            };
-            let found = thea_server::backup::list(&dir);
-            if found.is_empty() {
-                println!("No backups in {}.", dir.display());
-            }
-            for f in found {
-                let size = thea_server::files::size_words(f.bytes);
-                match f.manifest {
-                    Ok(m) => println!(
-                        "{}  {}, made {} · {size}{}",
-                        f.file.display(),
-                        m.board,
-                        m.made,
-                        if m.library_files {
-                            ", with library files"
-                        } else {
-                            ""
-                        }
-                    ),
-                    Err(e) => println!("{}  {size} · cannot be restored: {e}", f.file.display()),
+            }];
+            if folder.is_none() {
+                let store = open(config.as_deref()).await?;
+                let s = thea_server::backup::schedule(&store).await;
+                store.close().await;
+                let sched = s?.dir(&board);
+                if sched != dirs[0] {
+                    dirs.push(sched);
                 }
+            }
+            for (i, dir) in dirs.iter().enumerate() {
+                if dirs.len() > 1 {
+                    if i > 0 {
+                        println!();
+                    }
+                    println!("In {}:", dir.display());
+                }
+                list_backups(dir);
             }
             Ok(())
         }
+        ["backup", "schedule"] => {
+            let store = open(config.as_deref()).await?;
+            let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
+            let r = backup_schedule(&store, &board).await;
+            store.close().await;
+            r
+        }
+        ["backup", "keep", n] => {
+            let n = n
+                .parse::<u32>()
+                .map_err(|_| format!("{n:?} is not a number of backups"))?;
+            let store = open(config.as_deref()).await?;
+            let r = thea_server::backup::set_keep(&store, n).await;
+            if r.is_ok() {
+                note(
+                    &store,
+                    Kind::Setting,
+                    None,
+                    format!("scheduled backups keep the newest {n}"),
+                )
+                .await;
+                println!("Scheduled backups keep the newest {n}; older ones go after each run.");
+            }
+            store.close().await;
+            r
+        }
+        ["backup", "library-files", on @ ("on" | "off")] => {
+            let on = *on == "on";
+            let store = open(config.as_deref()).await?;
+            let r = thea_server::backup::set_library_files(&store, on).await;
+            if r.is_ok() {
+                let words = if on { "take" } else { "leave out" };
+                note(
+                    &store,
+                    Kind::Setting,
+                    None,
+                    format!("scheduled backups {words} library files"),
+                )
+                .await;
+                println!("Scheduled backups {words} library files.");
+            }
+            store.close().await;
+            r
+        }
+        ["backup", "folder", to] => {
+            let typed = if *to == "default" { "" } else { to };
+            let store = open(config.as_deref()).await?;
+            let board = thea_server::config::Config::load(&config_path(config.as_deref()))?;
+            let r = thea_server::backup::set_folder(&store, typed).await;
+            if r.is_ok() {
+                let dir = thea_server::backup::schedule(&store)
+                    .await
+                    .map(|s| s.dir(&board).display().to_string())
+                    .unwrap_or_default();
+                note(
+                    &store,
+                    Kind::Setting,
+                    None,
+                    format!("scheduled backups go to {dir}"),
+                )
+                .await;
+                println!("Scheduled backups go to {dir}.");
+            }
+            store.close().await;
+            r
+        }
+        ["backup", ..] => Err(not_understood(&words, "backup")),
         ["restore", file] => {
             let path = config_path(config.as_deref());
             let board = thea_server::config::Config::load(&path)?;
@@ -2234,6 +2312,64 @@ fn expired_line(v: Option<&str>) -> String {
 
 /// An activity-log entry for something done here (M6 step 6.1). The log
 /// is the sysop's record, so a failure to write it is only reported.
+/// Prints the backups in `dir`, newest first.
+fn list_backups(dir: &Path) {
+    let found = thea_server::backup::list(dir);
+    if found.is_empty() {
+        println!("No backups in {}.", dir.display());
+    }
+    for f in found {
+        let size = thea_server::files::size_words(f.bytes);
+        match f.manifest {
+            Ok(m) => println!(
+                "{}  {}, made {} · {size}{}",
+                f.file.display(),
+                m.board,
+                m.made,
+                if m.library_files {
+                    ", with library files"
+                } else {
+                    ""
+                }
+            ),
+            Err(e) => println!("{}  {size} · cannot be restored: {e}", f.file.display()),
+        }
+    }
+}
+
+/// What the scheduled backup job does, in words.
+async fn backup_schedule(store: &Store, board: &thea_server::config::Config) -> Result<(), String> {
+    let now = thea_store::now();
+    thea_server::scheduler::ensure(store, now).await;
+    let s = thea_server::backup::schedule(store).await?;
+    let job = store.job("backup").await.map_err(words_of)?;
+    let tz = thea_server::scheduler::board_time_zone(store).await;
+    match &job {
+        Some(j) if j.enabled => println!(
+            "Scheduled backups run {}; the next at {}.",
+            j.timetable,
+            thea_server::scheduler::when(thea_server::scheduler::next_of(j, &tz), &tz)
+        ),
+        _ => println!("Scheduled backups are off (job on backup turns them on)."),
+    }
+    println!(
+        "They go to {}, {} library files, keeping {}.",
+        s.dir(board).display(),
+        if s.library_files { "with" } else { "without" },
+        thea_server::backup::keep_words(s.keep)
+    );
+    if let Some(j) = job
+        && let Some(t) = j.last_run
+    {
+        println!(
+            "The last ran at {}: {}",
+            thea_server::scheduler::when(t, &tz),
+            j.last_text
+        );
+    }
+    Ok(())
+}
+
 async fn note(store: &Store, kind: Kind, user: Option<i64>, text: String) {
     note_about(store, kind, user, None, text).await;
 }

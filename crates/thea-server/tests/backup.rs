@@ -212,3 +212,75 @@ async fn a_backup_with_a_damaged_database_is_refused_and_nothing_changes() {
     assert!(store.user_by_handle("Ann").await.expect("ann").is_some());
     store.close().await;
 }
+
+#[tokio::test]
+async fn the_scheduled_backup_keeps_the_newest_and_never_a_hand_made_one() {
+    let dir = tempfile::tempdir().expect("dir");
+    let d = dir.path();
+    write(&d.join("thea-server.toml"), "[board]\nname = \"Test Board\"\n");
+    let config = Config::load(&d.join("thea-server.toml")).expect("config");
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .expect("open");
+    let now = thea_store::now();
+
+    // At first: daily at 04:00, on, keeping 7 in the board's backups folder.
+    thea_server::scheduler::ensure(&store, now).await;
+    let job = store.job("backup").await.expect("job").expect("a row");
+    assert!(job.enabled);
+    assert_eq!(job.timetable.to_string(), "daily at 04:00");
+    let s = backup::schedule(&store).await.expect("schedule");
+    assert_eq!((s.keep, s.library_files, s.folder.as_str()), (7, false, ""));
+
+    let by_hand = backup::back_up(&store, &config, None, false)
+        .await
+        .expect("by hand");
+    backup::set_keep(&store, 2).await.expect("keep");
+    assert!(backup::set_keep(&store, 0).await.is_err());
+    backup::set_folder(&store, "nightly").await.expect("folder");
+    let mut said = Vec::new();
+    for _ in 0..3 {
+        said.push(
+            thea_server::scheduler::run_job(&store, &config, "backup", now)
+                .await
+                .expect("run"),
+        );
+    }
+    assert!(said[0].starts_with("Made theabbs-auto-"), "{said:?}");
+    assert!(said[2].ends_with("Deleted 1 older one."), "{said:?}");
+    let nightly = backup::list(&d.join("nightly"));
+    assert_eq!(nightly.len(), 2, "the newest two are kept");
+    let made: Vec<String> = said
+        .iter()
+        .map(|s| s["Made ".len()..s.find(" (").expect("size")].to_string())
+        .collect();
+    let kept: Vec<String> = nightly
+        .iter()
+        .map(|f| f.file.file_name().expect("name").to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(kept, vec![made[2].clone(), made[1].clone()], "newest first");
+    assert!(by_hand.file.exists(), "a backup made by hand stays");
+    let again = backup::back_up(&store, &config, None, false)
+        .await
+        .expect("by hand again");
+    assert!(
+        !names(&again.file).iter().any(|n| n.starts_with("board/nightly")),
+        "a backup made by hand leaves the scheduled ones out"
+    );
+    fs::remove_file(&again.file).expect("tidy");
+
+    // In the same folder as hand-made ones, those are never counted.
+    backup::set_folder(&store, "").await.expect("folder");
+    backup::set_keep(&store, 1).await.expect("keep");
+    for _ in 0..2 {
+        thea_server::scheduler::run_job(&store, &config, "backup", now)
+            .await
+            .expect("run");
+    }
+    let here = backup::list(&d.join(BACKUPS_DIR));
+    assert_eq!(here.len(), 2, "{here:?}");
+    assert!(by_hand.file.exists());
+    let job = store.job("backup").await.expect("job").expect("a row");
+    assert!(job.last_ok);
+    assert!(job.last_text.starts_with("Made "), "{}", job.last_text);
+}

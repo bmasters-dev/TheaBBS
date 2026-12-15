@@ -23,11 +23,13 @@ A backup is one zip file holding the whole board: the settings, a consistent sna
 
 The two-step key, `keys/secret.key`, is never in a backup: it unseals the two-step secrets in the database, so a stolen backup must not carry both. Keep a copy of it somewhere apart.
 
-**Restore** (the page's **Restore…**, or `thea-admin restore <file>`) needs the board stopped: `thea-server` holds a lock on `thea-server.lock` in the board folder while it runs, and a second server, or a restore, is refused. A restore deletes nothing. What it replaces goes to a `before-restore-<time>` folder in the board folder. Library folders the backup did not hold, and the two-step key, are left where they are. Nightly backups come with the scheduler (M8).
+**Restore** (the page's **Restore…**, or `thea-admin restore <file>`) needs the board stopped: `thea-server` holds a lock on `thea-server.lock` in the board folder while it runs, and a second server, or a restore, is refused. A restore deletes nothing. What it replaces goes to a `before-restore-<time>` folder in the board folder. Library folders the backup did not hold, and the two-step key, are left where they are.
+
+**Scheduled backups.** The job **Back up the board** (`backup`, section 2b) makes the same backup every night at 04:00, after the tidying jobs, into its own folder (`backups/` unless the sysop names another; a relative folder is in the board folder) and with library files only when asked. Its files are called `theabbs-auto-<time>.zip`, and after each run the oldest of them past the number kept (7 at first) are deleted; backups made by hand (`theabbs-backup-<time>.zip`) are never deleted. Neither kind of backup takes the other's folder. The settings are on the Backups page and in `thea-admin backup schedule`, `backup keep <n>`, `backup library-files on|off` and `backup folder <folder>|default`; the time and the on/off switch are the job's. It is on from the start, on new boards and on boards made before it.
 
 ## 2b. Scheduled jobs
 
-The board tidies up after itself. Five jobs run on their own, at night in the board's time zone unless you change it:
+The board tidies up after itself, and backs itself up. Six jobs run on their own, at night in the board's time zone unless you change it:
 
 | Job | What it does | At first |
 |---|---|---|
@@ -36,6 +38,7 @@ The board tidies up after itself. Five jobs run on their own, at night in the bo
 | Apply end dates | Moves members past their end date to the template the board names, as their next login would | daily at 00:05 |
 | Clear unsent attachments | Deletes files uploaded for letters not sent within a day, sealed files no letter needs, and uploads left half done for a week | daily at 03:30 |
 | Clear expired records | Deletes remember-me tokens past their date, login attempts older than the log keeps, used-up invitations, and holds on removed members' handles that ran out | daily at 03:40 |
+| Back up the board | Makes a backup as **Back up now** does and keeps the newest (7; section 2a) | daily at 04:00 |
 
 On `thea-conf`'s **Scheduled jobs** page each job has an on/off switch, its timetable (hourly, daily, weekly on a day, or monthly on a day from 1 to 28, at a time), when it runs next, how its last run went, and **Run now**. The same from the command line: `thea-admin job list`, `job on|off <job>`, `job at <job> daily at 03:15`, `job run <job>`. A job that was due while the board was stopped runs once when it starts. Every run writes a line in the activity log.
 

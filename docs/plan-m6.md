@@ -496,7 +496,7 @@ Fixed so far:
   the sysop's other programs (Leah). *Answered 2026-12-14.*
 - **Q9 Backups in `thea-conf`**: **Back up now** (a consistent
   snapshot of the database plus the board's folders, in one file) and
-  **Restore**, in M6; nightly backups through the scheduler in M8.
+  **Restore**, in M6; nightly backups through the scheduler in M8 (brought forward: done after 0.6.0).
   *Answered 2026-12-14.*
 
 ## Order

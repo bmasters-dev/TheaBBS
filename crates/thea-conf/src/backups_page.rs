@@ -1,5 +1,5 @@
 //! The Backups page (Q9): back the board up now, into one file, and
-//! restore it from one. Nightly backups come with the scheduler (M8).
+//! restore it from one; and what the scheduled backup does.
 
 use crate::{Shared, open_board, ui};
 use gtk::prelude::*;
@@ -27,7 +27,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
     ui::row(
         &rows,
         "Folder",
-        "Where backups go, and the folder listed below. Keep copies somewhere other than this computer too.",
+        "Where Back up now puts a backup, and the folder listed below. Keep copies somewhere other than this computer too.",
         &where_,
     );
     let with_files = gtk::CheckButton::with_label("Library files too");
@@ -41,6 +41,24 @@ pub fn build(state: &Shared) -> gtk::Widget {
     go.add_css_class("suggested-action");
     go.set_halign(gtk::Align::Start);
     content.append(&go);
+
+    let Some(sched) = ui::read(state, backups::scheduled) else {
+        return scroll.upcast();
+    };
+    let rows = ui::section(&content, "Scheduled backups");
+    let when = gtk::Label::new(Some(&sched.when));
+    when.set_xalign(0.0);
+    when.set_wrap(true);
+    ui::row(
+        &rows,
+        "When",
+        "Change the time, or turn scheduled backups off, on the Scheduled jobs page (the job Back up the board).",
+        &when,
+    );
+    let last = gtk::Label::new(Some(&sched.last));
+    last.set_xalign(0.0);
+    last.set_wrap(true);
+    ui::row(&rows, "Last run", "", &last);
 
     let heading = gtk::Label::new(Some("Backups in the folder"));
     heading.add_css_class("heading");
@@ -59,17 +77,90 @@ pub fn build(state: &Shared) -> gtk::Widget {
     content.append(&list);
 
     let refresh: Rc<dyn Fn()> = {
-        let (state, typed, list, running) = (state.clone(), typed.clone(), list.clone(), running.clone());
+        let (state, typed, list, running, when, last, heading) = (
+            state.clone(),
+            typed.clone(),
+            list.clone(),
+            running.clone(),
+            when.clone(),
+            last.clone(),
+            heading.clone(),
+        );
         Rc::new(move || {
-            let Some((dir, up)) = ui::read(&state, |b| {
-                Ok((backups::folder(b, &typed.text()), backups::running(b)))
+            let Some((dir, up, sched)) = ui::read(&state, |b| {
+                Ok((
+                    backups::folder(b, &typed.text()),
+                    backups::running(b),
+                    backups::scheduled(b)?,
+                ))
             }) else {
                 return;
             };
+            when.set_text(&sched.when);
+            last.set_text(&sched.last);
             running.set_visible(up);
-            fill(&state, &list, &dir, up);
+            let mut dirs = vec![dir];
+            if sched.dir != dirs[0] {
+                dirs.push(sched.dir);
+            }
+            heading.set_text(if dirs.len() > 1 {
+                "Backups in the folders"
+            } else {
+                "Backups in the folder"
+            });
+            fill(&state, &list, &dirs, up);
         })
     };
+    {
+        let keep = ui::saving_entry_then(
+            state,
+            &sched.keep.to_string(),
+            "7",
+            5,
+            backups::set_keep,
+            |b| backups::scheduled(b).ok().map(|s| s.keep.to_string()),
+            || {},
+        );
+        keep.set_halign(gtk::Align::Start);
+        ui::row(
+            &rows,
+            "Keep",
+            "How many scheduled backups are kept: after each run the oldest past this number are deleted. Backups made with Back up now are never deleted.",
+            &keep,
+        );
+        let files = gtk::CheckButton::with_label("Library files too");
+        files.set_active(sched.library_files);
+        {
+            let state = state.clone();
+            files.connect_toggled(move |c| {
+                let on = c.is_active();
+                ui::change(&state, |b| backups::set_library_files(b, on));
+            });
+        }
+        ui::row(
+            &rows,
+            "Library files",
+            "As for Back up now: only libraries inside the board folder, and they can make each backup large.",
+            &files,
+        );
+        let refresh = refresh.clone();
+        let folder = ui::saving_entry_then(
+            state,
+            &sched.folder,
+            "the board's backups folder",
+            40,
+            backups::set_folder,
+            |b| backups::scheduled(b).ok().map(|s| s.folder),
+            move || refresh(),
+        );
+        folder.set_halign(gtk::Align::Start);
+        ui::row(
+            &rows,
+            "Folder",
+            "Where scheduled backups go; a folder named without a / is in the board folder. A folder on another disk keeps them if this one fails.",
+            &folder,
+        );
+    }
     refresh();
     {
         let refresh = refresh.clone();
@@ -132,8 +223,24 @@ pub fn build(state: &Shared) -> gtk::Widget {
     scroll.upcast()
 }
 
-fn fill(state: &Shared, list: &gtk::ListBox, dir: &std::path::Path, running: bool) {
+/// Lists the backups in `dirs`: the folder typed above, then the scheduled
+/// backups' folder when that is another.
+fn fill(state: &Shared, list: &gtk::ListBox, dirs: &[PathBuf], running: bool) {
     list.remove_all();
+    for dir in dirs {
+        if dirs.len() > 1 {
+            let heading = gtk::Label::new(Some(&format!("In {}", dir.display())));
+            heading.add_css_class("caption-heading");
+            heading.set_xalign(0.0);
+            heading.set_margin_top(8);
+            heading.set_margin_start(10);
+            list.append(&heading);
+        }
+        fill_one(state, list, dir, running);
+    }
+}
+
+fn fill_one(state: &Shared, list: &gtk::ListBox, dir: &std::path::Path, running: bool) {
     let found = backups::list(dir);
     if found.is_empty() {
         let none = gtk::Label::new(Some("No backups here yet."));

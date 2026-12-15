@@ -3,8 +3,7 @@
 //! A job that was due while the board was stopped runs once when it
 //! starts again. Each run is written to the job's row and to the activity
 //! log; `thea-conf` and `thea-admin` turn jobs off, change their
-//! timetables and run them at once. Add-ons' jobs come in M7, nightly
-//! backups in M8.
+//! timetables and run them at once. Add-ons' jobs come in M7.
 
 use crate::activity::{self, Entry, Kind};
 use crate::board::Board;
@@ -40,7 +39,7 @@ pub const UNSENT_SECONDS: i64 = 86_400;
 /// Uploads left half done go after this long.
 pub const PARTIAL_DAYS: i64 = 7;
 
-pub const JOBS: [Job; 5] = [
+pub const JOBS: [Job; 6] = [
     Job {
         name: "activity-log",
         title: "Prune the activity log",
@@ -70,6 +69,12 @@ pub const JOBS: [Job; 5] = [
         title: "Clear expired records",
         about: "Deletes remember-me tokens past their date, login attempts older than the activity log keeps, used-up invitations, and holds on removed members' handles that ran out.",
         first: Timetable::daily(3, 40),
+    },
+    Job {
+        name: "backup",
+        title: "Back up the board",
+        about: "Makes a backup of the whole board, as Back up now does, and keeps the newest (7 unless set on the Backups page). Backups made by hand are never deleted.",
+        first: Timetable::daily(4, 0),
     },
 ];
 
@@ -198,6 +203,7 @@ pub async fn run_job(store: &Store, config: &Config, name: &str, now: i64) -> Re
         "end-dates" => end_dates(store, now).await,
         "attachments" => attachments(store, config, now).await,
         "records" => records(store, now).await,
+        "backup" => crate::backup::scheduled(store, config).await,
         _ => Err("this job does nothing yet".to_string()),
     };
     let (ok, text) = match &r {

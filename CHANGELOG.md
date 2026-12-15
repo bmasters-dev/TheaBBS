@@ -6,6 +6,13 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Added
+
+- **Nightly backups**: a new scheduled job, on from the start, backs the board up every night
+  at 04:00 and keeps the newest 7. The number kept, library files and the folder are set on
+  `thea-conf`'s Backups page or with `thea-admin backup keep|library-files|folder`, and
+  `thea-admin backup schedule` says what it does. Backups made by hand are never deleted.
+
 ## [0.6.0] - 2026-12-14
 
 Milestone M6, "The sysop's chair".

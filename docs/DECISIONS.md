@@ -13,6 +13,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-76 | The repository **is public** (switched by the sysop 2026-12-14); alpha notice, SECURITY.md, CONTRIBUTING.md (issues welcome, no pull requests yet) | 2026-12-14 |
 | D-77 | Versions **0.MILESTONE.FIX** (0.6.0 ends M6), one for all programs; tags, CHANGELOG.md, GitHub releases with a Linux build; first release v0.6.0 when M6 closes | 2026-12-14 |
 | D-78 | **GitHub Discussions** on, with GitHub's categories: questions (Q&A), ideas and boards (Show and tell) go there, bugs in issues; the new-issue page points the way | 2026-12-14 |
+| D-79 | **Nightly backups** as a scheduled job, on from the start: daily at 04:00, keeping the newest 7 of its own; hand-made backups never deleted (brought forward from M8) | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -610,4 +611,11 @@ These affect the first code. The rest can wait until their milestone.
 - **A release** is a tag `vX.Y.Z`, a section in `CHANGELOG.md`, and a GitHub release (a pre-release while below 1.0) with a **ready-to-run build for x86-64 Linux**, so friends can try it without Rust. `scripts/release.sh` builds, tries and publishes it; `docs/releasing.md` has the routine.
 - **The first release** is **v0.6.0, when M6 closes**, after the guide test's findings are fixed. Until then the programs say 0.6.0-dev.
 - **With it**: every program answers `--version`. The programs find their fonts, icons and starter board beside their own folder (`share/theabbs/`), so a release runs from wherever it is unpacked; this settles that part of packaging, and the `.deb` stays in M8. The internal crates no longer pin each other's version numbers.
+- **Decided 2026-12-14 by the user.**
+
+### D-79 Nightly backups (decided 2026-12-14)
+
+- **Asked** (the sysop: "how can we make backups a scheduled job?"): planned for M8, it was brought forward. Should the job be on from the start, for new boards and for boards made before it?
+- **Decision**: **on**, daily at 04:00 (after the tidying jobs), keeping the newest 7 scheduled backups, without library files, in the board's `backups/` folder. A board never backed up is how boards are lost, and seven backups without library files are small.
+- **With it**: scheduled backups have their own name (`theabbs-auto-<time>.zip`), and only those are ever deleted, so a backup made by hand is safe. How many are kept, library files and the folder are board settings, on the Backups page and in `thea-admin backup keep|library-files|folder`; the time and the on/off switch are the job's, like every job. Neither kind of backup takes the other's folder.
 - **Decided 2026-12-14 by the user.**
