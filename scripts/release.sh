@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 REPO="bmasters-dev/TheaBBS"
-PROGRAMS=(thea-server thea-term thea-admin thea-conf thea-view)
+PROGRAMS=(thea-server thea-term thea-admin thea-conf thea-build thea-view)
 VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 ARCH=$(uname -m)
 NAME="theabbs-$VERSION-linux-$ARCH"
@@ -49,8 +49,8 @@ Needs GTK 4 and GStreamer. On Debian 13 or Ubuntu 24.04 and later:
 Then run ./TheaBBS.sh: it sets up a board in ~/myboard and calls it.
 
 The programs are in bin/: thea-server (the board), thea-term (the terminal callers use),
-thea-conf (the configuration app), thea-admin (the same from the command line) and
-thea-view (the screen viewer). They find their fonts, icons and starter board in
+thea-conf (the configuration app), thea-admin (the same from the command line),
+thea-build (the screen builder) and thea-view (the screen viewer). They find their fonts, icons and starter board in
 share/theabbs/, so keep the folders together, or copy bin/ and share/ under a prefix such
 as /usr/local. The guides are in guides/.
 

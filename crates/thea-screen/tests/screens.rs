@@ -553,6 +553,7 @@ fn generated_buttons_come_after_the_screens_own() {
         screen: thea_screen::package::parse(std::path::Path::new("t"), text).expect("parse"),
         source: text.into(),
         assets: Default::default(),
+        builder: None,
     });
     let visitor = Visitor {
         flags: BTreeSet::new(),

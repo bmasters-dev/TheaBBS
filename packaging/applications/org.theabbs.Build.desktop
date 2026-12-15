@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TheaBBS Screen Builder
+GenericName=BBS screen designer
+Comment=Make and change your TheaBBS board's screens
+Exec=thea-build
+Icon=theabbs
+Terminal=false
+Categories=Graphics;Development;
+Keywords=BBS;board;screen;designer;
+StartupWMClass=org.theabbs.Build

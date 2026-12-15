@@ -77,6 +77,17 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - A screen list to open another; **New screen** from a blank canvas, a copy of another
   screen, or a starter screen.
 
+- **Done** (2026-12-15): `crates/thea-build`, with `doc` (the document, drafts in
+  `screen-drafts/`, `builder.ron` extras, undo of whole-screen steps), `tree` (item paths into
+  condition groups, the item list's rows, what shows for the sample values) and `geom`
+  (boxes, picking the top item). The window: the screens (drafts marked), the canvas drawn
+  with the real renderer at any zoom (fit, steps, Ctrl+wheel) with grid and handles, the item
+  list (groups indented, hidden items dimmed), the selected item's place and size, the
+  pointer's position; New screen, Save draft (and by itself every 20 seconds and on close),
+  undo and redo. `thea-conf`: **Screen builder** and **Edit**; the launcher's 8; the package
+  and its menu entry. `Package` keeps `builder.ron` apart from the assets; thea-view's sample
+  values moved to `thea_screen::samples` for both.
+
 ## 10.3 The canvas: selecting, moving, resizing
 
 - Click to select, Ctrl+click to add or take away, a rubber band for several; Tab and

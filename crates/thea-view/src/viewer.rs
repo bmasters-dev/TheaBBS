@@ -2,7 +2,6 @@
 //! history, sample values for conditions, and running a button's actions
 //! locally.
 
-use crate::samples::Samples;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use thea_screen::Folder;
@@ -11,6 +10,7 @@ use thea_screen::package::Package;
 #[cfg(test)]
 use thea_screen::resolve::RKey;
 use thea_screen::resolve::{Control, RItem, Resolution, decide, resolve};
+use thea_screen::samples::Samples;
 use thea_screen::types::{Action, Item, MenuBarEntry, MenuEntry, Screen};
 
 /// Built-in form handlers of the sign-in steps (protocol.md §5). The viewer

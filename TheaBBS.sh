@@ -236,6 +236,7 @@ while true; do
     echo "  5) Restart the board (after changing thea-server.toml)"
     echo "  6) Stop the board and everything TheaBBS (same as closing its window)"
     echo "  7) Configuration (thea-conf: settings and members)"
+    echo "  8) Screen builder (thea-build: make and change screens)"
     read -rp "Choose: " CHOICE
     case "$CHOICE" in
         1) terminal "$ADDRESS" ;;
@@ -247,6 +248,8 @@ while true; do
         6) stop_board; exit 0 ;;
         7) setsid "$BIN/thea-conf" "$BOARD" >/dev/null 2>&1 &
            opened $! thea-conf ;;
-        *) echo "Type a number from 1 to 7." ;;
+        8) setsid "$BIN/thea-build" "$BOARD" >/dev/null 2>&1 &
+           opened $! thea-build ;;
+        *) echo "Type a number from 1 to 8." ;;
     esac
 done

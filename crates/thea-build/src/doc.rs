@@ -1,0 +1,362 @@
+//! The screen being built: the screen itself, its pictures and sounds, what
+//! the builder keeps for itself, and undo (plan-m10.md 10.2, 10.6). The
+//! builder saves to a **draft** members never see (D-93); publishing is
+//! 10.7's.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use thea_screen::package::Package;
+use thea_screen::types::Screen;
+
+/// How many steps undo goes back.
+const UNDO_STEPS: usize = 500;
+
+/// Where a board keeps its screens, and the builder its drafts.
+#[derive(Debug, Clone)]
+pub struct Dirs {
+    /// The board's screens: what members see.
+    pub screens: PathBuf,
+    /// Drafts, one packed file per screen: `screen-drafts/main.screen`.
+    pub drafts: PathBuf,
+}
+
+impl Dirs {
+    /// The folders of the board in `board` (the folder holding
+    /// `thea-server.toml`, or that file).
+    pub fn of_board(board: &Path) -> Result<Dirs, String> {
+        let file = if board.is_dir() {
+            board.join("thea-server.toml")
+        } else {
+            board.to_path_buf()
+        };
+        let config = thea_server::config::Config::load(&file)?;
+        let dir = file.parent().map(Path::to_path_buf).unwrap_or_default();
+        Ok(Dirs {
+            screens: config.path(&config.paths.screens),
+            drafts: dir.join("screen-drafts"),
+        })
+    }
+
+    /// The published screen `name`, as one file or a folder.
+    pub fn published(&self, name: &str) -> PathBuf {
+        self.screens.join(format!("{name}.screen"))
+    }
+
+    pub fn draft(&self, name: &str) -> PathBuf {
+        self.drafts.join(format!("{name}.screen"))
+    }
+}
+
+/// Whether `name` can be a screen's name: letters, digits, `_` and `-`,
+/// with `/` between folders.
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('/').all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+        && Path::new(name)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+}
+
+/// The builder's own settings for a screen, kept in `builder.ron` in its
+/// package; the board never reads them.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Extras {
+    pub grid: Grid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Grid {
+    /// Canvas units between lines.
+    pub size: u32,
+    pub show: bool,
+    pub snap: bool,
+}
+
+impl Default for Grid {
+    fn default() -> Grid {
+        Grid {
+            size: 20,
+            show: true,
+            snap: true,
+        }
+    }
+}
+
+/// The screen on the builder's canvas.
+#[derive(Debug)]
+pub struct Document {
+    pub name: String,
+    pub screen: Screen,
+    pub assets: BTreeMap<String, Vec<u8>>,
+    pub extras: Extras,
+    /// Changed since it was last saved.
+    pub dirty: bool,
+    /// Opened from a draft, not the published screen.
+    pub draft: bool,
+    /// Its `screen.ron` had comments, which writing it again loses (the
+    /// builder says so once).
+    pub had_comments: bool,
+    undo: Vec<(Screen, String)>,
+    redo: Vec<(Screen, String)>,
+}
+
+impl Document {
+    /// A new, empty screen.
+    pub fn blank(name: &str) -> Document {
+        let screen: Screen =
+            thea_screen::package::parse(Path::new(name), r##"(format: 1, background: Solid("#202030"))"##)
+                .unwrap_or_else(|_| unreachable!("the blank screen parses"));
+        Document {
+            name: name.to_string(),
+            screen,
+            assets: BTreeMap::new(),
+            extras: Extras::default(),
+            dirty: true,
+            draft: true,
+            had_comments: false,
+            undo: Vec::new(),
+            redo: Vec::new(),
+        }
+    }
+
+    /// Opens screen `name`: its draft if it has one, else the published
+    /// screen.
+    pub fn open(dirs: &Dirs, name: &str) -> Result<Document, String> {
+        if !valid_name(name) {
+            return Err(format!("{name:?} is not a screen name"));
+        }
+        let draft = dirs.draft(name);
+        let (path, is_draft) = if draft.exists() {
+            (draft, true)
+        } else {
+            (dirs.published(name), false)
+        };
+        let pkg = Package::load(&path).map_err(|e| e.to_string())?;
+        Ok(Document::from_package(name, pkg, is_draft))
+    }
+
+    pub fn from_package(name: &str, pkg: Package, draft: bool) -> Document {
+        let extras = pkg
+            .builder
+            .as_deref()
+            .and_then(|b| ron::from_str(b).ok())
+            .unwrap_or_default();
+        Document {
+            name: name.to_string(),
+            had_comments: thea_screen::write::has_comments(&pkg.source),
+            screen: pkg.screen,
+            assets: pkg.assets,
+            extras,
+            dirty: false,
+            draft,
+            undo: Vec::new(),
+            redo: Vec::new(),
+        }
+    }
+
+    /// The screen as a package, as it would be saved.
+    pub fn package(&self) -> Result<Package, String> {
+        let builder = ron::ser::to_string_pretty(&self.extras, ron::ser::PrettyConfig::new())
+            .map_err(|e| e.to_string())?;
+        Ok(Package {
+            source: thea_screen::write::to_ron(&self.screen)?,
+            screen: self.screen.clone(),
+            assets: self.assets.clone(),
+            builder: Some(builder),
+        })
+    }
+
+    /// The same, shared, for drawing.
+    pub fn shared(&self) -> Arc<Package> {
+        Arc::new(Package {
+            source: String::new(),
+            screen: self.screen.clone(),
+            assets: self.assets.clone(),
+            builder: None,
+        })
+    }
+
+    /// Saves the draft. The published screen is untouched.
+    pub fn save_draft(&mut self, dirs: &Dirs) -> Result<PathBuf, String> {
+        let path = dirs.draft(&self.name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        // Written beside it, then put in place: a draft is never half written.
+        let part = path.with_extension("screen.part");
+        self.package()?.write_packed(&part).map_err(|e| e.to_string())?;
+        std::fs::rename(&part, &path).map_err(|e| format!("{}: {e}", path.display()))?;
+        self.dirty = false;
+        self.draft = true;
+        Ok(path)
+    }
+
+    /// Throws the draft away: the published screen is what's open again.
+    pub fn discard_draft(dirs: &Dirs, name: &str) -> Result<(), String> {
+        let path = dirs.draft(name);
+        match std::fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(format!("{}: {e}", path.display())),
+        }
+    }
+
+    /// Changes the screen, as one step undo can take back. `what` names it
+    /// for the undo history ("Move", "Delete 3 items").
+    pub fn change(&mut self, what: &str, f: impl FnOnce(&mut Screen)) {
+        let before = self.screen.clone();
+        f(&mut self.screen);
+        if self.screen == before {
+            return;
+        }
+        self.undo.push((before, what.to_string()));
+        if self.undo.len() > UNDO_STEPS {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.dirty = true;
+    }
+
+    /// Changes the screen as part of the last step (a drag, as it goes):
+    /// no new undo step.
+    pub fn change_more(&mut self, f: impl FnOnce(&mut Screen)) {
+        let before = self.screen.clone();
+        f(&mut self.screen);
+        if self.screen != before {
+            self.redo.clear();
+            self.dirty = true;
+        }
+    }
+
+    /// Takes the last change back; says what it was.
+    pub fn undo(&mut self) -> Option<String> {
+        let (before, what) = self.undo.pop()?;
+        let now = std::mem::replace(&mut self.screen, before);
+        self.redo.push((now, what.clone()));
+        self.dirty = true;
+        Some(what)
+    }
+
+    pub fn redo(&mut self) -> Option<String> {
+        let (after, what) = self.redo.pop()?;
+        let now = std::mem::replace(&mut self.screen, after);
+        self.undo.push((now, what.clone()));
+        self.dirty = true;
+        Some(what)
+    }
+
+    /// What undo and redo would take back or do again.
+    pub fn undo_name(&self) -> Option<&str> {
+        self.undo.last().map(|(_, w)| w.as_str())
+    }
+
+    pub fn redo_name(&self) -> Option<&str> {
+        self.redo.last().map(|(_, w)| w.as_str())
+    }
+
+    /// The undo history, oldest first, for the history list.
+    pub fn history(&self) -> Vec<&str> {
+        self.undo.iter().map(|(_, w)| w.as_str()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    fn dirs(root: &Path) -> Dirs {
+        Dirs {
+            screens: root.join("screens"),
+            drafts: root.join("screen-drafts"),
+        }
+    }
+
+    #[test]
+    fn names_are_checked() {
+        assert!(valid_name("main") && valid_name("admin/console") && valid_name("a-b_c2"));
+        for bad in ["", "../x", "a//b", "/abs", "a b", "a.b", "a/"] {
+            assert!(!valid_name(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn undo_and_redo_take_steps_back_and_forth() {
+        let mut d = Document::blank("x");
+        d.change("Title", |s| s.title = "One".into());
+        d.change("Title", |s| s.title = "Two".into());
+        d.change("Nothing", |_| {});
+        assert_eq!(
+            d.history(),
+            ["Title", "Title"],
+            "a change that changes nothing isn't a step"
+        );
+        assert_eq!(d.undo().as_deref(), Some("Title"));
+        assert_eq!(d.screen.title, "One");
+        assert_eq!(d.redo_name(), Some("Title"));
+        d.redo();
+        assert_eq!(d.screen.title, "Two");
+        d.undo();
+        d.change("Canvas", |s| s.canvas = Some((800, 600)));
+        assert_eq!(d.redo_name(), None, "a new change ends what redo had");
+        // A drag: one step, however many moves.
+        d.change("Move", |s| s.title = "a".into());
+        d.change_more(|s| s.title = "b".into());
+        d.change_more(|s| s.title = "c".into());
+        d.undo();
+        assert_eq!(d.screen.canvas, Some((800, 600)));
+        assert_eq!(d.screen.title, "One");
+    }
+
+    #[test]
+    fn drafts_are_saved_apart_and_opened_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = dirs(tmp.path());
+        std::fs::create_dir_all(&dirs.screens).unwrap();
+        let mut d = Document::blank("menus/main");
+        d.change("Title", |s| s.title = "Draft".into());
+        d.extras.grid.size = 16;
+        let path = d.save_draft(&dirs).unwrap();
+        assert_eq!(path, tmp.path().join("screen-drafts/menus/main.screen"));
+        assert!(!d.dirty);
+        assert!(
+            !dirs.published("menus/main").exists(),
+            "the published screen is untouched"
+        );
+
+        let again = Document::open(&dirs, "menus/main").unwrap();
+        assert!(again.draft);
+        assert_eq!(again.screen.title, "Draft");
+        assert_eq!(again.extras.grid.size, 16, "builder.ron came back");
+
+        Document::discard_draft(&dirs, "menus/main").unwrap();
+        assert!(
+            Document::open(&dirs, "menus/main").is_err(),
+            "nothing published yet"
+        );
+    }
+
+    #[test]
+    fn hand_written_comments_are_noticed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = dirs(tmp.path());
+        let dir = dirs.published("main");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("screen.ron"),
+            "// the main menu\n(format: 1, background: Solid(\"#000000\"))",
+        )
+        .unwrap();
+        let d = Document::open(&dirs, "main").unwrap();
+        assert!(d.had_comments && !d.draft);
+    }
+}

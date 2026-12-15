@@ -83,11 +83,20 @@ pub fn set_packed(board: &Board, name: &str, packed: bool) -> Result<String, Str
 
 /// Where thea-view is: beside this program, else on the PATH.
 pub fn viewer() -> PathBuf {
+    beside_me("thea-view")
+}
+
+/// Where the screen builder is, the same way.
+pub fn builder() -> PathBuf {
+    beside_me("thea-build")
+}
+
+fn beside_me(program: &str) -> PathBuf {
     std::env::current_exe()
         .ok()
-        .and_then(|me| Some(me.parent()?.join("thea-view")))
+        .and_then(|me| Some(me.parent()?.join(program)))
         .filter(|p| p.is_file())
-        .unwrap_or_else(|| PathBuf::from("thea-view"))
+        .unwrap_or_else(|| PathBuf::from(program))
 }
 
 #[cfg(test)]

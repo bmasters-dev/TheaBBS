@@ -4360,6 +4360,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "thea-build"
+version = "0.8.0-dev"
+dependencies = [
+ "gtk4",
+ "ron",
+ "serde",
+ "tempfile",
+ "thea-canvas",
+ "thea-conf",
+ "thea-expr",
+ "thea-render",
+ "thea-screen",
+ "thea-server",
+]
+
+[[package]]
 name = "thea-canvas"
 version = "0.8.0-dev"
 dependencies = [

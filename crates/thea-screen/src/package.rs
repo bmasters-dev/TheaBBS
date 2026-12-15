@@ -12,6 +12,9 @@ use std::path::{Component, Path, PathBuf};
 
 /// The file inside a package that holds the screen.
 pub const SCREEN_FILE: &str = "screen.ron";
+/// What the screen builder keeps for itself (grid, locks, snap boxes); the
+/// board never reads it (plan-m10.md).
+pub const BUILDER_FILE: &str = "builder.ron";
 /// Folders a package may contain besides [`SCREEN_FILE`].
 pub const ASSET_DIRS: [&str; 3] = ["img", "snd", "fonts"];
 /// Largest package, all entries together.
@@ -28,6 +31,8 @@ pub struct Package {
     pub source: String,
     /// Asset bytes by path inside the package, such as `img/castle.jpg`.
     pub assets: BTreeMap<String, Vec<u8>>,
+    /// The screen builder's `builder.ron`, kept as it is.
+    pub builder: Option<String>,
 }
 
 /// Why a package could not be loaded.
@@ -79,10 +84,15 @@ impl Package {
             .ok_or_else(|| bad(path, "no screen.ron in the package"))?;
         let source = String::from_utf8(bytes).map_err(|_| bad(path, "screen.ron is not UTF-8"))?;
         let screen = parse(path, &source)?;
+        let builder = files
+            .remove(BUILDER_FILE)
+            .map(|b| String::from_utf8(b).map_err(|_| bad(path, "builder.ron is not UTF-8")))
+            .transpose()?;
         Ok(Package {
             screen,
             source,
             assets: files,
+            builder,
         })
     }
 
@@ -96,6 +106,10 @@ impl Package {
         let zerr = |e: zip::result::ZipError| zip_err(to, e);
         zip.start_file(SCREEN_FILE, deflate).map_err(zerr)?;
         zip.write_all(self.source.as_bytes()).map_err(|e| io(to, e))?;
+        if let Some(b) = &self.builder {
+            zip.start_file(BUILDER_FILE, deflate).map_err(zerr)?;
+            zip.write_all(b.as_bytes()).map_err(|e| io(to, e))?;
+        }
         for (name, data) in &self.assets {
             // Images and sounds are already compressed; fonts are not.
             let opts = if name.starts_with("fonts/") {
@@ -114,6 +128,9 @@ impl Package {
     pub fn write_unpacked(&self, to: &Path) -> Result<(), LoadError> {
         fs::create_dir(to).map_err(|e| io(to, e))?;
         fs::write(to.join(SCREEN_FILE), &self.source).map_err(|e| io(to, e))?;
+        if let Some(b) = &self.builder {
+            fs::write(to.join(BUILDER_FILE), b).map_err(|e| io(to, e))?;
+        }
         for (name, data) in &self.assets {
             let target = to.join(name);
             if let Some(parent) = target.parent() {
@@ -212,14 +229,16 @@ fn check_entry(path: &Path, name: &str) -> Result<(), LoadError> {
     if !normal || name.contains('\\') {
         return Err(bad(path, &format!("unsafe path in package: {name:?}")));
     }
-    if name == SCREEN_FILE {
+    if name == SCREEN_FILE || name == BUILDER_FILE {
         return Ok(());
     }
     let top = name.split('/').next().unwrap_or_default();
     if !ASSET_DIRS.contains(&top) || !name.contains('/') {
         return Err(bad(
             path,
-            &format!("{name:?} is not allowed here: a package holds screen.ron, img/, snd/ and fonts/"),
+            &format!(
+                "{name:?} is not allowed here: a package holds screen.ron, builder.ron, img/, snd/ and fonts/"
+            ),
         ));
     }
     Ok(())

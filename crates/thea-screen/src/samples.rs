@@ -1,17 +1,17 @@
-//! Sample values for the viewer (docs/plan-m3.md §3.2, `ISSUES.md` #18).
+//! Sample values for the viewer and the screen builder (docs/plan-m3.md §3.2, `ISSUES.md` #18).
 //!
 //! Conditions are decided with them, like on a real board: a tick box for
 //! each flag and true-or-false name, and an editable text for every other
 //! name. With "sample values" switched on, placeholders show them too, so
 //! a footer that fits on a board fits in the viewer.
 
+use crate::placeholder::Values;
+use crate::resolve::Facts;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use thea_expr::check::{Type, builtin};
 use thea_expr::eval::parse_date;
 use thea_expr::{Env, Value, format};
-use thea_screen::placeholder::Values;
-use thea_screen::resolve::Facts;
 
 /// How a name is edited in the side panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -77,13 +77,25 @@ fn fill(state: &Shared, holder: &gtk::Box) {
             state.borrow().say(r);
         });
     }
+    let build = gtk::Button::with_label("Screen builder");
+    build.add_css_class("suggested-action");
+    build.set_tooltip_text(Some(
+        "Make and change screens in a window, as members will see them",
+    ));
+    {
+        let state = state.clone();
+        build.connect_clicked(move |_| open_builder(&state, None));
+    }
+    let both = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    both.append(&build);
+    both.append(&open);
     ui::row(
         &rows,
         "The screens folder",
         &screens_dir
             .as_ref()
             .map_or(String::new(), |d| d.display().to_string()),
-        &open,
+        &both,
     );
     let screens = ui::read(state, docs::screens).unwrap_or_default();
     if screens.is_empty() {
@@ -117,6 +129,13 @@ fn fill(state: &Shared, holder: &gtk::Box) {
             });
         }
         right.append(&button);
+        let edit = gtk::Button::with_label("Edit");
+        edit.set_tooltip_text(Some("Open it in the screen builder"));
+        {
+            let (state, name) = (state.clone(), s.name.clone());
+            edit.connect_clicked(move |_| open_builder(&state, Some(&name)));
+        }
+        right.append(&edit);
         ui::row(&rows, &s.name, &problems_text(&s.problems), &right);
     }
 
@@ -241,4 +260,28 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     line.append(&replace);
     line.append(&import);
     ui::row(&rows, "", "", &line);
+}
+
+/// Opens the screen builder on this board, at `screen` if one is named.
+fn open_builder(state: &Shared, screen: Option<&str>) {
+    let Some(dir) = state.borrow().board.as_ref().map(|b| b.dir.clone()) else {
+        return;
+    };
+    let mut cmd = std::process::Command::new(docs::builder());
+    cmd.arg(&dir);
+    if let Some(s) = screen {
+        cmd.arg(s);
+    }
+    let r = cmd
+        .spawn()
+        .map(|mut child| {
+            // Waited for, so it leaves nothing behind when closed.
+            std::thread::spawn(move || child.wait());
+            match screen {
+                Some(s) => format!("The screen builder is opening {s}."),
+                None => "The screen builder is opening.".to_string(),
+            }
+        })
+        .map_err(|e| format!("thea-build: {e}"));
+    state.borrow().say(r);
 }

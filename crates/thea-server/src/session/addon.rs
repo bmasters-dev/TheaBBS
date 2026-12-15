@@ -248,6 +248,7 @@ impl Session {
             screen,
             source,
             assets: Default::default(),
+            builder: None,
         });
         let mut table = self.table().await;
         self.addon_facts(&mut table, &package.screen).await;

@@ -839,6 +839,16 @@ or a folder of the same name holding a `screen.ron` file and its
 pictures. The format is in `docs/screen-format.md`. The starter screens
 are a good place to copy from (`starter/README.md` lists them).
 
+- **The screen builder** (`thea-build`, **TheaBBS Screen Builder** in
+  the menu, or **Screen builder** in thea-conf) makes and changes
+  screens in a window, as members will see them. It is being built in
+  M10: so far it opens the board's screens and makes new ones, shows
+  each as members see it with a grid over it, lists its items (with
+  condition groups indented), and picks an item by clicking it on the
+  picture or in the list. Your changes go to a **draft** members don't
+  see (in `screen-drafts/` in the board folder), saved by themselves
+  as you work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and
+  redo; Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom.
 - **One file or a folder.** To edit a screen by hand, turn it into a
   folder with `thea-admin screen unpack main`, edit `screen.ron` in it,
   and turn it back into one file with `thea-admin screen pack main`.

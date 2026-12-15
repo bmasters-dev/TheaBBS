@@ -40,12 +40,12 @@ grep -q 'BEGIN PGP PUBLIC KEY BLOCK' "$PUBLIC_KEY" || die "$PUBLIC_KEY is not an
 echo "== building TheaBBS $VERSION for $ARCH"
 scripts/build-addons.sh
 if [ "$ARCH" = "$(dpkg --print-architecture)" ]; then
-    cargo build --release --locked -p thea-server -p thea-admin -p thea-conf -p thea-term -p thea-view
+    cargo build --release --locked -p thea-server -p thea-admin -p thea-conf -p thea-build -p thea-term -p thea-view
     BIN=$CARGO_TARGET_DIR/release
     STRIP=strip
 else
     cargo build --release --locked --target "$TRIPLE" \
-        -p thea-server -p thea-admin -p thea-conf -p thea-term -p thea-view
+        -p thea-server -p thea-admin -p thea-conf -p thea-build -p thea-term -p thea-view
     BIN=$CARGO_TARGET_DIR/$TRIPLE/release
     STRIP=${TRIPLE%%-unknown*}-linux-gnu-strip
 fi
@@ -153,7 +153,7 @@ root=$STAGE/theabbs
 mkdir -p "$root/usr/bin" "$root/usr/sbin" "$root/usr/share/theabbs" "$root/usr/share/man/man1" \
     "$root/usr/share/man/man8" "$root/usr/share/theabbs/board" "$root/usr/lib/sysusers.d" \
     "$root/usr/lib/tmpfiles.d" "$root/usr/share/applications" "$root/usr/share/doc/theabbs"
-for p in thea-server thea-admin thea-conf; do
+for p in thea-server thea-admin thea-conf thea-build; do
     install -m 755 "$BIN/$p" "$root/usr/bin/$p"
     $STRIP "$root/usr/bin/$p"
 done
@@ -172,6 +172,7 @@ install -m 644 packaging/board/sandbox.conf "$root/usr/share/theabbs/board/sandb
 man_page thea-server "runs a TheaBBS board" "$root/usr/share/man/man1/thea-server.1.gz"
 man_page thea-admin "sets up and looks after a TheaBBS board from the command line" "$root/usr/share/man/man1/thea-admin.1.gz"
 man_page thea-conf "sets up and looks after a TheaBBS board in a window" "$root/usr/share/man/man1/thea-conf.1.gz"
+man_page thea-build "makes and changes a TheaBBS board's screens in a window" "$root/usr/share/man/man1/thea-build.1.gz"
 {
     echo '.TH THEABBS-SETUP 8 "" "TheaBBS '"$CRATE_VERSION"'" "TheaBBS"'
     echo '.SH NAME'
@@ -186,18 +187,19 @@ rm -f "$root/usr/share/theabbs/starter/gen_starter.py"
 cp packaging/theabbs.sysusers "$root/usr/lib/sysusers.d/theabbs.conf"
 cp packaging/theabbs.tmpfiles "$root/usr/lib/tmpfiles.d/theabbs.conf"
 cp packaging/applications/org.theabbs.Conf.desktop packaging/applications/org.theabbs.Board.desktop \
+    packaging/applications/org.theabbs.Build.desktop \
     "$root/usr/share/applications/"
 mkdir -p "$root/usr/share/doc/theabbs/guides"
 cp guides/admin.md guides/conf.md guides/addons.md "$root/usr/share/doc/theabbs/guides/"
 mkdir -p "$root/DEBIAN"
 install -m 755 packaging/debian/theabbs/* "$root/DEBIAN/"
-deps=$(shlibs "$root/usr/bin/thea-server" "$root/usr/bin/thea-admin" "$root/usr/bin/thea-conf")
+deps=$(shlibs "$root/usr/bin/thea-server" "$root/usr/bin/thea-admin" "$root/usr/bin/thea-conf" "$root/usr/bin/thea-build")
 finish theabbs "$ARCH" "theabbs-terminal (= $VERSION), $deps, systemd, libpam-systemd, passwd" \
     "ffmpeg" \
     "graphical bulletin board system: the board" \
     "TheaBBS is a bulletin board system for today, drawn in its own terminal: forums, end-to-end encrypted mail and private chat, chat rooms, file libraries, add-ons and screens the admin designs.
 
-This package is the board: the server, which runs in a sandbox only while its window (TheaBBS Board in the menu) is open, and the tools to set it up and look after it (thea-conf in a window, thea-admin on the command line). Nothing starts with the computer. After installing, make the board with: sudo theabbs-setup"
+This package is the board: the server, which runs in a sandbox only while its window (TheaBBS Board in the menu) is open, and the tools to set it up and look after it (thea-conf in a window, thea-admin on the command line), and the screen builder (thea-build). Nothing starts with the computer. After installing, make the board with: sudo theabbs-setup"
 
 # ----- theabbs-terminal ------------------------------------------------------
 root=$STAGE/theabbs-terminal

@@ -22,6 +22,10 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **Screens for screen readers** (M10, D-95): buttons take a `label` (what a screen reader says;
   a captioned button is read by its caption) and pictures an `alt` (`""` for decoration); buttons
   and fields take `tab`, their place in the Tab order, which the terminal follows.
+- **The screen builder, under way** (M10, D-91): `thea-build` (**TheaBBS Screen Builder**,
+  and **Screen builder** and **Edit** in `thea-conf`) opens a board's screens and makes new
+  ones as drafts members don't see, draws them at any zoom with a grid, lists their items, and
+  selects by clicking; changes save by themselves, with undo and redo.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

@@ -3,7 +3,6 @@
 //! `thea-view <screen folder> [start screen]`, or `thea-view path/to/x.screen`.
 //! Redraws on resize and whenever a file in the folder is saved. GTK4 (D-65).
 
-mod samples;
 mod viewer;
 
 use gtk::prelude::*;
@@ -19,6 +18,7 @@ use thea_render::Renderer;
 use thea_render::fonts::Fonts;
 use thea_screen::Folder;
 use thea_screen::resolve::RMenu;
+use thea_screen::samples;
 use viewer::{Dialog, Viewer};
 
 const WATCH_EVERY: Duration = Duration::from_millis(500);

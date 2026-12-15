@@ -1,0 +1,6 @@
+//! `thea-build`, the screen builder (plan-m10.md, D-91): the parts that need
+//! no window, so tests can drive them. The window itself is `main.rs`.
+
+pub mod doc;
+pub mod geom;
+pub mod tree;

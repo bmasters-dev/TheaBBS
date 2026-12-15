@@ -1,0 +1,25 @@
+[package]
+name = "thea-build"
+description = "The screen builder: makes and changes a board's screens in a window (plan-m10.md, D-91)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gtk4 = { version = "0.11.5", features = ["v4_14"] }
+ron = "0.12.3"
+serde = { version = "1", features = ["derive"] }
+thea-canvas = { path = "../thea-canvas", features = ["gtk"] }
+thea-conf = { path = "../thea-conf" }
+thea-expr = { path = "../thea-expr" }
+thea-render = { path = "../thea-render" }
+thea-screen = { path = "../thea-screen" }
+thea-server = { path = "../thea-server" }
+
+[dev-dependencies]
+tempfile = "3"
