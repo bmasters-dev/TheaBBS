@@ -32,12 +32,16 @@ for their shared files in `$THEABBS_SHARE`, then in `share/theabbs/` beside thei
 then in the source tree, so the same layout also works copied under `/usr/local`. It is built
 on Debian 13, so it needs a Linux at least as new (glibc 2.41).
 
-From 0.8 on (D-86) a release also has **Debian packages**: `theabbs`, `theabbs-terminal` and
-`theabbs-common`, for amd64 and arm64, made by `scripts/build-debs.sh` and attached to the
+From 0.8 on (D-86, D-87) a release also has **Debian packages**: `theabbs` (the board) and
+`theabbs-terminal` (which also carries the fonts, icons, the key and the package source), for
+amd64 and arm64, made by `scripts/build-debs.sh` and attached to the
 GitHub release. The same packages go to the **package source** on GitHub Pages
 (`https://bmasters-dev.github.io/TheaBBS/apt`, from the `gh-pages` branch), made by
 `scripts/apt-repo.sh`: it keeps the newest three versions of each package and signs the
-`Release` file with the release key's signing subkey. The main key stays offline.
+`Release` file with the release key's signing subkey. The main key stays offline. The
+public key itself is committed as `packaging/apt/theabbs.asc`, since the terminal package
+carries it: `apt-repo.sh` refuses if it isn't the signing key's. `install.sh` (from
+`packaging/`) is served beside the source, at `https://bmasters-dev.github.io/TheaBBS/install.sh`.
 
 ## 3. Making one
 

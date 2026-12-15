@@ -1,9 +1,14 @@
 #!/bin/bash
-# build-debs.sh [amd64|arm64]: the three Debian packages (D-86, plan-m8.md
-# 8.1) into target/dist/debs/:
-#   theabbs           the board: thea-server, thea-admin, thea-conf, setup
-#   theabbs-terminal  for members: thea-term, thea-view
-#   theabbs-common    the fonts and icons both use
+# build-debs.sh [amd64|arm64]: the two Debian packages (D-86, D-87,
+# plan-m8.md 8.1) into target/dist/debs/:
+#   theabbs           the board: thea-server, thea-admin, thea-conf, setup;
+#                     needs the terminal
+#   theabbs-terminal  for members: thea-term, thea-view, the fonts and
+#                     icons, and the package source with its key, so a
+#                     downloaded .deb installs alone and then keeps itself
+#                     up to date
+# The source's public key is packaging/apt/theabbs.asc, or the file
+# THEABBS_PUBLIC_KEY names.
 # Built with dpkg-deb, the libraries each program needs found by
 # dpkg-shlibdeps. Release builds go to $CARGO_TARGET_DIR (default
 # target/dist/build).
@@ -26,6 +31,10 @@ MAINTAINER="TheaBBS <227935806+bmasters-dev@users.noreply.github.com>"
 HOMEPAGE=https://github.com/bmasters-dev/TheaBBS
 
 die() { echo "build-debs: $*" >&2; exit 1; }
+
+PUBLIC_KEY=${THEABBS_PUBLIC_KEY:-packaging/apt/theabbs.asc}
+[ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY (made with the release key, FOR-YOU.md; THEABBS_PUBLIC_KEY names another)"
+grep -q 'BEGIN PGP PUBLIC KEY BLOCK' "$PUBLIC_KEY" || die "$PUBLIC_KEY is not an armored public key"
 
 echo "== building TheaBBS $VERSION for $ARCH"
 scripts/build-addons.sh
@@ -71,7 +80,7 @@ License: Apache-2.0
  On Debian systems, the full text of the Apache License 2.0 is in
  /usr/share/common-licenses/Apache-2.0.
 TXT
-    if [ "$1" = theabbs-common ]; then
+    if [ "$1" = theabbs-terminal ]; then
         cat >> "$2" <<TXT
 
 Files: usr/share/theabbs/fonts/*
@@ -138,17 +147,6 @@ shlibs() { # binaries...
     rm -rf "$tmp"
 }
 
-# ----- theabbs-common ------------------------------------------------------
-root=$STAGE/theabbs-common
-mkdir -p "$root/usr/share/theabbs" "$root/usr/share/icons"
-cp -r assets/fonts "$root/usr/share/theabbs/fonts"
-cp -r assets/icons/hicolor "$root/usr/share/icons/hicolor"
-# The programs look for share/theabbs/icons/hicolor.
-ln -s ../icons "$root/usr/share/theabbs/icons"
-finish theabbs-common all "" "" \
-    "fonts and icons for TheaBBS, the graphical bulletin board system" \
-    "The fonts and icons that the TheaBBS board and the TheaBBS terminal both use. Installed with either of them."
-
 # ----- theabbs ---------------------------------------------------------------
 root=$STAGE/theabbs
 mkdir -p "$root/usr/bin" "$root/usr/sbin" "$root/usr/share/theabbs" "$root/usr/share/man/man1" \
@@ -182,7 +180,7 @@ cp guides/admin.md guides/conf.md guides/addons.md "$root/usr/share/doc/theabbs/
 mkdir -p "$root/DEBIAN"
 install -m 755 packaging/debian/theabbs/* "$root/DEBIAN/"
 deps=$(shlibs "$root/usr/bin/thea-server" "$root/usr/bin/thea-admin" "$root/usr/bin/thea-conf")
-finish theabbs "$ARCH" "theabbs-common (= $VERSION), $deps, systemd, passwd" \
+finish theabbs "$ARCH" "theabbs-terminal (= $VERSION), $deps, systemd, passwd" \
     "ffmpeg" \
     "graphical bulletin board system: the board" \
     "TheaBBS is a bulletin board system for today, drawn in its own terminal: forums, end-to-end encrypted mail and private chat, chat rooms, file libraries, add-ons and screens the admin designs.
@@ -191,7 +189,16 @@ This package is the board: the server, run as a hardened system service, and the
 
 # ----- theabbs-terminal ------------------------------------------------------
 root=$STAGE/theabbs-terminal
-mkdir -p "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/man/man1" "$root/usr/share/doc/theabbs-terminal"
+mkdir -p "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/man/man1" "$root/usr/share/doc/theabbs-terminal" \
+    "$root/usr/share/theabbs/apt" "$root/usr/share/icons" "$root/usr/share/keyrings"
+cp -r assets/fonts "$root/usr/share/theabbs/fonts"
+cp -r assets/icons/hicolor "$root/usr/share/icons/hicolor"
+# The programs look for share/theabbs/icons/hicolor.
+ln -s ../icons "$root/usr/share/theabbs/icons"
+install -m 644 "$PUBLIC_KEY" "$root/usr/share/keyrings/theabbs.asc"
+install -m 644 packaging/apt/theabbs.sources "$root/usr/share/theabbs/apt/theabbs.sources"
+mkdir -p "$root/DEBIAN"
+install -m 755 packaging/debian/theabbs-terminal/* "$root/DEBIAN/"
 for p in thea-term thea-view; do
     install -m 755 "$BIN/$p" "$root/usr/bin/$p"
     $STRIP "$root/usr/bin/$p"
@@ -202,9 +209,9 @@ cp packaging/applications/org.theabbs.Term.desktop "$root/usr/share/applications
 mkdir -p "$root/usr/share/doc/theabbs-terminal/guides"
 cp guides/terminal.md "$root/usr/share/doc/theabbs-terminal/guides/"
 deps=$(shlibs "$root/usr/bin/thea-term" "$root/usr/bin/thea-view")
-finish theabbs-terminal "$ARCH" "theabbs-common (= $VERSION), $deps" \
+finish theabbs-terminal "$ARCH" "$deps" \
     "gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav" \
     "graphical bulletin board system: the terminal" \
     "TheaBBS is a bulletin board system for today, drawn in its own terminal: forums, end-to-end encrypted mail and private chat, chat rooms, file libraries and screens each board designs.
 
-This package is the terminal members visit boards with, and thea-view, which shows screens while they are made."
+This package is the terminal members visit boards with, and thea-view, which shows screens while they are made. It also adds the TheaBBS package source, so TheaBBS updates with the system's other packages; put "Enabled: no" in /etc/apt/sources.list.d/theabbs.sources to stop that."

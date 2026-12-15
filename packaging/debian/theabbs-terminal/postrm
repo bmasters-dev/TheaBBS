@@ -1,0 +1,13 @@
+#!/bin/sh
+# Removing the terminal takes its key away, so the package source it
+# added goes too (only the one it added: it carries its first line).
+set -e
+SRC=/etc/apt/sources.list.d/theabbs.sources
+case "$1" in
+    remove|purge)
+        if [ -f "$SRC" ] && head -1 "$SRC" | grep -q '^# The TheaBBS package source'; then
+            rm -f "$SRC"
+        fi
+        ;;
+esac
+exit 0

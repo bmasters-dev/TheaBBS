@@ -15,12 +15,14 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-78 | **GitHub Discussions** on, with GitHub's categories: questions (Q&A), ideas and boards (Show and tell) go there, bugs in issues; the new-issue page points the way | 2026-12-14 |
 | D-79 | **Nightly backups** as a scheduled job, on from the start: daily at 04:00, keeping the newest 7 of its own; hand-made backups never deleted (brought forward from M8) | 2026-12-14 |
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
-| D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
+| D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10, now M11 by D-88), for convenience | 2026-12-14 |
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
 | D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type, the wiki, and the code; history left as written; the old names stay as aliases | 2026-12-14 |
 | D-84 | **Walled garden**: one board switch, off by default. While on, only the admin makes accounts (joining closed, no guests, no invitations) and the board never connects out to anything, updates included; every feature that would reach out checks it. Built after D-83, before 0.7.0 | 2026-12-14 |
 | D-85 | **Legal and money tools are add-ons only**: payments and verified age (one add-on per provider), and one **Legal Tools** add-on with the minimum age at join, DMCA, members' data download and the child-abuse material procedure; the admin installs each on purpose; the board builds in only the plumbing they connect to (capabilities, hooks and the records it keeps). The duties stay with the admin either way | 2026-12-14 |
-| D-86 | **M8, ready to live with**: the package source on GitHub Pages; a release key whose main key stays offline, with a signing subkey on the build machine; three packages (`theabbs`, `theabbs-terminal`, `theabbs-common`) for amd64 and arm64; install, then `sudo theabbs-setup`; a `theabbs` group for `thea-conf`; `--from` moves an existing board; no firewall rule; tried on a VirtualBox VM | 2026-12-14 |
+| D-86 | **M8, ready to live with**: the package source on GitHub Pages; a release key whose main key stays offline, with a signing subkey on the build machine; three packages (`theabbs`, `theabbs-terminal`, `theabbs-common`) for amd64 and arm64; install, then `sudo theabbs-setup`; a `theabbs` group for `thea-conf`; `--from` moves an existing board; no firewall rule; tried on a VirtualBox VM (the three packages became two, D-87) | 2026-12-14 |
+| D-87 | **M9 question 1, the install command**: both a one-line `install.sh` for admins (adds the signed source, installs `theabbs`, runs setup) and `.deb`s that add the package source themselves, so a double-clicked terminal keeps itself up to date. To make that work, `theabbs-common` folds into `theabbs-terminal` (fonts, icons, key and source) and `theabbs` depends on it: two packages, not three | 2026-12-15 |
+| D-88 | **The screen builder is M10**, right after M9; the web terminal moves to M11 | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -261,7 +263,7 @@ These affect the first code. The rest can wait until their milestone.
 - **A. After M8**, as a mode of the terminal. Until then: hand-written screens with live reload, error overlays and coordinate helpers.
 - B. Build the editor early, before the board itself.
 - **Recommendation: A.**
-- **Decided 2026-12-13: A.**
+- **Decided 2026-12-13: A.** Scheduled by D-88 as milestone M10.
 
 ### D-23 Add-on technology (`addons.md`)
 - **A. WebAssembly components** (sandboxed, stable versioned interface, hot reload, CPU and memory limits).
@@ -706,10 +708,39 @@ The nine questions of `plan-m8.md`, asked one at a time. The user took each reco
 
 1. The package source is **GitHub Pages** on the public repository (`https://bmasters-dev.github.io/TheaBBS/apt`).
 2. A **release key** made for TheaBBS only: its main key offline on a USB stick, a signing subkey on this machine in `~/TheaBBS_Secrets`. Also answers the roadmap's M9 question 5.
-3. **Three packages**: `theabbs` (the board), `theabbs-terminal` (for members), `theabbs-common` (fonts and icons).
+3. **Three packages**: `theabbs` (the board), `theabbs-terminal` (for members), `theabbs-common` (fonts and icons). *Changed by D-87: two packages, `theabbs-common` folded into `theabbs-terminal`.*
 4. Built for **amd64 and arm64** (a Raspberry Pi 4 or 5).
 5. Installing starts nothing; **`sudo theabbs-setup`** asks the questions, makes the board in `/var/lib/theabbs` and starts the service.
 6. The board's files belong to the **`theabbs` group**, and setup adds the admin's account to it, so `thea-conf` needs no `sudo`.
 7. **`sudo theabbs-setup --from <folder>`** moves an existing board in, after a backup, leaving the old folder untouched.
 8. **No firewall rule** for the walled garden: the board's own checks keep the promise, and the admin guide shows how to add a rule by hand. Changes D-84's "belt and braces".
 9. Tried on a **Debian 13 virtual machine in VirtualBox** with a snapshot, driven over SSH.
+
+### D-87 M9 question 1: the install command (decided 2026-12-15)
+
+The first of the roadmap's M9 questions, asked one at a time.
+
+- **Asked**: how TheaBBS first gets onto a Debian 13 computer, before it knows the package source.
+- **Decision**: **both**:
+  - a short `install.sh`, served beside the package source and run as
+    `curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash`. It adds the key
+    and the source, installs `theabbs` and runs `theabbs-setup`; with `--terminal` it installs
+    only the terminal;
+  - `.deb`s that add the package source themselves (as some well-known desktop programs do), so a
+    member who downloads and double-clicks the terminal gets its updates from then on, with no
+    command line.
+- **What that changed**: a double-clicked `.deb` must install alone, and the terminal needed
+  `theabbs-common`, which a computer that doesn't know the source can't fetch. Asked separately,
+  the user chose **two packages**: `theabbs-terminal` now carries the fonts, icons, the key and
+  the source, and `theabbs` depends on it (an admin is a member too, and `thea-conf` already
+  needs GTK). Changes D-86 question 3.
+- **How the source behaves**: the terminal's postinst adds `/etc/apt/sources.list.d/theabbs.sources`
+  only when no TheaBBS source is there, so one switched off with `Enabled: no` stays off;
+  removing the terminal deletes the file it added, since its key goes too.
+
+### D-88 When the screen builder comes (decided 2026-12-15)
+
+- **Asked by the user**: when the screen builder (D-22, "after M8") comes; it had no milestone.
+- **Decision**: **M10**, right after M9. Admins can't make their own boards without editing RON
+  by hand, the showcase needs it, and the web terminal can reuse what it settles about the
+  renderer. The web terminal (D-81) moves to **M11**.

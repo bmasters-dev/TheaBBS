@@ -67,23 +67,23 @@ mv "$APT/release.tmp" "$APT/dists/$SUITE/Release"
 gpg --batch --yes --local-user "$KEY!" --clearsign -o "$APT/dists/$SUITE/InRelease" "$APT/dists/$SUITE/Release"
 gpg --batch --yes --local-user "$KEY!" --armor --detach-sign -o "$APT/dists/$SUITE/Release.gpg" "$APT/dists/$SUITE/Release"
 gpg --batch --armor --export "$KEY" > "$APT/theabbs.asc"
-cat > "$APT/theabbs.sources" <<TXT
-Types: deb
-URIs: https://bmasters-dev.github.io/TheaBBS/apt
-Suites: $SUITE
-Components: main
-Signed-By: /usr/share/keyrings/theabbs.asc
-TXT
+# The same file the terminal package adds (D-87).
+cp packaging/apt/theabbs.sources "$APT/theabbs.sources"
+cp packaging/install.sh "$PAGES/install.sh"
+# The key apt checks with must be the one the packages carry.
+cmp -s "$APT/theabbs.asc" "${THEABBS_PUBLIC_KEY:-packaging/apt/theabbs.asc}" \
+    || die "packaging/apt/theabbs.asc is not $KEY's public key"
 cat > "$PAGES/index.html" <<'HTML'
 <!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><title>TheaBBS packages</title>
 <body style="font-family: sans-serif; max-width: 40em; margin: 2em auto">
 <h1>TheaBBS packages for Debian 13</h1>
-<pre>sudo curl -fsSLo /usr/share/keyrings/theabbs.asc https://bmasters-dev.github.io/TheaBBS/apt/theabbs.asc
-sudo curl -fsSLo /etc/apt/sources.list.d/theabbs.sources https://bmasters-dev.github.io/TheaBBS/apt/theabbs.sources
-sudo apt update
-sudo apt install theabbs-terminal      # to visit boards
-sudo apt install theabbs               # to run a board, then: sudo theabbs-setup</pre>
+<p>To run a board:</p>
+<pre>curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash</pre>
+<p>To visit boards, download <code>theabbs-terminal</code> from the
+<a href="https://github.com/bmasters-dev/TheaBBS/releases/latest">latest release</a> and open it, or:</p>
+<pre>curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash -s -- --terminal</pre>
+<p>Either way, TheaBBS then updates with your other packages.</p>
 <p><a href="https://github.com/bmasters-dev/TheaBBS">TheaBBS on GitHub</a></p>
 </body></html>
 HTML

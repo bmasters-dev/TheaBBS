@@ -14,7 +14,8 @@ Status: draft, 2026-12-13. A proposed order of work. Each milestone ends with so
 | M7 | **Add-ons** | install an add-on and play a multi-user game in its window | Wasmtime host, WIT interface, Rust add-on SDK, one sample game, one form handler |
 | M8 | **Ready to live with** | install from a `.deb`, back up and restore, run the starter board | packaging as `.deb` only (D-82), from a signed package source, systemd hardening, `thea-admin`, starter board; Debian only (Windows: whenever, below) |
 | M9 | **Easy to install, easy to keep up to date** | install a board with one command from GitHub; let `thea-conf` find a new version and, once you say yes, update the board itself; install the terminal as easily as any desktop program, and have it offer its own updates | an install command, signed releases, an admin-side updater with approval, a terminal updater and easy terminal installers, for Debian; the open questions are below |
-| M10 | **The web terminal** (D-81) | visit a board from a web browser, with nothing to install, from a link | the screen renderer in WebAssembly on a canvas, a WebSocket way in on the server, the windows (forums, mail, files, chat) rebuilt for the web, a board setting to turn it on, and plain words to members that private mail and chat are safest in the terminal |
+| M10 | **The screen builder** (D-22, D-88) | make and change the board's screens in a window, see them as members will, and publish them, without writing RON by hand | the designer, with labels for screen readers, drafts and history, previews as a member, a visitor or the admin; the questions are settled when it starts |
+| M11 | **The web terminal** (D-81) | visit a board from a web browser, with nothing to install, from a link | the screen renderer in WebAssembly on a canvas, a WebSocket way in on the server, the windows (forums, mail, files, chat) rebuilt for the web, a board setting to turn it on, and plain words to members that private mail and chat are safest in the terminal |
 
 From the end of M4, each milestone ends with its two guides (terminal and admin) brought up to date and a test session by the most capable model working from them (**D-46**).
 
@@ -22,7 +23,7 @@ From the end of M4, each milestone ends with its two guides (terminal and admin)
 
 Asked for on 2026-12-14; to discuss, one at a time, when M9 begins:
 
-1. **The install command.** Recommended: a short `install.sh` from the GitHub release that adds a signed package source and installs the `.deb` from M8, so later updates are ordinary package updates. (Piping a script into a shell is the usual way; the script stays short and readable.)
+1. **The install command.** *Decided 2026-12-15 (D-87): both the `install.sh` and `.deb`s that add the source themselves; two packages, not three.* Was recommended: a short `install.sh` from the GitHub release that adds a signed package source and installs the `.deb` from M8, so later updates are ordinary package updates. (Piping a script into a shell is the usual way; the script stays short and readable.)
 2. **Updating the board.** Recommended: `thea-conf` checks the GitHub releases now and then, shows what changed, and on the admin's yes installs the new version, backs the board up first and restarts the server. Nothing updates without the yes.
 Settled since: packages are `.deb` only (**D-82**), from one signed package source, which is the official channel for updates on Linux, for the board and the terminal alike; no Flatpak or AppImage. That answers most of 1 and 4, and 3 (the terminal updates with the system's other packages). Windows is not part of M9: see "Whenever" below.
 
@@ -31,7 +32,7 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 5. **Signing.** Settled by D-86: a release key whose main key stays offline, with a signing subkey on the build machine.
 6. **The walled garden (D-84).** A board with it on never checks for updates; `thea-conf` says why and how to update by hand.
 
-### M10: questions to settle before it starts
+### M11: questions to settle before it starts
 
 1. **Private mail and private chat on the web**: off, read-only, or on with a warning (the board serves the code that would hold the keys, D-81).
 2. **Certificates**: the web way in needs a recognized certificate; whether the server gets one itself (Let's Encrypt) or the admin puts it behind a web server they already run.
@@ -100,17 +101,16 @@ Asked for on 2026-12-14. A way for a board to have an AI helper that knows the h
 The user's spec was read for anything worth adding; these were chosen. To settle one at a time when each comes up:
 
 - **No port forwarding (M9, or a small milestone of its own).** A board at home is hard to reach today: the admin must open a port on the router, and many home connections can't. A board could instead be reachable by its key, with a connection made straight through the router where possible and through a relay where not (a library such as Iroh does this). Members keep the board's address and certificate pinning as now; only the way the bytes travel changes. To settle: whose relays (the project's, the admin's own, or both), and whether it is on by default.
-- **Accessibility and the screen designer (with the designer, D-22).** Every button has a label a screen reader can speak (the designer won't save one without it), a sensible keyboard order, the terminal works with Orca, and a text-only view of any screen. For the designer itself: drafts and a history of each screen's versions, publishing a screen at a set time, previewing it as a member, a visitor or the admin would see it, themes shared between boards, and a first draft of a screen from a description, using the local model of the AI sysbot if the board has one.
+- **Accessibility and the screen designer (with the designer, M10, D-22).** Every button has a label a screen reader can speak (the designer won't save one without it), a sensible keyboard order, the terminal works with Orca, and a text-only view of any screen. For the designer itself: drafts and a history of each screen's versions, publishing a screen at a set time, previewing it as a member, a visitor or the admin would see it, themes shared between boards, and a first draft of a screen from a description, using the local model of the AI sysbot if the board has one.
 - **Moderation and upload checks (with the legal tools above).** Warnings, restrictions that end on their own (no posting for a week), a way for a member to appeal, and a public log of moderation actions without private details. For uploads: a malware scan with ClamAV (off by default; the admin installs it), spotting a file that is already in the libraries by its hash, and later checking against lists of known abuse material where the law and the providers allow it.
 - **Updates that roll back (M9, question 2).** After an update the board checks itself; if it doesn't come up healthy, the backup taken just before is put back and the admin is told.
-- **Phone-sized screens (M10).** A screen can have a portrait version, and buttons on a phone are large enough for a finger.
+- **Phone-sized screens (M11).** A screen can have a portrait version, and buttons on a phone are large enough for a finger.
 - **Boards sharing forums (a future milestone).** Forums carried between boards, first in the old style of passing messages from board to board, later perhaps with ActivityPub so the wider web can follow along.
 - **Voice rooms (a future milestone).** Talking, not only typing, in a room on the board.
 - **Post-quantum encryption: already done.** The terminal and board agree their keys with X25519 and ML-KEM-768 together (rustls with aws-lc-rs), which protects today's traffic from a future quantum computer. A test (`thea-net` `tls.rs`, `the_key_exchange_is_post_quantum`) keeps it that way.
 
 Side projects, separate from TheaBBS:
 
-- **Screen editor**: after M8 (D-22).
 - **Door-game bridge** (after M8, D-21) and the **ultra-modern** project: later.
 
 Notes for the ultra-modern edition, collected as decisions are made:

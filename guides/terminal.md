@@ -8,16 +8,22 @@ look different.
 
 ## 1. Getting the terminal
 
-On Debian 13, install the terminal from the TheaBBS package source
-(your admin's guide, section 1, shows how to add it), or ask your admin
-for the `.deb` files and double-click them:
+On Debian 13, download `theabbs-terminal` (the `.deb` for your computer:
+`amd64` for an ordinary PC, `arm64` for a Raspberry Pi) from the
+[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest)
+and open it: your software center installs it. Or, on the command line:
 
 ```
-sudo apt install theabbs-terminal
+curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash -s -- --terminal
 ```
 
-That brings `thea-term`, the screen viewer `thea-view`, and the GStreamer
-plugins videos play with. It adds **TheaBBS Terminal** to your menu.
+Either way you get `thea-term`, the screen viewer `thea-view`, and
+**TheaBBS Terminal** in your menu. The package also adds the TheaBBS
+package source, so new versions of the terminal arrive with your
+system's other updates. (To stop that, put `Enabled: no` in
+`/etc/apt/sources.list.d/theabbs.sources`.) Videos play once the
+GStreamer plugins are installed, which the software center normally does
+for you.
 
 On other systems, ask your admin for the `thea-term` program, or build it
 from the TheaBBS source with `cargo build --release` (it ends up in

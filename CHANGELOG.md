@@ -10,8 +10,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the
   board, as a hardened systemd service, with `thea-conf`, `thea-admin` and `sudo
-  theabbs-setup` to make the board or move one in with `--from`), `theabbs-terminal` and
-  `theabbs-common`, and `scripts/apt-repo.sh` a signed package source for GitHub Pages, which
+  theabbs-setup` to make the board or move one in with `--from`) and `theabbs-terminal`
+  (which adds the package source itself, so a downloaded `.deb` keeps itself up to date,
+  D-87), a one-line `install.sh`, and `scripts/apt-repo.sh` a signed package source for GitHub Pages, which
   `scripts/release.sh publish` now updates. The admin and terminal guides have install
   chapters. Not published yet.
 
@@ -23,6 +24,12 @@ The newest is first. While a version is being made, its notes collect under **Un
   in `/var/lib/theabbs`), where the group, the board's admins, shares them.
 - `thea-conf` opens the packaged board in `/var/lib/theabbs` when no other board is named or
   remembered.
+
+### Fixed
+
+- "Wrong username or password" (and any other error under a form) no longer vanishes a second
+  later when an account changes anywhere on the board: the refresh that follows drew the
+  screen without the error, thought it had changed and sent it again (#111).
 
 ## [0.7.0] - 2026-12-14
 

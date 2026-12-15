@@ -30,35 +30,43 @@ too: an admin is also a member.
 | `thea-term` | The terminal members (and you) call the board with |
 | `thea-view` | A viewer for screens, so you can check them before members see them |
 
-### Installing from the package source (Debian 13)
+### Installing with one command (Debian 13)
 
 From version 0.8 on, TheaBBS comes as Debian packages for 64-bit PCs
 (amd64) and 64-bit ARM computers such as a Raspberry Pi 4 or 5 (arm64).
-Add the TheaBBS package source once:
+On the computer that will run the board:
 
 ```
-sudo curl -fsSLo /usr/share/keyrings/theabbs.asc https://bmasters-dev.github.io/TheaBBS/apt/theabbs.asc
-sudo curl -fsSLo /etc/apt/sources.list.d/theabbs.sources https://bmasters-dev.github.io/TheaBBS/apt/theabbs.sources
-sudo apt update
-sudo apt install theabbs
+curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash
 ```
 
-After that, `sudo apt upgrade` brings new versions with the rest of your
-system. Each release on GitHub also has the `.deb` files attached, for a
-computer that can't reach the package source:
-`sudo apt install ./theabbs_0.8.0_amd64.deb ./theabbs-common_0.8.0_all.deb`.
+The script is short, and worth reading first if you like to know what you
+run as root: open the same address in a browser. It adds the signed
+TheaBBS package source, installs the `theabbs` package with apt, and then
+runs `theabbs-setup` to make the board (below). From then on, TheaBBS
+updates with the rest of your system (`sudo apt upgrade`, or your
+desktop's updates).
 
-There are three packages:
+There are two packages:
 
 | Package | What's in it |
 |---|---|
-| `theabbs` | `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, the starter board and the system service |
-| `theabbs-terminal` | `thea-term` and `thea-view`, for members (see the terminal guide) |
-| `theabbs-common` | The fonts and icons both of them use; apt installs it for you |
+| `theabbs` | The board: `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, the starter board and the system service. Installs the terminal too |
+| `theabbs-terminal` | For members: `thea-term`, `thea-view`, the fonts and icons, and the package source (see the terminal guide) |
+
+If you'd rather not pipe a script into a shell, install the
+`theabbs-terminal` `.deb` from the
+[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest)
+first: it adds the package source itself. Then `sudo apt update`,
+`sudo apt install theabbs` and `sudo theabbs-setup`. On a computer that
+can't reach the package source, install both `.deb`s from the release
+page: `sudo apt install ./theabbs-terminal_0.8.0_amd64.deb
+./theabbs_0.8.0_amd64.deb`.
 
 Installing `theabbs` adds a system user and group called `theabbs`
 and an empty board folder, `/var/lib/theabbs`. It doesn't start anything
-yet. Make the board with:
+by itself; the install command runs the setup for you, or run it
+yourself with:
 
 ```
 sudo theabbs-setup
@@ -80,7 +88,7 @@ The service is run with systemd's usual commands:
 ```
 sudo systemctl status theabbs     # running?
 sudo systemctl restart theabbs    # after editing thea-server.toml
-journalctl -u theabbs -f          # the board's log, as it happens
+sudo journalctl -u theabbs -f     # the board's log, as it happens
 ```
 
 **Already have a board in a folder of your own?** Stop its
@@ -99,6 +107,12 @@ a backup of the board (section 14), and refuses to go on if it can't.
 `sudo apt remove theabbs` stops the service and keeps the board;
 `sudo apt purge theabbs` deletes the board as well, backups and all, so
 copy the backups somewhere else first.
+
+**Turning updates off.** To keep TheaBBS where it is, put the line
+`Enabled: no` in `/etc/apt/sources.list.d/theabbs.sources` (don't
+delete the file: the package would add it again when next installed).
+A board in the walled garden (section 4) never looks for updates itself
+either.
 
 **Walled garden and firewall.** The package doesn't touch your firewall.
 If you want the computer itself to turn away other networks as well as

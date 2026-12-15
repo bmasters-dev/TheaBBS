@@ -44,6 +44,16 @@ Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcom
 | `docs/` | Specifications. Start with `docs/README.md`; every decision is in `docs/DECISIONS.md` |
 | `scripts/check.sh` | Everything a change must pass |
 
+## Install
+
+From 0.8 on, on Debian 13 (amd64, or arm64 such as a Raspberry Pi 4 or 5). To run a board:
+
+    curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash
+
+To visit boards, download `theabbs-terminal` from the
+[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest) and open it. Either
+way, TheaBBS then updates with your other packages. The admin guide, section 1, has the details.
+
 ## Build
 
 Needs rustup; the toolchain version is pinned in `rust-toolchain.toml` and installed automatically.

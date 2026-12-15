@@ -135,6 +135,10 @@ struct Shown {
     name: String,
     res: Resolution,
     hash: ScreenHash,
+    /// The `form.*` values it was drawn with (an error under a form): a
+    /// refresh draws it with them again, or it would look changed and lose
+    /// the error (#111).
+    form: BTreeMap<String, String>,
 }
 
 #[derive(Debug)]
@@ -1063,13 +1067,19 @@ impl Session {
     /// Shows the screen again if the facts it was drawn with changed it
     /// (an account change, a balance: the guide test's C2).
     pub(crate) async fn reshow_if_changed(&mut self) {
-        let Some((name, old)) = self.shown.as_ref().map(|s| (s.name.clone(), s.hash)) else {
+        let Some((name, old, form)) = self
+            .shown
+            .as_ref()
+            .map(|s| (s.name.clone(), s.hash, s.form.clone()))
+        else {
             return;
         };
         let Ok(package) = self.board.screens.load(&name) else {
             return self.reshow().await;
         };
+        self.form_values.clone_from(&form);
         let table = self.table().await;
+        self.form_values.clear();
         let mut res = resolve(&name, &package, &table, &self.board.screens);
         // Text that ticks (the clock, minutes on, time left) moves on by
         // itself and is patched each minute: compare it as first sent, or a
@@ -1085,6 +1095,7 @@ impl Session {
         }
         if msg::screen_hash(&res.screen).ok() != Some(old) {
             debug!(screen = %name, "account changed: screen shown again");
+            self.form_values = form;
             self.reshow().await;
         }
     }
@@ -2650,7 +2661,7 @@ impl Session {
         if name == "totp_setup" {
             self.setup_facts(&mut table);
         }
-        self.form_values.clear();
+        let form = std::mem::take(&mut self.form_values);
         let keep = std::mem::take(&mut self.keep);
         let mut name = name.to_string();
         let package = loop {
@@ -2733,7 +2744,12 @@ impl Session {
         if let Some(o) = &self.online {
             o.at(&name);
         }
-        self.shown = Some(Shown { name, res, hash });
+        self.shown = Some(Shown {
+            name,
+            res,
+            hash,
+            form,
+        });
     }
 
     pub fn screen_name(&self) -> Option<&str> {

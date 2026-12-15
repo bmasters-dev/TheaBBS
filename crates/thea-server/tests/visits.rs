@@ -1094,9 +1094,17 @@ async fn too_many_wrong_passwords_wait() {
     let b = board().await;
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
-    for _ in 0..5 {
+    // Each try must be refused as a wrong password: anything else (a
+    // store error under load, #111) isn't counted, and the test can't
+    // pass for the right reason.
+    for n in 1..=5 {
         t.sign_in("Night Owl", "wrong wrong wrong", false).await;
         t.screen().await;
+        assert!(
+            t.texts().iter().any(|s| s == "Wrong username or password."),
+            "try {n}: {:?}",
+            t.texts()
+        );
     }
     t.sign_in("Night Owl", "correct horse battery", false).await;
     t.screen().await;
@@ -1105,6 +1113,35 @@ async fn too_many_wrong_passwords_wait() {
         "{:?}",
         t.texts()
     );
+}
+
+/// An account change elsewhere on the board refreshes every screen; the
+/// sign-in screen keeps its error and isn't sent again (#111).
+#[tokio::test]
+async fn a_refresh_keeps_the_sign_in_error() {
+    let b = board().await;
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.sign_in("Night Owl", "wrong wrong wrong", false).await;
+    t.screen().await;
+    let wrong = "Wrong username or password.".to_string();
+    assert!(t.texts().contains(&wrong), "{:?}", t.texts());
+    b.running
+        .board
+        .store
+        .set_setting("accounts.version", "\"999\"")
+        .await
+        .expect("bump");
+    // The board looks for account changes once a second.
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let came = t.sync().await;
+    assert!(
+        !came
+            .iter()
+            .any(|m| matches!(m, ToTerminal::ShowScreen { .. } | ToTerminal::ShowCached { .. })),
+        "{came:?}"
+    );
+    assert!(t.texts().contains(&wrong), "{:?}", t.texts());
 }
 
 #[tokio::test]

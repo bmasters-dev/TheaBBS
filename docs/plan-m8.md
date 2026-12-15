@@ -34,7 +34,9 @@ firewall rule (D-86).
 3. **Which packages.** Recommended: three. `theabbs` is the board (`thea-server`,
    `thea-admin`, `thea-conf`, the starter board, the sample add-ons). `theabbs-terminal` is
    for members (`thea-term`, `thea-view`). `theabbs-common` holds the fonts and icons both
-   need, since two packages can't ship the same file.
+   need, since two packages can't ship the same file. *Changed by D-87 (M9 question 1): two
+   packages; `theabbs-terminal` carries the fonts and icons and `theabbs` depends on it, so a
+   downloaded terminal `.deb` installs on its own.*
 4. **Which computers.** Recommended: **amd64 and arm64**, so a board can run on a Raspberry
    Pi 4 or 5 at home. arm64 is cross-built here and tried on a Pi or in an emulator.
    (Alternative: amd64 only for now.)

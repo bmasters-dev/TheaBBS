@@ -1,0 +1,9 @@
+# The TheaBBS package source (D-87), added by the theabbs-terminal package
+# or by install.sh. Removing theabbs-terminal removes it again. To keep
+# TheaBBS from updating, put "Enabled: no" below instead of deleting this
+# file: the package then leaves it alone.
+Types: deb
+URIs: https://bmasters-dev.github.io/TheaBBS/apt
+Suites: stable
+Components: main
+Signed-By: /usr/share/keyrings/theabbs.asc
