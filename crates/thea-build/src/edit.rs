@@ -399,11 +399,129 @@ pub fn touches(a: Rect, b: Rect) -> bool {
     a.0 <= b.0 + b.2 && b.0 <= a.0 + a.2 && a.1 <= b.1 + b.3 && b.1 <= a.1 + a.3
 }
 
+/// The points an item is drawn through, for handles of their own: a
+/// line's, polygon's or curve's points, or where an arc, pie or chord
+/// starts and ends.
+pub fn points(item: &Item) -> Option<Vec<Point>> {
+    match item {
+        Item::Line { points, .. } | Item::Polygon { points, .. } | Item::Bezier { points, .. } => {
+            Some(points.clone())
+        }
+        Item::Arc { start, end, .. } | Item::Pie { start, end, .. } | Item::Chord { start, end, .. } => {
+            Some(vec![*start, *end])
+        }
+        _ => None,
+    }
+}
+
+/// Moves point `i` to `to`.
+pub fn set_point(item: &mut Item, i: usize, to: Point) {
+    match item {
+        Item::Line { points, .. } | Item::Polygon { points, .. } | Item::Bezier { points, .. } => {
+            if let Some(p) = points.get_mut(i) {
+                *p = to;
+            }
+        }
+        Item::Arc { start, end, .. } | Item::Pie { start, end, .. } | Item::Chord { start, end, .. } => {
+            match i {
+                0 => *start = to,
+                1 => *end = to,
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Takes point `i` out of a line (keeping two) or a polygon (keeping
+/// three). Curves and arcs keep theirs. Says whether it did.
+pub fn remove_point(item: &mut Item, i: usize) -> bool {
+    let (points, least) = match item {
+        Item::Line { points, .. } => (points, 2),
+        Item::Polygon { points, .. } => (points, 3),
+        _ => return false,
+    };
+    if points.len() <= least || i >= points.len() {
+        return false;
+    }
+    points.remove(i);
+    true
+}
+
+/// Puts a new point at `at` on the edge of a line or polygon it is within
+/// `reach` of; says which point it became.
+pub fn insert_point(item: &mut Item, at: (f64, f64), reach: f64) -> Option<usize> {
+    let (points, closed) = match item {
+        Item::Line { points, .. } => (points, false),
+        Item::Polygon { points, .. } => (points, true),
+        _ => return None,
+    };
+    let n = points.len();
+    let edges = if closed { n } else { n.saturating_sub(1) };
+    let (mut best, mut near) = (None, reach);
+    for e in 0..edges {
+        let (a, b) = (points[e], points[(e + 1) % n]);
+        let d = to_segment(
+            at,
+            (f64::from(a.0), f64::from(a.1)),
+            (f64::from(b.0), f64::from(b.1)),
+        );
+        if d <= near {
+            near = d;
+            best = Some(e + 1);
+        }
+    }
+    let i = best?;
+    points.insert(i, (at.0.round() as i32, at.1.round() as i32));
+    Some(i)
+}
+
+/// How far `p` is from the segment `a`–`b`.
+fn to_segment(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 == 0.0 {
+        0.0
+    } else {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len2).clamp(0.0, 1.0)
+    };
+    (p.0 - (a.0 + t * dx)).hypot(p.1 - (a.1 + t * dy))
+}
+
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
 
     const R: Rect = (100, 100, 200, 100);
+
+    #[test]
+    fn points_move_come_and_go() {
+        let mut line: Item =
+            item_of(r##"Line(points: [(0, 0), (100, 0)], pen: Pen(color: "white", width: 2))"##);
+        assert_eq!(points(&line).unwrap(), [(0, 0), (100, 0)]);
+        set_point(&mut line, 1, (100, 50));
+        // A double-click near the edge puts a point there.
+        assert_eq!(insert_point(&mut line, (50.0, 26.0), 4.0), Some(1));
+        assert_eq!(points(&line).unwrap(), [(0, 0), (50, 26), (100, 50)]);
+        assert_eq!(
+            insert_point(&mut line, (50.0, 90.0), 4.0),
+            None,
+            "too far from it"
+        );
+        assert!(remove_point(&mut line, 1));
+        assert!(!remove_point(&mut line, 0), "a line keeps two points");
+        let mut arc = item_of(
+            r##"Arc(rect: (0, 0, 10, 10), start: (10, 5), end: (0, 5), pen: Pen(color: "white", width: 1))"##,
+        );
+        set_point(&mut arc, 1, (5, 0));
+        assert_eq!(points(&arc).unwrap(), [(10, 5), (5, 0)]);
+        assert!(!remove_point(&mut arc, 0));
+    }
+
+    fn item_of(text: &str) -> Item {
+        crate::props::from_text(text).unwrap()
+    }
 
     #[test]
     fn each_handle_moves_its_edges() {

@@ -127,14 +127,24 @@ pub struct Row {
 /// Every item, in drawing order (first drawn first), with the headings of
 /// each group's `then` and `else`.
 pub fn rows(screen: &Screen) -> Vec<Row> {
+    rows_in(screen, false)
+}
+
+/// The same, each list the other way round when `newest_first`: what is
+/// drawn on top comes first.
+pub fn rows_in(screen: &Screen, newest_first: bool) -> Vec<Row> {
     let mut out = Vec::new();
-    for (i, item) in screen.items.iter().enumerate() {
-        add_rows(item, ItemPath::top(i), &mut out);
+    let mut each: Vec<(usize, &Item)> = screen.items.iter().enumerate().collect();
+    if newest_first {
+        each.reverse();
+    }
+    for (i, item) in each {
+        add_rows(item, ItemPath::top(i), newest_first, &mut out);
     }
     out
 }
 
-fn add_rows(item: &Item, path: ItemPath, out: &mut Vec<Row>) {
+fn add_rows(item: &Item, path: ItemPath, newest_first: bool, out: &mut Vec<Row>) {
     out.push(Row {
         path: path.clone(),
         title: title(item),
@@ -150,8 +160,12 @@ fn add_rows(item: &Item, path: ItemPath, out: &mut Vec<Row>) {
                 title: name.to_string(),
                 heading: true,
             });
-            for (j, child) in items.iter().enumerate() {
-                add_rows(child, path.child(list, j), out);
+            let mut each: Vec<(usize, &Item)> = items.iter().enumerate().collect();
+            if newest_first {
+                each.reverse();
+            }
+            for (j, child) in each {
+                add_rows(child, path.child(list, j), newest_first, out);
             }
         }
     }
@@ -521,6 +535,23 @@ mod tests {
                 "else",
                 "Button \"Ask\"",
                 "Picture \"img/a.png\"",
+            ]
+        );
+    }
+
+    #[test]
+    fn rows_can_list_what_is_on_top_first() {
+        let titles: Vec<String> = rows_in(&screen(), true).into_iter().map(|r| r.title).collect();
+        assert_eq!(
+            titles,
+            [
+                "Picture \"img/a.png\"",
+                "Condition \"admin\"",
+                "then",
+                "Button \"Console\"",
+                "else",
+                "Button \"Ask\"",
+                "Text \"Hello\"",
             ]
         );
     }

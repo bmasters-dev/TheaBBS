@@ -857,8 +857,14 @@ are a good place to copy from (`starter/README.md` lists them).
   - Drag a guide out of a ruler; drag it back onto the ruler to
     remove it. The **Grid** menu shows or hides the grid, sets its
     size and what snaps.
-  - Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom; the middle
-    button pans.
+  - Ctrl+wheel, Ctrl+0 (fit) and Ctrl+1 (100 %) zoom, and the zoom
+    button shows how far; the middle button pans, or hold space and
+    drag. The rulers stay in view as you scroll.
+  - A line, polygon, curve or arc selected alone has round handles on
+    its points: drag one to move it. Double-click a point to take it
+    out, or the edge of a line or polygon to add one.
+  - While you move or resize, pink lines show how far it is from the
+    nearest thing on each side.
   - **The toolbox** (under the screens) makes new things: text,
     pictures, cards, buttons (raised, flat, picture, hotspot), fields
     members fill in, and shapes. Choose a tool and drag out a box on
@@ -904,7 +910,8 @@ are a good place to copy from (`starter/README.md` lists them).
     away. The eye hides an item on the builder's canvas so you can get
     at what's under it, and the lock keeps clicks, dragging and the
     arrow keys off it; members see both as usual, and the builder
-    remembers them.
+    remembers them. **List what's on top first** (in **Arrange**)
+    turns the list round.
   - With nothing selected, **Selected** shows the screen's own
     settings: its title, canvas size, background color or picture,
     the margin color round a canvas of another shape, how members'

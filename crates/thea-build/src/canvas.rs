@@ -68,6 +68,45 @@ pub enum Drag {
     Guide { across: bool, index: Option<usize> },
     /// Drawing a new item with a toolbox tool, from here (canvas units).
     Draw { tool: Tool, from: (f64, f64) },
+    /// One point of a line, polygon, curve or arc, by its round handle.
+    Point {
+        path: ItemPath,
+        index: usize,
+        /// Where the point was when the drag began.
+        from: thea_screen::types::Point,
+        started: bool,
+    },
+}
+
+/// The one item selected, if it is drawn through points: where it is and
+/// its points.
+fn point_item(a: &super::App) -> Option<(ItemPath, Vec<thea_screen::types::Point>)> {
+    let doc = a.doc.as_ref()?;
+    let [one] = movable(a).try_into().ok()?;
+    let points = edit::points(tree::item(&doc.screen, &one)?)?;
+    Some((one, points))
+}
+
+/// A line alone has no box handles: its ends are its handles.
+fn just_a_line(a: &super::App) -> bool {
+    let Some(doc) = a.doc.as_ref() else { return false };
+    matches!(
+        movable(a).as_slice(),
+        [one] if matches!(tree::item(&doc.screen, one), Some(Item::Line { .. }))
+    )
+}
+
+/// The round point handle under `(x, y)`, if any.
+fn point_at(a: &super::App, ui: &Ui, x: f64, y: f64) -> Option<(ItemPath, usize)> {
+    let (path, points) = point_item(a)?;
+    let s = scale_now(a, ui);
+    points
+        .iter()
+        .rposition(|p| {
+            let (px, py) = (PAD + f64::from(p.0) * s, PAD + f64::from(p.1) * s);
+            (x - px).abs() <= HANDLE && (y - py).abs() <= HANDLE
+        })
+        .map(|i| (path, i))
 }
 
 /// The selection's box, in widget pixels.
@@ -95,6 +134,9 @@ pub fn to_canvas(a: &super::App, ui: &Ui, x: f64, y: f64) -> (f64, f64) {
 
 /// The handle under `(x, y)` (widget pixels), if any.
 fn handle_at(a: &super::App, ui: &Ui, x: f64, y: f64) -> Option<Handle> {
+    if just_a_line(a) {
+        return None;
+    }
     let (bx, by, bw, bh) = selection_px(a, ui)?;
     Handle::ALL.into_iter().find(|h| {
         let (fx, fy) = h.at();
@@ -119,6 +161,11 @@ fn guide_at(a: &super::App, ui: &Ui, x: f64, y: f64) -> Option<(bool, usize)> {
 }
 
 pub fn draw_canvas(app: &Shared, ui: &Ui) {
+    // Drawn again as it scrolls: the rulers keep to the view's edges.
+    for adj in [ui.scroll.hadjustment(), ui.scroll.vadjustment()] {
+        let canvas = ui.canvas.clone();
+        adj.connect_value_changed(move |_| canvas.queue_draw());
+    }
     let (app, ui2) = (app.clone(), ui.clone());
     ui.canvas.set_draw_func(move |area, cr, w, h| {
         let mut a = app.borrow_mut();
@@ -220,7 +267,8 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
         let all = geom::union(geom::bounds_of(&doc.screen, &movable(&a)));
         if let Some(r) = all {
             let (x, y, w, h) = to_px(r, s);
-            for handle in Handle::ALL {
+            let handles: &[Handle] = if just_a_line(&a) { &[] } else { &Handle::ALL };
+            for handle in handles.iter().copied() {
                 let (fx, fy) = handle.at();
                 let (hx, hy) = ((x + w * fx).round() + 0.5, (y + h * fy).round() + 0.5);
                 cr.rectangle(hx - HANDLE / 2.0, hy - HANDLE / 2.0, HANDLE, HANDLE);
@@ -228,6 +276,38 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
                 let _ = cr.fill_preserve();
                 cr.set_source_rgb(0.2, 0.6, 1.0);
                 let _ = cr.stroke();
+            }
+            // A line's, polygon's, curve's or arc's points: round handles,
+            // a curve's control points joined to the points they bend.
+            if let Some((path, points)) = point_item(&a) {
+                let at = |p: &thea_screen::types::Point| (PAD + f64::from(p.0) * s, PAD + f64::from(p.1) * s);
+                if matches!(tree::item(&doc.screen, &path), Some(Item::Bezier { .. })) {
+                    cr.set_source_rgba(0.95, 0.2, 0.55, 0.7);
+                    cr.set_dash(&[3.0, 3.0], 0.0);
+                    for (i, p) in points.iter().enumerate() {
+                        // Points 1 and 2 of each three bend the curve
+                        // from the point before and into the one after.
+                        let (from, to) = match i % 3 {
+                            1 => (points.get(i - 1), Some(p)),
+                            2 => (Some(p), points.get(i + 1)),
+                            _ => (None, None),
+                        };
+                        if let (Some(f), Some(t)) = (from, to) {
+                            cr.move_to(at(f).0, at(f).1);
+                            cr.line_to(at(t).0, at(t).1);
+                        }
+                    }
+                    let _ = cr.stroke();
+                    cr.set_dash(&[], 0.0);
+                }
+                for p in &points {
+                    let (px, py) = at(p);
+                    cr.arc(px, py, HANDLE / 2.0 + 1.0, 0.0, std::f64::consts::TAU);
+                    cr.set_source_rgb(1.0, 1.0, 1.0);
+                    let _ = cr.fill_preserve();
+                    cr.set_source_rgb(0.95, 0.2, 0.55);
+                    let _ = cr.stroke();
+                }
             }
             // While moving or resizing: where it is and how big, by the box.
             if a.drag.as_ref().is_some_and(|d| {
@@ -243,6 +323,37 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
                 // Below the box, kept inside the view.
                 let below = (y + h + 6.0).min(f64::from(area.height()) - 22.0).max(0.0);
                 tag(cr, &text, x.max(0.0), below);
+                // How far it is from its neighbors, or the canvas's edges.
+                let moving = movable(&a);
+                let others: Vec<Rect> = geom::placed(&doc.screen, &a.samples)
+                    .into_iter()
+                    .filter(|(p, _, shows)| *shows && !doc.hidden(p) && !moving.iter().any(|m| p.within(m)))
+                    .map(|(_, r, _)| r)
+                    .collect();
+                for g in geom::gaps(r, &others, (cw, ch)) {
+                    let at = |p: (i32, i32)| (PAD + f64::from(p.0) * s, PAD + f64::from(p.1) * s);
+                    let (from, to) = (at(g.from), at(g.to));
+                    let flat = g.from.1 == g.to.1;
+                    cr.set_source_rgba(0.95, 0.2, 0.55, 0.9);
+                    cr.set_line_width(1.0);
+                    cr.move_to(from.0.round() + 0.5, from.1.round() + 0.5);
+                    cr.line_to(to.0.round() + 0.5, to.1.round() + 0.5);
+                    // Small bars at both ends.
+                    for (ex, ey) in [from, to] {
+                        if flat {
+                            cr.move_to(ex.round() + 0.5, ey - 4.0);
+                            cr.line_to(ex.round() + 0.5, ey + 4.0);
+                        } else {
+                            cr.move_to(ex - 4.0, ey.round() + 0.5);
+                            cr.line_to(ex + 4.0, ey.round() + 0.5);
+                        }
+                    }
+                    let _ = cr.stroke();
+                    if (to.0 - from.0).abs() + (to.1 - from.1).abs() > 30.0 {
+                        let (mx, my) = ((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);
+                        tag(cr, &g.length.to_string(), mx - 12.0, my - 9.0);
+                    }
+                }
             }
         }
 
@@ -256,7 +367,7 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
             let _ = cr.stroke();
         }
 
-        rulers(cr, s, (cw, ch), f64::from(w), f64::from(h));
+        rulers(cr, s, (cw, ch), f64::from(w), f64::from(h), view_origin(&ui2));
     });
 }
 
@@ -277,14 +388,30 @@ fn tag(cr: &gtk::cairo::Context, text: &str, x: f64, y: f64) {
     let _ = cr.show_text(text);
 }
 
-/// The rulers along the top and the left, in canvas units.
-fn rulers(cr: &gtk::cairo::Context, s: f64, canvas: (u32, u32), w: f64, h: f64) {
+/// How far the canvas is scrolled: where the view's top left corner is on
+/// it. The rulers stay there.
+fn view_origin(ui: &Ui) -> (f64, f64) {
+    (
+        ui.scroll.hadjustment().value().max(0.0),
+        ui.scroll.vadjustment().value().max(0.0),
+    )
+}
+
+/// A point on the canvas as seen in the view, for what stays in view.
+fn in_view(ui: &Ui, x: f64, y: f64) -> (f64, f64) {
+    let (ox, oy) = view_origin(ui);
+    (x - ox, y - oy)
+}
+
+/// The rulers along the top and the left of the view, in canvas units.
+fn rulers(cr: &gtk::cairo::Context, s: f64, canvas: (u32, u32), w: f64, h: f64, origin: (f64, f64)) {
     const THICK: f64 = 18.0;
-    let top = PAD - THICK - 4.0;
-    let left = PAD - THICK - 4.0;
+    let top = PAD - THICK - 4.0 + origin.1;
+    let left = PAD - THICK - 4.0 + origin.0;
+    // The bands cover what is scrolled under them, up to the view's edge.
     cr.set_source_rgba(0.92, 0.92, 0.92, 1.0);
-    cr.rectangle(0.0, top, w, THICK);
-    cr.rectangle(left, 0.0, THICK, h);
+    cr.rectangle(0.0, origin.1, w, top - origin.1 + THICK);
+    cr.rectangle(origin.0, 0.0, left - origin.0 + THICK, h);
     let _ = cr.fill();
     // Labels at least 60 pixels apart: 10, 20, 50, 100, 200, 500 units...
     let step = [10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0]
@@ -366,6 +493,9 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
             if n != 2 {
                 return;
             }
+            if points_twice(&app, &ui2, x, y) {
+                return;
+            }
             let tab = super::boxes::tab_at(&app.borrow(), &ui2, x, y);
             if let Some(i) = tab {
                 let (app, ui3) = (app.clone(), ui2.clone());
@@ -435,11 +565,13 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
                 Some(h.cursor())
             } else if super::boxes::tab_at(&a, &ui2, x, y).is_some() {
                 Some("move")
+            } else if point_at(&a, &ui2, x, y).is_some() {
+                Some("crosshair")
             } else if let Some(h) = handle_at(&a, &ui2, x, y) {
                 Some(h.cursor())
             } else if let Some((across, _)) = guide_at(&a, &ui2, x, y) {
                 Some(if across { "row-resize" } else { "col-resize" })
-            } else if y < PAD || x < PAD {
+            } else if in_view(&ui2, x, y).1 < PAD || in_view(&ui2, x, y).0 < PAD {
                 Some("crosshair")
             } else {
                 let doc = a.doc.as_ref();
@@ -456,14 +588,23 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
     }
     ui.canvas.add_controller(motion);
 
-    // The middle button pans.
-    let pan = gtk::GestureDrag::builder().button(gdk::BUTTON_MIDDLE).build();
+    // The middle button pans, and the left one while space is held. Seen
+    // before the canvas's own drag, which then never starts.
+    let pan = gtk::GestureDrag::builder().button(0).build();
+    pan.set_propagation_phase(gtk::PropagationPhase::Capture);
     {
         let ui2 = ui.clone();
         let from = std::rc::Rc::new(std::cell::Cell::new((0.0, 0.0)));
         let f2 = from.clone();
-        let ui3 = ui.clone();
-        pan.connect_drag_begin(move |_, _, _| {
+        let (ui3, app3) = (ui.clone(), app.clone());
+        pan.connect_drag_begin(move |g, _, _| {
+            let button = g.current_button();
+            let space = app3.borrow().space;
+            if !(button == gdk::BUTTON_MIDDLE || (button == gdk::BUTTON_PRIMARY && space)) {
+                g.set_state(gtk::EventSequenceState::Denied);
+                return;
+            }
+            g.set_state(gtk::EventSequenceState::Claimed);
             f2.set((ui3.scroll.hadjustment().value(), ui3.scroll.vadjustment().value()));
             ui3.canvas.set_cursor_from_name(Some("grabbing"));
         });
@@ -475,7 +616,12 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
     }
     {
         let ui2 = ui.clone();
-        pan.connect_drag_end(move |_, _, _| ui2.canvas.set_cursor_from_name(None));
+        let app2 = app.clone();
+        pan.connect_drag_end(move |_, _, _| {
+            let held = app2.borrow().space;
+            ui2.canvas
+                .set_cursor_from_name(if held { Some("grab") } else { None });
+        });
     }
     ui.scroll.add_controller(pan);
 
@@ -487,14 +633,9 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
             if !c.current_event_state().contains(gdk::ModifierType::CONTROL_MASK) {
                 return glib::Propagation::Proceed;
             }
-            {
-                let mut a = app.borrow_mut();
-                let now = scale_now(&a, &ui2);
-                let next = if dy < 0.0 { now * 1.15 } else { now / 1.15 };
-                a.zoom = next.clamp(0.05, 8.0);
-                a.picture = None;
-            }
-            size_canvas(&app, &ui2);
+            let now = scale_now(&app.borrow(), &ui2);
+            let next = if dy < 0.0 { now * 1.15 } else { now / 1.15 };
+            super::set_zoom(&app, &ui2, next.clamp(0.05, 8.0));
             glib::Propagation::Stop
         });
     }
@@ -541,6 +682,10 @@ fn originals(a: &super::App, paths: &[ItemPath]) -> Vec<(ItemPath, Item)> {
 fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
     let mut a = app.borrow_mut();
     if a.doc.is_none() {
+        return;
+    }
+    // The second press of a double-click that took a point out.
+    if a.took_point.take().is_some_and(|t| t.elapsed().as_millis() < 100) {
         return;
     }
     // A tool from the toolbox: a new item drawn from here.
@@ -593,17 +738,34 @@ fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
         return;
     }
     // A ruler: a new guide line.
-    if y < PAD - 2.0 && x >= PAD {
+    let (vx, vy) = in_view(ui, x, y);
+    if vy < PAD - 2.0 && vx >= PAD {
         a.drag = Some(Drag::Guide {
             across: true,
             index: None,
         });
         return;
     }
-    if x < PAD - 2.0 && y >= PAD {
+    if vx < PAD - 2.0 && vy >= PAD {
         a.drag = Some(Drag::Guide {
             across: false,
             index: None,
+        });
+        return;
+    }
+    if let Some((path, index)) = point_at(&a, ui, x, y)
+        && let Some(from) = a
+            .doc
+            .as_ref()
+            .and_then(|d| tree::item(&d.screen, &path))
+            .and_then(edit::points)
+            .and_then(|p| p.get(index).copied())
+    {
+        a.drag = Some(Drag::Point {
+            path,
+            index,
+            from,
+            started: false,
         });
         return;
     }
@@ -919,6 +1081,41 @@ fn update(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64), mods: gdk::
             });
             a.generation += 1;
         }
+        Drag::Point {
+            path,
+            index,
+            from,
+            started,
+        } => {
+            if !started && !far_enough {
+                return;
+            }
+            let was = from;
+            let mut to = (f64::from(was.0) + dx, f64::from(was.1) + dy);
+            if let Some(g) = snapping.grid {
+                to = (edit::to_grid(to.0, g), edit::to_grid(to.1, g));
+            }
+            let to = (to.0.round() as i32, to.1.round() as i32);
+            let put = |screen: &mut thea_screen::types::Screen| {
+                if let Some(item) = tree::item_mut(screen, &path) {
+                    edit::set_point(item, index, to);
+                }
+            };
+            let Some(doc) = a.doc.as_mut() else { return };
+            let started = if started {
+                doc.change_more(put);
+                true
+            } else {
+                doc.change("Move a point", put)
+            };
+            a.drag = Some(Drag::Point {
+                path,
+                index,
+                from,
+                started,
+            });
+            a.generation += 1;
+        }
         Drag::Draw { from, .. } => {
             if a.band.is_none() && !far_enough {
                 return;
@@ -1037,7 +1234,8 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
             changed = true;
             // Dropped back on its ruler (or off the canvas): gone.
             let (x, y) = (start.0 + off.0, start.1 + off.1);
-            let off_canvas = if across { y < PAD } else { x < PAD };
+            let (vx, vy) = in_view(ui, x, y);
+            let off_canvas = if across { vy < PAD } else { vx < PAD };
             if off_canvas {
                 let mut a = app.borrow_mut();
                 if let Some(doc) = a.doc.as_mut() {
@@ -1077,6 +1275,7 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
         }
         Some(
             Drag::Resize { started: true, .. }
+            | Drag::Point { started: true, .. }
             | Drag::BoxMove { started: true, .. }
             | Drag::BoxResize { started: true, .. },
         ) => changed = true,
@@ -1234,6 +1433,15 @@ fn act(ui: &Ui, name: &str) {
 pub fn keys(app: &Shared, ui: &Ui) {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    {
+        // Letting go of space ends panning with the left button.
+        let (app, ui2) = (app.clone(), ui.clone());
+        keys.connect_key_released(move |_, key, _, _| {
+            if key == gdk::Key::space && std::mem::take(&mut app.borrow_mut().space) {
+                ui2.canvas.set_cursor_from_name(None);
+            }
+        });
+    }
     let (app, ui2) = (app.clone(), ui.clone());
     keys.connect_key_pressed(move |_, key, _, mods| {
         let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
@@ -1295,15 +1503,13 @@ pub fn keys(app: &Shared, ui: &Ui) {
             (gdk::Key::Down, false, _) if on_canvas => nudge(&app, &ui2, 0, by),
             (gdk::Key::Tab, false, false) if on_canvas => step(&app, &ui2, false),
             (gdk::Key::ISO_Left_Tab | gdk::Key::Tab, false, true) if on_canvas => step(&app, &ui2, true),
-            (gdk::Key::_0, true, _) => {
-                app.borrow_mut().zoom = 0.0;
-                size_canvas(&app, &ui2);
+            (gdk::Key::space, false, _) if on_canvas => {
+                if !std::mem::replace(&mut app.borrow_mut().space, true) {
+                    ui2.canvas.set_cursor_from_name(Some("grab"));
+                }
             }
-            (gdk::Key::_1, true, _) => {
-                app.borrow_mut().zoom = 1.0;
-                app.borrow_mut().picture = None;
-                size_canvas(&app, &ui2);
-            }
+            (gdk::Key::_0, true, _) => super::set_zoom(&app, &ui2, 0.0),
+            (gdk::Key::_1, true, _) => super::set_zoom(&app, &ui2, 1.0),
             _ => return glib::Propagation::Proceed,
         }
         glib::Propagation::Stop
@@ -1397,4 +1603,57 @@ pub fn grid_menu(app: &Shared, ui: &Ui) -> gtk::MenuButton {
         set(&|e| e.grid.size = v);
     });
     button
+}
+
+/// A double-click on a line or polygon selected alone: on a point, takes it
+/// out; on an edge, puts a new point there. Says whether it was one.
+fn points_twice(app: &Shared, ui: &Ui, x: f64, y: f64) -> bool {
+    let (what, done) = {
+        let mut a = app.borrow_mut();
+        let Some((path, _)) = point_item(&a) else {
+            return false;
+        };
+        let on_point = point_at(&a, ui, x, y).map(|(_, i)| i);
+        let at = to_canvas(&a, ui, x, y);
+        let reach = HANDLE / scale_now(&a, ui);
+        let Some(doc) = a.doc.as_mut() else { return false };
+        let mut done = false;
+        let what = if let Some(i) = on_point {
+            doc.change("Remove a point", |s| {
+                if let Some(item) = tree::item_mut(s, &path) {
+                    done = edit::remove_point(item, i);
+                }
+            });
+            if done {
+                a.took_point = Some(std::time::Instant::now());
+                "Point removed"
+            } else {
+                "It needs the points it has"
+            }
+        } else {
+            doc.change("Add a point", |s| {
+                if let Some(item) = tree::item_mut(s, &path) {
+                    done = edit::insert_point(item, at, reach).is_some();
+                }
+            });
+            if !done {
+                return false;
+            }
+            "Point added"
+        };
+        if done {
+            a.generation += 1;
+        }
+        (what, done)
+    };
+    refresh(app, ui);
+    say(
+        ui,
+        if done {
+            Ok(format!("{what}. Ctrl+Z takes it back."))
+        } else {
+            Err(format!("{what}: a line keeps two, a polygon three."))
+        },
+    );
+    true
 }

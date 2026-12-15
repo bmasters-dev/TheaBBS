@@ -20,6 +20,8 @@ pub struct Look {
     pub right: i32,
     /// The height of Items and Files, above Selected.
     pub items: i32,
+    /// The Items list shows what is drawn on top first.
+    pub newest_first: bool,
 }
 
 impl Default for Look {
@@ -32,6 +34,7 @@ impl Default for Look {
             screens: 300,
             right: 305,
             items: 460,
+            newest_first: false,
         }
     }
 }
@@ -66,6 +69,7 @@ impl Look {
             screens: pick(self.screens, 40, 8000, d.screens),
             right: pick(self.right, 120, 4000, d.right),
             items: pick(self.items, 40, 8000, d.items),
+            newest_first: self.newest_first,
         }
     }
 

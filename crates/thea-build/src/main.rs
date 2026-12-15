@@ -78,6 +78,13 @@ struct App {
     clip: Option<thea_build::arrange::Clip>,
     /// Pastes since the copy, so each steps further aside.
     pastes: i32,
+    /// Space is held: the left button pans.
+    space: bool,
+    /// The Items list shows what is drawn on top first.
+    newest_first: bool,
+    /// When a double-click took a point out: the press under it is not a
+    /// click on the canvas.
+    took_point: Option<std::time::Instant>,
 }
 
 impl std::fmt::Debug for App {
@@ -104,6 +111,7 @@ struct Ui {
     status: gtk::Label,
     undo: gtk::Button,
     redo: gtk::Button,
+    zoom: gtk::MenuButton,
     save: gtk::Button,
     /// The Selected panel's fields.
     panel: panel::Panel,
@@ -221,8 +229,19 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     header.pack_start(&as_layout);
     let arrange = gtk::MenuButton::new();
     header.pack_start(&arrange);
-    let zoom = gtk::DropDown::from_strings(&ZOOMS.map(|(n, _)| n));
-    zoom.set_tooltip_text(Some("Zoom (Ctrl+wheel)"));
+    // Its label is the zoom now, whatever set it (the menu, Ctrl+wheel,
+    // Ctrl+0, Ctrl+1).
+    let zoom = gtk::MenuButton::builder()
+        .label("Fit")
+        .tooltip_text("Zoom (Ctrl+wheel; Ctrl+0 fits, Ctrl+1 is 100 %)")
+        .build();
+    {
+        let menu = gio::Menu::new();
+        for (name, f) in ZOOMS {
+            menu.append(Some(name), Some(&format!("win.zoom::{f}")));
+        }
+        zoom.set_menu_model(Some(&menu));
+    }
     header.pack_end(&zoom);
     window.set_titlebar(Some(&header));
     let header_end = header.clone();
@@ -352,6 +371,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         status,
         undo,
         redo,
+        zoom: zoom.clone(),
         save,
         panel: props_panel,
         quiet: Rc::new(std::cell::Cell::new(false)),
@@ -374,10 +394,13 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         hint: None,
         clip: None,
         pastes: 0,
+        space: false,
+        newest_first: look.newest_first,
+        took_point: None,
     }));
 
     fill_screens(&app, &ui);
-    connect(&app, &ui, &new, &zoom);
+    connect(&app, &ui, &new);
     header_end.pack_end(&grid_menu(&app, &ui));
     let menu = menus::install(&app, &ui);
     menus::arrange_button(&arrange, &menu);
@@ -428,6 +451,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
                 screens: left.position(),
                 right: middle.width() - middle.position(),
                 items: right.position(),
+                newest_first: app.borrow().newest_first,
             }
             .save();
             glib::Propagation::Proceed
@@ -508,7 +532,7 @@ fn fill_screens(app: &Shared, ui: &Ui) {
     }
 }
 
-fn connect(app: &Shared, ui: &Ui, new: &gtk::Button, zoom: &gtk::DropDown) {
+fn connect(app: &Shared, ui: &Ui, new: &gtk::Button) {
     {
         let (app, ui2) = (app.clone(), ui.clone());
         ui.screens.connect_row_activated(move |_, row| {
@@ -533,13 +557,14 @@ fn connect(app: &Shared, ui: &Ui, new: &gtk::Button, zoom: &gtk::DropDown) {
         ui.redo.connect_clicked(move |_| undo(&app, &ui2, false));
     }
     {
+        let action = gio::SimpleAction::new("zoom", Some(glib::VariantTy::STRING));
         let (app, ui2) = (app.clone(), ui.clone());
-        zoom.connect_selected_notify(move |z| {
-            let i = z.selected() as usize;
-            app.borrow_mut().zoom = ZOOMS.get(i).map_or(0.0, |(_, f)| *f);
-            app.borrow_mut().picture = None;
-            size_canvas(&app, &ui2);
+        action.connect_activate(move |_, v| {
+            if let Some(f) = v.and_then(|v| v.str()).and_then(|s| s.parse().ok()) {
+                set_zoom(&app, &ui2, f);
+            }
         });
+        ui.window.add_action(&action);
     }
     {
         let (app, ui2) = (app.clone(), ui.clone());
@@ -965,6 +990,22 @@ fn sync_item_list(app: &Shared, ui: &Ui) {
 
 /// Scrolls the list so `row` is in sight, if it isn't.
 fn scroll_to(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
+    // A list just filled again is laid out (and put back where it was
+    // scrolled) a moment later: wait for that, a few tries at most.
+    let (list, row) = (list.clone(), row.clone());
+    let tries = std::cell::Cell::new(0);
+    // Low priority: after the list's own idle putting its scroll back.
+    glib::timeout_add_local_full(Duration::from_millis(20), glib::Priority::LOW, move || {
+        tries.set(tries.get() + 1);
+        if row.height() == 0 && tries.get() < 10 {
+            return glib::ControlFlow::Continue;
+        }
+        scroll_now(&list, &row);
+        glib::ControlFlow::Break
+    });
+}
+
+fn scroll_now(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
     let Some(scroll) = list.ancestor(gtk::ScrolledWindow::static_type()) else {
         return;
     };
@@ -1046,6 +1087,21 @@ fn scale_now(app: &App, ui: &Ui) -> f64 {
     ((w - 2.0 * PAD) / f64::from(cw))
         .min((h - 2.0 * PAD) / f64::from(ch))
         .max(0.05)
+}
+
+/// Zooms to `zoom` (0 fits the window) and says so on the zoom button.
+fn set_zoom(app: &Shared, ui: &Ui, zoom: f64) {
+    {
+        let mut a = app.borrow_mut();
+        a.zoom = zoom;
+        a.picture = None;
+    }
+    let label = match ZOOMS.iter().find(|(_, f)| (*f - zoom).abs() < 0.001) {
+        Some((name, _)) => (*name).to_string(),
+        None => format!("{} %", (zoom * 100.0).round()),
+    };
+    ui.zoom.set_label(&label);
+    size_canvas(app, ui);
 }
 
 fn size_canvas(app: &Shared, ui: &Ui) {

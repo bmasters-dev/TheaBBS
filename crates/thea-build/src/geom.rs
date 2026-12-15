@@ -92,6 +92,83 @@ pub fn pick(
     under(true).or_else(|| if hidden_too { under(false) } else { None })
 }
 
+/// A gap measured straight across or down: from one box's edge to the
+/// next one's (or the canvas's edge), in canvas units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Gap {
+    pub from: Point,
+    pub to: Point,
+    pub length: i32,
+}
+
+/// The gaps from `r` to the nearest of `others` it faces on each side
+/// (left, right, above, below), or to the canvas's edge when none does.
+pub fn gaps(r: Rect, others: &[Rect], canvas: (u32, u32)) -> Vec<Gap> {
+    let r = normal(r);
+    let (left, top, right, bottom) = (r.0, r.1, r.0 + r.2, r.1 + r.3);
+    let (cw, ch) = (canvas.0 as i32, canvas.1 as i32);
+    let others: Vec<Rect> = others.iter().map(|o| normal(*o)).collect();
+    // Where two spans meet, its middle; else the first span's middle.
+    let middle = |a0: i32, a1: i32, b0: i32, b1: i32| {
+        let (lo, hi) = (a0.max(b0), a1.min(b1));
+        if lo < hi { (lo + hi) / 2 } else { (a0 + a1) / 2 }
+    };
+    let across = |o: &Rect| o.1 < bottom && o.1 + o.3 > top;
+    let down = |o: &Rect| o.0 < right && o.0 + o.2 > left;
+    let mut out = Vec::new();
+    let mut push = |from: Point, to: Point| {
+        let length = (to.0 - from.0).abs() + (to.1 - from.1).abs();
+        if length > 0 {
+            out.push(Gap { from, to, length });
+        }
+    };
+    match others
+        .iter()
+        .filter(|o| across(o) && o.0 + o.2 <= left)
+        .max_by_key(|o| o.0 + o.2)
+    {
+        Some(o) => push(
+            (o.0 + o.2, middle(top, bottom, o.1, o.1 + o.3)),
+            (left, middle(top, bottom, o.1, o.1 + o.3)),
+        ),
+        None => push((0, (top + bottom) / 2), (left, (top + bottom) / 2)),
+    }
+    match others
+        .iter()
+        .filter(|o| across(o) && o.0 >= right)
+        .min_by_key(|o| o.0)
+    {
+        Some(o) => push(
+            (right, middle(top, bottom, o.1, o.1 + o.3)),
+            (o.0, middle(top, bottom, o.1, o.1 + o.3)),
+        ),
+        None => push((right, (top + bottom) / 2), (cw, (top + bottom) / 2)),
+    }
+    match others
+        .iter()
+        .filter(|o| down(o) && o.1 + o.3 <= top)
+        .max_by_key(|o| o.1 + o.3)
+    {
+        Some(o) => push(
+            (middle(left, right, o.0, o.0 + o.2), o.1 + o.3),
+            (middle(left, right, o.0, o.0 + o.2), top),
+        ),
+        None => push(((left + right) / 2, 0), ((left + right) / 2, top)),
+    }
+    match others
+        .iter()
+        .filter(|o| down(o) && o.1 >= bottom)
+        .min_by_key(|o| o.1)
+    {
+        Some(o) => push(
+            (middle(left, right, o.0, o.0 + o.2), bottom),
+            (middle(left, right, o.0, o.0 + o.2), o.1),
+        ),
+        None => push(((left + right) / 2, bottom), ((left + right) / 2, ch)),
+    }
+    out
+}
+
 /// The box around several boxes.
 pub fn union(rects: impl IntoIterator<Item = Rect>) -> Option<Rect> {
     rects.into_iter().fold(None, |acc: Option<Rect>, r| {
@@ -126,6 +203,25 @@ pub fn bounds_of(screen: &Screen, paths: &[ItemPath]) -> Vec<Rect> {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn gaps_measure_to_the_nearest_faced_box_or_the_edge() {
+        let r = (100, 100, 50, 50);
+        let others = [
+            (10, 120, 40, 10),
+            (60, 90, 20, 30),
+            (300, 0, 10, 10),
+            (110, 200, 10, 10),
+        ];
+        let g = gaps(r, &others, (400, 300));
+        let lengths: Vec<i32> = g.iter().map(|g| g.length).collect();
+        // Left: the box at 60..80 (nearer than 10..50); right: nothing it
+        // faces, so the edge; up: the edge; down: the box at y 200.
+        assert_eq!(lengths, [20, 250, 100, 50]);
+        assert_eq!(g[0].from, (80, 110), "level with the part they share");
+        // Touching boxes have no gap to show.
+        assert_eq!(gaps((0, 0, 400, 300), &[], (400, 300)), []);
+    }
     use std::path::Path;
     use thea_screen::samples::Samples;
 

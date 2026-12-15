@@ -51,7 +51,12 @@ pub fn install(app: &Shared, ui: &Ui) -> gio::Menu {
             let all = a
                 .doc
                 .as_ref()
-                .map(|d| (0..d.screen.items.len()).map(ItemPath::top).collect())
+                .map(|d| {
+                    (0..d.screen.items.len())
+                        .map(ItemPath::top)
+                        .filter(|p| !d.untouchable(p))
+                        .collect()
+                })
                 .unwrap_or_default();
             a.selection = all;
             a.boxsel = None;
@@ -131,6 +136,19 @@ pub fn install(app: &Shared, ui: &Ui) -> gio::Menu {
             Some(arrange::restack(s, sel, stack))
         });
     });
+    // How the Items list runs: a check item.
+    let newest = app.borrow().newest_first;
+    let order_list = gio::SimpleAction::new_stateful("newest-first", None, &newest.to_variant());
+    {
+        let (app, ui2) = (app.clone(), ui.clone());
+        order_list.connect_activate(move |a, _| {
+            let now = !a.state().and_then(|v| v.get::<bool>()).unwrap_or(false);
+            a.set_state(&now.to_variant());
+            app.borrow_mut().newest_first = now;
+            super::refresh(&app, &ui2);
+        });
+    }
+    ui.window.add_action(&order_list);
     menu()
 }
 
@@ -213,6 +231,9 @@ fn menu() -> gio::Menu {
     let group = gio::Menu::new();
     entry(&group, "Put in a condition…", "win.group", Some("<Control>g"));
     menu.append_section(None, &group);
+    let list = gio::Menu::new();
+    list.append(Some("List what's on top first"), Some("win.newest-first"));
+    menu.append_section(None, &list);
     menu
 }
 

@@ -43,7 +43,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   the screen's pictures, button actions and conditions checked as you type, and the item as
   screen format for the rest. Items are dragged to a new place in the list or into a condition
   group, groups fold away, and an eye and a lock hide an item on the builder's canvas or keep the
-  mouse off it. With nothing selected, the panel changes the screen's own settings. Changes save by themselves, with undo and redo.
+  mouse off it. With nothing selected, the panel changes the screen's own settings. Points of
+  lines, polygons, curves and arcs have handles of their own (double-click adds or removes one),
+  gaps to the neighbors show while dragging, space+drag pans, and the rulers stay in view. Changes save by themselves, with undo and redo.
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

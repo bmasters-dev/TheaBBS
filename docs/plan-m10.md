@@ -247,6 +247,20 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   Selected panel shows the screen's settings; a refresh sizes the canvas again, so undoing a
   size works. The RON word `None` no longer shows as `r#None`. Left for 10.6d: the drawing
   order shown the other way round, if the admin prefers.
+- **Done, fourth part** (2026-12-15), the leftovers from 10.3 and the parts above, which ends
+  10.6: `edit::points`, `set_point`, `remove_point` and `insert_point`, and `geom::gaps`, in
+  the library. One line, polygon, curve, arc, pie or chord selected shows a round handle on
+  each point (a curve's control points joined by dashes to the points they bend); dragging
+  one moves it, on the grid unless Ctrl is held; a double-click on a point takes it out (a line
+  keeps two, a polygon three) and on an edge of a line or polygon puts one in. A line alone
+  has no box handles. While moving or resizing, pink lines measure the gap to the nearest item
+  on each side, or to the canvas's edge. Space held turns the left button into a pan (a
+  capture-phase gesture on the scroller claims it before the canvas's drag). The rulers stay
+  at the view's top and left edges when scrolled. The zoom is a menu button whose label is the
+  zoom now (Ctrl+wheel shows the in-between value, Ctrl+0 Fit, Ctrl+1 100 %). The Items list
+  scrolls to a new or newly selected item once it is laid out, and keeps its place when it is
+  built again. **List what's on top first** in the Arrange menu turns the Items list round
+  (drops still land where they show), kept with the window's size.
 
 ## 10.7 Drafts, publishing and history
 

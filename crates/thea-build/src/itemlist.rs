@@ -43,7 +43,8 @@ pub fn fill(app: &Shared, ui: &Ui) {
     let a = app.borrow();
     if let Some(doc) = &a.doc {
         let mut folded_under: Option<ItemPath> = None;
-        for row in tree::rows(&doc.screen) {
+        let newest_first = a.newest_first;
+        for row in tree::rows_in(&doc.screen, newest_first) {
             if let Some(f) = &folded_under {
                 if row.path.within(f) && row.path != *f {
                     continue;
@@ -94,11 +95,13 @@ pub fn fill(app: &Shared, ui: &Ui) {
                 label.add_css_class("dim-label");
                 r.set_selectable(false);
                 r.set_activatable(false);
-                // A drop here goes to the top of that list.
-                let slot = row
-                    .path
-                    .parent()
-                    .map(|p| p.child(row.path.last().map_or(List::Then, |s| s.list), 0));
+                // A drop here goes to the top of that list as shown: its
+                // start, or its end when the list runs the other way.
+                let slot = row.path.parent().map(|p| {
+                    let list = row.path.last().map_or(List::Then, |s| s.list);
+                    let len = tree::list_of(&doc.screen, &p.child(list, 0)).map_or(0, Vec::len);
+                    p.child(list, if newest_first { len } else { 0 })
+                });
                 r.set_widget_name(&format!("h{}", slot.as_ref().map(name_of).unwrap_or_default()));
             } else {
                 r.set_widget_name(&name_of(&row.path));
@@ -227,6 +230,7 @@ fn drag_source(app: &Shared, row: &gtk::ListBoxRow) {
 fn place(app: &Shared, list: &gtk::ListBox, y: f64) -> Option<(gtk::ListBoxRow, &'static str, ItemPath)> {
     let a = app.borrow();
     let doc = a.doc.as_ref()?;
+    let back = a.newest_first;
     let Some(row) = list.row_at_y(y as i32) else {
         // Below the last row: the end of the screen's own list.
         let mut last = list.last_child()?.downcast::<gtk::ListBoxRow>().ok();
@@ -235,7 +239,8 @@ fn place(app: &Shared, list: &gtk::ListBox, y: f64) -> Option<(gtk::ListBoxRow, 
         {
             last = r.prev_sibling().and_then(|w| w.downcast().ok());
         }
-        return Some((last?, "drop-below", ItemPath::top(doc.screen.items.len())));
+        let end = if back { 0 } else { doc.screen.items.len() };
+        return Some((last?, "drop-below", ItemPath::top(end)));
     };
     let name = row.widget_name();
     if let Some(slot) = name.strip_prefix('h') {
@@ -244,19 +249,24 @@ fn place(app: &Shared, list: &gtk::ListBox, y: f64) -> Option<(gtk::ListBoxRow, 
     let path = path_of(&name)?;
     let b = row.compute_bounds(list)?;
     let lower = y > f64::from(b.y() + b.height() / 2.0);
+    // Shown the other way round, above a row is after it in drawing order.
+    let next = |p: &ItemPath| {
+        let mut p = p.clone();
+        if let Some(last) = p.0.last_mut() {
+            last.index += 1;
+        }
+        p
+    };
     if !lower {
-        return Some((row, "drop-above", path));
+        return Some((row, "drop-above", if back { next(&path) } else { path }));
     }
-    let open_group =
-        matches!(tree::item(&doc.screen, &path), Some(Item::If { .. })) && !doc.mark_of(&path).folded;
-    if open_group {
-        return Some((row, "drop-into", path.child(List::Then, 0)));
+    if let Some(Item::If { then, .. }) = tree::item(&doc.screen, &path)
+        && !doc.mark_of(&path).folded
+    {
+        let at = if back { then.len() } else { 0 };
+        return Some((row, "drop-into", path.child(List::Then, at)));
     }
-    let mut after = path;
-    if let Some(last) = after.0.last_mut() {
-        last.index += 1;
-    }
-    Some((row, "drop-below", after))
+    Some((row, "drop-below", if back { path } else { next(&path) }))
 }
 
 /// The list's drop target and its look.
