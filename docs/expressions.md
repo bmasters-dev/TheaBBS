@@ -5,15 +5,15 @@ Status: draft, 2026-12-13, revised after review. Used by screen conditions (`If(
 ## 1. Examples
 
 ```
-sysop
+admin
 flag.games and not session.local
-user.calls > 50 or user.age >= 21
+user.visits > 50 or user.age >= 21
 date.weekday in ["sat", "sun"] and time.hour >= 18
-user.handle == "Zephyr"                      // text compares ignore case
+user.username == "Zephyr"                      // text compares ignore case
 user.balance >= 500                          // credits are whole points
 user.expires_at != blank and user.expires_at < date.today + days(7)
 "vip" in user.flags or user.left.download_files.day > 0
-trivia.score(user.handle) > 100              // a function an add-on provides
+trivia.score(user.username) > 100              // a function an add-on provides
 ```
 
 ## 2. Grammar
@@ -45,7 +45,7 @@ list       = "[" (expr ("," expr)*)? "]"
 ### 2.1 Types and checking
 
 - Types: boolean, integer, text, date-time, duration, list.
-- Built-in names have fixed types, so a mismatch such as `user.handle > 5` is an error when the screen or permission is **loaded**, not when it runs. Mistakes show up when the sysop saves the file.
+- Built-in names have fixed types, so a mismatch such as `user.username > 5` is an error when the screen or permission is **loaded**, not when it runs. Mistakes show up when the sysop saves the file.
 - **Add-on values and functions** declare their types in the add-on's manifest, so they are checked at load time too.
 - **`form.*` values** are typed by the `Field` that produced them where the server can tell (the form was submitted from a known screen); otherwise they are text. A comparison that fails at run time evaluates to `false` and is logged for the sysop.
 - Evaluation cannot loop and has no side effects. Expressions longer than 2,000 characters are rejected.
@@ -60,10 +60,10 @@ list       = "[" (expr ("," expr)*)? "]"
 
 | Name | Type | Meaning |
 |---|---|---|
-| `user.id`, `user.handle`, `user.real_name` | | identity |
+| `user.id`, `user.username`, `user.real_name` | | identity |
 | `user.approved` | boolean | false while a new account waits for the sysop's approval (join mode `approval`) |
 | `user.two_step` | boolean | two-step login is on for this account |
-| `user.calls`, `user.created_at`, `user.first_call_at`, `user.last_call_at` | | history |
+| `user.visits`, `user.created_at`, `user.first_visit_at`, `user.last_visit_at` | | history |
 | `user.age` | integer | from the birth date; `blank` if unknown |
 | `user.expires_at`, `user.days_left` | | expiry, and days until it |
 | `user.language`, `user.template` | text | |
@@ -88,18 +88,18 @@ list       = "[" (expr ("," expr)*)? "]"
 
 | Name | True when |
 |---|---|
-| `session.newuser` | first session of a new account |
-| `session.guest` | logged in as a guest |
+| `session.new_member` | first session of a new account |
+| `session.guest` | signed in as a guest |
 | `session.local` | connected from the server machine itself |
 | `session.expired` | account past its expiry date |
 | `session.adult` | age at or over the board's adult age |
 | `session.out_of_time` | time allowance used up |
 | `session.new_mail` | unread mail waiting |
-| `session.remembered` | this computer remembers the login (it holds a remember-me token) |
-| `session.node` | node number (integer) |
+| `session.remembered` | this computer remembers the sign-in (it holds a remember-me token) |
+| `session.connection` | connection number (integer) |
 | `session.minutes_on` | minutes into this session (integer) |
 | `session.time_left` | the time left in words, for a footer: "45 min left", or "no time limit" |
-| `session.address` | the caller's IP address (text); blank unless the caller holds `admin.monitor` |
+| `session.address` | the member's IP address (text); blank unless the member holds `admin.monitor` |
 
 ### 3.3 The terminal: `client.*`
 
@@ -109,15 +109,30 @@ There are no line-speed or Caller ID facts; they have no meaning on the Internet
 
 ### 3.4 The board and the clock
 
-- `bbs.*`: `name`, `sysop` (the sysop's handle), `users`, `online`, `calls_today`, `files`, `messages`, `sysop_available` (inside paging hours, and a caller holding `admin.chat` is on and not on "do not disturb"), `join_mode` (`"open"`, `"approval"`, `"invite"` or `"closed"`), `guests` (the board takes guests), `hide_locked` (the sysop wants things a caller may not use yet hidden rather than grayed out; `thea-admin locked`).
+- `bbs.*`: `name`, `admin` (the admin's username), `users`, `online`, `visits_today`, `files`, `messages`, `admin_available` (inside chat-request hours, and a member holding `admin.chat` is on and not on "do not disturb"), `join_mode` (`"open"`, `"approval"`, `"invite"` or `"closed"`), `guests` (the board takes guests), `hide_locked` (the admin wants things a member may not use yet hidden rather than grayed out; `thea-admin locked`).
 - `time.*` and `date.*` in the **caller's** time zone: `time.now`, `time.hour`, `time.minute`, `date.today`, `date.weekday` (`"mon"`…`"sun"`), `date.day`, `date.month`, `date.year`.
 
 ### 3.5 Forms and add-ons
 
-`form.<field>` (values of the form just submitted; never password fields) and `<addon>.<name>` (values an add-on declares in its manifest, `addons.md` §5; blank when it has no answer). Add-on functions are called the same way, `trivia.rank(user.handle)`; their arguments are worked out first, and a call with no answer makes the condition false.
+`form.<field>` (values of the form just submitted; never password fields) and `<addon>.<name>` (values an add-on declares in its manifest, `addons.md` §5; blank when it has no answer). Add-on functions are called the same way, `trivia.rank(user.username)`; their arguments are worked out first, and a call with no answer makes the condition false.
 
 `totp.secret` is the two-step secret being set up, in groups of four letters for typing into an authenticator app. It has a value only on the `totp_setup` screen, until the first code confirms it; at any other time it is blank.
 
+### 3.6 Old names
+
+Boards written before 0.7 used older words (D-83). These still work everywhere a name is typed (conditions, placeholders, permissions, jobs) and read as the new name:
+
+| Old | New |
+|---|---|
+| `user.handle` | `user.username` |
+| `user.calls` | `user.visits` |
+| `user.first_call_at`, `user.last_call_at` | `user.first_visit_at`, `user.last_visit_at` |
+| `session.newuser` | `session.new_member` |
+| `session.node` | `session.connection` |
+| `bbs.sysop`, `bbs.sysop_available` | `bbs.admin`, `bbs.admin_available` |
+| `bbs.calls_today` | `bbs.visits_today` |
+| the flag `sysop` | the flag `admin` (stored flags were renamed when the board was updated) |
+
 ## 4. Placeholders
 
-`{name}` in screen text is any value name from section 3, with an optional format after a colon: `{user.last_call_at:date}`, `{user.last_call_at:relative}` ("3 days ago"), `{bbs.users:thousands}`, `{user.handle:upper}`, `{user.handle:lower}`, and `{bbs.files:count(file)}` ("1 file", "1,204 files"; `count(person, people)` gives the plural itself). Formats are `date`, `time`, `relative`, `thousands`, `upper`, `lower` and `count(...)`; checking a screen reports any other. Flags cannot be placeholders. Placeholders are filled in on the server and the result is plain text. In screens it goes into a text item. In rich-text documents it is inserted inside text runs only (`content.md` §1.3), so a caller's handle can never inject formatting or links.
+`{name}` in screen text is any value name from section 3, with an optional format after a colon: `{user.last_visit_at:date}`, `{user.last_visit_at:relative}` ("3 days ago"), `{bbs.users:thousands}`, `{user.username:upper}`, `{user.username:lower}`, and `{bbs.files:count(file)}` ("1 file", "1,204 files"; `count(person, people)` gives the plural itself). Formats are `date`, `time`, `relative`, `thousands`, `upper`, `lower` and `count(...)`; checking a screen reports any other. Flags cannot be placeholders. Placeholders are filled in on the server and the result is plain text. In screens it goes into a text item. In rich-text documents it is inserted inside text runs only (`content.md` §1.3), so a caller's handle can never inject formatting or links.

@@ -354,7 +354,7 @@ mod tests {
     impl Values for V {
         fn value(&self, name: &str, _: Option<&str>) -> Option<String> {
             match name {
-                "user.handle" => Some("{bbs.users} **x** [a](http://e)".into()),
+                "user.username" => Some("{bbs.users} **x** [a](http://e)".into()),
                 "bbs.users" => Some("12".into()),
                 _ => None,
             }
@@ -367,7 +367,7 @@ mod tests {
             Block::Para {
                 align: Align::Left,
                 runs: vec![
-                    Run::plain("Hi {user.handle}, {{literal}} {nope}"),
+                    Run::plain("Hi {user.username}, {{literal}} {nope}"),
                     Run::styled(
                         "{bbs.users} callers",
                         Style {

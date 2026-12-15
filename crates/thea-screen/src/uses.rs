@@ -96,13 +96,16 @@ mod tests {
             std::path::Path::new("t"),
             r#"Screen(format: 1, background: Solid("navy"), items: [
                 Text(rect: (0, 0, 9, 9), text: "Score {trivia.score:thousands}", font: Font(face: "sans", size: (0, 20)), color: "white"),
-                If(when: "trivia.rank(user.handle) < 3", then: [Generated(plugin: "trivia", args: "top")]),
+                If(when: "trivia.rank(user.username) < 3", then: [Generated(plugin: "trivia", args: "top")]),
                 Include("footer"),
-            ], menus: [If(when: "user.calls > 1", then: [])])"#,
+            ], menus: [If(when: "user.visits > 1", then: [])])"#,
         )
         .expect("parse");
         let u = uses(&s);
-        assert_eq!(u.conditions, ["trivia.rank(user.handle) < 3", "user.calls > 1"]);
+        assert_eq!(
+            u.conditions,
+            ["trivia.rank(user.username) < 3", "user.visits > 1"]
+        );
         assert_eq!(u.placeholders, ["trivia.score"]);
         assert_eq!(u.generated, [("trivia".to_string(), "top".to_string())]);
         assert_eq!(u.includes, ["footer"]);

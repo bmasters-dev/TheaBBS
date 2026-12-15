@@ -124,17 +124,17 @@ pub fn build(i: &Inputs) -> Table {
     };
     t.clock(i.now);
     t.set("bbs.name", i.board_name);
-    t.set("bbs.sysop", i.board_sysop);
+    t.set("bbs.admin", i.board_sysop);
     t.set("bbs.join_mode", i.join_mode);
     t.set("bbs.guests", i.guests);
     t.set("bbs.hide_locked", i.hide_locked);
     t.set("bbs.online", i.online);
     t.set("bbs.users", i.users);
-    t.set("bbs.calls_today", i.calls_today);
+    t.set("bbs.visits_today", i.calls_today);
     t.set("bbs.files", 0i64);
     t.set("bbs.messages", 0i64);
     // Filled in by the session, which knows who is on (paging, M4 4.5).
-    t.set("bbs.sysop_available", false);
+    t.set("bbs.admin_available", false);
 
     let c = i.caller;
     let version = c.terminal.split_whitespace().last().unwrap_or("");
@@ -144,12 +144,12 @@ pub fn build(i: &Inputs) -> Table {
     t.set("client.window_width", c.window.0);
     t.set("client.window_height", c.window.1);
 
-    t.set("session.newuser", i.newuser);
+    t.set("session.new_member", i.newuser);
     t.set("session.guest", i.guest);
     t.set("session.local", c.local);
     t.set("session.minutes_on", i.minutes_on);
     if let Some(n) = i.node {
-        t.set("session.node", n);
+        t.set("session.connection", n);
     }
     t.set("session.out_of_time", i.out_of_time);
     t.set("session.new_mail", false);
@@ -173,17 +173,17 @@ pub fn build(i: &Inputs) -> Table {
         Value::List(u.flags.iter().map(|f| Value::Text(f.clone())).collect()),
     );
     t.set("user.id", u.id);
-    t.set("user.handle", &u.handle);
+    t.set("user.username", &u.handle);
     t.set("user.approved", u.approved);
     t.set("user.two_step", u.two_step);
     t.set("user.real_name", u.real_name.as_deref());
     t.set("user.language", u.language.as_deref());
     t.set("user.template", u.template.as_deref());
     t.set("user.time_zone", u.time_zone.as_deref());
-    t.set("user.calls", u.calls);
+    t.set("user.visits", u.calls);
     t.set("user.created_at", Value::Time(u.created_at));
-    t.set("user.first_call_at", u.first_call_at.map(Value::Time));
-    t.set("user.last_call_at", i.previous_call.map(Value::Time));
+    t.set("user.first_visit_at", u.first_call_at.map(Value::Time));
+    t.set("user.last_visit_at", i.previous_call.map(Value::Time));
     t.set("user.expires_at", u.expires_at.map(Value::Time));
     t.set(
         "user.days_left",
@@ -430,7 +430,8 @@ impl Table {
     }
 
     pub fn add_flag(&mut self, name: &str) {
-        self.flags.insert(name.to_ascii_lowercase());
+        self.flags
+            .insert(thea_expr::modern_flag(&name.to_ascii_lowercase()).to_string());
     }
 
     /// Fills in `time.*` and `date.*` for `now` (Unix seconds) in `self.tz`.
@@ -525,6 +526,7 @@ fn blank_text(name: &str) -> &'static str {
 
 impl Values for Table {
     fn value(&self, name: &str, fmt: Option<&str>) -> Option<String> {
+        let name = thea_expr::modern(name);
         if let Some(v) = self.values.get(name) {
             return self.show(name, v, fmt);
         }
@@ -656,28 +658,28 @@ mod tests {
         let mut t = Table::default();
         t.clock(86_400 * 10);
         t.set("bbs.users", 1i64);
-        t.set("bbs.calls_today", 12_345i64);
-        t.set("user.last_call_at", Value::Time(86_400 * 9));
-        t.set("user.handle", "Ann");
+        t.set("bbs.visits_today", 12_345i64);
+        t.set("user.last_visit_at", Value::Time(86_400 * 9));
+        t.set("user.username", "Ann");
         assert_eq!(
             text(&t, "bbs.users", Some("count(member)")).as_deref(),
             Some("1 member")
         );
         assert_eq!(
-            text(&t, "bbs.calls_today", Some("thousands")).as_deref(),
+            text(&t, "bbs.visits_today", Some("thousands")).as_deref(),
             Some("12,345")
         );
         assert_eq!(
-            text(&t, "user.last_call_at", Some("relative")).as_deref(),
+            text(&t, "user.last_visit_at", Some("relative")).as_deref(),
             Some("yesterday")
         );
         assert_eq!(
-            text(&t, "user.last_call_at", Some("date")).as_deref(),
+            text(&t, "user.last_visit_at", Some("date")).as_deref(),
             Some("1970-01-10")
         );
-        assert_eq!(text(&t, "user.handle", Some("upper")).as_deref(), Some("ANN"));
+        assert_eq!(text(&t, "user.username", Some("upper")).as_deref(), Some("ANN"));
         assert_eq!(text(&t, "user.left.minutes", None).as_deref(), Some("\u{221e}"));
-        assert_eq!(text(&t, "user.first_call_at", None).as_deref(), Some("never"));
+        assert_eq!(text(&t, "user.first_visit_at", None).as_deref(), Some("never"));
         assert_eq!(text(&t, "form.error", None), None, "form values only when given");
         assert_eq!(text(&t, "nonsense.name", None), None);
     }
@@ -685,12 +687,12 @@ mod tests {
     #[test]
     fn conditions() {
         let mut t = Table::default();
-        t.set("session.newuser", true);
+        t.set("session.new_member", true);
         t.set("form.error", "Wrong handle or password.");
         t.set("form.empty", "  ");
         t.add_flag("SysOp");
-        assert!(condition(&t, " session.newuser "));
-        assert!(!condition(&t, "not session.newuser"));
+        assert!(condition(&t, " session.new_member "));
+        assert!(!condition(&t, "not session.new_member"));
         assert!(condition(&t, "form.error != blank"));
         assert!(condition(&t, "form.empty == blank"));
         assert!(condition(&t, "form.missing == blank"));
@@ -748,7 +750,7 @@ mod tests {
             language: Some("en".into()),
             time_zone: Some("Europe/London".into()),
             birth_date: Some("1990-06-01".into()),
-            flags: vec!["games".into(), "sysop".into()],
+            flags: vec!["games".into(), "admin".into()],
             ..User::default()
         };
         let form = BTreeMap::new();
@@ -903,7 +905,7 @@ mod tests {
     /// The fixed names written in backticks in the doc's §3.
     fn names_in(doc: &str) -> Vec<String> {
         let start = doc.find("## 3. Names").expect("§3");
-        let end = doc.find("## 4.").expect("§4");
+        let end = doc.find("### 3.6 Old names").expect("§3.6, after the names");
         let mut out = Vec::new();
         for piece in doc[start..end].split('`').skip(1).step_by(2) {
             let first = piece.split('.').next().unwrap_or("");
@@ -915,7 +917,7 @@ mod tests {
                 out.push(piece.to_string());
             }
         }
-        // "- `bbs.*`: `name`, `sysop`, ..." lists the board's names short.
+        // "- `bbs.*`: `name`, `admin`, ..." lists the board's names short.
         let line = doc[start..end]
             .lines()
             .find(|l| l.starts_with("- `bbs.*`"))

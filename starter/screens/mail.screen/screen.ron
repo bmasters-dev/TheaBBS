@@ -34,7 +34,7 @@ Screen(
         Text(rect: (380, 202, 1160, 40), text: "Mail", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
         Text(rect: (400, 270, 1120, 120), text: "You have {user.new.mail:count(new letter)}. Private mail is end-to-end encrypted: only you and the people you write to can read it, not even the sysop.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
         Button(rect: (560, 420, 800, 76), style: Raised(caption: "&Open my mail"), actions: [Mail]),
-        Button(rect: (560, 520, 800, 76), style: Raised(caption: "Write to the &sysop"), tip: "A new letter to {bbs.sysop}", actions: [WriteMail("{bbs.sysop}")]),
+        Button(rect: (560, 520, 800, 76), style: Raised(caption: "Write to the &sysop"), tip: "A new letter to {bbs.admin}", actions: [WriteMail("{bbs.admin}")]),
         Button(rect: (560, 620, 800, 76), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),
         Include("parts/footer"),
     ],

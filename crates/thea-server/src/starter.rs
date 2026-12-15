@@ -13,7 +13,7 @@ pub const GUEST: &str = "guest";
 
 pub async fn seed(store: &Store) -> Result<(), StoreError> {
     for (name, description, screen_settable) in [
-        ("sysop", "Runs the board: every admin power", false),
+        ("admin", "Runs the board: every admin power", false),
         (
             "games",
             "Shows the games menu; callers turn it on and off themselves",

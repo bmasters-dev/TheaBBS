@@ -285,7 +285,7 @@ impl Session {
         hours.open(thea_store::now(), &facts::time_zone(None, board_tz.as_deref()))
     }
 
-    /// Whether "Page the sysop" would ring someone now (`bbs.sysop_available`).
+    /// Whether "Page the sysop" would ring someone now (`bbs.admin_available`).
     pub(super) async fn sysop_available(&self) -> bool {
         self.paging_open().await && !self.board.chat_admins(self.node()).is_empty()
     }

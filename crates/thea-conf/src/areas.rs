@@ -892,10 +892,10 @@ mod tests {
         assert_eq!(p.len(), 6);
         assert_eq!(p[0].here, None);
 
-        set_area_permission(&b, conf, "download", "user.calls > 3").expect("conf");
+        set_area_permission(&b, conf, "download", "user.visits > 3").expect("conf");
         let p = area_permissions(&b, lib).expect("lib");
         let dl = p.iter().find(|p| p.name == "download").expect("dl");
-        assert_eq!(dl.otherwise, "user.calls > 3", "the conference decides");
+        assert_eq!(dl.otherwise, "user.visits > 3", "the conference decides");
 
         assert!(set_area_permission(&b, lib, "download", "sysop or").is_err());
         set_area_permission(&b, lib, "download", "sysop").expect("lib");

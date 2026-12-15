@@ -135,7 +135,7 @@ mod tests {
     fn things_that_are_not_words_are_skipped() {
         assert_eq!(
             found(
-                "see https://example.org or www.x.y, mail sam@example.org, @Ann, {user.handle}, \
+                "see https://example.org or www.x.y, mail sam@example.org, @Ann, {user.username}, \
                  `cargo buidl` now, file.txt 2nd mp3 x_y 42 a I BBS TheaBBS iPhone Привет"
             ),
             ["see", "or", "mail", "now"]

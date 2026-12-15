@@ -589,7 +589,7 @@ async fn joining_checks_the_form() {
     assert!(t.texts().iter().any(|s| s == "Welcome, Ann!"), "{:?}", t.texts());
     assert!(
         t.texts().iter().any(|s| s.starts_with("This is your first call")),
-        "session.newuser holds"
+        "session.new_member holds"
     );
     assert_eq!(
         logged(&b, "new_user", 1).await,
@@ -1246,7 +1246,7 @@ async fn every_name_reaches_a_screen() {
         })
         .collect();
     items.push(
-        r#"If(when: "sysop and client.current and user.handle == \"night owl\" and user.calls >= 1 and date.today <= time.now", then: [Text(rect: (0, 0, 9, 9), text: "conditions hold", font: Font(face: "sans", size: (0, 9)), color: "white")])"#
+        r#"If(when: "sysop and client.current and user.username == \"night owl\" and user.visits >= 1 and date.today <= time.now", then: [Text(rect: (0, 0, 9, 9), text: "conditions hold", font: Font(face: "sans", size: (0, 9)), color: "white")])"#
             .into(),
     );
     let screen = format!(
@@ -1265,8 +1265,8 @@ async fn every_name_reaches_a_screen() {
     assert!(unknown.is_empty(), "unknown placeholders: {unknown:#?}");
     assert!(texts.iter().any(|s| s == "conditions hold"), "{texts:#?}");
     for want in [
-        "user.handle=Night Owl",
-        "user.flags=sysop",
+        "user.username=Night Owl",
+        "user.flags=admin",
         "client.version=0.1.0",
         "client.os=linux",
         "client.current=yes",
@@ -3852,7 +3852,7 @@ async fn a_page_accepted_opens_a_private_chat_the_board_cannot_read() {
         .await;
 }
 
-/// The starter mail screen's "Write to the sysop" (`WriteMail("{bbs.sysop}")`)
+/// The starter mail screen's "Write to the sysop" (`WriteMail("{bbs.admin}")`)
 /// opens mail with a letter addressed to everyone holding the sysop flag,
 /// since the board's sysop name ("Sysop") is nobody's handle (#34).
 #[tokio::test]
@@ -6998,7 +6998,7 @@ async fn addon_values_generated_items_and_forms() {
     let welcome = format!(
         r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
         Text(rect: (0, 0, 900, 40), text: "clicks={{hello.clicks}} greeting={{hello.greeting}}", {font}),
-        If(when: "hello.shout(user.handle) == \"NIGHT OWL!\"", then: [Text(rect: (0, 50, 900, 40), text: "shouted", {font})]),
+        If(when: "hello.shout(user.username) == \"NIGHT OWL!\"", then: [Text(rect: (0, 50, 900, 40), text: "shouted", {font})]),
         If(when: "hello.clicks > 0", then: [Text(rect: (0, 100, 900, 40), text: "clicked", {font})]),
         Generated(plugin: "hello", args: "now"),
         Text(rect: (0, 200, 900, 40), text: "error={{form.error}}", {font}),

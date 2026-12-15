@@ -72,7 +72,7 @@ async fn flags_come_from_the_user_their_template_and_everyone() {
     for bad in ["", "1st", "two words", "and", "a".repeat(33).as_str()] {
         assert!(check_flag(bad).is_err(), "{bad:?}");
     }
-    assert_eq!(check_flag(" Sysop ").expect("ok"), "sysop");
+    assert_eq!(check_flag(" Sysop ").expect("ok"), "admin");
 }
 
 #[tokio::test]
@@ -343,7 +343,7 @@ async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
         s.flags_of(sam.id)
             .await
             .expect("flags")
-            .contains(&"sysop".to_string())
+            .contains(&"admin".to_string())
     );
 
     // With a second sysop, either may step down.
@@ -355,7 +355,7 @@ async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
         !s.flags_of(sam.id)
             .await
             .expect("flags")
-            .contains(&"sysop".to_string())
+            .contains(&"admin".to_string())
     );
     assert!(
         s.remove_flag(ann.id, "sysop").await.is_err(),

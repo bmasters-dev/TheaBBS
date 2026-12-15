@@ -93,7 +93,7 @@ a second. Changes to `thea-server.toml` itself need `thea-server` restarted.
 ```
 [board]
 name = "Harbor Light BBS"   # {bbs.name} on screens
-sysop = "Sysop"             # {bbs.sysop}: the name callers know you by
+sysop = "Sysop"             # {bbs.admin}: the name callers know you by
 
 [server]
 listen = ["0.0.0.0:28800"]  # addresses and ports to listen on
@@ -431,7 +431,7 @@ thea-admin conference order <name> <name> ...
 ```
 
 - A permission is a **condition**: `sysop`, `sysop or cosysop`,
-  `flag.games`, `user.calls >= 10` and so on (see
+  `flag.games`, `user.visits >= 10` and so on (see
   `docs/expressions.md`).
 - The admin powers (`admin.users`, `admin.files`, `admin.forums`,
   `admin.screens`, `admin.settings`, `admin.chat`, `admin.monitor`) are
@@ -650,8 +650,8 @@ thea-admin doc check
 
 - Write a document in Markdown and `doc import` it. Headings, bold,
   italic, lists, quotes, links, tables and pictures all carry over.
-- Placeholders such as `{bbs.name}`, `{user.handle}` and
-  `{user.calls:thousands}` are filled in for each caller.
+- Placeholders such as `{bbs.name}`, `{user.username}` and
+  `{user.visits:thousands}` are filled in for each caller.
 - A **folder** of documents, such as `documents/bulletins/`, takes the
   place of the single document of that name (`bulletins.rtext` is then
   not used). It shows one of its documents at random each time it is
@@ -690,7 +690,7 @@ from (`starter/README.md` lists them).
   screens** page lists the same. (`thea-view` sees only the screens
   folder, so it can't tell.)
 - Screen actions open the windows: `OpenForums`, `Chat("lobby")`,
-  `Mail`, `WriteMail("{bbs.sysop}")`, `WhoIsOn`, `PageUser`, `Page`,
+  `Mail`, `WriteMail("{bbs.admin}")`, `WhoIsOn`, `PageUser`, `Page`,
   `Document`, `OpenLibraries`, `Upload("uploads")`, `Search`,
   `Transfers`, and so on.
 - **Tooltips.** Give a button a `tip` and it shows when the mouse rests
@@ -698,12 +698,12 @@ from (`starter/README.md` lists them).
   button style, the invisible `Hotspot` over part of a picture included:
   `Button(rect: (150, 180, 160, 120), style: Hotspot, tip: "The tavern",
   actions: [Chat("lobby")])`. Tips can hold placeholders, such as
-  `tip: "Ask {bbs.sysop} to chat"`. Menu bar entries take a `tip` too.
+  `tip: "Ask {bbs.admin} to chat"`. Menu bar entries take a `tip` too.
 - **Add-ons on screens** (section 18). A button with
   `Plugin(name: "trivia")` opens the add-on's window. An add-on's values
   go in text and conditions like the board's own: `{trivia.points}`,
   `If(when: "poll.voted", ...)`, and its functions in conditions, as
-  `hello.shout(user.handle) == "HI"` (text can't call a function, and the
+  `hello.shout(user.username) == "HI"` (text can't call a function, and the
   check says so); `thea-admin addon show <name>` lists them.
   `Generated(plugin: "poll", args: "...")` puts items the add-on makes
   for each caller on the screen, and `Submit(to: "poll")` sends a form

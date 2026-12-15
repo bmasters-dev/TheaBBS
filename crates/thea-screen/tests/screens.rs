@@ -177,9 +177,9 @@ Screen(
             Item(text: "&Main menu", tip: "Back to the main menu", actions: [Goto("main")]),
             Separator,
             Submenu(title: "&Games", items: [ Item(text: "Chess", actions: [Plugin(name: "chess")]) ]),
-            If(when: "sysop", then: [ Item(text: "Console", actions: [Goto("main")]) ]),
+            If(when: "admin", then: [ Item(text: "Console", actions: [Goto("main")]) ]),
         ]),
-        If(when: "sysop", then: [ Menu(title: "&Sysop", items: []) ]),
+        If(when: "admin", then: [ Menu(title: "&Sysop", items: []) ]),
     ],
     timers: [ Timer(after: 5, actions: [Goto("main")]) ],
     items: [
@@ -213,7 +213,7 @@ Screen(
         Field(id: "realname", rect: (0,0,1,1), kind: Text(max: 60), label: "Real name", required: true,
               pattern: "[A-Za-z ]+", hint: "Letters and spaces"),
         Field(id: "color", rect: (0,0,1,1), kind: Choice(["Red", "Green"])),
-        If(when: "session.newuser", then: [ Include("parts/common"), Button(id: "x", rect: (0,0,1,1), style: Hotspot, actions: []) ],
+        If(when: "session.new_member", then: [ Include("parts/common"), Button(id: "x", rect: (0,0,1,1), style: Hotspot, actions: []) ],
            else: [ Button(id: "x", rect: (0,0,1,1), style: Hotspot, actions: []) ]),
         Generated(plugin: "stats", args: "top10"),
         Sound(src: "snd/ding.ogg", repeat: false),
@@ -292,7 +292,7 @@ fn broken_screens_give_the_right_problems() {
         If(when: " ", then: []),
         Polygon(points: [(0,0),(1,1)]),
         Button(rect: (0,0,1,1), style: Hotspot, actions: [Submit(to: "Not-An-Addon"), SetFlag("bad flag")]),
-        If(when: "user.handle > 5", then: []),
+        If(when: "user.username > 5", then: []),
         Text(rect: (0,0,1,1), text: "{bbs.users:count(membr} {bbs.users:thousnds} {bbs.users:count(member)}", font: Font(face: "sans", size: (0, 9)), color: "white"),
         Image(rect: (0,0,1,1), src: "generated:totp_qr"),
     ])"##;
@@ -314,7 +314,7 @@ fn broken_screens_give_the_right_problems() {
         "items[7]: a Polygon needs at least three points",
         "items[8].actions[0]: \"Not-An-Addon\" is neither a built-in handler nor an add-on name",
         "items[8].actions[1]: \"bad flag\" is not a flag name",
-        "items[9].when: at character 13: ",
+        "items[9].when: at character 15: ",
         "{bbs.users:count(membr}: unknown format",
         "{bbs.users:thousnds}: unknown format",
         "items[11]: \"generated:totp_qr\": generated: images come only from the server",
@@ -330,7 +330,7 @@ fn broken_screens_give_the_right_problems() {
 fn a_function_call_in_text_is_reported() {
     let board = TestBoard::default();
     let src = r##"Screen(format: 1, background: Solid("black"), items: [
-        Text(rect: (0,0,1,1), text: "Rank: {hello.shout(user.handle)} and {{not.this(x)}}", font: Font(face: "sans", size: (0, 9)), color: "white"),
+        Text(rect: (0,0,1,1), text: "Rank: {hello.shout(user.username)} and {{not.this(x)}}", font: Font(face: "sans", size: (0, 9)), color: "white"),
     ])"##;
     let got = messages(src, &[], &board);
     assert_eq!(got.len(), 1, "{got:#?}");
@@ -500,7 +500,7 @@ struct Caller {
 impl Values for Caller {
     fn value(&self, name: &str, _format: Option<&str>) -> Option<String> {
         match name {
-            "user.handle" => Some("Ann & Co".into()),
+            "user.username" => Some("Ann & Co".into()),
             "bbs.name" => Some("Castle BBS".into()),
             _ => None,
         }
@@ -508,7 +508,7 @@ impl Values for Caller {
 }
 
 impl Env for Caller {
-    /// Dotted names in `flags` (`session.newuser`) are true booleans.
+    /// Dotted names in `flags` (`session.new_member`) are true booleans.
     fn value(&self, name: &str) -> Value {
         if self.flags.contains(name) {
             Value::Bool(true)
@@ -583,7 +583,7 @@ fn appendix_a_resolves_per_caller() {
     let p = Arc::new(p);
 
     let newbie = Caller {
-        flags: ["session.newuser"].into(),
+        flags: ["session.new_member"].into(),
         lang: None,
     };
     let r = resolve("welcome", &p, &newbie, &NoLibrary);
@@ -610,7 +610,7 @@ fn appendix_a_resolves_per_caller() {
     assert_eq!(r.timers.len(), 1, "timers stay on the server");
 
     let sysop = Caller {
-        flags: ["session.new_mail", "sysop"].into(),
+        flags: ["session.new_mail", "admin"].into(),
         lang: None,
     };
     let r = resolve("welcome", &p, &sysop, &NoLibrary);
@@ -730,7 +730,7 @@ fn buttons_and_menu_items_that_log_off_are_marked() {
         Button(rect: (0, 0, 100, 40), style: Raised(caption: "Home"), actions: [Home]),
         Button(rect: (0, 50, 100, 40), style: Raised(caption: "Bye"), actions: [Logoff]),
         Button(rect: (0, 100, 100, 40), style: Raised(caption: "Maybe"),
-            actions: [If(when: "sysop", then: [Home], else: [Logoff])]),
+            actions: [If(when: "admin", then: [Home], else: [Logoff])]),
     ],
 )"##;
     let p = Arc::new(pkg(source, &[]));
@@ -752,7 +752,7 @@ fn text_with_the_clock_or_minutes_on_is_kept_for_ticking() {
     format: 1,
     background: Solid("black"),
     items: [
-        Text(rect: (0, 0, 100, 40), text: "Hello {user.handle}", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
+        Text(rect: (0, 0, 100, 40), text: "Hello {user.username}", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
         Text(rect: (0, 50, 100, 40), text: "{date.weekday} {time.now}", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),
         Button(rect: (0, 100, 100, 40), style: Raised(caption: "Go"), actions: [Home]),
         Text(rect: (0, 150, 100, 40), text: "on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 24), style: []), color: "white"),

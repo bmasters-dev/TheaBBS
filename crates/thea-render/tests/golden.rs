@@ -18,7 +18,7 @@ struct Caller;
 impl Values for Caller {
     fn value(&self, name: &str, _format: Option<&str>) -> Option<String> {
         match name {
-            "user.handle" => Some("Ann".into()),
+            "user.username" => Some("Ann".into()),
             "bbs.name" => Some("Castle BBS".into()),
             _ => None,
         }
@@ -96,7 +96,7 @@ Screen(
         Bezier(points: [(400, 190), (430, 100), (470, 200), (500, 110)], pen: Pen(color: "aqua", width: 3)),
         Dots(points: [(520, 120), (530, 130), (540, 140), (550, 150)], color: "white"),
         Image(rect: (560, 110, 70, 80), src: "img/pic.png", fit: Cover, radius: 10),
-        Text(rect: (10, 200, 620, 50), text: "Welcome to {bbs.name}, {user.handle}!",
+        Text(rect: (10, 200, 620, 50), text: "Welcome to {bbs.name}, {user.username}!",
              font: Font(face: "serif", size: (0, 36), style: [Bold, Italic]),
              color: "yellow", align: Center, shadow: Some(Shadow(depth: 3, color: "black"))),
         Text(rect: (10, 250, 300, 60), text: "Raised relief text, wrapped onto a second line.",

@@ -59,7 +59,7 @@ What add-ons need for it, each its own capability the sysop grants: outgoing `ht
 
 ### Later: other languages, the way Leah does it
 
-Asked for on 2026-12-14; a to-do, not a milestone (issue #105). Modeled on the Leah app (`~/Leah_Dev`, `src/userlang.rs` and its spec's "The user's language"):
+Asked for on 2026-12-14; a to-do, not a milestone (issue #105). Modeled on the Leah app (its `src/userlang.rs` and its spec's "The user's language"):
 
 - **The language comes from the desktop** for the programs people run there (`thea-term`, `thea-conf`): `LC_ALL`, `LC_MESSAGES`, then `LANG`, with `C` or nothing counting as `en-US`, and a setting to choose another.
 - **Translations as gettext files** (`.po`, one per language), so translators use the usual tools; English stays the text in the code, and a missing translation falls back to it.

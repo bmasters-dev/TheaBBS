@@ -421,7 +421,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
 fn permissions_view(state: &Shared) -> gtk::Widget {
     let (scroll, content) = ui::page(
         "Permissions",
-        "Who may do what on the whole board, each a condition such as sysop, \"vip\" in user.flags, or user.calls >= 10. Leave a box empty for the default. Conferences and libraries can set their own on the Areas page.",
+        "Who may do what on the whole board, each a condition such as sysop, \"vip\" in user.flags, or user.visits >= 10. Leave a box empty for the default. Conferences and libraries can set their own on the Areas page.",
     );
     scroll.set_vexpand(true);
     let all = ui::read(state, tp::permissions).unwrap_or_default();

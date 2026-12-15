@@ -358,13 +358,13 @@ mod tests {
         let users = &all[0];
         assert_eq!(
             (users.name, users.expression.as_str(), users.default),
-            ("admin.users", "sysop", true)
+            ("admin.users", "admin", true)
         );
 
         assert!(check_condition("sysop or cosysop").is_ok());
         assert!(check_condition("sysop or").is_err());
         assert!(
-            check_condition("user.calls").is_err(),
+            check_condition("user.visits").is_err(),
             "a number, not a condition"
         );
         assert!(set_permission(&b, "admin.forums", "sysop or").is_err());
@@ -376,7 +376,7 @@ mod tests {
             ("sysop or cosysop", false)
         );
         let said = set_permission(&b, "admin.forums", " ").expect("clear");
-        assert_eq!(said, "admin.forums is back to its default: sysop.");
+        assert_eq!(said, "admin.forums is back to its default: admin.");
         assert!(set_permission(&b, "admin.everything", "true").is_err());
     }
 }

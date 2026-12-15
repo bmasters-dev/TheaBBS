@@ -2335,7 +2335,7 @@ impl Session {
         if let Some(o) = &self.online {
             o.chat_admin(!self.guest && facts::condition(&t, "user.may.admin.chat"));
         }
-        t.set("bbs.sysop_available", self.sysop_available().await);
+        t.set("bbs.admin_available", self.sysop_available().await);
         t
     }
 

@@ -35,7 +35,7 @@ pub struct Config {
 pub struct BoardSection {
     /// `{bbs.name}`.
     pub name: String,
-    /// `{bbs.sysop}`: the name callers know the sysop by.
+    /// `{bbs.admin}`: the name callers know the sysop by.
     #[serde(default)]
     pub sysop: String,
 }

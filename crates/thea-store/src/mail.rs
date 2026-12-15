@@ -418,9 +418,9 @@ impl Store {
     pub async fn sysops(&self) -> Result<Vec<(i64, String)>, StoreError> {
         let rows = sqlx::query(concat!(
             "SELECT id, handle FROM users WHERE id IN (",
-            " SELECT user_id FROM user_flags WHERE flag = 'sysop'",
+            " SELECT user_id FROM user_flags WHERE flag = 'admin'",
             " UNION SELECT u.id FROM users u JOIN template_flags tf ON tf.template_id = u.template_id",
-            " WHERE tf.flag = 'sysop') ORDER BY id"
+            " WHERE tf.flag = 'admin') ORDER BY id"
         ))
         .fetch_all(&self.pool)
         .await?;

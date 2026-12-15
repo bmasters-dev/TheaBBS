@@ -37,7 +37,7 @@ pub enum Expr {
     List(Vec<Node>),
     /// A flag: a bare name, or `flag.<name>`.
     Flag(String),
-    /// A dotted value name such as `user.calls`.
+    /// A dotted value name such as `user.visits`.
     Name(String),
     Call(String, Vec<Node>),
 }
@@ -298,14 +298,14 @@ impl Parser {
                     if name.len() > 32 {
                         return Err(Error::new(at, "a flag name has at most 32 characters"));
                     }
-                    Expr::Flag(name)
+                    Expr::Flag(crate::modern_flag(&name).to_string())
                 } else if let Some(flag) = name.strip_prefix("flag.") {
                     if flag.contains('.') {
                         return Err(Error::new(at, "a flag name has no dots"));
                     }
-                    Expr::Flag(flag.to_string())
+                    Expr::Flag(crate::modern_flag(flag).to_string())
                 } else {
-                    Expr::Name(name)
+                    Expr::Name(crate::modern(&name).to_string())
                 }
             }
             _ => return Err(Error::new(at, "expected a value, a name or (")),

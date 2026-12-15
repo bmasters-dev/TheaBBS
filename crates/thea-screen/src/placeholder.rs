@@ -33,8 +33,8 @@ pub fn tokens(s: &str) -> Vec<Token> {
             }
             let inner = &rest[1..end];
             let (name, format) = match inner.split_once(':') {
-                Some((n, f)) => (n.to_string(), Some(f.to_string())),
-                None => (inner.to_string(), None),
+                Some((n, f)) => (thea_expr::modern(n).to_string(), Some(f.to_string())),
+                None => (thea_expr::modern(inner).to_string(), None),
             };
             out.push(Token::Var { name, format });
             rest = &rest[end + 1..];
@@ -167,7 +167,7 @@ mod tests {
     impl Values for V {
         fn value(&self, name: &str, format: Option<&str>) -> Option<String> {
             match (name, format) {
-                ("user.handle", None) => Some("R&D {x}".into()),
+                ("user.username", None) => Some("R&D {x}".into()),
                 ("bbs.users", Some("thousands")) => Some("1,234".into()),
                 _ => None,
             }
@@ -178,12 +178,19 @@ mod tests {
     fn fills_and_keeps_unknown() {
         let mut unknown = Vec::new();
         let s = fill(
-            "Hi {user.handle}, {bbs.users:thousands} users {{literal}} {nope}",
+            "Hi {user.username}, {bbs.users:thousands} users {{literal}} {nope}",
             &V,
             &mut unknown,
         );
         assert_eq!(s, "Hi R&D {x}, 1,234 users {literal} {nope}");
         assert_eq!(unknown, ["nope"]);
+    }
+
+    #[test]
+    fn old_names_fill_as_the_new_ones() {
+        let mut unknown = Vec::new();
+        assert_eq!(fill("Hi {user.handle}", &V, &mut unknown), "Hi R&D {x}");
+        assert!(unknown.is_empty());
     }
 
     #[test]
@@ -200,10 +207,10 @@ mod tests {
         assert_eq!(c.text, "Files & more");
         assert_eq!(c.key(), Some('F'));
         // The handle contains '&', which must stay literal and add no key.
-        let c = caption("Hello {user.handle}", &V, &mut unknown);
+        let c = caption("Hello {user.username}", &V, &mut unknown);
         assert_eq!(c.text, "Hello R&D {x}");
         assert_eq!(c.underline, None);
-        let c = caption("{user.handle} &go", &V, &mut unknown);
+        let c = caption("{user.username} &go", &V, &mut unknown);
         assert_eq!(c.key(), Some('G'));
         assert_eq!(c.underline, Some(8));
     }

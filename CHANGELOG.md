@@ -45,6 +45,15 @@ The newest is first. While a version is being made, its notes collect under **Un
   `thea-conf`'s Backups page or with `thea-admin backup keep|library-files|folder`, and
   `thea-admin backup schedule` says what it does. Backups made by hand are never deleted.
 
+### Changed
+
+- **Modern words** (D-83): the names screens, permissions and jobs use now say `admin`,
+  `username`, `visits`, `new_member` and `connection`: `{user.username}`, `user.visits`,
+  `user.first_visit_at`, `user.last_visit_at`, `session.new_member`, `session.connection`,
+  `{bbs.admin}`, `bbs.admin_available`, `bbs.visits_today`, and the flag `admin`. The old
+  names still work and read as the new ones (`expressions.md` §3.6). Updating a board
+  renames its stored `sysop` flag to `admin`.
+
 ## [0.6.0] - 2026-12-14
 
 Milestone M6, "The sysop's chair".

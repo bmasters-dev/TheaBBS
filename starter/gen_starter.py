@@ -180,8 +180,8 @@ parts_footer = [
     button(540, 1012, 220, 56, "F3 Mail", ['Goto("mail")'], key="F3"),
     button(780, 1012, 260, 56, "F4 Who is on", ['Goto("whoison")'], key="F4"),
     button(1060, 1012, 260, 56, "F5 Page sysop", ["Page"], key="F5",
-           tip="Ask {bbs.sysop} to chat"),
-    text(1340, 1008, 340, 32, "{user.handle} · on for {session.minutes_on} min", size=22, color="black",
+           tip="Ask {bbs.admin} to chat"),
+    text(1340, 1008, 340, 32, "{user.username} · on for {session.minutes_on} min", size=22, color="black",
          align="Right"),
     text(1340, 1040, 340, 32, "{session.time_left}", size=22, color="black", align="Right"),
     button(1700, 1012, 200, 56, "F10 Log off", ['Goto("logoff")'], key="F10"),
@@ -217,7 +217,7 @@ screen("login", "Log in", [
     error_line(650, 780, 620),
     button(650, 820, 290, 56, "&Log in", ['Submit(to: "login")'], tip="Log in with your handle and password"),
     button(980, 820, 290, 56, "&New user", ['Goto("newuser")'], tip="Join this board"),
-    text(0, 960, 1920, 40, "{bbs.users} members · {bbs.online} online now · {bbs.calls_today} calls today",
+    text(0, 960, 1920, 40, "{bbs.users} members · {bbs.online} online now · {bbs.visits_today} calls today",
          size=28, color="#c0d8ff", align="Center"),
 ], "First screen of every session (screen-format.md §1). Its form goes to the built-in login handler.",
     menus=False)
@@ -297,13 +297,13 @@ screen("change_password", "New password", [
 screen("welcome", "Welcome", [
     sky(),
     *banner("Welcome"),
-    text(0, 220, 1920, 160, "Welcome back, {user.handle}!", face="script", size=120, color="gold",
+    text(0, 220, 1920, 160, "Welcome back, {user.username}!", face="script", size=120, color="gold",
          align="Center", shadow=(4, "black")),
-    'If(when: "session.newuser", then: [ '
+    'If(when: "session.new_member", then: [ '
     + text(0, 400, 1920, 50, "This is your first call. Make yourself at home.", size=34, color="white",
            align="Center")
     + " ], else: [ "
-    + text(0, 400, 1920, 50, "Call number {user.calls} · last time {user.last_call_at:relative}", size=34,
+    + text(0, 400, 1920, 50, "Call number {user.visits} · last time {user.last_visit_at:relative}", size=34,
            color="white", align="Center")
     + " ])",
     'If(when: "session.new_mail", then: [ '
@@ -387,7 +387,7 @@ area("chat", "Chat", "Chat",
      [("The &lobby", ['Chat("lobby")'], "The main chat room"),
       ("The &games room", ['Chat("games")'], None),
       ("&Page someone", ["PageUser"], "Invite another caller to a private chat"),
-      ("Page the s&ysop", ["Page"], "{bbs.sysop} answers when available"),
+      ("Page the s&ysop", ["Page"], "{bbs.admin} answers when available"),
       ("&Main menu", ['Goto("main")'], None)],
      "Chat rooms and paging (content.md §5).")
 
@@ -402,7 +402,7 @@ area("whoison", "Who is on", "Who is on",
 screen("logoff", "Log off", [
     sky(),
     *banner("Log off"),
-    text(0, 260, 1920, 160, "Thanks for calling, {user.handle}!", face="script", size=110, color="gold",
+    text(0, 260, 1920, 160, "Thanks for calling, {user.username}!", face="script", size=110, color="gold",
          align="Center", shadow=(4, "black")),
     text(0, 450, 1920, 50, "You were on for {session.minutes_on} minutes. Come back soon.", size=34,
          color="white", align="Center"),

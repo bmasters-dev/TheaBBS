@@ -120,7 +120,7 @@ Arcs use the Windows convention: start and end points on rays from the center. P
 ```ron
 Text(
     rect: (240, 80, 1440, 120),
-    text: "Welcome to {bbs.name}, {user.handle}!",
+    text: "Welcome to {bbs.name}, {user.username}!",
     font: Font(face: "sans", size: (0, 64), style: [Bold]),
     color: "yellow",
     align: Center,              // Left | Center | Right
@@ -128,7 +128,7 @@ Text(
     shadow: Some(Shadow(depth: 2, color: "black")),
     relief: None,               // None | Raised | Lowered (a chiseled look)
     angle: 0,                   // degrees, anticlockwise
-    lang: { "de": "Willkommen bei {bbs.name}, {user.handle}!" },
+    lang: { "de": "Willkommen bei {bbs.name}, {user.username}!" },
 ),
 ```
 
@@ -253,15 +253,15 @@ Menu items take the same actions as buttons. A menu may be inside an `If` in the
 ### 9.1 Conditions
 
 ```ron
-If(when: "session.newuser", then: [ ... ], else: [ ... ]),
+If(when: "session.new_member", then: [ ... ], else: [ ... ]),
 If(when: "flag.sysop and not session.local", then: [ ... ]),
-If(when: "user.calls > 50 or user.age >= 21", then: [ ... ]),
+If(when: "user.visits > 50 or user.age >= 21", then: [ ... ]),
 ```
 
 - `then` and `else` hold items (in an item list) or actions (in an action list). `If`s nest.
 - **Expressions** are text in a small language (full grammar in a separate document):
   - names of **user flags**: `sysop`, `games`, or explicitly `flag.games`;
-  - **run-time facts**: `session.newuser`, `session.local`, `session.expired`, `session.adult`, `session.out_of_time`, `session.new_mail`, `client.current`, `client.version`, … (full list in `expressions.md` §3);
+  - **run-time facts**: `session.new_member`, `session.local`, `session.expired`, `session.adult`, `session.out_of_time`, `session.new_mail`, `client.current`, `client.version`, … (full list in `expressions.md` §3);
   - **values** for comparison: `user.*` (every account field: calls, uploads, downloads, balance, allowances and what is left of them, dates, the name), `bbs.*`, and the **clock**: `time.hour`, `time.minute`, `date.weekday`, `date.month`, `date.day`;
   - operators `and`, `or`, `not`, parentheses, `== != < <= > >=`, `in` for lists, string matching that ignores case, and `blank` for an empty value (which is not zero);
   - date literals: `date("2027-01-31")`; durations `days(7)`.
@@ -285,12 +285,12 @@ A timer runs its actions after `after` seconds; 0 means at once. A screen may ha
 
 `{name}` in text, tips, captions and messages is replaced on the server. Initial set:
 
-- `{user.handle}`, `{user.real_name}`, `{user.calls}`, `{user.last_call_at}`, `{user.left.minutes}`, `{user.left.download_bytes}`, `{user.balance}`, … (any value under `user.`);
-- `{bbs.name}`, `{bbs.sysop}`, `{bbs.users}`, `{bbs.calls_today}`, `{bbs.online}`, `{bbs.files}`, …;
+- `{user.username}`, `{user.real_name}`, `{user.visits}`, `{user.last_visit_at}`, `{user.left.minutes}`, `{user.left.download_bytes}`, `{user.balance}`, … (any value under `user.`);
+- `{bbs.name}`, `{bbs.admin}`, `{bbs.users}`, `{bbs.visits_today}`, `{bbs.online}`, `{bbs.files}`, …;
 - `{time.now}`, `{date.today}`, `{date.weekday}` (formatted for the caller's language);
 - `{form.<id>}` (the previous form's values, never passwords) and `{<addon>.<name>}` (a value an add-on provides).
 
-The names are the value names of `expressions.md` §3. Formatting: `{user.balance:thousands}`, `{user.last_call_at:date}`, `{user.last_call_at:relative}`, `{bbs.users:thousands}`, `{bbs.files:count(file)}` (the full list is in `expressions.md` §4). An unknown placeholder shows as itself and is logged.
+The names are the value names of `expressions.md` §3. Formatting: `{user.balance:thousands}`, `{user.last_visit_at:date}`, `{user.last_visit_at:relative}`, `{bbs.users:thousands}`, `{bbs.files:count(file)}` (the full list is in `expressions.md` §4). An unknown placeholder shows as itself and is logged.
 
 **Text that keeps time.** A `Text` item using a placeholder that changes on its own, any `time.*` or `date.*` name, `{session.minutes_on}` or `{session.time_left}`, is filled in again just after each whole minute while the screen is shown, and the board sends the new text (`Patch::SetText`). The rest of the screen stays as it was drawn: conditions (`If(when: "time.hour < 12", …)`), captions and tips are worked out once, when the screen is shown.
 
@@ -311,7 +311,7 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `OpenLibraries(conference, title)` | Open a conference's file libraries |
 | `OpenForums(conference, title)` | Open a conference's message topics |
 | `Mail` | Open the mail window |
-| `WriteMail(to)` | Open the mail window with a new letter to `to` (handles separated by commas; placeholders such as `{bbs.sysop}` are filled in) |
+| `WriteMail(to)` | Open the mail window with a new letter to `to` (handles separated by commas; placeholders such as `{bbs.admin}` are filled in) |
 | `WhoIsOn` | Open the who-is-on list |
 | `Page` | Page the sysop |
 | `Download(file)`, `Preview(file)` | Queue a file, or preview it |
@@ -354,7 +354,7 @@ Screen(
     items: [
         Text(
             rect: (160, 90, 1600, 140),
-            text: "Welcome back, {user.handle}!",
+            text: "Welcome back, {user.username}!",
             font: Font(face: "script", size: (0, 96), style: []),
             color: "yellow", align: Center, wrap: false,
             shadow: Some(Shadow(depth: 3, color: "black")),
@@ -366,7 +366,7 @@ Screen(
                 actions: [ Mail ],
             ),
         ]),
-        If(when: "session.newuser", then: [
+        If(when: "session.new_member", then: [
             Button(rect: (760, 640, 400, 90), style: Raised(caption: "&New here? Start"), actions: [ Goto("newuser") ]),
         ], else: [
             Button(rect: (760, 640, 400, 90), style: Raised(caption: "&Continue"), actions: [ Goto("main") ]),

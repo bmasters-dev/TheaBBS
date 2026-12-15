@@ -49,7 +49,7 @@ impl Session {
 
     /// Opens mail (or brings it to the front) with a new letter to `to`.
     /// A name that is not a member's handle but is the board's sysop name
-    /// (`{bbs.sysop}`) stands for everyone holding the `sysop` flag.
+    /// (`{bbs.admin}`) stands for everyone holding the `sysop` flag.
     pub(super) async fn write_mail(&mut self, to: String) {
         let store = &self.board.store;
         let mut names: Vec<String> = Vec::new();

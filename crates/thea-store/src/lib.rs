@@ -270,7 +270,7 @@ impl Store {
         })?
         .last_insert_rowid();
         if sysop {
-            sqlx::query("INSERT INTO user_flags (user_id, flag) VALUES (?, 'sysop')")
+            sqlx::query("INSERT INTO user_flags (user_id, flag) VALUES (?, 'admin')")
                 .bind(id)
                 .execute(&mut *tx)
                 .await?;
@@ -298,7 +298,7 @@ impl Store {
         Ok(Some(User {
             id: r.get("id"),
             handle: r.get("handle"),
-            sysop: flags.iter().any(|f| f == "sysop"),
+            sysop: flags.iter().any(|f| f == templates::ADMIN_FLAG),
             must_change_password: r.get::<i64, _>("must_change_password") != 0,
             calls: r.get("calls"),
             created_at: r.get("created_at"),
@@ -433,7 +433,7 @@ impl Store {
         Ok(())
     }
 
-    /// Logins that worked since `t` (Unix seconds): `{bbs.calls_today}`.
+    /// Logins that worked since `t` (Unix seconds): `{bbs.visits_today}`.
     pub async fn calls_since(&self, t: i64) -> Result<i64, StoreError> {
         Ok(
             sqlx::query_scalar("SELECT count(*) FROM login_attempts WHERE ok = 1 AND at >= ?")

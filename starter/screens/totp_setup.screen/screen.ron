@@ -27,7 +27,7 @@ Screen(
         Field(id: "code", rect: (810, 830, 300, 60), kind: Text(max: 6), label: "123456", required: true),
         If(when: "form.error != blank", then: [ Text(rect: (1130, 822, 410, 74), text: "{form.error}", font: Font(face: "sans", size: (0, 20), style: [Bold]), color: "maroon", wrap: true) ]),
         Button(rect: (560, 900, 380, 56), style: Raised(caption: "&Turn it on"), actions: [Submit(to: "totp_setup")]),
-        If(when: "user.handle == blank",
+        If(when: "user.username == blank",
            then: [ Button(rect: (980, 900, 380, 56), style: Raised(caption: "&Log out"), actions: [Logoff]) ],
            else: [ Button(rect: (980, 900, 380, 56), style: Raised(caption: "&Not now"), actions: [Back]) ]),
     ],

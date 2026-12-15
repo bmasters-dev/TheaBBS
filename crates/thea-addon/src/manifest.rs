@@ -44,7 +44,7 @@ pub struct Manifest {
     pub settings: Vec<Setting>,
     /// Values screens may use: `{trivia.score}` (M7 step 7.3).
     pub values: Vec<Declared>,
-    /// Functions expressions may call: `trivia.rank(user.handle)`.
+    /// Functions expressions may call: `trivia.rank(user.username)`.
     pub functions: Vec<Function>,
     /// Scheduled jobs, on the board's timetable (M7 step 7.4).
     pub jobs: Vec<JobDecl>,
@@ -260,7 +260,7 @@ struct RawSetting {
 }
 
 /// The flag no add-on may set or clear: it holds every sysop power.
-pub const SYSOP_FLAG: &str = "sysop";
+pub const ADMIN_FLAG: &str = "admin";
 
 /// Whether `c` would change how text around it is shown: control
 /// characters, and the marks that turn text right to left.
@@ -514,8 +514,8 @@ impl Manifest {
         for f in &raw.flags {
             let f = f.trim().to_ascii_lowercase();
             check_declared("flag", &f)?;
-            if f == SYSOP_FLAG {
-                return Err("flags: an add-on may not set the sysop flag".into());
+            if thea_expr::modern_flag(&f) == ADMIN_FLAG {
+                return Err("flags: an add-on may not set the admin flag".into());
             }
             if thea_expr::lex::KEYWORDS.contains(&f.as_str()) {
                 return Err(format!("flag {f:?}: that word is part of the condition language"));

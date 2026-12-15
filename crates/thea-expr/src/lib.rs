@@ -3,8 +3,8 @@
 //!
 //! ```
 //! use thea_expr::{Builtin, Expression};
-//! let e = Expression::condition("user.calls > 50 or sysop", &Builtin).unwrap();
-//! assert!(e.names().contains(&"user.calls".to_string()));
+//! let e = Expression::condition("user.visits > 50 or admin", &Builtin).unwrap();
+//! assert!(e.names().contains(&"user.visits".to_string()));
 //! ```
 //!
 //! Add-ons' names come in through [`Declared`]; [`Expression::calls`]
@@ -15,7 +15,7 @@
 //! use thea_expr::{Declared, Expression, Type};
 //! let mut d = Declared::default();
 //! d.functions.insert("trivia.rank".into(), (vec![Type::Text], Type::Int));
-//! let e = Expression::condition("trivia.rank(user.handle) < 3", &d).unwrap();
+//! let e = Expression::condition("trivia.rank(user.username) < 3", &d).unwrap();
 //! assert_eq!(e.calls()[0].0, "trivia.rank");
 //! assert!(Expression::condition("trivia.rank(1) < 3", &d).is_err());
 //! ```
@@ -27,10 +27,12 @@ pub mod check;
 pub mod eval;
 pub mod format;
 pub mod lex;
+pub mod names;
 pub mod parse;
 
 pub use check::{Builtin, Declared, Schema, Type};
 pub use eval::{Env, RunError, Value};
+pub use names::{modern, modern_flag};
 pub use parse::{Expr, Node};
 
 use std::fmt;

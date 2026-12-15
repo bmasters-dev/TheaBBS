@@ -36,7 +36,7 @@ Screen(
         Button(rect: (560, 420, 800, 76), style: Raised(caption: "The &lobby"), tip: "The main chat room", actions: [Chat("lobby")]),
         Button(rect: (560, 520, 800, 76), style: Raised(caption: "The &games room"), actions: [Chat("games")]),
         Button(rect: (560, 620, 800, 76), style: Raised(caption: "&Page someone"), tip: "Invite another caller to a private chat", actions: [PageUser]),
-        Button(rect: (560, 720, 800, 76), style: Raised(caption: "Page the s&ysop"), tip: "{bbs.sysop} answers when available", actions: [Page]),
+        Button(rect: (560, 720, 800, 76), style: Raised(caption: "Page the s&ysop"), tip: "{bbs.admin} answers when available", actions: [Page]),
         Button(rect: (560, 820, 800, 76), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),
         Include("parts/footer"),
     ],

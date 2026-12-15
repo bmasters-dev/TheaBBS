@@ -69,27 +69,31 @@ fn section_1_examples() {
     let ann = Caller::default()
         .flag("games")
         .with("session.local", Value::Bool(false))
-        .with("user.calls", Value::Int(51))
+        .with("user.visits", Value::Int(51))
         .with("user.age", Value::Blank)
         .with("date.weekday", Value::Text("sat".into()))
         .with("time.hour", Value::Int(19))
-        .with("user.handle", Value::Text("ZEPHYR".into()))
+        .with("user.username", Value::Text("ZEPHYR".into()))
         .with("user.balance", Value::Int(500))
         .with("user.expires_at", Value::Time(today + 3 * 86_400))
         .with("date.today", Value::Time(today))
         .with("user.flags", Value::List(vec![Value::Text("VIP".into())]))
         .with("user.left.download_files.day", Value::Int(0));
 
-    assert!(!holds("sysop", &ann));
-    assert!(holds("sysop", &Caller::default().flag("sysop")));
+    assert!(!holds("admin", &ann));
+    assert!(holds("admin", &Caller::default().flag("admin")));
+    // The old words still read as the new ones (D-83).
+    assert!(holds("sysop", &Caller::default().flag("admin")));
+    assert!(holds("flag.Sysop", &Caller::default().flag("admin")));
+    assert!(holds("user.calls > 50", &ann));
     assert!(holds("flag.games and not session.local", &ann));
-    assert!(holds("user.calls > 50 or user.age >= 21", &ann));
+    assert!(holds("user.visits > 50 or user.age >= 21", &ann));
     assert!(holds(
         r#"date.weekday in ["sat", "sun"] and time.hour >= 18"#,
         &ann
     ));
     assert!(holds(
-        r#"user.handle == "Zephyr"                      // text compares ignore case"#,
+        r#"user.username == "Zephyr"                      // text compares ignore case"#,
         &ann
     ));
     assert!(holds("user.balance >= 500", &ann));
@@ -102,8 +106,8 @@ fn section_1_examples() {
         &ann
     ));
     assert!(holds(
-        "trivia.score(user.handle) > 100",
-        &Caller::default().with("user.handle", Value::Text("Ann".into()))
+        "trivia.score(user.username) > 100",
+        &Caller::default().with("user.username", Value::Text("Ann".into()))
     ));
 
     // No expiry: blank, and the `and` stops before comparing it.
@@ -121,13 +125,13 @@ fn section_4_conversions_parse() {
         "a and b",
         "a or b",
         "not a",
-        "user.calls > 50",
+        "user.visits > 50",
         r#"starts_with(user.real_name, "Fred")"#,
         "user.balance < 1000",
-        r#"user.last_call_at > date("1994-03-15")"#,
-        "session.newuser or session.local or session.expired or session.adult",
+        r#"user.last_visit_at > date("1994-03-15")"#,
+        "session.new_member or session.local or session.expired or session.adult",
         "session.out_of_time or session.new_mail or client.current",
-        "not (user.calls > 50 and games)",
+        "not (user.visits > 50 and games)",
     ] {
         Expression::condition(src, &Builtin).unwrap_or_else(|e| panic!("{src}: {e}"));
     }
@@ -168,16 +172,16 @@ fn values_and_blank() {
 #[test]
 fn type_errors_are_found_at_load() {
     for (src, why) in [
-        ("user.handle > 5", "compare text with a number"),
-        ("user.calls", "not a condition"),
-        ("user.calls + user.handle", "add text"),
+        ("user.username > 5", "compare text with a number"),
+        ("user.visits", "not a condition"),
+        ("user.visits + user.username", "add text"),
         ("days(\"x\")", "wrong argument"),
         ("days(1, 2)", "two arguments"),
         ("user.nonsense > 1", "unknown name"),
         ("trivia.score(\"Ann\") > 1", "unknown function without the add-on"),
         ("date(\"2027-02-30\") > time.now", "bad date literal"),
         ("5 in user.flags", "list of text, item a number"),
-        ("not user.calls", "not of a number"),
+        ("not user.visits", "not of a number"),
     ] {
         assert!(
             Expression::condition(src, &Builtin).is_err(),
@@ -188,9 +192,9 @@ fn type_errors_are_found_at_load() {
 
 #[test]
 fn syntax_errors_have_positions() {
-    let e = parse::parse("user.calls = 5").unwrap_err();
+    let e = parse::parse("user.visits = 5").unwrap_err();
     assert!(e.message.contains("=="), "{e}");
-    assert_eq!(e.at, 11);
+    assert_eq!(e.at, 12);
     let e = parse::parse("a and").unwrap_err();
     assert!(e.at >= 5, "{e}");
     assert!(parse::parse("!a").is_err());
@@ -203,7 +207,7 @@ fn syntax_errors_have_positions() {
 fn printing_round_trips() {
     for src in [
         "a or b and not c",
-        r#"user.handle == "Mer\"lin" and x"#,
+        r#"user.username == "Mer\"lin" and x"#,
         "date.weekday in [\"sat\", \"sun\"] or 1 + 2 - 3 >= -4",
         "user.x not in [] and f(1, g())",
         "not not true or blank == false",
@@ -228,11 +232,11 @@ fn dates() {
 #[test]
 fn names_and_flags_are_listed() {
     let e = Expression::condition(
-        "games and user.calls > 1 or games and user.calls < 9 and flag.chat",
+        "games and user.visits > 1 or games and user.visits < 9 and flag.chat",
         &Builtin,
     )
     .unwrap();
-    assert_eq!(e.names(), ["user.calls"]);
+    assert_eq!(e.names(), ["user.visits"]);
     assert_eq!(e.flags(), ["games", "chat"]);
 }
 
@@ -241,8 +245,8 @@ fn names_and_flags_are_listed() {
 fn fuzz() {
     const BITS: [&str; 32] = [
         "a",
-        "user.calls",
-        "user.handle",
+        "user.visits",
+        "user.username",
         "(",
         ")",
         "[",
@@ -280,7 +284,7 @@ fn fuzz() {
             .wrapping_add(1_442_695_040_888_963_407);
         (seed >> 33) as usize
     };
-    let env = Caller::default().with("user.calls", Value::Int(i64::MAX));
+    let env = Caller::default().with("user.visits", Value::Int(i64::MAX));
     for _ in 0..20_000 {
         let n = next() % 12;
         let src: Vec<&str> = (0..n).map(|_| BITS[next() % BITS.len()]).collect();

@@ -99,9 +99,9 @@ impl Store {
             return Err(refused("there is no such member"));
         };
         let sysops: Vec<i64> = sqlx::query_scalar(concat!(
-            "SELECT user_id FROM user_flags WHERE flag = 'sysop'",
+            "SELECT user_id FROM user_flags WHERE flag = 'admin'",
             " UNION SELECT u.id FROM users u JOIN template_flags tf ON tf.template_id = u.template_id",
-            " WHERE tf.flag = 'sysop'"
+            " WHERE tf.flag = 'admin'"
         ))
         .fetch_all(&mut *tx)
         .await?;

@@ -97,7 +97,7 @@ Screen(
         Text(rect: (1440, 590, 400, 150), text: "☾", font: Font(face: "dingbats", size: (0, 120), style: []), color: "navy", align: Center),
         Text(rect: (1440, 760, 400, 60), text: "Log off", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "black", align: Center),
         Button(rect: (1440, 560, 400, 300), style: Hotspot, key: Some(Key("L")), tip: "Leave the board (key L)", on_hover: Some(Glow), on_press: Some(Darken), actions: [Goto("logoff")]),
-        If(when: "not user.approved", then: [ Text(rect: (0, 878, 1920, 40), text: "Welcome aboard! {bbs.sysop} will look at your account soon; Files, Mail and Chat open then, without logging in again.", font: Font(face: "sans", size: (0, 28), style: []), color: "#ffe080", align: Center) ]),
+        If(when: "not user.approved", then: [ Text(rect: (0, 878, 1920, 40), text: "Welcome aboard! {bbs.admin} will look at your account soon; Files, Mail and Chat open then, without logging in again.", font: Font(face: "sans", size: (0, 28), style: []), color: "#ffe080", align: Center) ]),
         If(when: "flag.games", then: [ Button(rect: (760, 930, 400, 56), style: Flat(caption: "&Games corner"), tip: "Trivia with the others on, and the board's poll", actions: [Goto("games")]) ]),
         If(when: "not session.guest", then: [ Button(rect: (20, 930, 260, 56), style: Flat(caption: "S&ettings"), tip: "Your settings: games, two-step login", actions: [Goto("settings")]) ]),
         If(when: "user.may.admin.settings", then: [ Button(rect: (1640, 930, 260, 56), style: Flat(caption: "&Sysop"), tip: "Notes for the sysop: running the board with thea-admin", actions: [Document(name: "sysop", title: "Sysop notes")]) ]),

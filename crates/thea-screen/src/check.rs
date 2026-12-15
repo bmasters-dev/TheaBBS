@@ -645,7 +645,7 @@ impl Checker<'_> {
         }
     }
 
-    /// `{trivia.rank(user.handle)}` in text: a function call, which text
+    /// `{trivia.rank(user.username)}` in text: a function call, which text
     /// can't hold (it is shown as written). Functions work in conditions
     /// (the guide test's A19).
     fn calls_in_text(&mut self, all: &str) {

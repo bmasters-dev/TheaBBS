@@ -14,7 +14,7 @@ async fn fresh() -> (tempfile::TempDir, Store) {
 async fn a_fresh_board_has_the_defaults() {
     let (_d, s) = fresh().await;
     for p in ADMIN_POWERS {
-        assert_eq!(s.permission(Scope::System, p).await.unwrap(), "sysop", "{p}");
+        assert_eq!(s.permission(Scope::System, p).await.unwrap(), "admin", "{p}");
     }
     for p in AREA_PERMISSIONS {
         let want = if thea_store::permissions::CLOSED_BY_DEFAULT.contains(&p) {
@@ -33,10 +33,10 @@ async fn the_most_specific_scope_wins() {
     let (_d, s) = fresh().await;
     let lib = Scope::Library { id: 3, conference: 2 };
     let other = Scope::Library { id: 4, conference: 2 };
-    s.set_permission(Scope::System, "download", "user.calls > 2")
+    s.set_permission(Scope::System, "download", "user.visits > 2")
         .await
         .unwrap();
-    assert_eq!(s.permission(lib, "download").await.unwrap(), "user.calls > 2");
+    assert_eq!(s.permission(lib, "download").await.unwrap(), "user.visits > 2");
     s.set_permission(Scope::Conference(2), "download", "members")
         .await
         .unwrap();
@@ -46,7 +46,7 @@ async fn the_most_specific_scope_wins() {
     assert_eq!(s.permission(other, "download").await.unwrap(), "members");
     assert_eq!(
         s.permission(Scope::Conference(9), "download").await.unwrap(),
-        "user.calls > 2"
+        "user.visits > 2"
     );
     // Setting again replaces; clearing falls back to the wider scope.
     s.set_permission(lib, "download", "vip or sysop").await.unwrap();
@@ -84,7 +84,7 @@ async fn what_may_be_set_where() {
     let powers = s.admin_powers().await.unwrap();
     assert_eq!(powers.len(), ADMIN_POWERS.len());
     assert!(powers.contains(&("admin.forums".into(), "sysop or moderator".into())));
-    assert!(powers.contains(&("admin.users".into(), "sysop".into())));
+    assert!(powers.contains(&("admin.users".into(), "admin".into())));
 }
 
 #[test]

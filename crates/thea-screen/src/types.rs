@@ -697,7 +697,7 @@ pub enum Action {
     },
     Mail,
     /// Opens mail with a new letter to these handles (comma separated;
-    /// placeholders such as `{bbs.sysop}` are filled in).
+    /// placeholders such as `{bbs.admin}` are filled in).
     WriteMail(String),
     WhoIsOn,
     Page,

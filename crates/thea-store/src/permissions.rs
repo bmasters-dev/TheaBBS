@@ -90,10 +90,10 @@ pub fn is_permission(p: &str) -> bool {
 
 /// The expression a permission has when no scope sets it (D-16, D-19,
 /// D-53): areas open except `replace`, `delete_any` and the two for files
-/// waiting for approval; powers for sysops.
+/// waiting for approval; powers for admins.
 pub fn default_expression(p: &str) -> &'static str {
     if ADMIN_POWERS.contains(&p) {
-        "sysop"
+        "admin"
     } else if CLOSED_BY_DEFAULT.contains(&p) {
         "false"
     } else {

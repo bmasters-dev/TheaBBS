@@ -97,7 +97,7 @@ pub fn builtin(name: &str) -> Option<Type> {
     use Type::*;
     let t = match name {
         "user.id"
-        | "user.calls"
+        | "user.visits"
         | "user.age"
         | "user.days_left"
         | "user.balance"
@@ -111,7 +111,7 @@ pub fn builtin(name: &str) -> Option<Type> {
         | "user.new.files"
         | "user.new.messages"
         | "user.remembered" => Int,
-        "user.handle"
+        "user.username"
         | "user.real_name"
         | "user.language"
         | "user.template"
@@ -119,9 +119,9 @@ pub fn builtin(name: &str) -> Option<Type> {
         | "user.location"
         | "user.about"
         | "user.remembered.list" => Text,
-        "user.created_at" | "user.first_call_at" | "user.last_call_at" | "user.expires_at" => Time,
+        "user.created_at" | "user.first_visit_at" | "user.last_visit_at" | "user.expires_at" => Time,
         "user.flags" => List(Box::new(Text)),
-        "session.newuser"
+        "session.new_member"
         | "session.guest"
         | "session.local"
         | "session.expired"
@@ -129,16 +129,16 @@ pub fn builtin(name: &str) -> Option<Type> {
         | "session.out_of_time"
         | "session.new_mail"
         | "session.remembered" => Bool,
-        "session.node" | "session.minutes_on" => Int,
+        "session.connection" | "session.minutes_on" => Int,
         "session.address" | "session.time_left" => Text,
         "client.current" => Bool,
         "client.version" | "client.os" => Text,
         "client.window_width" | "client.window_height" => Int,
-        "bbs.name" | "bbs.sysop" | "bbs.join_mode" => Text,
-        "bbs.users" | "bbs.online" | "bbs.calls_today" | "bbs.files" | "bbs.messages" => Int,
-        "bbs.sysop_available" | "bbs.guests" | "bbs.hide_locked" => Bool,
+        "bbs.name" | "bbs.admin" | "bbs.join_mode" => Text,
+        "bbs.users" | "bbs.online" | "bbs.visits_today" | "bbs.files" | "bbs.messages" => Int,
+        "bbs.admin_available" | "bbs.guests" | "bbs.hide_locked" => Bool,
         "user.approved" | "user.two_step" => Bool,
-        // Only on the totp_setup screen, while two-step login is being set up.
+        // Only on the totp_setup screen, while two-step sign-in is being set up.
         "totp.secret" => Text,
         "time.now" | "date.today" => Time,
         "time.hour" | "time.minute" | "date.day" | "date.month" | "date.year" => Int,

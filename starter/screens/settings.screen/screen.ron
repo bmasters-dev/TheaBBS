@@ -56,7 +56,7 @@ Screen(
         If(when: "user.two_step",
            then: [
                Text(rect: (1040, 350, 680, 60), text: "Two-step login is on", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "darkgreen"),
-               Text(rect: (1040, 430, 680, 80), text: "Lost your phone? Ask {bbs.sysop} to turn it off for you.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+               Text(rect: (1040, 430, 680, 80), text: "Lost your phone? Ask {bbs.admin} to turn it off for you.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
            ],
            else: [
                Text(rect: (1040, 350, 680, 60), text: "Two-step login is off", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "maroon"),

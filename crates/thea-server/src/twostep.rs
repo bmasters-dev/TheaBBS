@@ -62,7 +62,7 @@ impl Required {
     pub fn applies(self, user: &User) -> bool {
         match self {
             Required::None => false,
-            Required::Sysops => user.flags.iter().any(|f| f == "sysop"),
+            Required::Sysops => user.flags.iter().any(|f| f == thea_store::templates::ADMIN_FLAG),
             Required::Everyone => true,
         }
     }

@@ -188,7 +188,7 @@ fn init_then_users() {
     assert!(ok && out.contains("at least what VIP gives"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "show", "ann"], "");
     assert!(
-        ok && out.contains("flags:    chat, games, sysop, vip") && !out.contains("allowed"),
+        ok && out.contains("flags:    admin, chat, games, vip") && !out.contains("allowed"),
         "unlimited beats 120 minutes: {out}"
     );
     // Ann is the only sysop: she can't be put on a template without it.
@@ -201,7 +201,7 @@ fn init_then_users() {
     assert!(ok, "{out}");
     let (ok, out) = admin(&["--config", b, "user", "template", "ann", "restricted"], "");
     assert!(
-        ok && out.contains("now on restricted") && out.contains("removed: chat, games, sysop, vip"),
+        ok && out.contains("now on restricted") && out.contains("removed: admin, chat, games, vip"),
         "{out}"
     );
     let (ok, out) = admin(
@@ -267,7 +267,7 @@ fn init_then_users() {
     let (ok, out) = admin(&["--config", b, "user", "two-step", "Ann", "off"], "");
     assert!(ok && out.contains("already off for Ann"), "{out}");
     let (ok, out) = admin(&["--config", b, "permission"], "");
-    assert!(ok && out.contains("admin.users     sysop  (default)"), "{out}");
+    assert!(ok && out.contains("admin.users     admin  (default)"), "{out}");
     assert!(out.contains("replace         false  (default)"), "{out}");
     let (ok, out) = admin(
         &[
@@ -293,7 +293,7 @@ fn init_then_users() {
             "permission",
             "set",
             "admin.forums",
-            "user.handle > 5",
+            "user.username > 5",
         ],
         "",
     );
@@ -301,7 +301,7 @@ fn init_then_users() {
     let (ok, out) = admin(&["--config", b, "permission", "set", "fly", "true"], "");
     assert!(!ok && out.contains("not a permission"), "{out}");
     let (ok, out) = admin(&["--config", b, "permission", "clear", "admin.forums"], "");
-    assert!(ok && out.contains("admin.forums: sysop  (default)"), "{out}");
+    assert!(ok && out.contains("admin.forums: admin  (default)"), "{out}");
     let (ok, out) = admin(&["--config", b, "locked"], "");
     assert!(ok && out.contains("grayed out"), "{out}");
     let (ok, out) = admin(&["--config", b, "locked", "hide"], "");

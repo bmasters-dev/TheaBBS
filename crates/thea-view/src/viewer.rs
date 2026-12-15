@@ -361,7 +361,7 @@ impl Viewer {
                     // Stand in for the built-in handler: the step succeeds.
                     self.note(format!("would send the form to {to}: the viewer logs you in"));
                     if to == "newuser" {
-                        self.samples.ticks.insert("session.newuser".into(), true);
+                        self.samples.ticks.insert("session.new_member".into(), true);
                     }
                     if to == "guest" {
                         self.samples.ticks.insert("session.guest".into(), true);
@@ -547,8 +547,8 @@ mod tests {
             d.path(),
             "welcome",
             r##"Screen(format: 1, background: Solid("navy"), transition: Fade, items: [
-                Text(id: "hello", rect: (0, 0, 400, 40), text: "Hello {user.handle}", font: Font(face: "sans", size: (0, 20)), color: "white"),
-                If(when: "session.newuser", then: [
+                Text(id: "hello", rect: (0, 0, 400, 40), text: "Hello {user.username}", font: Font(face: "sans", size: (0, 20)), color: "white"),
+                If(when: "session.new_member", then: [
                     Button(id: "new", rect: (0, 100, 200, 50), style: Raised(caption: "&New user"), actions: [Goto("newuser")]),
                 ]),
                 Button(id: "go", rect: (0, 200, 200, 50), style: Raised(caption: "&Go on"), actions: [
@@ -589,9 +589,9 @@ mod tests {
         let v = Viewer::new(Folder::new(d.path()), "welcome");
         assert_eq!(v.folder.screens(), ["main", "sysop/console", "welcome"]);
         let s = v.shown.as_ref().unwrap();
-        assert_eq!(s.conditions, ["session.newuser", "vip"]);
-        assert_eq!(s.names, ["vip", "session.newuser"], "flags first");
-        assert_eq!(s.placeholders, ["user.handle"]);
+        assert_eq!(s.conditions, ["session.new_member", "vip"]);
+        assert_eq!(s.names, ["vip", "session.new_member"], "flags first");
+        assert_eq!(s.placeholders, ["user.username"]);
         assert_eq!(
             s.links,
             [
@@ -602,7 +602,7 @@ mod tests {
         );
         assert_eq!(
             text_of(&v),
-            "Hello {user.handle}",
+            "Hello {user.username}",
             "placeholders show as their names"
         );
         // newuser does not exist: the checker says so.
@@ -618,7 +618,7 @@ mod tests {
         let d = board();
         let mut v = Viewer::new(Folder::new(d.path()), "welcome");
         assert_eq!(v.shown.as_ref().unwrap().resolution.controls.len(), 3);
-        v.set_tick("session.newuser", true);
+        v.set_tick("session.new_member", true);
         assert_eq!(v.shown.as_ref().unwrap().resolution.controls.len(), 4);
 
         let go = v.key_target("G").unwrap();
@@ -647,7 +647,7 @@ mod tests {
         assert_eq!(v.notes, ["would open forums: General", "would set flag vip"]);
         assert_eq!(
             text_of(&v),
-            "Hello {user.handle}",
+            "Hello {user.username}",
             "SetFlag redrew the screen from the file"
         );
         assert!(v.samples.ticks["vip"]);
@@ -668,16 +668,16 @@ mod tests {
             "t",
             r##"Screen(format: 1, background: Solid("black"), items: [
             Text(rect: (0, 0, 9, 9), text: "{bbs.users:count(member)}", font: Font(face: "sans", size: (0, 9)), color: "white"),
-            If(when: "user.calls > 50 and date.weekday in [\"sat\", \"sun\"]", then: [
+            If(when: "user.visits > 50 and date.weekday in [\"sat\", \"sun\"]", then: [
                 Button(rect: (0, 0, 9, 9), style: Hotspot, actions: []),
             ]),
         ])"##,
         );
         let mut v = Viewer::new(Folder::new(d.path()), "t");
         let s = v.shown.as_ref().unwrap();
-        assert_eq!(s.names, ["user.calls", "date.weekday"]);
+        assert_eq!(s.names, ["user.visits", "date.weekday"]);
         assert_eq!(s.resolution.controls.len(), 0, "17 calls on a Wednesday");
-        v.set_sample("user.calls", "51");
+        v.set_sample("user.visits", "51");
         v.set_sample("date.weekday", "Sun");
         assert_eq!(v.shown.as_ref().unwrap().resolution.controls.len(), 1);
         assert_eq!(text_of(&v), "{bbs.users:count(member)}");
@@ -826,7 +826,7 @@ mod login_steps {
         assert_eq!(v.name(), "newuser");
         press(&mut v, "J");
         assert_eq!(v.name(), "welcome");
-        assert!(v.samples.ticks["session.newuser"]);
+        assert!(v.samples.ticks["session.new_member"]);
         press(&mut v, "C");
         assert_eq!(v.name(), "main");
         // A new member waits for approval: Files, Mail and Chat are closed.

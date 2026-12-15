@@ -48,7 +48,7 @@ pub fn editable(section: &str) -> bool {
 fn builtin_help(section: &str, key: &str) -> &'static str {
     match (section, key) {
         ("board", "name") => "The board's name, {bbs.name} on screens.",
-        ("board", "sysop") => "Your name as the sysop, {bbs.sysop} on screens.",
+        ("board", "sysop") => "Your name as the sysop, {bbs.admin} on screens.",
         ("server", "listen") => {
             "Addresses and ports the board listens on, comma separated: 0.0.0.0:28800 is every network, port 28800."
         }

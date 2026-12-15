@@ -95,21 +95,21 @@ fn parse_time(t: &str) -> Option<i64> {
 /// Believable values, so text can be judged for length.
 fn default_text(name: &str) -> &'static str {
     match name {
-        "user.handle" => "Ann",
+        "user.username" => "Ann",
         "user.real_name" => "Ann Smith",
         "user.language" => "en",
         "user.template" => "new user",
         "user.time_zone" => "UTC",
-        "user.calls" => "17",
+        "user.visits" => "17",
         "user.age" => "34",
         "user.balance" => "250",
-        "user.last_call_at" | "user.first_call_at" | "user.created_at" => "2027-01-18 21:05",
+        "user.last_visit_at" | "user.first_visit_at" | "user.created_at" => "2027-01-18 21:05",
         "bbs.name" => "Castle BBS",
-        "bbs.sysop" => "Sam",
+        "bbs.admin" => "Sam",
         "bbs.join_mode" => "open",
         "bbs.users" => "128",
         "bbs.online" => "3",
-        "bbs.calls_today" => "42",
+        "bbs.visits_today" => "42",
         "bbs.files" => "1532",
         "bbs.messages" => "8204",
         "time.now" => "2027-01-20 19:30",
@@ -120,7 +120,7 @@ fn default_text(name: &str) -> &'static str {
         "date.day" => "20",
         "date.month" => "1",
         "date.year" => "2027",
-        "session.node" => "1",
+        "session.connection" => "1",
         "session.minutes_on" => "12",
         "session.time_left" => "48 min left",
         "session.address" => "192.168.1.20",
@@ -215,24 +215,27 @@ mod tests {
     fn samples_decide_and_fill() {
         let mut s = Samples::default();
         for n in [
-            "sysop",
-            "session.newuser",
-            "user.calls",
+            "admin",
+            "session.new_member",
+            "user.visits",
             "bbs.users",
-            "user.last_call_at",
+            "user.last_visit_at",
             "form.error",
         ] {
             s.know(n);
         }
-        assert_eq!(s.ticks.keys().collect::<Vec<_>>(), ["session.newuser", "sysop"]);
-        assert_eq!(Env::value(&s, "user.calls"), Value::Int(17));
+        assert_eq!(
+            s.ticks.keys().collect::<Vec<_>>(),
+            ["admin", "session.new_member"]
+        );
+        assert_eq!(Env::value(&s, "user.visits"), Value::Int(17));
         assert_eq!(Env::value(&s, "form.error"), Value::Blank);
         assert_eq!(
-            Env::value(&s, "user.last_call_at"),
+            Env::value(&s, "user.last_visit_at"),
             Value::Time(parse_time("2027-01-18 21:05").unwrap_or(0))
         );
         assert_eq!(
-            Values::value(&s, "user.calls", None),
+            Values::value(&s, "user.visits", None),
             None,
             "names show until switched on"
         );
@@ -242,13 +245,13 @@ mod tests {
             Some("128 members")
         );
         assert_eq!(
-            Values::value(&s, "user.last_call_at", Some("date")).as_deref(),
+            Values::value(&s, "user.last_visit_at", Some("date")).as_deref(),
             Some("2027-01-18")
         );
         assert_eq!(Values::value(&s, "nobody.knows", None), None);
         assert_eq!(
             s.take_asked(),
-            ["user.calls", "bbs.users", "user.last_call_at", "nobody.knows"]
+            ["user.visits", "bbs.users", "user.last_visit_at", "nobody.knows"]
         );
     }
 

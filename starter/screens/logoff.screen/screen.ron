@@ -26,7 +26,7 @@ Screen(
         Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
         Text(rect: (1000, 22, 880, 40), text: "Log off", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
         Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
-        Text(rect: (0, 260, 1920, 160), text: "Thanks for calling, {user.handle}!", font: Font(face: "script", size: (0, 110), style: []), color: "gold", align: Center, shadow: Some(Shadow(depth: 4, color: "black"))),
+        Text(rect: (0, 260, 1920, 160), text: "Thanks for calling, {user.username}!", font: Font(face: "script", size: (0, 110), style: []), color: "gold", align: Center, shadow: Some(Shadow(depth: 4, color: "black"))),
         Text(rect: (0, 450, 1920, 50), text: "You were on for {session.minutes_on:count(minute)}. Come back soon.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center),
         Button(rect: (560, 600, 380, 90), style: Raised(caption: "&Log off now"), actions: [Logoff]),
         Button(rect: (980, 600, 380, 90), style: Raised(caption: "&Stay a while"), actions: [Back]),
