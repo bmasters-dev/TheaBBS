@@ -36,7 +36,7 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 
 ### M10: questions to settle before it starts
 
-Listed on 2026-12-15, as M10 began; to settle one at a time.
+*All answered on 2026-12-15 (D-91 to D-97); the plan is `plan-m10.md`.* Listed as M10 began, settled one at a time.
 
 1. **Where the builder lives, and what it edits.** *Decided 2026-12-15 (D-91): a window of its own, as recommended.* Recommended: a window of its own on the
    board's computer, grown from `thea-view` (it already draws screens and decides conditions
@@ -50,20 +50,20 @@ Listed on 2026-12-15, as M10 began; to settle one at a time.
    draw), with a properties panel for the selected item and the item list beside it (a
    screen is a sequence: the list is its real structure), and undo. The RON stays readable,
    so hand-editing and the builder can be mixed.
-3. **Drafts, history and publishing.** Recommended: changes go to a draft members don't see;
+3. **Drafts, history and publishing.** *Decided 2026-12-15 (D-93), as recommended.* Recommended: changes go to a draft members don't see;
    **Publish** puts it live in one step; each published version is kept (the last 20, say)
    and any can be put back. Publishing at a set time is a job, so it happens only while the
    board is open (D-89).
-4. **Previewing as someone.** Recommended: "see it as" a visitor, a member of each of the
+4. **Previewing as someone.** *Decided 2026-12-15 (D-94): See it as…, with real members too.* Recommended: "see it as" a visitor, a member of each of the
    board's templates, or the admin, using the board's real templates and flags, with
    `thea-view`'s sample values for the rest.
-5. **Accessibility.** Recommended: every button and field needs a label a screen reader can
+5. **Accessibility.** *Decided 2026-12-15 (D-95), as recommended, with the Tab order changed by clicking in turn.* Recommended: every button and field needs a label a screen reader can
    speak, and the builder won't publish without them; a keyboard order you can see and
    change.
-6. **Packed or unpacked.** Recommended: screens stay unpacked folders on the board (live
+6. **Packed or unpacked.** *Decided 2026-12-15 (D-96): packed on the board, not as recommended; M10 builds `screen pack` and `unpack` for hand-editing.* Recommended: screens stay unpacked folders on the board (live
    reload, hand-editing); the builder exports and imports packed `.screen` files to share
    screens between boards.
-7. **A first draft from a description**, with the AI sysbot's local model: later, when the
+7. **A first draft from a description** *(decided 2026-12-15, D-97: later, with the sysbot)*, with the AI sysbot's local model: later, when the
    sysbot exists.
 
 ### M11: questions to settle before it starts

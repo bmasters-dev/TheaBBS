@@ -27,6 +27,11 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-90 | **M9 question 2, updating the board**: only through the system's software updates; TheaBBS never looks for updates itself. It adds notices (the open board says a newer version is installed, `thea-conf` shows what changed) and a way back (`sudo theabbs-setup --undo-update` when a new version can't open the board) | 2026-12-15 |
 | D-91 | **M10 question 1, where the builder lives**: a window of its own on the board's computer, grown from `thea-view`, opened from `thea-conf`, editing the board's screen folder directly; not a mode of the terminal (changes D-22's first idea); remote editing perhaps later | 2026-12-15 |
 | D-92 | **M10 question 2, how screens are edited**: on the picture itself, like a form designer, with a properties panel and the item list beside it; **feature-packed** (the admin's word): resize handles, snap to grid and to other items, alignment tools, multi-select, rulers and zoom, a toolbox, undo and redo, and more (the list in the details) | 2026-12-15 |
+| D-93 | **M10 question 3, drafts and publishing**: the builder saves to a draft members never see; **Publish** puts it live in one step; the last 20 published versions of each screen are kept and any can be put back; publishing at a set time is a job (runs only while the board is open) | 2026-12-15 |
+| D-94 | **M10 question 4, previewing**: a **See it as** menu: a visitor, a member of each of the board's templates, a real member picked by username, or the admin, from the board's own templates and flags, with `thea-view`'s sample values for the rest | 2026-12-15 |
+| D-95 | **M10 question 5, accessibility**: every button and field needs a label a screen reader can speak, and the builder won't publish without them (it lists what's missing and jumps to each); the Tab order is shown as numbers on the canvas and changed by clicking in turn | 2026-12-15 |
+| D-96 | **M10 question 6, packed on the board**: the builder saves each screen as one packed `.screen` file (as the format spec says); hand-editing goes through `thea-admin screen unpack` and `screen pack`, which M10 builds; live reload follows packed files too | 2026-12-15 |
+| D-97 | **M10 question 7, a first draft from a description**: not in M10; it comes with the AI sysbot, which links the board to the admin's own local model | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -830,3 +835,46 @@ The first of the roadmap's M9 questions, asked one at a time.
   - **Screens carry their own files**: the builder keeps the package's images, sounds and
     fonts, and lists what is unused.
 - The RON stays readable, so hand-editing and the builder can be mixed.
+
+### D-93 M10 question 3: drafts, history and publishing (decided 2026-12-15)
+
+- **Asked**: whether changes go live as they're saved, through drafts and a Publish step, and
+  whether older versions are kept.
+- **Decision**: **drafts and Publish, with history.** The builder saves to a draft members
+  never see; **Publish** puts it live in one step (live reload shows it at once); each
+  published version is kept (the last 20 of each screen) and any can be put back. Publishing
+  at a set time is a scheduled job, so it happens only while the board is open (D-89).
+
+### D-94 M10 question 4: previewing as someone (decided 2026-12-15)
+
+- **Asked**: how the builder shows a screen as a given person would see it.
+- **Decision**: a **See it as** menu: a visitor, a member of each of the board's real
+  templates, a real member picked by username, or the admin. It uses the board's own
+  templates and flags, and `thea-view`'s sample values (tick boxes, typed values) for
+  anything else. (Side-by-side viewpoints were offered and not chosen.)
+
+### D-95 M10 question 5: accessibility (decided 2026-12-15)
+
+- **Asked**: whether missing screen-reader labels block publishing, warn, or are only
+  required, and whether the keyboard order can be seen and changed.
+- **Decision**: **required to publish.** Every button and field needs a label a screen reader
+  can speak; the builder lists what's missing and jumps to each, and won't publish until
+  none is. The Tab order is shown as numbers on the canvas and changed by clicking the
+  items in turn.
+
+### D-96 M10 question 6: packed or unpacked (decided 2026-12-15)
+
+- **Asked**: whether the board's screens stay unpacked folders (with export and import of
+  packed files) or are saved packed, as the format spec says.
+- **Decision**: **packed on the board.** The builder saves each screen as one `.screen` zip.
+  Folders still load, so existing boards and hand-made screens keep working.
+- **What it brings into M10**: `thea-admin screen unpack` and `screen pack` (named in the spec,
+  not built yet) for hand-editing, and live reload that notices a packed file replaced.
+  Sharing a screen with another board is copying its one file.
+
+### D-97 M10 question 7: a first draft from a description (decided 2026-12-15)
+
+- **Asked**: whether the builder makes a first draft of a screen from a description, with a
+  local model, in M10, later, or never.
+- **Decision**: **later, with the AI sysbot**, which sets up the link to the admin's own local
+  model (llama.cpp's server). M10 stays on the designer itself.
