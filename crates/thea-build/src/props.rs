@@ -50,6 +50,8 @@ pub enum Kind {
     Actions,
     /// A small piece of screen format.
     Ron,
+    /// A longer piece of screen format, over several lines.
+    RonLong,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -71,7 +73,7 @@ pub const FACES: &[&str] = &[
     "sans", "serif", "mono", "symbol", "dingbats", "script", "logotype",
 ];
 
-const fn p(key: &'static str, label: &'static str, kind: Kind, tip: &'static str) -> Prop {
+pub(crate) const fn p(key: &'static str, label: &'static str, kind: Kind, tip: &'static str) -> Prop {
     Prop {
         key,
         label,
@@ -360,8 +362,10 @@ pub fn shared(items: &[&Item]) -> Vec<(&'static Prop, Option<String>)> {
 }
 
 /// A value's word in screen format (`Center`).
-fn word<T: Serialize>(v: &T) -> String {
-    ron::to_string(v).unwrap_or_default()
+pub(crate) fn word<T: Serialize>(v: &T) -> String {
+    // RON writes `None` as a raw name, `r#None`, so it isn't taken for
+    // an Option's.
+    ron::to_string(v).unwrap_or_default().replace("r#", "")
 }
 
 /// Reads a piece of screen format as the screen parser does.
@@ -374,7 +378,7 @@ pub fn ron_value<T: DeserializeOwned>(s: &str) -> Result<T, String> {
 
 /// RON's own words made short: a wrong name says only that, not every
 /// right one.
-fn plain(e: &str) -> String {
+pub(crate) fn plain(e: &str) -> String {
     if let Some(rest) = e.strip_prefix("Unexpected variant named `") {
         let name = rest.split('`').next().unwrap_or_default();
         return format!("{name:?} isn't one of the words that go here (docs/screen-format.md lists them)");
@@ -410,7 +414,7 @@ fn truth(s: &str) -> Result<bool, String> {
     }
 }
 
-fn int(s: &str, min: i64, max: i64) -> Result<i64, String> {
+pub(crate) fn int(s: &str, min: i64, max: i64) -> Result<i64, String> {
     let n: i64 = s.trim().parse().map_err(|_| "a whole number".to_string())?;
     if n < min || n > max {
         return Err(format!("from {min} to {max}"));
@@ -418,7 +422,7 @@ fn int(s: &str, min: i64, max: i64) -> Result<i64, String> {
     Ok(n)
 }
 
-fn color(s: &str) -> Result<String, String> {
+pub(crate) fn color(s: &str) -> Result<String, String> {
     let s = s.trim();
     if thea_screen::color::parse_color(s).is_none() {
         return Err(format!(
@@ -428,7 +432,7 @@ fn color(s: &str) -> Result<String, String> {
     Ok(s.to_string())
 }
 
-fn opt(s: &str) -> Option<String> {
+pub(crate) fn opt(s: &str) -> Option<String> {
     let s = s.trim();
     (!s.is_empty()).then(|| s.to_string())
 }

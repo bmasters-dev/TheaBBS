@@ -73,7 +73,7 @@ pub enum Drag {
 /// The selection's box, in widget pixels.
 fn selection_px(a: &super::App, ui: &Ui) -> Option<(f64, f64, f64, f64)> {
     let doc = a.doc.as_ref()?;
-    let r = geom::union(geom::bounds_of(&doc.screen, &a.selection))?;
+    let r = geom::union(geom::bounds_of(&doc.screen, &movable(a)))?;
     Some(to_px(r, scale_now(a, ui)))
 }
 
@@ -216,7 +216,8 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
             let _ = cr.stroke();
         }
         cr.set_dash(&[], 0.0);
-        let all = geom::union(boxes);
+        // Locked items get their box but no handles.
+        let all = geom::union(geom::bounds_of(&doc.screen, &movable(&a)));
         if let Some(r) = all {
             let (x, y, w, h) = to_px(r, s);
             for handle in Handle::ALL {
@@ -382,6 +383,7 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
                     tree::item(&doc.screen, p)
                         .and_then(thea_build::make::words)
                         .is_none()
+                        || doc.untouchable(p)
                 };
                 geom::pick(&doc.screen, &a.samples, at, false, &no_words)
             };
@@ -441,7 +443,8 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
                 Some("crosshair")
             } else {
                 let doc = a.doc.as_ref();
-                let over = doc.and_then(|d| geom::pick(&d.screen, &a.samples, (cx, cy), false, &|_| false));
+                let over = doc
+                    .and_then(|d| geom::pick(&d.screen, &a.samples, (cx, cy), false, &|p| d.untouchable(p)));
                 over.filter(|p| a.selection.contains(p)).map(|_| "move")
             };
             ui2.canvas.set_cursor_from_name(cursor);
@@ -515,10 +518,22 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
 }
 
 /// The items at `paths`, as they are now.
+/// The selected items the mouse and arrow keys may move: not locked, and
+/// not hidden from the canvas.
+pub fn movable(a: &super::App) -> Vec<ItemPath> {
+    let Some(doc) = &a.doc else { return Vec::new() };
+    a.selection
+        .iter()
+        .filter(|p| !doc.untouchable(p))
+        .cloned()
+        .collect()
+}
+
 fn originals(a: &super::App, paths: &[ItemPath]) -> Vec<(ItemPath, Item)> {
     let Some(doc) = &a.doc else { return Vec::new() };
     paths
         .iter()
+        .filter(|p| !doc.untouchable(p))
         .filter_map(|p| tree::item(&doc.screen, p).map(|i| (p.clone(), i.clone())))
         .collect()
 }
@@ -618,7 +633,7 @@ fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
     let picked = a
         .doc
         .as_ref()
-        .and_then(|d| geom::pick(&d.screen, &a.samples, at, false, &|_| false));
+        .and_then(|d| geom::pick(&d.screen, &a.samples, at, false, &|p| d.untouchable(p)));
     // A background (an item over the whole canvas) not yet selected is
     // where a rubber band starts, as on an empty form.
     let background = picked
@@ -998,7 +1013,10 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
                 let inside: Vec<ItemPath> = geom::placed(&doc.screen, &a.samples)
                     .into_iter()
                     .filter(|(p, r, shows)| {
-                        *shows && edit::touches(geom::normal(*r), band) && !covers_canvas(&a, p)
+                        *shows
+                            && edit::touches(geom::normal(*r), band)
+                            && !covers_canvas(&a, p)
+                            && !doc.untouchable(p)
                     })
                     .map(|(p, ..)| p)
                     .collect();
@@ -1091,7 +1109,7 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
 fn nudge(app: &Shared, ui: &Ui, dx: i32, dy: i32) {
     {
         let mut a = app.borrow_mut();
-        let sel = a.selection.clone();
+        let sel = movable(&a);
         let Some(doc) = a.doc.as_mut() else { return };
         if sel.is_empty() {
             return;
@@ -1166,7 +1184,7 @@ fn step(app: &Shared, ui: &Ui, back: bool) {
         let Some(doc) = &a.doc else { return };
         let all: Vec<ItemPath> = geom::placed(&doc.screen, &a.samples)
             .into_iter()
-            .filter(|(_, _, shows)| *shows)
+            .filter(|(p, _, shows)| *shows && !doc.hidden(p))
             .map(|(p, ..)| p)
             .collect();
         if all.is_empty() {
@@ -1193,7 +1211,7 @@ fn select_all(app: &Shared, ui: &Ui) {
         let Some(doc) = &a.doc else { return };
         a.selection = geom::placed(&doc.screen, &a.samples)
             .into_iter()
-            .filter(|(_, _, shows)| *shows)
+            .filter(|(p, _, shows)| *shows && !doc.hidden(p))
             .map(|(p, ..)| p)
             .collect();
     }

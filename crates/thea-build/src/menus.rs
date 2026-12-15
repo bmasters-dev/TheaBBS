@@ -388,10 +388,9 @@ pub fn context_menu(app: &Shared, ui: &Ui, menu: &gio::Menu) {
                 return;
             }
             let at = super::canvas::to_canvas(&a, ui, x, y);
-            let picked = a
-                .doc
-                .as_ref()
-                .and_then(|d| thea_build::geom::pick(&d.screen, &a.samples, at, false, &|_| false));
+            let picked = a.doc.as_ref().and_then(|d| {
+                thea_build::geom::pick(&d.screen, &a.samples, at, false, &|p| d.untouchable(p))
+            });
             match picked {
                 Some(p) if !a.selection.contains(&p) => a.selection = vec![p],
                 Some(_) => {}

@@ -232,6 +232,21 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   show an empty box saying "(they differ)", not a made-up 0. **As screen format** (an expander)
   edits the one selected item whole. A click in the gray round the canvas gives the keys back
   to the canvas (Ctrl+Z had stayed with the field's own text undo).
+- **Done, third part** (2026-12-15): in the library, `tree::move_to` (items to a place in any
+  list, into a condition group or out, kept in their order, never a group into itself),
+  `tree::without`, and `Mark`s (hidden, locked, folded) kept in `builder.ron` and moved after
+  every change, undo and redo to where their items went (the same item at the same place, else
+  an equal item elsewhere, else the same kind at the same place); `settings` for the screen's
+  own fields (title, canvas size, background color and picture with its fit and opacity,
+  margin color, how members keep it, every wipe and direction as one list, wipe time, menu bar
+  and timers as screen format). `itemlist.rs` in the window: rows with a fold arrow on groups,
+  an eye and a lock (dim until set, brighter on hover), rows dragged before, after or into a
+  group (a line or a tint shows where), the whole selection if the row is in it. Hidden items
+  aren't drawn; hidden and locked ones aren't picked, banded, moved, resized or nudged, and a
+  locked one selected from the list gets its box but no handles. With nothing selected the
+  Selected panel shows the screen's settings; a refresh sizes the canvas again, so undoing a
+  size works. The RON word `None` no longer shows as `r#None`. Left for 10.6d: the drawing
+  order shown the other way round, if the admin prefers.
 
 ## 10.7 Drafts, publishing and history
 

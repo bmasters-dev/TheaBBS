@@ -22,6 +22,7 @@ use thea_screen::samples::Samples;
 mod boxes;
 mod canvas;
 mod icons;
+mod itemlist;
 mod look;
 mod menus;
 mod panel;
@@ -383,6 +384,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     menus::context_menu(&app, &ui, &menu);
     menus::history_button(&app, &ui, &history);
     panel::connect(&app, &ui);
+    itemlist::connect(&app, &ui);
     {
         let (app, ui) = (app.clone(), ui.clone());
         as_layout.connect_clicked(move |_| ask_layout(&app, &ui));
@@ -896,7 +898,7 @@ fn undo(app: &Shared, ui: &Ui, back: bool) {
 
 /// Everything shown again after the screen changed.
 fn refresh(app: &Shared, ui: &Ui) {
-    fill_items(app, ui);
+    itemlist::fill(app, ui);
     tools::fill_files(app, ui);
     show_selection(app, ui);
     update_buttons(app, ui);
@@ -913,7 +915,8 @@ fn refresh(app: &Shared, ui: &Ui) {
             .set_text(&format!("No screen open — {}", a.dirs.screens.display())),
     }
     drop(a);
-    ui.canvas.queue_draw();
+    // Undo may have changed the canvas's size.
+    size_canvas(app, ui);
 }
 
 fn update_buttons(app: &Shared, ui: &Ui) {
@@ -932,42 +935,6 @@ fn update_buttons(app: &Shared, ui: &Ui) {
             Some(w) => format!("Redo {w} (Ctrl+Shift+Z)"),
             None => "Nothing to redo".into(),
         }));
-}
-
-/// The item list: every item in drawing order, groups indented.
-fn fill_items(app: &Shared, ui: &Ui) {
-    ui.quiet.set(true);
-    while let Some(c) = ui.items.first_child() {
-        ui.items.remove(&c);
-    }
-    let a = app.borrow();
-    if let Some(doc) = &a.doc {
-        for row in tree::rows(&doc.screen) {
-            let label = gtk::Label::new(Some(&row.title));
-            label.set_xalign(0.0);
-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            label.set_margin_start(6 + 16 * row.path.depth() as i32);
-            let r = gtk::ListBoxRow::new();
-            r.set_child(Some(&label));
-            if row.heading {
-                label.add_css_class("dim-label");
-                r.set_selectable(false);
-                r.set_activatable(false);
-            } else {
-                r.set_widget_name(&name_of(&row.path));
-                if !tree::shows(&doc.screen, &row.path, &a.samples) {
-                    label.add_css_class("dim-label");
-                    r.set_tooltip_text(Some("Not shown with the sample values now chosen"));
-                }
-            }
-            ui.items.append(&r);
-            if a.selection.contains(&row.path) && !row.heading {
-                ui.items.select_row(Some(&r));
-            }
-        }
-    }
-    drop(a);
-    ui.quiet.set(false);
 }
 
 /// Selects in the item list what the canvas selected.
@@ -1033,15 +1000,9 @@ fn show_info(app: &Shared, ui: &Ui) {
     }
     let text = match a.selection.as_slice() {
         [] => {
-            let (w, h) = doc.screen.canvas();
-            let title = if doc.screen.title.is_empty() {
-                "(no title)"
-            } else {
-                &doc.screen.title
-            };
             format!(
-                "The screen: {title}\nCanvas {w} × {h}\n{} items\n\nClick an item on the canvas or in the list above.",
-                tree::rows(&doc.screen).iter().filter(|r| !r.heading).count()
+                "The screen's settings ({} items). Click an item on the canvas or in the list above to change it instead.",
+                tree::paths(&doc.screen).len()
             )
         }
         [one] => match tree::item(&doc.screen, one) {

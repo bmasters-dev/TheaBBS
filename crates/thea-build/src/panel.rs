@@ -14,6 +14,7 @@ use gtk4 as gtk;
 use thea_build::arrange;
 use thea_build::make::FileKind;
 use thea_build::props::{self, Kind, Prop};
+use thea_build::settings;
 use thea_build::tree;
 use thea_screen::types::Item;
 
@@ -141,6 +142,13 @@ fn selected(app: &Shared) -> Vec<(tree::ItemPath, Item)> {
         .collect()
 }
 
+/// Whether the panel shows the screen's settings: a screen open, nothing
+/// selected.
+fn on_screen(app: &Shared) -> bool {
+    let a = app.borrow();
+    a.doc.is_some() && a.selection.is_empty() && a.boxsel.is_none()
+}
+
 /// Builds the fields for what is selected now (unless they show it already).
 pub fn show(app: &Shared, ui: &Ui) {
     if app.borrow().drag.is_some() {
@@ -148,7 +156,16 @@ pub fn show(app: &Shared, ui: &Ui) {
     }
     let chosen = selected(app);
     let items: Vec<&Item> = chosen.iter().map(|(_, i)| i).collect();
-    let fields = props::shared(&items);
+    let screen = on_screen(app);
+    let fields = if screen {
+        app.borrow()
+            .doc
+            .as_ref()
+            .map(|d| settings::fields(&d.screen))
+            .unwrap_or_default()
+    } else {
+        props::shared(&items)
+    };
     let files: Vec<String> = app
         .borrow()
         .doc
@@ -156,7 +173,7 @@ pub fn show(app: &Shared, ui: &Ui) {
         .map(|d| d.assets.keys().cloned().collect())
         .unwrap_or_default();
     let shown = format!(
-        "{:?}{fields:?}{files:?}",
+        "{screen}{:?}{fields:?}{files:?}",
         chosen.iter().map(|(p, _)| p).collect::<Vec<_>>()
     );
     if ui.panel.state.borrow().shown == shown {
@@ -248,8 +265,13 @@ fn focus(ui: &Ui, key: &str) {
     }
 }
 
-/// Tries `value` on a copy of each selected item: the first problem, if any.
+/// Tries `value` on a copy of each selected item (or the screen): the
+/// first problem, if any.
 fn problem(app: &Shared, key: &str, value: &str) -> Option<String> {
+    if on_screen(app) {
+        let mut s = app.borrow().doc.as_ref()?.screen.clone();
+        return settings::set(&mut s, key, value).err();
+    }
     selected(app)
         .into_iter()
         .find_map(|(_, mut item)| props::set(&mut item, key, value).err())
@@ -262,6 +284,7 @@ fn apply(app: &Shared, ui: &Ui, prop: &Prop, value: &str) {
         say(ui, Err(format!("{}: {e}", prop.label)));
         return;
     }
+    let screen = on_screen(app);
     let changed = {
         let mut a = app.borrow_mut();
         let sel = arrange::top_level(&a.selection);
@@ -269,6 +292,9 @@ fn apply(app: &Shared, ui: &Ui, prop: &Prop, value: &str) {
         let by = format!("{}{sel:?}", prop.key);
         let what = format!("Change {}", prop.label.to_lowercase());
         let changed = doc.change_joining(&what, &by, |s| {
+            if screen {
+                let _ = settings::set(s, prop.key, value);
+            }
             for p in &sel {
                 if let Some(item) = tree::item_mut(s, p) {
                     let _ = props::set(item, prop.key, value);
@@ -431,10 +457,11 @@ fn control(
         }
         Kind::File { kind, optional } => file_control(&app, &ui, prop, kind, optional, files, &now, mixed),
         Kind::Color { .. } | Kind::Fill => color_control(&app, &ui, prop, &now, mixed, note),
-        Kind::Long | Kind::Actions => {
+        Kind::Long | Kind::Actions | Kind::RonLong => {
+            let code = prop.kind != Kind::Long;
             let view = gtk::TextView::builder()
                 .wrap_mode(gtk::WrapMode::WordChar)
-                .monospace(prop.kind == Kind::Actions)
+                .monospace(code)
                 .top_margin(4)
                 .bottom_margin(4)
                 .left_margin(4)
@@ -442,7 +469,14 @@ fn control(
             view.buffer().set_text(&now);
             let frame = gtk::Frame::new(None);
             frame.set_child(Some(&view));
-            frame.set_size_request(-1, if prop.kind == Kind::Actions { 80 } else { 60 });
+            frame.set_size_request(
+                -1,
+                match prop.kind {
+                    Kind::RonLong => 120,
+                    Kind::Actions => 80,
+                    _ => 60,
+                },
+            );
             let text_of = |v: &gtk::TextView| {
                 let b = v.buffer();
                 b.text(&b.start_iter(), &b.end_iter(), false).to_string()
@@ -622,9 +656,13 @@ fn color_control(
     }
     let dialog = gtk::ColorDialog::builder().with_alpha(true).build();
     let pick = gtk::ColorDialogButton::new(Some(dialog));
-    if let Some(c) = thea_screen::color::parse_color(now) {
-        let f = |v: u8| f32::from(v) / 255.0;
-        pick.set_rgba(&gdk::RGBA::new(f(c.0), f(c.1), f(c.2), f(c.3)));
+    match thea_screen::color::parse_color(now) {
+        Some(c) => {
+            let f = |v: u8| f32::from(v) / 255.0;
+            pick.set_rgba(&gdk::RGBA::new(f(c.0), f(c.1), f(c.2), f(c.3)));
+        }
+        // No color: an empty swatch, not the button's own red.
+        None => pick.set_rgba(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.0)),
     }
     {
         let (app, note) = (app.clone(), note.clone());

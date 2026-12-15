@@ -1,12 +1,13 @@
 //! Where an item is in a screen: items form a tree, since a condition group
 //! (`If`) holds items of its own in `then` and `else` (plan-m10.md).
 
+use serde::{Deserialize, Serialize};
 use thea_expr::Env;
 use thea_screen::resolve::decide;
 use thea_screen::types::{ButtonStyle, Item, Screen};
 
 /// Which list of items a step goes into.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum List {
     /// The screen's own `items`.
     Top,
@@ -17,7 +18,7 @@ pub enum List {
 }
 
 /// One step down the tree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Step {
     pub list: List,
     pub index: usize,
@@ -25,7 +26,7 @@ pub struct Step {
 
 /// An item's place: the first step is in [`List::Top`], each further step
 /// in the `then` or `else` of the group before it.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 pub struct ItemPath(pub Vec<Step>);
 
 impl ItemPath {
@@ -224,6 +225,172 @@ pub fn shows(screen: &Screen, path: &ItemPath, env: &dyn Env) -> bool {
     true
 }
 
+/// Every item's path, in drawing order.
+pub fn paths(screen: &Screen) -> Vec<ItemPath> {
+    fn walk(it: &Item, path: ItemPath, out: &mut Vec<ItemPath>) {
+        out.push(path.clone());
+        if let Item::If { then, otherwise, .. } = it {
+            for (j, c) in then.iter().enumerate() {
+                walk(c, path.child(List::Then, j), out);
+            }
+            for (j, c) in otherwise.iter().enumerate() {
+                walk(c, path.child(List::Else, j), out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (i, it) in screen.items.iter().enumerate() {
+        walk(it, ItemPath::top(i), &mut out);
+    }
+    out
+}
+
+/// `paths` without those inside another of them, sorted, once each.
+pub fn outermost(paths: &[ItemPath]) -> Vec<ItemPath> {
+    let mut out: Vec<ItemPath> = paths
+        .iter()
+        .filter(|p| !paths.iter().any(|q| q != *p && p.within(q)))
+        .cloned()
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Where `q` is once the item at `removed` is taken out of its list (`q`
+/// not inside it).
+fn after_removal(q: &ItemPath, removed: &ItemPath) -> ItemPath {
+    let n = removed.0.len();
+    let mut q = q.clone();
+    if q.0.len() >= n
+        && q.0[..n - 1] == removed.0[..n - 1]
+        && q.0[n - 1].list == removed.0[n - 1].list
+        && q.0[n - 1].index > removed.0[n - 1].index
+    {
+        q.0[n - 1].index -= 1;
+    }
+    q
+}
+
+/// Moves the items at `paths` (in their order) to `slot`: a path whose last
+/// index is the place in that list they go before, or the list's length
+/// for its end. Says where they are now, or none if they can't go there (a
+/// group into itself, a place that isn't there).
+pub fn move_to(screen: &mut Screen, paths: &[ItemPath], slot: &ItemPath) -> Option<Vec<ItemPath>> {
+    let moving = outermost(paths);
+    if moving.is_empty()
+        || moving
+            .iter()
+            .any(|m| item(screen, m).is_none() || (slot.0.len() > m.0.len() && slot.within(m)))
+        || slot.last()?.index > list_of(screen, slot)?.len()
+    {
+        return None;
+    }
+    let mut slot = slot.clone();
+    let mut taken = Vec::new();
+    // Last first, so the paths still to take stay right.
+    for p in moving.iter().rev() {
+        let i = p.last()?.index;
+        taken.push(list_of_mut(screen, p)?.remove(i));
+        slot = after_removal(&slot, p);
+    }
+    taken.reverse();
+    let at = slot.last()?.index;
+    let list = list_of_mut(screen, &slot)?;
+    let at = at.min(list.len());
+    let n = taken.len();
+    for (k, it) in taken.into_iter().enumerate() {
+        list.insert(at + k, it);
+    }
+    Some(
+        (0..n)
+            .map(|k| {
+                let mut p = slot.clone();
+                if let Some(last) = p.0.last_mut() {
+                    last.index = at + k;
+                }
+                p
+            })
+            .collect(),
+    )
+}
+
+/// The screen without the items at `paths` (and what they hold).
+pub fn without(screen: &Screen, paths: &[ItemPath]) -> Screen {
+    let mut s = screen.clone();
+    for p in outermost(paths).iter().rev() {
+        if let (Some(list), Some(step)) = (list_of_mut(&mut s, p), p.last())
+            && step.index < list.len()
+        {
+            list.remove(step.index);
+        }
+    }
+    s
+}
+
+/// What the builder alone notes about an item: hidden from its canvas,
+/// locked against the mouse, a group folded in the item list. Kept in
+/// `builder.ron`; members' screens never have it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Mark {
+    pub path: ItemPath,
+    pub hidden: bool,
+    pub locked: bool,
+    pub folded: bool,
+}
+
+impl Mark {
+    pub fn is_blank(&self) -> bool {
+        !(self.hidden || self.locked || self.folded)
+    }
+}
+
+/// Whether `path` is hidden, by its own mark or a group's it is in.
+pub fn hidden(marks: &[Mark], path: &ItemPath) -> bool {
+    marks.iter().any(|m| m.hidden && path.within(&m.path))
+}
+
+/// Whether `path` is locked, by its own mark or a group's it is in.
+pub fn locked(marks: &[Mark], path: &ItemPath) -> bool {
+    marks.iter().any(|m| m.locked && path.within(&m.path))
+}
+
+/// The marks of `old`'s items, moved to where those items are in `new`:
+/// the same place if the same item is still there, else where an equal
+/// item went (moved, reordered, put in a group), else the same place if
+/// an item of the same kind is there (it was changed). Others are dropped.
+pub fn follow(old: &Screen, new: &Screen, marks: &[Mark]) -> Vec<Mark> {
+    let mut out: Vec<Mark> = Vec::new();
+    let mut all: Option<Vec<ItemPath>> = None;
+    for m in marks {
+        let Some(was) = item(old, &m.path) else { continue };
+        let here = item(new, &m.path);
+        let to = if here == Some(was) {
+            Some(m.path.clone())
+        } else if let Some(p) = all
+            .get_or_insert_with(|| paths(new))
+            .iter()
+            .find(|p| item(new, p) == Some(was) && !out.iter().any(|o| o.path == **p))
+        {
+            Some(p.clone())
+        } else if here.is_some_and(|h| std::mem::discriminant(h) == std::mem::discriminant(was)) {
+            Some(m.path.clone())
+        } else {
+            None
+        };
+        if let Some(to) = to
+            && !out.iter().any(|o| o.path == to)
+        {
+            out.push(Mark {
+                path: to,
+                ..m.clone()
+            });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -245,6 +412,99 @@ mod tests {
             ])"##,
         )
         .unwrap()
+    }
+
+    fn names(s: &Screen) -> Vec<String> {
+        paths(s).iter().map(|p| title(item(s, p).unwrap())).collect()
+    }
+
+    #[test]
+    fn items_move_within_a_list_into_groups_and_out() {
+        let mut s = screen();
+        // The picture to the front of the list.
+        let at = move_to(&mut s, &[ItemPath::top(2)], &ItemPath::top(0)).unwrap();
+        assert_eq!(at, [ItemPath::top(0)]);
+        assert_eq!(names(&s)[0], "Picture \"img/a.png\"");
+        // The text (now 1) to the end: the slot after the group.
+        let at = move_to(&mut s, &[ItemPath::top(1)], &ItemPath::top(3)).unwrap();
+        assert_eq!(at, [ItemPath::top(2)]);
+        // The picture into the group's else, before "Ask"; the group moved up.
+        let into = ItemPath::top(1).child(List::Else, 0);
+        let at = move_to(&mut s, &[ItemPath::top(0)], &into).unwrap();
+        assert_eq!(at, [ItemPath::top(0).child(List::Else, 0)]);
+        assert_eq!(
+            names(&s),
+            [
+                "Condition \"admin\"",
+                "Button \"Console\"",
+                "Picture \"img/a.png\"",
+                "Button \"Ask\"",
+                "Text \"Hello\"",
+            ]
+        );
+        // And both out of it again, kept in their order, to the top's end.
+        let two = [
+            ItemPath::top(0).child(List::Else, 1),
+            ItemPath::top(0).child(List::Then, 0),
+        ];
+        let at = move_to(&mut s, &two, &ItemPath::top(2)).unwrap();
+        assert_eq!(at, [ItemPath::top(2), ItemPath::top(3)]);
+        assert_eq!(names(&s)[3..], ["Button \"Console\"", "Button \"Ask\""]);
+        // Not into itself, not past a list's end.
+        assert!(
+            move_to(
+                &mut s,
+                &[ItemPath::top(0)],
+                &ItemPath::top(0).child(List::Else, 0)
+            )
+            .is_none()
+        );
+        assert!(move_to(&mut s, &[ItemPath::top(1)], &ItemPath::top(9)).is_none());
+    }
+
+    #[test]
+    fn hidden_items_leave_the_drawing_and_marks_follow_their_items() {
+        let s = screen();
+        let shown = without(&s, &[ItemPath::top(1), ItemPath::top(1).child(List::Then, 0)]);
+        assert_eq!(shown.items.len(), 2);
+        let marks = vec![
+            Mark {
+                path: ItemPath::top(2),
+                locked: true,
+                ..Mark::default()
+            },
+            Mark {
+                path: ItemPath::top(1),
+                hidden: true,
+                ..Mark::default()
+            },
+        ];
+        assert!(locked(&marks, &ItemPath::top(2)) && !locked(&marks, &ItemPath::top(0)));
+        assert!(
+            hidden(&marks, &ItemPath::top(1).child(List::Else, 0)),
+            "a hidden group hides what it holds"
+        );
+        // The picture moves to the front: its lock goes with it, and the
+        // group's mark follows the group down one.
+        let mut moved = s.clone();
+        move_to(&mut moved, &[ItemPath::top(2)], &ItemPath::top(0)).unwrap();
+        let now = follow(&s, &moved, &marks);
+        assert!(now.iter().any(|m| m.locked && m.path == ItemPath::top(0)));
+        assert!(now.iter().any(|m| m.hidden && m.path == ItemPath::top(2)));
+        // A locked picture changed in place keeps its lock.
+        let mut changed = s.clone();
+        if let Some(Item::Image { src, .. }) = item_mut(&mut changed, &ItemPath::top(2)) {
+            *src = "img/b.png".into();
+        }
+        assert!(
+            follow(&s, &changed, &marks)
+                .iter()
+                .any(|m| m.locked && m.path == ItemPath::top(2))
+        );
+        // Deleted, its mark goes.
+        let mut gone = s.clone();
+        gone.items.remove(2);
+        assert!(!follow(&s, &gone, &marks).iter().any(|m| m.locked));
     }
 
     #[test]

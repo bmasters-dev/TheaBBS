@@ -4,6 +4,7 @@
 //! 10.7's.
 
 use crate::snap::SnapBox;
+use crate::tree::{self, ItemPath, Mark};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -104,6 +105,8 @@ pub struct Extras {
     pub guides_y: Vec<i32>,
     /// Snap boxes (10.5), drawn bottom first.
     pub boxes: Vec<SnapBox>,
+    /// Items hidden, locked or folded in the builder (10.6).
+    pub marks: Vec<Mark>,
 }
 
 impl Default for Extras {
@@ -114,6 +117,7 @@ impl Default for Extras {
             guides_x: Vec::new(),
             guides_y: Vec::new(),
             boxes: Vec::new(),
+            marks: Vec::new(),
         }
     }
 }
@@ -167,6 +171,58 @@ pub struct Document {
 }
 
 impl Document {
+    /// Moves the builder's marks to where their items went.
+    fn follow(&mut self, old: &Screen) {
+        if !self.extras.marks.is_empty() {
+            self.extras.marks = tree::follow(old, &self.screen, &self.extras.marks);
+        }
+    }
+
+    /// Changes an item's mark (hide, lock, fold): saved, but no undo step.
+    pub fn mark(&mut self, path: &ItemPath, f: impl FnOnce(&mut Mark)) {
+        let marks = &mut self.extras.marks;
+        let i = match marks.iter().position(|m| &m.path == path) {
+            Some(i) => i,
+            None => {
+                marks.push(Mark {
+                    path: path.clone(),
+                    ..Mark::default()
+                });
+                marks.len() - 1
+            }
+        };
+        f(&mut marks[i]);
+        if marks[i].is_blank() {
+            marks.remove(i);
+        }
+        self.dirty = true;
+    }
+
+    /// Hidden from the canvas, by its own mark or its group's.
+    pub fn hidden(&self, path: &ItemPath) -> bool {
+        tree::hidden(&self.extras.marks, path)
+    }
+
+    /// Locked against the mouse and the arrow keys.
+    pub fn locked(&self, path: &ItemPath) -> bool {
+        tree::locked(&self.extras.marks, path)
+    }
+
+    /// Left alone by clicks on the canvas: hidden or locked.
+    pub fn untouchable(&self, path: &ItemPath) -> bool {
+        self.hidden(path) || self.locked(path)
+    }
+
+    /// An item's own mark.
+    pub fn mark_of(&self, path: &ItemPath) -> Mark {
+        self.extras
+            .marks
+            .iter()
+            .find(|m| &m.path == path)
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// A new, empty screen.
     pub fn blank(name: &str) -> Document {
         let screen: Screen =
@@ -235,10 +291,22 @@ impl Document {
     }
 
     /// The same, shared, for drawing.
+    /// The screen as the canvas draws it: without what the builder hides.
     pub fn shared(&self) -> Arc<Package> {
+        let hidden: Vec<ItemPath> = self
+            .extras
+            .marks
+            .iter()
+            .filter(|m| m.hidden)
+            .map(|m| m.path.clone())
+            .collect();
         Arc::new(Package {
             source: String::new(),
-            screen: self.screen.clone(),
+            screen: if hidden.is_empty() {
+                self.screen.clone()
+            } else {
+                tree::without(&self.screen, &hidden)
+            },
             assets: self.assets.clone(),
             builder: None,
         })
@@ -309,6 +377,7 @@ impl Document {
         if self.screen == before.0 && self.extras.boxes == before.1 {
             return false;
         }
+        self.follow(&before.0);
         self.undo.push(Step {
             screen: before.0,
             boxes: before.1,
@@ -332,17 +401,20 @@ impl Document {
         let before = (self.screen.clone(), self.extras.boxes.clone());
         f(&mut self.screen, &mut self.extras.boxes);
         if self.screen != before.0 || self.extras.boxes != before.1 {
+            self.follow(&before.0);
             self.redo.clear();
             self.dirty = true;
         }
     }
 
     fn swap(&mut self, step: Step) -> Step {
-        Step {
+        let was = Step {
             screen: std::mem::replace(&mut self.screen, step.screen),
             boxes: std::mem::replace(&mut self.extras.boxes, step.boxes),
             what: step.what,
-        }
+        };
+        self.follow(&was.screen);
+        was
     }
 
     /// Like [`Document::change`], but a change made with the same `by`
@@ -464,6 +536,26 @@ mod tests {
         d.undo();
         assert_eq!(d.screen.canvas, Some((800, 600)));
         assert_eq!(d.screen.title, "One");
+    }
+
+    #[test]
+    fn marks_follow_their_items_through_undo() {
+        let mut d = Document::blank("x");
+        d.change("Add", |s| {
+            for x in [0, 50] {
+                let it = crate::make::make(crate::make::Tool::Raised, (x, 0, 40, 20), s);
+                s.items.extend(it);
+            }
+        });
+        d.mark(&ItemPath::top(1), |m| m.locked = true);
+        d.change("Move", |s| {
+            tree::move_to(s, &[ItemPath::top(1)], &ItemPath::top(0));
+        });
+        assert!(d.mark_of(&ItemPath::top(0)).locked, "the lock went with the item");
+        d.undo();
+        assert!(d.mark_of(&ItemPath::top(1)).locked, "and came back with it");
+        d.mark(&ItemPath::top(1), |m| m.locked = false);
+        assert!(d.extras.marks.is_empty(), "a blank mark isn't kept");
     }
 
     #[test]

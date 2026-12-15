@@ -897,6 +897,19 @@ are a good place to copy from (`starter/README.md` lists them).
     Each change is one step for undo, however many times you clicked
     the same arrows. Click the canvas, or the gray around it, to give
     the keys back to the screen.
+  - **Items** lists everything in drawing order (lower in the list is
+    drawn on top). Drag a row to a new place, or onto a condition
+    group's **then** or **else**, to put it inside; select several and
+    drag one of them to move them all. The arrow on a group folds it
+    away. The eye hides an item on the builder's canvas so you can get
+    at what's under it, and the lock keeps clicks, dragging and the
+    arrow keys off it; members see both as usual, and the builder
+    remembers them.
+  - With nothing selected, **Selected** shows the screen's own
+    settings: its title, canvas size, background color or picture,
+    the margin color round a canvas of another shape, how members'
+    terminals keep it, the wipe it arrives with and how long that
+    takes, and its menu bar and timers as screen format.
   - The **history** button (the clock beside undo and redo) lists
     every change since you opened the screen; click one to go back
     to it, or forward again.
