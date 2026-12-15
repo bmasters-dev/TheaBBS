@@ -74,6 +74,7 @@ The newest is first. While a version is being made, its notes collect under **Un
   that doesn't exist or that screens may not set, or applies a template screens may not apply;
   the log's advice names `--screen-settable`. `PlaySound` no longer stops a button's other
   steps (the terminal plays no sounds yet).
+  In **Items** a condition group's empty else has a row to drag items onto.
   **Delete the screen…** takes a screen off the board after asking, naming the screens that
   lead to it; the screens the board needs can't be deleted, and the published versions are
   kept, so a deleted screen can be put back.
@@ -111,6 +112,10 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Fixed
 
+- Guide errors found by the end-of-M10 test (#118): the screen reader words are **Said by
+  screen readers** and **Only decoration**, snap boxes split **Across** and **Down** and fill
+  row by row, `--screen-settable`, a backup holds the builder's folders, SVG isn't drawn, and
+  more.
 - "Wrong username or password" (and any other error under a form) no longer vanishes a second
   later when an account changes anywhere on the board: the refresh that follows drew the
   screen without the error, thought it had changed and sent it again (#111).

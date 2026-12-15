@@ -936,8 +936,8 @@ thea-admin backup folder <folder>|default
 
 - **backup** makes one zip file holding the whole board: the settings, a
   snapshot of the database (taken safely while the board runs), the
-  screens, documents, certificates, mail attachments and installed
-  add-ons. With
+  screens with the screen builder's drafts, kept versions and layouts,
+  documents, certificates, mail attachments and installed add-ons. With
   `--library-files` it also takes the files of libraries inside the board
   folder (they can be big; a library folder kept elsewhere is never
   taken). Backups go to `backups/` in the board folder unless `--folder`
@@ -1290,7 +1290,8 @@ draft the board published at its set time.
   press OK. **Ask yes or no first** and **Only if…** take steps of
   their own for each answer. The box itself still takes the steps
   typed as screen format, one a line, such as `Goto("games")` or
-  `Back`. (**Look when pointed at** and **Look when pressed** are
+  `Back`; a step with more than one part names them:
+  `Document(name: "rules", title: "House rules")`. (**Look when pointed at** and **Look when pressed** are
   how the button looks, not what it does.)
 - Other fields that take screen format have a **Choose…** of their
   own. The two looks offer lighter, darker, a line round it or a
@@ -1316,7 +1317,8 @@ draft the board published at its set time.
   opens the screen welcome".
 - **Items** lists everything in drawing order (lower in the list is
   drawn on top). Drag a row to a new place, or onto a condition
-  group's **then** or **else**, to put it inside; select several and
+  group's **then** or **else** (an empty one says "empty: drag items
+  here"), to put it inside; select several and
   drag one of them to move them all. The arrow on a group folds it
   away. The eye hides an item on the builder's canvas so you can get
   at what's under it, and the lock keeps clicks, dragging and the
@@ -1341,10 +1343,12 @@ draft the board published at its set time.
 - **Snap boxes** (the dashed-square tool beside the pointer) are
   orange boxes you draw on the canvas for things to drop into. A
   button, picture or text dragged or drawn over one snaps into it,
-  filling the cell under it; split a box into columns and rows and
-  four buttons dropped one after another make a tidy column.
+  filling the cell under it. Split a box with **Across** and **Down**:
+  it fills row by row, so a box one across makes four buttons dropped
+  one after another a tidy column, and two across makes two rows of
+  two.
   Double-click a box's tab for its settings: its name, what it holds
-  (anything, buttons, pictures or text), columns, rows, gap,
+  (anything, buttons, pictures or text), Across, Down, gap,
   padding, and whether pictures keep their shape (and where they
   sit) or fill the cell. Click the tab to choose the box: drag the
   tab to move it with everything in it, drag its handles to resize
@@ -1389,8 +1393,9 @@ the builder offers its last version published, as a draft.
   folder.
 - **Publish at a set time…** publishes the draft at a time you pick
   (in this computer's time), as the draft is then: you can go on
-  working on it till then. The board does it only while it's open; if
-  it's closed then, it publishes the screen when it next opens. The
+  working on it till then. The board does it within about 15 seconds
+  of that minute, and only while it's open; if it's closed then, it
+  publishes the screen when it next opens. The
   title under the window's name shows the time set; **Cancel the set
   time** keeps it a draft.
 - **Throw the draft away…** goes back to the published screen (a
@@ -1422,7 +1427,8 @@ the builder offers its last version published, as a draft.
   they would for them:
   they go to other screens (the builder opens them, your drafts
   included), go back, and set flags, which change what shows.
-  What only the board can do, such as opening mail, is described at
+  What only the board can do, such as opening mail or going forward
+  again, is described at
   the bottom of the window. Esc, or Try it again, goes back to
   building.
 

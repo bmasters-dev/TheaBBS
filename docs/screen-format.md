@@ -150,7 +150,7 @@ Image(rect: (0, 0, 1920, 1080), src: "img/main-bg.jpg", fit: Stretch),   // Stre
 - Optional `radius: 16` (rounded corners) and `opacity: 0.8` (D-31).
 - Optional `alt: "A map of the village"`: what a screen reader says for the picture (D-95). `alt: ""` marks it as only decoration, not to be read; left out, it is neither, and the screen builder asks.
 
-- Formats: PNG, JPEG, GIF (including animation), WebP, BMP, and SVG (drawn by `resvg`, which renders through tiny-skia like everything else).
+- Formats: PNG, JPEG, GIF (including animation), WebP and BMP. SVG is not drawn: save it as PNG.
 - Images are sent once and then cached by the client, keyed by content hash, so stale copies never need cleaning up by hand.
 
 ### 6.5 Background

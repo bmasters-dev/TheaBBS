@@ -152,12 +152,14 @@ fn add_rows(item: &Item, path: ItemPath, newest_first: bool, out: &mut Vec<Row>)
     });
     if let Item::If { then, otherwise, .. } = item {
         for (list, items, name) in [(List::Then, then, "then"), (List::Else, otherwise, "else")] {
-            if list == List::Else && items.is_empty() {
-                continue;
-            }
+            // An empty list keeps its row, to drop items onto.
             out.push(Row {
                 path: path.child(list, usize::MAX),
-                title: name.to_string(),
+                title: if items.is_empty() {
+                    format!("{name} (empty: drag items here)")
+                } else {
+                    name.to_string()
+                },
                 heading: true,
             });
             let mut each: Vec<(usize, &Item)> = items.iter().enumerate().collect();

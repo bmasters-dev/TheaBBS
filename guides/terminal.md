@@ -1,7 +1,7 @@
 # Calling a TheaBBS board: the terminal guide
 
 This guide is for members: the people who use a board. It covers
-`thea-term`, the program you connect with, as of version 0.7 (milestone M7).
+`thea-term`, the program you connect with, as of milestone M10.
 Board screens differ from board to board. This guide describes the
 **starter board** every new board begins with, so your board's menus may
 look different.
