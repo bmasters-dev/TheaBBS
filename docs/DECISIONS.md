@@ -17,7 +17,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
 | D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
-| D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type; the old names stay as aliases | 2026-12-14 |
+| D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type, the wiki, and the code; history left as written; the old names stay as aliases | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -667,6 +667,7 @@ These affect the first code. The rest can wait until their milestone.
 - **Kept as it is**: "broadcast" (a message to everyone online). The user asked whether it was really dated; it isn't: current apps use it the same way, and it says what it does.
 - **Where**: everything a person sees or types: the terminal, `thea-conf`, `thea-admin` (commands and options), the starter board, the screen and expression language (placeholders, conditions, actions, handler and screen names), the built-in flag and permission names, the add-on interface (not yet released, so it changes outright), the guides, the docs and the wiki.
 - **Kept working**: the old names stay accepted as aliases (`{user.handle}`, `bbs.sysop`, `Page`, `--sysop`, `login.screen`), so existing boards and screens go on working unchanged, as the British spellings did (American English). Stored data that people name (the `sysop` flag) is renamed by a migration.
-- **Left as written**: historical records (these decisions, past release notes, test reports) and names nobody sees (database columns, most internal code).
+- **Code too** (the user, later the same day: "all through the repository as well"): internal names, comments and database columns change as well, so the public code reads the same as the docs; columns and stored names are renamed by migrations (released migrations are never edited).
+- **Left as written**: historical records only (these decisions, past release notes, test reports), since they record what was true when written.
 - **When**: after the end-of-M7 test session, so its report matches what it tested; before 0.7.0.
 - **Decided 2026-12-14 by the user.**
