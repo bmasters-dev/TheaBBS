@@ -10,10 +10,10 @@ Screen(
         Button(rect: (20, 1012, 220, 56), style: Raised(caption: "Back"), key: Some(Key("Backspace")), tip: "The screen before this one", actions: [Back]),
         Button(rect: (260, 1012, 260, 56), style: Raised(caption: "F2 Main menu"), key: Some(Key("F2")), actions: [Goto("main")]),
         Button(rect: (540, 1012, 220, 56), style: Raised(caption: "F3 Mail"), key: Some(Key("F3")), actions: [Goto("mail")]),
-        Button(rect: (780, 1012, 260, 56), style: Raised(caption: "F4 Who is on"), key: Some(Key("F4")), actions: [Goto("whos_online")]),
-        Button(rect: (1060, 1012, 260, 56), style: Raised(caption: "F5 Page sysop"), key: Some(Key("F5")), tip: "Ask {bbs.admin} to chat", actions: [ChatWithAdmin]),
+        Button(rect: (780, 1012, 260, 56), style: Raised(caption: "F4 Who's online"), key: Some(Key("F4")), actions: [Goto("whos_online")]),
+        Button(rect: (1060, 1012, 260, 56), style: Raised(caption: "F5 Chat with admin"), key: Some(Key("F5")), tip: "Ask {bbs.admin} to chat", actions: [ChatWithAdmin]),
         Text(rect: (1340, 1008, 340, 32), text: "{user.username} · on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 22), style: []), color: "black", align: Right),
         Text(rect: (1340, 1040, 340, 32), text: "{session.time_left}", font: Font(face: "sans", size: (0, 22), style: []), color: "black", align: Right),
-        Button(rect: (1700, 1012, 200, 56), style: Raised(caption: "F10 Log off"), key: Some(Key("F10")), actions: [Goto("sign_out")]),
+        Button(rect: (1700, 1012, 200, 56), style: Raised(caption: "F10 Sign out"), key: Some(Key("F10")), actions: [Goto("sign_out")]),
     ],
 )

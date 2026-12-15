@@ -87,7 +87,7 @@ mod tests {
                 runs: vec![Run::plain("House "), Run::plain("rules")],
             },
             item(List::Number, 0, "Be kind"),
-            item(List::Bullet, 1, "even to sysops"),
+            item(List::Bullet, 1, "even to admins"),
             item(List::Number, 0, "No spam"),
             Block::Quote(vec![Block::Para {
                 align: Align::Left,
@@ -106,7 +106,7 @@ mod tests {
         ]);
         assert_eq!(
             plain(&doc),
-            "House rules\n1. Be kind\n  • even to sysops\n2. No spam\n> said\n> so\n----\n[The gate]\na | b"
+            "House rules\n1. Be kind\n  • even to admins\n2. No spam\n> said\n> so\n----\n[The gate]\na | b"
         );
     }
 }

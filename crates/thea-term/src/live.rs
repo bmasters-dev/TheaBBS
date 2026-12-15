@@ -31,7 +31,7 @@ pub struct Live {
 /// A word for the kind, shown before the text.
 fn label(kind: NoticeKind) -> &'static str {
     match kind {
-        NoticeKind::Broadcast => "From the sysop",
+        NoticeKind::Broadcast => "From the admin",
         NoticeKind::Page => "Page",
         NoticeKind::Forum => "Forums",
         NoticeKind::Mail => "Mail",
@@ -92,12 +92,12 @@ pub fn kind_label(kind: NoticeKind) -> &'static str {
 /// The words of a page's window: its title and lines.
 pub fn page_words(p: &PageAsk) -> (&'static str, Vec<String>) {
     let title = if p.sysop {
-        "Someone pages the sysop"
+        "Someone asks the admin to chat"
     } else {
-        "A page"
+        "A chat request"
     };
     let mut lines = vec![if p.sysop {
-        format!("{} would like to chat with the sysop.", p.from)
+        format!("{} would like to chat with the admin.", p.from)
     } else {
         format!("{} would like to chat with you.", p.from)
     }];
@@ -113,7 +113,7 @@ pub const PAGE_ANSWERS: [(&str, &str, PageAnswer); 3] = [
     ("Not now", "", PageAnswer::Refuse),
     (
         "Do not disturb",
-        "Refuse this page and any more until you turn it off",
+        "Refuse this chat request and any more until you turn it off",
         PageAnswer::DoNotDisturb,
     ),
 ];

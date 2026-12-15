@@ -163,7 +163,7 @@ impl Store {
     pub async fn create_conference(&self, name: &str, title: &str) -> Result<Conference, StoreError> {
         if !valid_conference_name(name) {
             return Err(refused(format!(
-                "{name:?} is not a conference name: up to {MAX_NAME} letters, digits, _ and -"
+                "{name:?} is not a forum name: up to {MAX_NAME} letters, digits, _ and -"
             )));
         }
         let title = check_title(title)?;
@@ -178,13 +178,13 @@ impl Store {
             .await
             .map_err(|e| match e {
                 sqlx::Error::Database(d) if d.is_unique_violation() => {
-                    refused(format!("there is already a conference called {name:?}"))
+                    refused(format!("there is already a forum called {name:?}"))
                 }
                 other => StoreError::Db(other),
             })?;
         self.conference_by_name(name)
             .await?
-            .ok_or_else(|| refused("the conference vanished"))
+            .ok_or_else(|| refused("the forum vanished"))
     }
 
     /// Every conference, in the sysop's order.
@@ -228,7 +228,7 @@ impl Store {
         .execute(&self.pool)
         .await?;
         if done.rows_affected() == 0 {
-            return Err(refused(format!("there is no conference called {name:?}")));
+            return Err(refused(format!("there is no forum called {name:?}")));
         }
         Ok(())
     }
@@ -244,7 +244,7 @@ impl Store {
                 .execute(&mut *tx)
                 .await?;
             if done.rows_affected() == 0 {
-                return Err(refused(format!("there is no conference called {name:?}")));
+                return Err(refused(format!("there is no forum called {name:?}")));
             }
         }
         // Renumber in steps of ten.

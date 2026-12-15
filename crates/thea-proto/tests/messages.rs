@@ -147,7 +147,7 @@ fn every_message_round_trips() {
         ToTerminal::AssetMissing { hash: h(3) },
         ToTerminal::Dialog {
             id: 1,
-            kind: DialogKind::Confirm("Log off?".into()),
+            kind: DialogKind::Confirm("Sign out?".into()),
         },
     ];
     for m in &to_terminal {

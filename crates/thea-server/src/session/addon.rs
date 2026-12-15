@@ -213,16 +213,16 @@ impl Session {
     async fn addon_goto(&mut self, addon: &str, screen: &str) {
         let screen = thea_screen::names::modern_screen(screen);
         let refused = if self.addon_hops >= MAX_HOPS {
-            Some("an add-on has moved the caller too often without the caller doing anything")
+            Some("an add-on has moved the member too often without the member doing anything")
         } else if self.user().is_none() {
-            Some("the caller has not logged in")
+            Some("the member has not signed in")
         } else if self.clock.out {
-            Some("the caller is out of time")
+            Some("the member is out of time")
         } else if super::OPEN.contains(&screen)
             || screen == super::clock::OUT_OF_TIME
             || screen.starts_with("parts/")
         {
-            Some("add-ons may not send callers there")
+            Some("add-ons may not send members there")
         } else if self.board.screens.load(screen).is_err() {
             Some("there is no such screen")
         } else {

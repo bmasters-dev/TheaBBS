@@ -159,12 +159,12 @@ impl Session {
                 }
                 self.private_accepted(node, by);
                 if p.sysop {
-                    format!("The sysop ({by}) accepted your page.")
+                    format!("The admin ({by}) accepted your chat request.")
                 } else {
-                    format!("{by} accepted your page.")
+                    format!("{by} accepted your chat request.")
                 }
             }
-            _ if p.sysop => "The sysop can't chat right now.".to_string(),
+            _ if p.sysop => "The admin can't chat right now.".to_string(),
             PageAnswer::DoNotDisturb => format!("{} does not want to be disturbed right now.", p.to),
             PageAnswer::Refuse => format!("{} can't chat right now.", p.to),
         };
@@ -183,16 +183,16 @@ impl Session {
     /// Pages the caller on `node` (from the who-is-on list).
     pub(super) async fn page_user(&mut self, node: u32, note: &str) {
         let Some((me, handle)) = self.me() else {
-            return self.hostile("a page before logging in");
+            return self.hostile("a chat request before signing in");
         };
         let refusal = if self.guest {
-            Some("Guests can't page other callers.".to_string())
+            Some("Guests can't send chat requests.".to_string())
         } else if self.waiting_for_approval().await {
-            Some("Mail, Chat and paging open when the sysop approves your account.".to_string())
+            Some("Mail and Chat open when the admin approves your account.".to_string())
         } else if node == me {
-            Some("You can't page yourself.".to_string())
+            Some("You can't ask yourself to chat.".to_string())
         } else if self.paging.is_some() {
-            Some("You are already paging someone. Wait for an answer first.".to_string())
+            Some("You already sent a chat request. Wait for an answer first.".to_string())
         } else if !self.has_keys(&handle).await {
             Some(NO_KEYS_TO_PAGE.to_string())
         } else {
@@ -202,7 +202,7 @@ impl Session {
                 _ => false,
             };
             match callee {
-                None => Some("That caller has left.".to_string()),
+                None => Some("That member has left.".to_string()),
                 Some(c) if c.busy => Some(format!("{} does not want to be disturbed right now.", c.handle)),
                 Some(c) if c.guest => Some("Guests can't take part in private chats.".to_string()),
                 // A private chat is end-to-end encrypted: without keys on
@@ -227,7 +227,7 @@ impl Session {
                     info!(from = %handle, to = %c.handle, "page");
                     self.log(Kind::PageUser, format!("paged {}", c.handle), None)
                         .await;
-                    self.notify(NoticeKind::Page, format!("Paging {}…", c.handle));
+                    self.notify(NoticeKind::Page, format!("Asking {} to chat…", c.handle));
                     self.paging = Some(Paging {
                         page,
                         to: c.handle,
@@ -298,12 +298,12 @@ impl Session {
         // waiting for approval may not use yet: they can still reach the
         // sysop, by a message (D-45: how a visitor asks for access).
         let closed = if self.guest {
-            Some("Guests can't chat with the sysop, but you can leave them a message.")
+            Some("Guests can't chat with the admin, but you can leave them a message.")
         } else if self.waiting_for_approval().await {
-            Some("Chat opens when the sysop approves your account. You can leave them a message meanwhile.")
+            Some("Chat opens when the admin approves your account. You can leave them a message meanwhile.")
         } else if !self.has_keys(&handle).await {
             Some(
-                "A chat with the sysop needs your keys for private messages, which are not set up yet (Window, Keys and safety numbers). You can leave the sysop a message instead.",
+                "A chat with the admin needs your keys for private messages, which are not set up yet (Window, Keys and safety numbers). You can leave the admin a message instead.",
             )
         } else {
             None
@@ -319,7 +319,7 @@ impl Session {
         if self.paging.is_some() {
             return self.notify(
                 NoticeKind::Page,
-                "You are already paging someone. Wait for an answer first.",
+                "You already sent a chat request. Wait for an answer first.",
             );
         }
         let open = self.paging_open().await;
@@ -336,9 +336,9 @@ impl Session {
         }
         if admins.is_empty() {
             let text = if open {
-                "The sysop is not on right now. Leave a message?"
+                "The admin is not on right now. Leave a message?"
             } else {
-                "The sysop is not taking pages at this hour. Leave a message?"
+                "The admin is not taking chat requests at this hour. Leave a message?"
             };
             let id = self.dialog(DialogKind::Ask {
                 text: text.into(),
@@ -360,12 +360,12 @@ impl Session {
                 },
             );
         }
-        info!(from = %handle, sysops = admins.len(), "sysop paged");
-        self.log(Kind::PageSysop, "paged the sysop", None).await;
-        self.notify(NoticeKind::Page, "Paging the sysop…");
+        info!(from = %handle, sysops = admins.len(), "admin asked to chat");
+        self.log(Kind::PageSysop, "asked the admin to chat", None).await;
+        self.notify(NoticeKind::Page, "Asking the admin to chat…");
         self.paging = Some(Paging {
             page,
-            to: "the sysop".into(),
+            to: "the admin".into(),
             waiting: admins.into_iter().collect(),
             sysop: true,
             until: Instant::now() + PAGE_RINGS,
@@ -385,8 +385,8 @@ impl Session {
         };
         match self.board.store.leave_sysop_message(id, &handle, &body).await {
             Ok(_) => {
-                info!(from = %handle, "message left for the sysop");
-                self.log(Kind::PageSysop, "left a message for the sysop", None)
+                info!(from = %handle, "message left for the admin");
+                self.log(Kind::PageSysop, "left a message for the admin", None)
                     .await;
                 // Also as mail to each sysop, sealed to them (or waiting
                 // for their keys).
@@ -395,10 +395,10 @@ impl Session {
                 for (id, h) in self.board.store.sysops().await.unwrap_or_default() {
                     crate::mail::system_mail(&self.board, id, &h, &subject, &body).await;
                 }
-                self.message("Thanks. The sysop will see your message.");
+                self.message("Thanks. The admin will see your message.");
             }
             Err(e) => {
-                warn!("leaving a message for the sysop: {e}");
+                warn!("leaving a message for the admin: {e}");
                 self.message("Your message could not be kept just now. Please try later.");
             }
         }
@@ -411,7 +411,7 @@ impl Session {
             self.board.post(*n, Live::Over { page: p.page });
         }
         let text = if p.sysop {
-            "The sysop did not answer.".to_string()
+            "The admin did not answer.".to_string()
         } else {
             format!("No answer from {}.", p.to)
         };

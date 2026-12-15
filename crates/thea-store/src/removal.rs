@@ -107,7 +107,7 @@ impl Store {
         .await?;
         if sysops == [user] {
             return Err(refused(format!(
-                "{handle} is the board's only sysop: make someone else a sysop first"
+                "{handle} is the board's only admin: make someone else an admin first"
             )));
         }
 
@@ -321,8 +321,8 @@ mod tests {
     #[test]
     fn a_handle_is_unnamed_as_a_whole_word_only() {
         assert_eq!(
-            unname("kicked Sam: disconnected Cat on node 4, sorry cat", "Cat").as_deref(),
-            Some("kicked Sam: disconnected a former member on node 4, sorry a former member")
+            unname("kicked Sam: disconnected Cat on connection 4, sorry cat", "Cat").as_deref(),
+            Some("kicked Sam: disconnected a former member on connection 4, sorry a former member")
         );
         assert_eq!(
             unname("Moved Cat to lapsed.", "cat").as_deref(),

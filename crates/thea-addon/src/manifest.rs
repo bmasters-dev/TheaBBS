@@ -646,7 +646,7 @@ mod tests {
             "name = \"x\"\nversion = \"1\"\ntitle = \"Hello\\nIt asks to: nothing\"",
             "name = \"x\"\nversion = \"1\"\nauthor = \"\\u001b[32mgreen\"",
             "name = \"x\"\nversion = \"1\"\nabout = \"a \\u202e reversed\"",
-            "name = \"x\"\nversion = \"1\"\ncapabilities = [\"users.flags\"]\nflags = [\"sysop\"]",
+            "name = \"x\"\nversion = \"1\"\ncapabilities = [\"users.flags\"]\nflags = [\"admin\"]",
             "name = \"x\"\nversion = \"1\"\nflags = [\"winner\"]",
         ];
         for text in bad {

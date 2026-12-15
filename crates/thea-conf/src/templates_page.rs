@@ -246,7 +246,7 @@ fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
     ui::row(
         &gives,
         "Screens may apply it",
-        "Lets a screen's ApplyTemplate action put a caller on it, as when they buy VIP with credits.",
+        "Lets a screen's ApplyTemplate action put a member on it, as when they buy VIP with credits.",
         &screens,
     );
 
@@ -396,7 +396,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
     ui::row(
         &form,
         "Who has it",
-        "Screens may set only flags marked so. The sysop flag can never be everyone's or set by screens.",
+        "Screens may set only flags marked so. The admin flag can never be everyone's or set by screens.",
         &checks,
     );
     let define = gtk::Button::with_label("Define");
@@ -421,11 +421,11 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
 fn permissions_view(state: &Shared) -> gtk::Widget {
     let (scroll, content) = ui::page(
         "Permissions",
-        "Who may do what on the whole board, each a condition such as sysop, \"vip\" in user.flags, or user.visits >= 10. Leave a box empty for the default. Conferences and libraries can set their own on the Areas page.",
+        "Who may do what on the whole board, each a condition such as admin, \"vip\" in user.flags, or user.visits >= 10. Leave a box empty for the default. Forums and libraries can set their own on the Areas page.",
     );
     scroll.set_vexpand(true);
     let all = ui::read(state, tp::permissions).unwrap_or_default();
-    let powers = ui::section(&content, "Sysop powers");
+    let powers = ui::section(&content, "Admin powers");
     let areas = ui::section(&content, "Files and forums");
     for p in all {
         let rows = if p.name.starts_with("admin.") {

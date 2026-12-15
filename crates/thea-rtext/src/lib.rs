@@ -369,7 +369,7 @@ mod tests {
                 runs: vec![
                     Run::plain("Hi {user.username}, {{literal}} {nope}"),
                     Run::styled(
-                        "{bbs.users} callers",
+                        "{bbs.users} members",
                         Style {
                             link: Some("https://example.org/{bbs.users}".into()),
                             ..Style::default()
@@ -390,7 +390,7 @@ mod tests {
             "Hi {bbs.users} **x** [a](http://e), {literal} {nope}"
         );
         assert!(runs[0].style.is_plain());
-        assert_eq!(runs[1].text, "12 callers");
+        assert_eq!(runs[1].text, "12 members");
         assert_eq!(
             runs[1].style.link.as_deref(),
             Some("https://example.org/{bbs.users}")

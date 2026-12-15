@@ -150,7 +150,7 @@ pub(crate) async fn sysops(tx: &mut Transaction<'_, Sqlite>) -> Result<Vec<i64>,
 pub(crate) async fn keep_a_sysop(tx: &mut Transaction<'_, Sqlite>, before: &[i64]) -> Result<(), StoreError> {
     if !before.is_empty() && sysops(tx).await?.is_empty() {
         return Err(StoreError::Refused(
-            "that would leave the board with no sysop: make someone else a sysop first".into(),
+            "that would leave the board with no admin: make someone else an admin first".into(),
         ));
     }
     Ok(())

@@ -174,7 +174,7 @@ impl MainUi {
                     sysop.append_item(&item);
                 }
             }
-            bar.append_submenu(Some("_Sysop"), &sysop);
+            bar.append_submenu(Some("_Admin"), &sysop);
         }
         let windows = gio::Menu::new();
         let tools = gio::Menu::new();
@@ -443,7 +443,7 @@ impl BoardList {
             if e.token.is_some() {
                 b.append(&button(
                     "Someone else",
-                    "Log in with another handle this time; this computer still remembers yours",
+                    "Sign in with another username this time; this computer still remembers yours",
                     move || act(|a| a.call_as_someone_else(i)),
                 ));
             }
@@ -591,7 +591,7 @@ impl StatusBar {
         let keys = line("", &["dim-label"]);
         let busy = gtk::ToggleButton::builder()
             .label("Do not disturb")
-            .tooltip_text("Turn pages away while this is on")
+            .tooltip_text("Turn chat requests away while this is on")
             .build();
         busy.add_css_class("flat");
         busy.connect_clicked(|_| act(App::toggle_do_not_disturb));
@@ -629,7 +629,7 @@ impl StatusBar {
     fn refresh(&self, app: &App) {
         let Some(o) = &app.online else { return };
         set_label(&self.board, &o.board_name);
-        set_label(&self.user, o.user.as_deref().unwrap_or("not logged in"));
+        set_label(&self.user, o.user.as_deref().unwrap_or("not signed in"));
         set_label(
             &self.screen,
             &app.view
@@ -763,7 +763,7 @@ fn line_dropped(parent: &gtk::Window, reason: &str) -> gtk::Window {
         &[
             label(reason, &[]).upcast(),
             label(
-                "Call again soon, and the board takes you back to where you were. Later, or after the board restarts, you log in again.",
+                "Come back soon, and the board takes you back to where you were. Later, or after the board restarts, you sign in again.",
                 &[],
             )
             .upcast(),
@@ -791,7 +791,7 @@ fn key_warning(parent: &gtk::Window, name: &str, before: &str, now: &str) -> gtk
             )
             .upcast(),
             label(
-                "Only go on if the sysop has told you the key changed, and the new key below is the one they gave you.",
+                "Only go on if the admin has told you the key changed, and the new key below is the one they gave you.",
                 &[],
             )
             .upcast(),

@@ -203,7 +203,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     fact(&facts, "Calls", &u.calls.to_string());
     fact(&facts, "Last call", d.last_call.as_deref().unwrap_or("never"));
     fact(&facts, "Credits", &d.credits.to_string());
-    fact(&facts, "Two-step login", if u.two_step { "on" } else { "off" });
+    fact(&facts, "Two-step sign-in", if u.two_step { "on" } else { "off" });
     fact(
         &facts,
         "Last day",
@@ -265,7 +265,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             ui::row(
                 &about,
                 &name,
-                if sysop_only { "only the sysop sees it" } else { "" },
+                if sysop_only { "only the admin sees it" } else { "" },
                 &l,
             );
         }
@@ -330,7 +330,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     }
     if u.two_step {
         act(
-            "Turn two-step login off",
+            "Turn two-step sign-in off",
             "For a member who lost their authenticator: the password alone logs them in.",
             members::two_step_off,
         );
@@ -357,7 +357,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     ui::row(
         &acts,
         "Temporary password",
-        "Type it and press Enter: they choose their own at their next login.",
+        "Type it and press Enter: they choose their own at their next sign-in.",
         &password,
     );
 
@@ -494,7 +494,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     ui::row(
         &gone,
         "Remove the member",
-        "Closes the account. You choose whether what they wrote stays or is erased too; their handle is held for 90 days either way.",
+        "Closes the account. You choose whether what they wrote stays or is erased too; their username is held for 90 days either way.",
         &remove,
     );
     drop(s);

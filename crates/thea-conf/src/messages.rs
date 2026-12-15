@@ -27,7 +27,7 @@ pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> 
     }
     let to = to.trim();
     let (who, user) = if to.is_empty() {
-        ("everyone who is on".to_string(), None)
+        ("everyone who's online".to_string(), None)
     } else {
         let u = board
             .run(board.store.user_by_handle(to))
@@ -42,7 +42,7 @@ pub fn broadcast(board: &Board, text: &str, to: &str) -> Result<String, String> 
         format!("sent a broadcast to {who}: {text}"),
     );
     Ok(format!(
-        "Sent to {who}. A running board shows it within a second; nobody who calls later sees it."
+        "Sent to {who}. A running board shows it within a second; nobody who comes later sees it."
     ))
 }
 
@@ -74,7 +74,7 @@ pub fn delete(board: &Board, id: i64) -> Result<String, String> {
         board.note(
             thea_server::activity::Kind::Setting,
             None,
-            "deleted a message left for the sysop",
+            "deleted a message left for the admin",
         );
         Ok("Message deleted.".into())
     } else {
@@ -104,7 +104,7 @@ mod tests {
         assert!(
             broadcast(&b, "Hello all", "")
                 .expect("all")
-                .starts_with("Sent to everyone who is on.")
+                .starts_with("Sent to everyone who's online.")
         );
         assert!(
             broadcast(&b, "Hi Ann", "ann")

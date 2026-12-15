@@ -20,19 +20,19 @@ pub const RESERVED: [&str; 9] = [
 pub fn check(handle: &str) -> Result<(), &'static str> {
     let n = handle.chars().count();
     if !(2..=24).contains(&n) {
-        return Err("a handle has 2 to 24 characters");
+        return Err("a username has 2 to 24 characters");
     }
     if !handle.starts_with(|c: char| c.is_ascii_alphabetic()) {
-        return Err("a handle starts with a letter");
+        return Err("a username starts with a letter");
     }
     if !handle
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-' | '.'))
     {
-        return Err("a handle has only letters, digits, spaces, _ - and .");
+        return Err("a username has only letters, digits, spaces, _ - and .");
     }
     if handle.ends_with(' ') {
-        return Err("a handle does not end with a space");
+        return Err("a username does not end with a space");
     }
     Ok(())
 }
@@ -93,6 +93,6 @@ mod tests {
         assert_eq!(key("Night  Owl"), key("night owl"));
         assert_eq!(key("NIGHT OWL"), "night owl");
         assert!(is_reserved("SysOp"));
-        assert!(!is_reserved("Sysop Jr"));
+        assert!(!is_reserved("Admin Jr"));
     }
 }

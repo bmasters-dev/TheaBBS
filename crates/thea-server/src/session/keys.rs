@@ -112,7 +112,7 @@ impl Session {
             return self.refuse_keys("Only members have keys.");
         }
         if handles.len() > MAX_HANDLES {
-            return self.hostile("too many handles in GetKeys");
+            return self.hostile("too many usernames in GetKeys");
         }
         let store = &self.board.store;
         let mut keys = Vec::new();

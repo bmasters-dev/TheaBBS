@@ -156,7 +156,7 @@ pub fn temporary_password(board: &Board, id: i64, password: &str) -> Result<Stri
         format!("temporary password for {}", u.handle),
     );
     Ok(format!(
-        "{} must choose a new password at their next login.",
+        "{} must choose a new password at their next sign-in.",
         u.handle
     ))
 }
@@ -169,10 +169,10 @@ pub fn two_step_off(board: &Board, id: i64) -> Result<String, String> {
         board,
         Kind::Setting,
         Some(id),
-        format!("two-step login off for {}", u.handle),
+        format!("two-step sign-in off for {}", u.handle),
     );
     Ok(format!(
-        "Two-step login is off for {}: the password alone logs them in.",
+        "Two-step sign-in is off for {}: the password alone logs them in.",
         u.handle
     ))
 }
@@ -205,7 +205,7 @@ pub fn set_template(board: &Board, id: i64, template: &str, minimum: bool) -> Re
 pub fn credits(board: &Board, id: i64, amount: i64, reason: &str) -> Result<String, String> {
     let u = detail(board, id)?.user;
     let reason = if reason.trim().is_empty() {
-        "from the sysop"
+        "from the admin"
     } else {
         reason.trim()
     };
@@ -411,7 +411,7 @@ mod tests {
             .expect("log");
         assert!(
             log.iter()
-                .all(|r| r.text.ends_with("(by the sysop, with thea-conf)"))
+                .all(|r| r.text.ends_with("(by the admin, with thea-conf)"))
         );
         assert!(log.len() >= 6, "{log:?}");
     }
@@ -425,8 +425,8 @@ mod tests {
         let ann = b
             .run(b.store.create_user("Ann", "a good password", false))
             .expect("ann");
-        let e = remove(&b, sam.id, false).expect_err("only sysop");
-        assert!(e.contains("only sysop"), "{e}");
+        let e = remove(&b, sam.id, false).expect_err("only admin");
+        assert!(e.contains("only admin"), "{e}");
         let said = remove(&b, ann.id, false).expect("remove");
         assert!(said.starts_with("Removed Ann."), "{said}");
         assert!(b.run(b.store.handle_held("Ann")).expect("held"));

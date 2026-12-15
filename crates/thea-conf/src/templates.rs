@@ -214,18 +214,18 @@ pub fn permission_help(p: &str) -> &'static str {
     match p {
         "admin.users" => "Edit accounts, flags, allowances and templates; approve new members.",
         "admin.files" => "Approve uploads, edit and move files, manage libraries.",
-        "admin.forums" => "Moderate topics and messages; manage conferences.",
+        "admin.forums" => "Moderate topics and messages; manage forums.",
         "admin.screens" => "Reload screens, see screen errors, preview as another member.",
         "admin.settings" => "Board settings, add-on settings, scheduled jobs.",
         "admin.chat" => "Moderate chat rooms, page and break into chat.",
-        "admin.monitor" => "See who is on and the activity log; disconnect callers.",
+        "admin.monitor" => "See who's online and the activity log; disconnect members.",
         "view" => "See a library's file list.",
         "download" => "Download (and so see the list).",
         "view_new" => "See files waiting for approval. Closed until set.",
         "download_new" => "Download files waiting for approval. Closed until set.",
         "upload" => "Add files.",
         "replace" => "Replace or delete files. Closed until set.",
-        "read" => "Read a conference's forums.",
+        "read" => "Read a forum's topics.",
         "write" => "Reply (and so read).",
         "add_topic" => "Start topics (and so reply and read).",
         "delete_own" => "Delete one's own messages.",
@@ -361,19 +361,19 @@ mod tests {
             ("admin.users", "admin", true)
         );
 
-        assert!(check_condition("sysop or cosysop").is_ok());
-        assert!(check_condition("sysop or").is_err());
+        assert!(check_condition("admin or coadmin").is_ok());
+        assert!(check_condition("admin or").is_err());
         assert!(
             check_condition("user.visits").is_err(),
             "a number, not a condition"
         );
-        assert!(set_permission(&b, "admin.forums", "sysop or").is_err());
-        set_permission(&b, "admin.forums", "sysop or cosysop").expect("set");
+        assert!(set_permission(&b, "admin.forums", "admin or").is_err());
+        set_permission(&b, "admin.forums", "admin or coadmin").expect("set");
         let p = permissions(&b).expect("list");
         let forums = p.iter().find(|p| p.name == "admin.forums").expect("forums");
         assert_eq!(
             (forums.expression.as_str(), forums.default),
-            ("sysop or cosysop", false)
+            ("admin or coadmin", false)
         );
         let said = set_permission(&b, "admin.forums", " ").expect("clear");
         assert_eq!(said, "admin.forums is back to its default: admin.");

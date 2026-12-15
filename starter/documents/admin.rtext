@@ -1,0 +1,19 @@
+// Notes for the admin, opened by the Admin button on the main menu (only
+// members with the admin.settings power see it).
+(
+  version: 1,
+  blocks: [
+    Heading(level: 1, runs: [(text: "Admin notes")]),
+    Para(runs: [(text: "The board's settings are changed in "), (text: "thea-conf", style: (font: "mono")), (text: ", the configuration program on the board's computer, which has a page for each part of the board, or with "), (text: "thea-admin", style: (font: "mono")), (text: " on the server's command line. The terminal's Admin menu shows who's online, the activity log, members and uploads waiting for approval, and a broadcast box. Some useful thea-admin commands:")]),
+    Table(header: true, rows: [
+      [[(text: "Command", style: (bold: true))], [(text: "What it does", style: (bold: true))]],
+      [[(text: "user approve <username>", style: (font: "mono"))], [(text: "Opens files, mail and chat to a new member")]],
+      [[(text: "join open|approval|invite|closed", style: (font: "mono"))], [(text: "Who may join")]],
+      [[(text: "two-step none|admins|everyone", style: (font: "mono"))], [(text: "Who must use two-step sign-in")]],
+      [[(text: "locked gray|hide", style: (font: "mono"))], [(text: "How locked menu items look")]],
+      [[(text: "doc import <file.md> <name>", style: (font: "mono"))], [(text: "Turns a Markdown file into a document")]],
+    ]),
+    Para(runs: [(text: "Documents are "), (text: ".rtext", style: (font: "mono")), (text: " files in the board's "), (text: "documents", style: (font: "mono")), (text: " folder. Edit them by hand, or write Markdown and import it.")]),
+    Para(runs: [(text: "The admin guide that comes with TheaBBS ("), (text: "guides/sysop.md", style: (font: "mono")), (text: ") describes every command; "), (text: "thea-admin help", style: (font: "mono")), (text: " lists them; "), (text: "guides/conf.md", style: (font: "mono")), (text: " walks through thea-conf.")]),
+  ],
+)

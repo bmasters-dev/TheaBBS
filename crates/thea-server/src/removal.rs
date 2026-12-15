@@ -49,7 +49,7 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
         == [user]
     {
         return Err(format!(
-            "{} is the board's only sysop: make someone else a sysop first",
+            "{} is the board's only admin: make someone else an admin first",
             u.handle
         ));
     }

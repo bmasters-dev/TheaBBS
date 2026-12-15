@@ -92,7 +92,7 @@ fn init_then_users() {
         &["--config", b, "user", "create", "Ann", "--sysop"],
         "long enough pw\nlong enough pw\n",
     );
-    assert!(ok && out.contains("Made Ann, a sysop."), "{out}");
+    assert!(ok && out.contains("Made Ann, an admin."), "{out}");
     let (ok, out) = admin(
         &["--config", b, "user", "create", "ann"],
         "long enough pw\nlong enough pw\n",
@@ -193,7 +193,7 @@ fn init_then_users() {
     );
     // Ann is the only sysop: she can't be put on a template without it.
     let (ok, out) = admin(&["--config", b, "user", "template", "ann", "restricted"], "");
-    assert!(!ok && out.contains("no sysop"), "{out}");
+    assert!(!ok && out.contains("no admin"), "{out}");
     let (ok, out) = admin(
         &["--config", b, "user", "create", "Sam", "--sysop"],
         "long enough pw\nlong enough pw\n",
@@ -255,7 +255,7 @@ fn init_then_users() {
     assert!(ok && out.contains("already approved"), "{out}");
     let (ok, out) = admin(&["--config", b, "two-step"], "");
     assert!(
-        ok && out.contains("Two-step login: none: two-step sign-in is up to each member"),
+        ok && out.contains("Two-step sign-in: none: two-step sign-in is up to each member"),
         "{out}"
     );
     let (ok, out) = admin(&["--config", b, "two-step", "sysops"], "");
@@ -276,14 +276,14 @@ fn init_then_users() {
             "permission",
             "set",
             "admin.forums",
-            "sysop or moderator",
+            "admin or moderator",
         ],
         "",
     );
-    assert!(ok && out.contains("admin.forums: sysop or moderator"), "{out}");
+    assert!(ok && out.contains("admin.forums: admin or moderator"), "{out}");
     let (ok, out) = admin(&["--config", b, "permission", "list"], "");
     assert!(
-        ok && out.contains("admin.forums    sysop or moderator\n"),
+        ok && out.contains("admin.forums    admin or moderator\n"),
         "{out}"
     );
     let (ok, out) = admin(
@@ -326,7 +326,7 @@ fn conferences_and_their_permissions() {
         &["--config", b, "conference", "create", "staff", "Staff room"],
         "",
     );
-    assert!(ok && out.contains("OpenForums(conference: \"staff\""), "{out}");
+    assert!(ok && out.contains("OpenForums(forum: \"staff\""), "{out}");
     let (ok, out) = admin(&["--config", b, "conference", "create", "main", "Again"], "");
     assert!(!ok && out.contains("already"), "{out}");
     let (ok, out) = admin(&["--config", b, "conference", "order", "staff", "main"], "");
@@ -340,7 +340,7 @@ fn conferences_and_their_permissions() {
             "staff",
             "Back office",
             "--description",
-            "Sysops only",
+            "Admins only",
         ],
         "",
     );
@@ -391,7 +391,7 @@ fn conferences_and_their_permissions() {
         ],
         "",
     );
-    assert!(!ok && out.contains("no conference"), "{out}");
+    assert!(!ok && out.contains("no forum"), "{out}");
 }
 
 #[test]
@@ -406,12 +406,12 @@ fn broadcasts_paging_hours_and_sysop_messages() {
     let (ok, out) = admin(&["--config", b, "paging-hours", "20:00-2:30"], "");
     assert!(ok && out.contains("from 20:00 to 02:30"), "{out}");
     let (ok, out) = admin(&["--config", b, "paging-hours", "teatime"], "");
-    assert!(!ok && out.contains("not paging hours"), "{out}");
+    assert!(!ok && out.contains("not chat hours"), "{out}");
     let (ok, out) = admin(&["--config", b, "paging-hours"], "");
     assert!(ok && out.contains("20:00 to 02:30"), "kept: {out}");
 
     let (ok, out) = admin(&["--config", b, "broadcast", "Back in ten minutes"], "");
-    assert!(ok && out.contains("everyone who is on"), "{out}");
+    assert!(ok && out.contains("everyone who's online"), "{out}");
     let (ok, out) = admin(&["--config", b, "broadcast", "Hi", "--to", "Nobody"], "");
     assert!(!ok && out.contains("no user called Nobody"), "{out}");
     let (ok, out) = admin(&["--config", b, "broadcast", "  "], "");
@@ -444,18 +444,18 @@ fn chat_rooms() {
             "staff",
             "Staff",
             "--topic",
-            "Sysops only",
+            "Admins only",
         ],
         "",
     );
     assert!(
-        ok && out.contains("Chat(\"staff\")") && out.contains("Sysops only"),
+        ok && out.contains("Chat(\"staff\")") && out.contains("Admins only"),
         "{out}"
     );
-    let (ok, out) = admin(&["--config", b, "room", "access", "staff", "sysop or"], "");
+    let (ok, out) = admin(&["--config", b, "room", "access", "staff", "admin or"], "");
     assert!(!ok, "a broken expression is refused: {out}");
-    let (ok, out) = admin(&["--config", b, "room", "access", "staff", "sysop"], "");
-    assert!(ok && out.contains("[if sysop; no log]"), "{out}");
+    let (ok, out) = admin(&["--config", b, "room", "access", "staff", "admin"], "");
+    assert!(ok && out.contains("[if admin; no log]"), "{out}");
     let (ok, out) = admin(&["--config", b, "room", "log", "staff", "on"], "");
     assert!(ok && out.contains("keeps a log"), "{out}");
     let (ok, out) = admin(&["--config", b, "room", "access", "staff", "everyone"], "");
@@ -569,7 +569,7 @@ fn libraries_and_scans() {
         ],
         "",
     );
-    assert!(!ok && out.contains("no conference"), "{out}");
+    assert!(!ok && out.contains("no forum"), "{out}");
     let (ok, out) = admin(
         &[
             "--config",
@@ -577,7 +577,7 @@ fn libraries_and_scans() {
             "permission",
             "set",
             "view",
-            "sysop",
+            "admin",
             "--library",
             "games",
         ],
@@ -586,7 +586,7 @@ fn libraries_and_scans() {
     assert!(ok, "{out}");
     let (_, out) = admin(&["--config", b, "library", "show", "games"], "");
     assert!(
-        out.contains("view          sysop") && out.contains("view_new      false"),
+        out.contains("view          admin") && out.contains("view_new      false"),
         "{out}"
     );
     let (ok, out) = admin(
@@ -624,17 +624,17 @@ fn the_activity_log() {
     let (ok, out) = admin(&["--config", b, "activity"], "");
     assert!(ok, "{out}");
     assert!(
-        out.contains("new_user") && out.contains("Ann: Ann made (by the sysop"),
+        out.contains("new_user") && out.contains("Ann: Ann made (by the admin"),
         "{out}"
     );
     assert!(
-        out.contains("setting") && out.contains("paging hours set to 18:00-23:00"),
+        out.contains("setting") && out.contains("chat hours set to 18:00-23:00"),
         "{out}"
     );
     let (_, out) = admin(&["--config", b, "activity", "user", "ann"], "");
-    assert!(out.contains("Ann made") && !out.contains("paging"), "{out}");
+    assert!(out.contains("Ann made") && !out.contains("chat hours"), "{out}");
     let (_, out) = admin(&["--config", b, "activity", "--kind", "setting"], "");
-    assert!(!out.contains("Ann made") && out.contains("paging"), "{out}");
+    assert!(!out.contains("Ann made") && out.contains("chat hours"), "{out}");
     let (ok, out) = admin(&["--config", b, "activity", "--kind", "lunch"], "");
     assert!(!ok && out.contains("not a kind"), "{out}");
 
@@ -770,13 +770,13 @@ fn amounts_with_units_end_dates_and_the_waiting_room() {
     let (ok, out) = admin(&["--config", b, "expired", "short"], "");
     assert!(ok && out.contains("template Short"), "{out}");
     let (_, out) = admin(&["--config", b, "expired", "refuse"], "");
-    assert!(out.contains("refused at login"), "{out}");
+    assert!(out.contains("refused at sign-in"), "{out}");
     let (ok, out) = admin(&["--config", b, "expired", "Nonesuch"], "");
     assert!(!ok, "{out}");
 
     let (ok, out) = admin(&["--config", b, "user", "list"], "");
     assert!(
-        ok && out.contains("Ann") && out.contains("Short") && out.contains("never called"),
+        ok && out.contains("Ann") && out.contains("Short") && out.contains("never visited"),
         "{out}"
     );
     let (_, out) = admin(&["--config", b, "user", "list", "zz"], "");
@@ -917,7 +917,7 @@ fn removing_a_member() {
         assert!(ok, "{out}");
     }
     let (ok, out) = admin(&["--config", b, "user", "remove", "Sam"], "");
-    assert!(!ok && out.contains("only sysop"), "{out}");
+    assert!(!ok && out.contains("only admin"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");
     assert!(ok && out.starts_with("Removed Ann."), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");

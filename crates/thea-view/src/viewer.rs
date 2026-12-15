@@ -551,7 +551,7 @@ mod tests {
             r##"Screen(format: 1, background: Solid("navy"), transition: Fade, items: [
                 Text(id: "hello", rect: (0, 0, 400, 40), text: "Hello {user.username}", font: Font(face: "sans", size: (0, 20)), color: "white"),
                 If(when: "session.new_member", then: [
-                    Button(id: "new", rect: (0, 100, 200, 50), style: Raised(caption: "&New user"), actions: [Goto("newuser")]),
+                    Button(id: "new", rect: (0, 100, 200, 50), style: Raised(caption: "&New member"), actions: [Goto("newuser")]),
                 ]),
                 Button(id: "go", rect: (0, 200, 200, 50), style: Raised(caption: "&Go on"), actions: [
                     If(when: "vip", then: [Goto("sysop/console")], else: [Goto("main")]),
@@ -848,7 +848,7 @@ mod login_steps {
         }
         press(&mut v, "F10");
         assert_eq!(v.name(), "sign_out");
-        press(&mut v, "L");
+        press(&mut v, "S");
         assert_eq!(v.notes.last().unwrap(), "would sign out");
     }
 }

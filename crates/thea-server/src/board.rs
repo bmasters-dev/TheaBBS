@@ -604,7 +604,7 @@ impl Board {
                 info!(
                     address = %s.caller.address,
                     user = s.user().map_or("-", |u| u.handle.as_str()),
-                    "session ended: caller did not come back"
+                    "session ended: member did not come back"
                 );
             }
             keep

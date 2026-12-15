@@ -43,7 +43,7 @@ async fn flags_come_from_the_user_their_template_and_everyone() {
         .expect("apply");
     s.define_flag(&FlagDefinition {
         name: "Everyone".into(),
-        description: "all callers".into(),
+        description: "all members".into(),
         granted_to_all: true,
         screen_settable: false,
     })
@@ -72,7 +72,7 @@ async fn flags_come_from_the_user_their_template_and_everyone() {
     for bad in ["", "1st", "two words", "and", "a".repeat(33).as_str()] {
         assert!(check_flag(bad).is_err(), "{bad:?}");
     }
-    assert_eq!(check_flag(" Sysop ").expect("ok"), "admin");
+    assert_eq!(check_flag(" Admin ").expect("ok"), "admin");
 }
 
 #[tokio::test]
@@ -82,7 +82,7 @@ async fn templates_apply_absolutely_or_as_a_minimum() {
         .create_user("Ann", "another good one", false)
         .await
         .expect("ann");
-    let basic = s.create_template("basic", "new callers").await.expect("basic");
+    let basic = s.create_template("basic", "new members").await.expect("basic");
     s.set_template_allowance(basic.id, "minutes", "day", Some(60))
         .await
         .expect("allow");
@@ -307,7 +307,7 @@ async fn screens_can_never_hand_out_the_sysop_flag() {
     s.set_template_flags(staff.id, &["sysop"]).await.expect("flags");
     assert!(
         s.set_template_screen_applicable(staff.id, true).await.is_err(),
-        "screens may not apply a template giving sysop"
+        "screens may not apply a template giving admin"
     );
     s.set_template_screen_applicable(staff.id, false)
         .await
@@ -327,7 +327,7 @@ async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
     let (_dir, s) = fresh().await;
     let sam = s.create_user("Sam", "another good one", true).await.expect("sam");
     let no_sysop = |r: Result<_, thea_store::StoreError>| {
-        assert!(r.is_err_and(|e| e.to_string().contains("no sysop")), "refused")
+        assert!(r.is_err_and(|e| e.to_string().contains("no admin")), "refused")
     };
     no_sysop(s.remove_flag(sam.id, "sysop").await.map(|_| ()));
     let plain = s.create_template("plain", "").await.expect("template");
@@ -337,7 +337,7 @@ async fn the_last_sysop_keeps_the_flag_whichever_way_it_is_taken() {
     s.set_template_flags(staff.id, &["sysop"]).await.expect("flags");
     s.apply_template(sam.id, staff.id, Apply::Absolute)
         .await
-        .expect("sysop through the template now");
+        .expect("admin through the template now");
     no_sysop(s.set_template_flags(staff.id, &["helper"]).await);
     assert!(
         s.flags_of(sam.id)

@@ -53,7 +53,7 @@ async fn board() -> Board {
     s.log_line(room, Some(ann), "Ann", false, "hello")
         .await
         .expect("line");
-    s.log_activity(&Entry::new(Kind::Login, Some(ann), "Ann logged on"))
+    s.log_activity(&Entry::new(Kind::Login, Some(ann), "Ann signed in"))
         .await
         .expect("activity");
     Board {
@@ -181,7 +181,7 @@ async fn the_only_sysop_stays() {
     let s = &b.s;
     let sam = s.user_by_handle("Sam").await.expect("sam").expect("sam").id;
     let e = s.remove_user(sam, How::Remove).await.expect_err("refused");
-    assert!(e.to_string().contains("only sysop"), "{e}");
-    s.add_flag(b.bob, "sysop").await.expect("bob sysop");
+    assert!(e.to_string().contains("only admin"), "{e}");
+    s.add_flag(b.bob, "sysop").await.expect("bob admin");
     s.remove_user(sam, How::Remove).await.expect("now allowed");
 }

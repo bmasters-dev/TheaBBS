@@ -40,7 +40,7 @@ impl Session {
             return self.message("Guests have no mail. Join the board to write to the members.");
         }
         if self.waiting_for_approval().await {
-            return self.message("Mail, Chat and paging open when the sysop approves your account.");
+            return self.message("Mail and Chat open when the admin approves your account.");
         }
         if let Some(channel) = self.open_slot(SlotKind::Mail, "Mail") {
             self.fill_mail(channel).await;

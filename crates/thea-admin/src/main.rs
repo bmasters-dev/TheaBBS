@@ -26,53 +26,53 @@ usage:
   thea-admin init <folder> [--name <board name>] [--screens <folder>]
       Makes a board in <folder>: settings, database, certificate, and
       the starter screens and documents.
-  thea-admin [--config <file or board folder>] user create <handle> [--admin]
-  thea-admin [--config <file or board folder>] user password <handle>
+  thea-admin [--config <file or board folder>] user create <username> [--admin]
+  thea-admin [--config <file or board folder>] user password <username>
       Asks for the password twice (never on the command line). `password`
-      sets a temporary one: the user picks a new one at the next login.
+      sets a temporary one: the user picks a new one at the next sign-in.
   thea-admin [--config <file or board folder>] user list [<search>]
-      Members by handle (those whose handle or name contains <search>).
-  thea-admin [--config <file or board folder>] user show <handle>
+      Members by username (those whose username or name contains <search>).
+  thea-admin [--config <file or board folder>] user show <username>
       The account, and each allowance with what is used and left.
-  thea-admin [--config <file or board folder>] user expires <handle> <YYYY-MM-DD | never>
+  thea-admin [--config <file or board folder>] user expires <username> <YYYY-MM-DD | never>
       The last day the account works as it is (in the board's time zone).
-  thea-admin [--config <file or board folder>] user wait <handle>
+  thea-admin [--config <file or board folder>] user wait <username>
       Puts a member back in the waiting room, until `user approve`.
   thea-admin [--config <file or board folder>] expired [<template> | refuse | keep]
       What happens to an account past its last day: put on a template
-      (it then no longer expires), refused at login, or kept as it is
+      (it then no longer expires), refused at sign-in, or kept as it is
       (the default; screens can test session.expired).
   thea-admin [--config <file or board folder>] profile-field list
       The fields members fill in about themselves (About you), in order.
-  thea-admin [--config <file or board folder>] profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|sysop]
+  thea-admin [--config <file or board folder>] profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|admin]
       A new field. <key> is how screens name it (user.field.<key>): lower
       case letters, digits and _. <kind> is text (a line), paragraph,
       number, date, yes-no or choice (--choices lists them). --shown-to
       says who besides the member sees and searches it: every member
-      (the default) or only the sysop.
+      (the default) or only the admin.
   thea-admin [--config <file or board folder>] profile-field set <key> name|kind|help|choices|shown-to <value>
       Changes one part of a field; choices as a,b,c.
   thea-admin [--config <file or board folder>] profile-field up|down <key>
   thea-admin [--config <file or board folder>] profile-field remove <key>
       Removes the field and every member's answer to it.
-  thea-admin [--config <file or board folder>] user field <handle> <key> [<value>]
+  thea-admin [--config <file or board folder>] user field <username> <key> [<value>]
       Sets a member's answer (checked like theirs); with no value, shows
       it; \"\" clears it.
-  thea-admin [--config <file or board folder>] user picture <handle> <file> | remove
+  thea-admin [--config <file or board folder>] user picture <username> <file> | remove
       Gives a member a picture (made square and small, like theirs), or
       removes theirs.
   thea-admin [--config <file or board folder>] report list
       Profiles members reported, with their reasons, and what is hidden.
-  thea-admin [--config <file or board folder>] report fine|hide <handle>
+  thea-admin [--config <file or board folder>] report fine|hide <username>
       fine: you have looked, the reports go and the profile is shown
       again. hide: hidden from members until you say it is fine.
   thea-admin [--config <file or board folder>] report limit [<n>]
       How many members' reports hide a profile until you look (3 at
       first; 0: reports never hide anything by themselves).
-  thea-admin [--config <file or board folder>] user flag <handle> +<flag> -<flag> ...
+  thea-admin [--config <file or board folder>] user flag <username> +<flag> -<flag> ...
       Gives (+) or takes away (-) the user's own flags. Flags from their
-      template stay. A caller who is online sees the change at once.
-  thea-admin [--config <file or board folder>] user template <handle> <template> [--minimum]
+      template stay. A member who's online sees the change at once.
+  thea-admin [--config <file or board folder>] user template <username> <template> [--minimum]
       Puts the user on a template: exactly the template (their own flags
       and allowances are removed), or with --minimum only what is better.
   thea-admin [--config <file or board folder>] template list
@@ -99,28 +99,28 @@ usage:
       Shows or sets how people join: at once, after your approval (the
       default), with an invitation code, or not at all.
   thea-admin [--config <file or board folder>] user pending
-  thea-admin [--config <file or board folder>] user approve <handle>
+  thea-admin [--config <file or board folder>] user approve <username>
       Lists the accounts waiting for approval, or approves one: it gets
       the new-user template, at once even if they are online.
-  thea-admin [--config <file or board folder>] user two-step <handle> off
-      Turns two-step login off for someone who lost their phone. They
-      log in with the password alone, and set it up again if they like
+  thea-admin [--config <file or board folder>] user two-step <username> off
+      Turns two-step sign-in off for someone who lost their phone. They
+      sign in with the password alone, and set it up again if they like
       (at once, if the board requires it). Their trusted devices are
       no longer trusted.
-  thea-admin [--config <file or board folder>] user remove <handle> [--erase [--yes]]
-      Removes a member (accounts.md section 8). They can no longer log on
-      (if they are on, they are logged off). Their posts, uploads and chat
+  thea-admin [--config <file or board folder>] user remove <username> [--erase [--yes]]
+      Removes a member (accounts.md section 8). They can no longer sign in
+      (if they are on, they are signed out). Their posts, uploads and chat
       lines stay, shown as by a former member; their mail, keys, flags,
       allowances and credits are deleted. --erase, for a member who asks
       you to erase their data, deletes their posts, uploads (files too),
       chat lines and activity-log entries as well: it lists the files that
-      go and asks you to type the handle (a script gives --yes instead).
-      Either way nobody may join with the handle for 90 days (`handles
+      go and asks you to type the username (a script gives --yes instead).
+      Either way nobody may join with the username for 90 days (`usernames
       allow` lets it go sooner).
   thea-admin [--config <file or board folder>] two-step [none | admins | everyone]
-      Shows or sets who must use two-step login: nobody (each member
-      chooses; the default), sysops, or everyone. Those who must are
-      taken to set it up at their next login.
+      Shows or sets who must use two-step sign-in: nobody (each member
+      chooses; the default), admins, or everyone. Those who must are
+      taken to set it up at their next sign-in.
   thea-admin [--config <file or board folder>] invite create [--uses <n>] [--days <n>]
   thea-admin [--config <file or board folder>] invite list
   thea-admin [--config <file or board folder>] invite revoke <number>
@@ -131,24 +131,24 @@ usage:
   thea-admin [--config <file or board folder>] permission set <permission> <expression>
   thea-admin [--config <file or board folder>] permission clear <permission>
       Who may do what, for the whole board: each permission is a
-      condition such as `sysop or cosysop`. The admin powers (admin.users,
+      condition such as `admin or coadmin`. The admin powers (admin.users,
       admin.files, admin.forums, admin.screens, admin.settings, admin.chat,
       admin.monitor) default to `sysop`; the area permissions are open,
-      except replace and delete_any. Conferences and libraries get their
+      except replace and delete_any. Forums and libraries get their
       own with forums and files.
   thea-admin [--config <file or board folder>] permission ... --forum <name>
-      The same for one conference: read, write, add_topic, delete_own and
-      delete_any. A caller who may not read a conference never sees it.
+      The same for one forum: read, write, add_topic, delete_own and
+      delete_any. A member who may not read a forum never sees it.
   thea-admin [--config <file or board folder>] permission ... --library <name>
       The same for one library: view, download, view_new, download_new,
-      upload and replace. Unset ones follow the library's conference,
+      upload and replace. Unset ones follow the library's forum,
       then the whole board.
   thea-admin [--config <file or board folder>] forum [list]
   thea-admin [--config <file or board folder>] forum create <name> <title> [--description <text>]
   thea-admin [--config <file or board folder>] forum rename <name> <title> [--description <text>]
   thea-admin [--config <file or board folder>] forum order <name> <name> ...
-      Forum conferences. <name> is the short name screens use
-      (OpenForums(conference: \"main\", ...)); the title is what callers see.
+      Forums. <name> is the short name screens use
+      (OpenForums(forum: \"main\", ...)); the title is what members see.
   thea-admin [--config <file or board folder>] library [list]
   thea-admin [--config <file or board folder>] library create <name> <title> [--forum <name>]
       [--folder <path>] [--description <text>] [--writable yes|no] [--moderated yes|no]
@@ -160,12 +160,12 @@ usage:
   thea-admin [--config <file or board folder>] library scan [<name> ...]
       File libraries. Each is a folder: files/<name> in the board folder
       unless --folder says otherwise (a relative path is under the board
-      folder). The conference is \"main\" unless --forum says
-      otherwise; --writable yes lets callers upload; --moderated no lets
+      folder). The forum is \"main\" unless --forum says
+      otherwise; --writable yes lets members upload; --moderated no lets
       their uploads in without a moderator's approval (libraries start
       moderated; members with the flag trusted_uploader skip it
       everywhere); --view thumbnails
-      shows it as a picture gallery at first (callers can switch, guests
+      shows it as a picture gallery at first (members can switch, guests
       always get the list). `scan` reads the
       folder (all libraries when none is named): new files come in
       approved, changed ones are rehashed, gone ones are marked missing.
@@ -177,11 +177,11 @@ usage:
       at 0 takes its library's price). Members are asked first, and the
       uploader never pays. [files] credit_share_percent in the settings
       file gives uploaders a share of what others pay.
-  thea-admin [--config <file or board folder>] file uploader <library> <name> <handle | nobody>
+  thea-admin [--config <file or board folder>] file uploader <library> <name> <username | nobody>
       Who a file counts as uploaded by (files found on disk have nobody).
-  thea-admin [--config <file or board folder>] credits <handle>
+  thea-admin [--config <file or board folder>] credits <username>
       A member's credits and their latest ledger entries.
-  thea-admin [--config <file or board folder>] credits give|take <handle> <credits> [--reason <text>]
+  thea-admin [--config <file or board folder>] credits give|take <username> <credits> [--reason <text>]
   thea-admin [--config <file or board folder>] template balance <name> <credits>
       The credits a new account on the template starts with.
   thea-admin [--config <file or board folder>] file list <library>
@@ -199,7 +199,7 @@ usage:
       if given. `remove` deletes the file from the folder as well as its
       record.
   thea-admin [--config <file or board folder>] stats [--days <n>] [--top <n>]
-  thea-admin [--config <file or board folder>] stats user <handle> [--days <n>] [--top <n>]
+  thea-admin [--config <file or board folder>] stats user <username> [--days <n>] [--top <n>]
   thea-admin [--config <file or board folder>] stats file <library> <name> [--days <n>] [--top <n>]
       Pictures viewed, videos streamed and files downloaded: today, this
       week, this month and ever, then the most used files and most active
@@ -207,7 +207,7 @@ usage:
       Each counts once per member, file and day; downloads count when
       finished. --days limits the lists to the last n days; --top sets
       their length (10).
-  thea-admin [--config <file or board folder>] activity [user <handle>] [--days <n>] [--kind <kind>] [--top <n>]
+  thea-admin [--config <file or board folder>] activity [user <username>] [--days <n>] [--kind <kind>] [--top <n>]
       The activity log, oldest first: the last day unless --days says
       more, the newest --top (50) entries at most.
   thea-admin [--config <file or board folder>] activity kinds
@@ -215,7 +215,7 @@ usage:
       Which kinds of entry the board writes (every kind, at first).
   thea-admin [--config <file or board folder>] activity days [<n>]
       How many days entries are kept (90 at first); older ones go each
-      night, and so do login attempts.
+      night, and so do sign-in attempts.
   thea-admin [--config <file or board folder>] addon list
       The add-ons the board has: version, on or off, what is granted, and
       why one is not running.
@@ -270,14 +270,14 @@ usage:
       Nothing is deleted: what the backup replaces is moved to a
       before-restore-<time> folder in the board folder.
   thea-admin [--config <file or board folder>] locked [gray | hide]
-      Shows or sets what callers see of things they may not use yet (for
+      Shows or sets what members see of things they may not use yet (for
       example Files before you approve them): grayed out, the default, or
       hidden altogether. Screens follow it with bbs.hide_locked.
   thea-admin [--config <file or board folder>] guests [on | off]
-      Shows or sets whether callers may visit as a guest.
-  thea-admin [--config <file or board folder>] usernames [reserve <handle> | allow <handle>]
-      Shows the handles nobody may join with, or adds or removes one.
-      `allow` also lets go of a removed member's handle before its 90 days.
+      Shows or sets whether members may visit as a guest.
+  thea-admin [--config <file or board folder>] usernames [reserve <username> | allow <username>]
+      Shows the usernames nobody may join with, or adds or removes one.
+      `allow` also lets go of a removed member's username before its 90 days.
   thea-admin [--config <file or board folder>] access [local | internet]
       Shows or sets who may call: only the local network (this machine and
       private addresses such as 192.168.x.x), or the internet too. A
@@ -291,18 +291,18 @@ usage:
   thea-admin [--config <file or board folder>] room access <name> <expression | everyone>
   thea-admin [--config <file or board folder>] room log <name> on|off
       Chat rooms. <name> is the short name screens use (Chat(\"lobby\"));
-      access is a condition such as `sysop or cosysop`; a room with a log
+      access is a condition such as `admin or coadmin`; a room with a log
       shows latecomers its last lines (off deletes what was kept).
-  thea-admin [--config <file or board folder>] broadcast <text> [--to <handle>]
-      Shows <text> to everyone who is on (or to one member), at once on
-      a running server. Callers who come later do not see it.
+  thea-admin [--config <file or board folder>] broadcast <text> [--to <username>]
+      Shows <text> to everyone who's online (or to one member), at once on
+      a running server. Members who come later do not see it.
   thea-admin [--config <file or board folder>] chat-hours [always | never | <from>-<to>]
-      Shows or sets when \"Page the sysop\" rings: at any hour (the
+      Shows or sets when \"Ask the admin to chat\" rings: at any hour (the
       default), never, or between two times such as 18:00-23:00 in the
-      board's time zone. It rings every caller holding admin.chat; when
-      nobody is there, callers may leave a message instead.
+      board's time zone. It rings every member holding admin.chat; when
+      nobody is there, members may leave a message instead.
   thea-admin [--config <file or board folder>] admin-messages [delete <number>]
-      The messages callers left for the sysop.
+      The messages members left for the admin.
   thea-admin [--config <file or board folder>] doc import <file.md> <name> [--replace]
       Turns a Markdown file into the document <name> (<name>.rtext in the
       board's documents folder), for Document(name: ...) on screens.
@@ -488,8 +488,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .create_user(handle, &password, sysop)
                 .await
                 .map_err(words_of)?;
-            println!("Made {}{}.", u.handle, if u.sysop { ", a sysop" } else { "" });
-            let what = format!("{} made{}", u.handle, if u.sysop { ", a sysop" } else { "" });
+            println!("Made {}{}.", u.handle, if u.sysop { ", an admin" } else { "" });
+            let what = format!("{} made{}", u.handle, if u.sysop { ", an admin" } else { "" });
             note(&store, Kind::NewUser, Some(u.id), what).await;
             if u.sysop {
                 let board = thea_server::config::Config::load(&config_path(config.as_deref()))?
@@ -517,7 +517,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!(
-                "{} must choose a new password at the next login. Remembered computers ask for it again; a call already on carries on.",
+                "{} must choose a new password at the next sign-in. Remembered computers ask for it again; a visit already under way carries on.",
                 u.handle
             );
             Ok(())
@@ -535,7 +535,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  template: {}", u.template.as_deref().unwrap_or("none"));
             println!("  flags:    {}", list(&u.flags));
             println!("  own:      {}", list(&own));
-            println!("  calls:    {}", u.calls);
+            println!("  visits:   {}", u.calls);
             println!("  two-step: {}", if u.two_step { "on" } else { "off" });
             println!("  credits:  {}", store.balance(u.id).await.map_err(words_of)?);
             let (location, about) = store.profile(u.id).await.map_err(words_of)?;
@@ -553,7 +553,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?
             {
-                println!("  profile:  hidden from members (report fine <handle> shows it again)");
+                println!("  profile:  hidden from members (report fine <username> shows it again)");
             }
             let values = store.user_fields(u.id).await.map_err(words_of)?;
             for f in store.profile_fields().await.map_err(words_of)? {
@@ -930,12 +930,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
             let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
             for m in list {
-                let last = m.last_call_at.map_or("never called".to_string(), |t| {
-                    format!("last call {}", thea_server::live::when(t, &tz))
+                let last = m.last_call_at.map_or("never visited".to_string(), |t| {
+                    format!("last visit {}", thea_server::live::when(t, &tz))
                 });
                 let waiting = if m.approved { "" } else { ", waiting for approval" };
                 println!(
-                    "  {:<20} {:<12} {:>5} calls, {last}{waiting}",
+                    "  {:<20} {:<12} {:>5} visits, {last}{waiting}",
                     m.handle,
                     m.template.as_deref().unwrap_or("-"),
                     m.calls
@@ -1053,12 +1053,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             let u = find_user(&store, handle).await?;
             if !u.two_step {
-                println!("Two-step login is already off for {}.", u.handle);
+                println!("Two-step sign-in is already off for {}.", u.handle);
                 return Ok(());
             }
             store.set_totp_secret(u.id, None).await.map_err(words_of)?;
             println!(
-                "Two-step login is off for {}: the password alone logs them in. Computers they told to remember them still log them in.",
+                "Two-step sign-in is off for {}: the password alone logs them in. Computers they told to remember them still log them in.",
                 u.handle
             );
             Ok(())
@@ -1066,7 +1066,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["two-step"] => {
             let store = open(config.as_deref()).await?;
             let r = twostep::required(&store).await;
-            println!("Two-step login: {r}: {}.", r.explain());
+            println!("Two-step sign-in: {r}: {}.", r.explain());
             Ok(())
         }
         ["two-step", word] => {
@@ -1074,7 +1074,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 Required::parse(word).ok_or_else(|| format!("{word:?} is not none, admins or everyone"))?;
             let store = open(config.as_deref()).await?;
             twostep::set_required(&store, r).await.map_err(words_of)?;
-            println!("Two-step login: {r}: {}.", r.explain());
+            println!("Two-step sign-in: {r}: {}.", r.explain());
             Ok(())
         }
         ["permission"] | ["permission", "list"] if library.is_some() => {
@@ -1148,7 +1148,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             let list = store.conferences().await.map_err(words_of)?;
             if list.is_empty() {
-                println!("No conferences yet: conference create <name> <title>");
+                println!("No forums yet: forum create <name> <title>");
             }
             for c in list {
                 println!(
@@ -1174,16 +1174,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     .map_err(words_of)?;
             }
             println!(
-                "Made the conference {} ({}). Screens open it with OpenForums(conference: {:?}, title: ...).",
+                "Made the forum {} ({}). Screens open it with OpenForums(forum: {:?}, title: ...).",
                 c.name, c.title, c.name
             );
-            note(
-                &store,
-                Kind::Setting,
-                None,
-                format!("made the conference {}", c.name),
-            )
-            .await;
+            note(&store, Kind::Setting, None, format!("made the forum {}", c.name)).await;
             Ok(())
         }
         ["forum", "rename", name, title] => {
@@ -1193,7 +1187,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("{name} is now called {}.", title.trim());
-            let mut did = format!("retitled the conference {name} \"{}\"", title.trim());
+            let mut did = format!("retitled the forum {name} \"{}\"", title.trim());
             if description.is_some() {
                 did.push_str(" and changed its description");
             }
@@ -1211,7 +1205,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map(|c| c.name)
                 .collect();
             println!("In order: {}.", list.join(", "));
-            let did = format!("put the conferences in order: {}", list.join(", "));
+            let did = format!("put the forums in order: {}", list.join(", "));
             note(&store, Kind::Setting, None, did).await;
             Ok(())
         }
@@ -1246,9 +1240,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let (cfg, store) = open_board(config.as_deref()).await?;
             let conf = conference.as_deref().unwrap_or("main");
             let Some(c) = store.conference_by_name(conf).await.map_err(words_of)? else {
-                return Err(format!(
-                    "there is no conference called {conf:?} (see: conference list)"
-                ));
+                return Err(format!("there is no forum called {conf:?} (see: forum list)"));
             };
             let path = folder
                 .clone()
@@ -1531,7 +1523,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 thea_server::files::size_words(u64::try_from(f.size).unwrap_or(0))
             );
             println!("  BLAKE3:      {}", hex(&f.hash));
-            println!("  uploaded by: {}", f.uploader.as_deref().unwrap_or("the sysop"));
+            println!("  uploaded by: {}", f.uploader.as_deref().unwrap_or("the admin"));
             println!("  downloads:   {}", f.download_count);
             let lib_price = store
                 .library(f.library_id)
@@ -1686,7 +1678,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let u = find_user(&store, handle).await?;
             let n = whole(n)?;
             let amount = if *verb == "give" { n } else { -n };
-            let why = reason.as_deref().unwrap_or("from the sysop");
+            let why = reason.as_deref().unwrap_or("from the admin");
             let before = store.balance(u.id).await.map_err(words_of)?;
             let now = store
                 .add_credits(u.id, amount, thea_store::credits::Source::Grant, why)
@@ -1736,7 +1728,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Ok(());
             }
             let said = thea_server::files::approve(&store, &cfg, &f, bonus.unwrap_or(0)).await?;
-            println!("{said} {} hears by mail at their next call.", uploader(&f));
+            println!("{said} {} hears by mail at their next visit.", uploader(&f));
             note_about(
                 &store,
                 Kind::FileApproved,
@@ -1763,7 +1755,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             let said =
                 thea_server::files::reject(&store, &cfg, &l, &f, reason.as_deref().unwrap_or("")).await?;
-            println!("{said} {} hears by mail at their next call.", uploader(&f));
+            println!("{said} {} hears by mail at their next visit.", uploader(&f));
             let why = reason.as_deref().map_or(String::new(), |r| format!(": {r}"));
             note_about(
                 &store,
@@ -2016,22 +2008,34 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 thea_store::handle::check(handle).map_err(|e| e.to_string())?;
                 if let Ok(Some(u)) = store.user_by_handle(handle).await {
                     println!(
-                        "Note: {} is already a member's handle. Reserving it only stops anyone new from joining with it.",
+                        "Note: {} is already a member's username. Reserving it only stops anyone new from joining with it.",
                         u.handle
                     );
                 }
                 list.push(handle.to_string());
             } else if list.len() == had {
                 if store.release_handle(handle).await.map_err(words_of)? {
-                    note(&store, Kind::Setting, None, format!("let the handle {handle} go")).await;
-                    println!("{handle} was a removed member's handle: anyone may join with it now.");
+                    note(
+                        &store,
+                        Kind::Setting,
+                        None,
+                        format!("let the username {handle} go"),
+                    )
+                    .await;
+                    println!("{handle} was a removed member's username: anyone may join with it now.");
                     return Ok(());
                 }
                 return Err(format!("{handle} was not reserved."));
             }
             join::set_reserved(&store, &list).await.map_err(words_of)?;
             let did = if *verb == "reserve" { "reserved" } else { "allowed" };
-            note(&store, Kind::Setting, None, format!("{did} the handle {handle}")).await;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("{did} the username {handle}"),
+            )
+            .await;
             println!("Nobody may join as: {}.", list.join(", "));
             Ok(())
         }
@@ -2123,7 +2127,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["room", "topic", name, text] => {
             let store = open(config.as_deref()).await?;
             let r = store.set_room_topic(name, text).await.map_err(words_of)?;
-            println!("{}  (callers who come in from now on see it)", room_line(&r));
+            println!("{}  (members who come in from now on see it)", room_line(&r));
             let did = match text.trim() {
                 "" => format!("cleared the room {}'s topic", r.name),
                 t => format!("set the room {}'s topic: {t}", r.name),
@@ -2169,7 +2173,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             let store = open(config.as_deref()).await?;
             let (who, user) = match to.as_deref() {
-                None => ("everyone who is on".to_string(), None),
+                None => ("everyone who's online".to_string(), None),
                 Some(h) => match store.user_by_handle(h).await.map_err(words_of)? {
                     Some(u) => (u.handle.clone(), Some(u.id)),
                     None => return Err(format!("there is no user called {h}")),
@@ -2182,7 +2186,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             };
             note(&store, Kind::PageUser, user, did).await;
             println!(
-                "Sent to {who}. A running server shows it within a second; nobody who calls later sees it."
+                "Sent to {who}. A running server shows it within a second; nobody who comes later sees it."
             );
             Ok(())
         }
@@ -2195,7 +2199,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["chat-hours", hours] => {
             let Some(h) = PagingHours::parse(hours) else {
                 return Err(format!(
-                    "{hours:?} is not paging hours: use always, never, or a range such as 18:00-23:00"
+                    "{hours:?} is not chat hours: use always, never, or a range such as 18:00-23:00"
                 ));
             };
             let store = open(config.as_deref()).await?;
@@ -2204,14 +2208,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("{}", paging_line(h));
-            note(&store, Kind::Setting, None, format!("paging hours set to {h}")).await;
+            note(&store, Kind::Setting, None, format!("chat hours set to {h}")).await;
             Ok(())
         }
         ["admin-messages"] => {
             let store = open(config.as_deref()).await?;
             let list = store.sysop_messages().await.map_err(words_of)?;
             if list.is_empty() {
-                println!("No messages for the sysop.");
+                println!("No messages for the admin.");
             }
             let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
             let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
@@ -2343,7 +2347,7 @@ fn expired_line(v: Option<&str>) -> String {
         None => {
             "Accounts past their last day carry on as they are (screens can test session.expired).".into()
         }
-        Some("refuse") => "Accounts past their last day are refused at login.".into(),
+        Some("refuse") => "Accounts past their last day are refused at sign-in.".into(),
         Some(t) => {
             format!("Accounts past their last day are put on the template {t} (and no longer expire).")
         }
@@ -2416,7 +2420,7 @@ async fn note(store: &Store, kind: Kind, user: Option<i64>, text: String) {
 
 /// `note`, for an entry about a file or topic.
 async fn note_about(store: &Store, kind: Kind, user: Option<i64>, about: Option<i64>, text: String) {
-    let mut e = Entry::new(kind, user, format!("{text} (by the sysop, with thea-admin)"));
+    let mut e = Entry::new(kind, user, format!("{text} (by the admin, with thea-admin)"));
     if let Some(id) = about {
         e = e.about(id);
     }
@@ -2519,7 +2523,7 @@ async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
             println!("Set: {n}.");
             Ok(())
         }
-        _ => Err("report list | fine <handle> | hide <handle> | limit [<n>]".into()),
+        _ => Err("report list | fine <username> | hide <username> | limit [<n>]".into()),
     }
 }
 
@@ -2537,7 +2541,7 @@ async fn profile_field(
             format!("{k:?} is not a kind of field: text, paragraph, number, date, yes-no or choice")
         })
     };
-    let shown_of = |s: &str| ShownTo::from_name(s).ok_or_else(|| format!("{s:?}: say members or sysop"));
+    let shown_of = |s: &str| ShownTo::from_name(s).ok_or_else(|| format!("{s:?}: say members or admin"));
     let list_of = |c: &str| -> Vec<String> {
         c.split(',')
             .map(|c| c.trim().to_string())
@@ -2566,7 +2570,7 @@ async fn profile_field(
                 }
                 line.push_str(match f.shown_to {
                     ShownTo::Members => "; members see it)",
-                    ShownTo::Admins => "; only the sysop sees it)",
+                    ShownTo::Admins => "; only the admin sees it)",
                 });
                 println!("{line}");
                 if !f.help.is_empty() {
@@ -3073,7 +3077,7 @@ async fn activity(
     let tz = thea_server::facts::time_zone(None, board_tz.as_deref());
     for r in rows {
         let who = r.handle.as_deref().unwrap_or("-");
-        let node = r.node.map_or(String::new(), |n| format!(" (node {n})"));
+        let node = r.node.map_or(String::new(), |n| format!(" (connection {n})"));
         println!(
             "{}  {:<15} {who}{node}: {}",
             thea_server::live::when(r.at, &tz),
@@ -3135,10 +3139,12 @@ fn room_line(r: &thea_store::chat::Room) -> String {
 
 fn paging_line(h: PagingHours) -> String {
     match h {
-        PagingHours::Always => "Callers may page the sysop at any hour.".into(),
-        PagingHours::Never => "Paging the sysop is off: callers may leave a message instead.".into(),
+        PagingHours::Always => "Members may ask the admin to chat at any hour.".into(),
+        PagingHours::Never => {
+            "Chat requests to the admin are off: members may leave a message instead.".into()
+        }
         PagingHours::Between(..) => format!(
-            "Callers may page the sysop from {} (the board's time zone); outside those hours they may leave a message.",
+            "Members may ask the admin to chat from {} (the board's time zone); outside those hours they may leave a message.",
             h.to_string().replace('-', " to ")
         ),
     }
@@ -3146,25 +3152,25 @@ fn paging_line(h: PagingHours) -> String {
 
 fn access_line(local_only: bool) -> &'static str {
     if local_only {
-        "Local network only: callers from the internet are turned away."
+        "Local network only: visitors from the internet are turned away."
     } else {
-        "Open to the internet: anyone who can reach the server may call."
+        "Open to the internet: anyone who can reach the server may visit."
     }
 }
 
 fn locked_line(hide: bool) -> &'static str {
     if hide {
-        "Locked things are hidden: callers see only what they may use."
+        "Locked things are hidden: members see only what they may use."
     } else {
-        "Locked things are grayed out: callers see what opens up later."
+        "Locked things are grayed out: members see what opens up later."
     }
 }
 
 fn guests_line(on: bool) -> &'static str {
     if on {
-        "Guests are welcome: callers may look around without an account."
+        "Guests are welcome: visitors may look around without an account."
     } else {
-        "No guests: callers need an account."
+        "No guests: visitors need an account."
     }
 }
 
@@ -3337,7 +3343,7 @@ async fn sure_to_erase(store: &Store, u: &thea_store::User) -> Result<(), String
 fn scope_words(conference: Option<&str>, library: Option<&str>) -> String {
     match (conference, library) {
         (_, Some(l)) => format!("for the library {l}"),
-        (Some(c), None) => format!("for the conference {c}"),
+        (Some(c), None) => format!("for the forum {c}"),
         (None, None) => "for the whole board".to_string(),
     }
 }
@@ -3484,9 +3490,7 @@ async fn permission_scope(
     };
     match store.conference_by_name(name).await.map_err(words_of)? {
         Some(c) => Ok(Scope::Conference(c.id)),
-        None => Err(format!(
-            "there is no conference called {name:?} (see: conference list)"
-        )),
+        None => Err(format!("there is no forum called {name:?} (see: forum list)")),
     }
 }
 

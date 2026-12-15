@@ -180,7 +180,7 @@ impl ForumWin {
                 let name = self
                     .conference
                     .as_ref()
-                    .map_or("this conference", |c| c.title.as_str());
+                    .map_or("this forum", |c| c.title.as_str());
                 self.notice = Some((format!("Nothing unread is left in {name}."), false));
             }
             ForumNews::Posted { topic, .. } => {
@@ -436,7 +436,7 @@ impl View {
         root.insert_action_group("forum", Some(&actions));
 
         let top = row(6);
-        let conference = gtk::MenuButton::builder().label("Choose a conference").build();
+        let conference = gtk::MenuButton::builder().label("Choose a forum").build();
         top.append(&conference);
         let new_topic = {
             let here = here.clone();
@@ -526,7 +526,7 @@ impl View {
         }
         let to_label = label("To", &[]);
         let to = gtk::Entry::builder()
-            .placeholder_text("anyone (or a member's handle)")
+            .placeholder_text("anyone (or a member's username)")
             .hexpand(true)
             .build();
         {
@@ -655,12 +655,9 @@ impl View {
             self.conference.set_menu_model(Some(&menu));
             self.drawn_conferences = Some(facts);
         }
-        let current = f
-            .conference
-            .as_ref()
-            .map_or("Choose a conference".to_string(), |c| {
-                title_with_unread(&c.title, c.unread)
-            });
+        let current = f.conference.as_ref().map_or("Choose a forum".to_string(), |c| {
+            title_with_unread(&c.title, c.unread)
+        });
         if self.conference.label().as_deref() != Some(current.as_str()) {
             self.conference.set_label(&current);
         }

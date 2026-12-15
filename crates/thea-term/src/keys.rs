@@ -1206,7 +1206,7 @@ impl Dialog {
                 }
                 Kind::NoBackup => {
                     body.append(&label(
-                        "Your keys were made on another computer and never backed up to the board. Log in from that computer and choose Window, Keys to back them up. Or make new keys here: private mail sent to the old keys can't be read with them.",
+                        "Your keys were made on another computer and never backed up to the board. Sign in from that computer and choose Window, Keys to back them up. Or make new keys here: private mail sent to the old keys can't be read with them.",
                         &[],
                     ));
                     body.append(&buttons(vec![
@@ -1231,7 +1231,7 @@ impl Dialog {
                 }
                 Kind::Leftover => {
                     body.append(&label(&format!(
-                        "This computer has keys for {} on {board} from before, but the board has none for your account. That happens when a handle is used again by a new account. Make new keys for this account (the old ones are kept beside them, renamed), or use the old ones if they really are this account's.",
+                        "This computer has keys for {} on {board} from before, but the board has none for your account. That happens when a username is used again by a new account. Make new keys for this account (the old ones are kept beside them, renamed), or use the old ones if they really are this account's.",
                         k.handle
                     ), &[]));
                     body.append(&buttons(vec![
@@ -1371,7 +1371,7 @@ impl KeysWindow {
         ));
         let r = row(8);
         let compare = gtk::Entry::builder()
-            .placeholder_text("their handle")
+            .placeholder_text("their username")
             .hexpand(true)
             .build();
         compare.connect_changed(|e| {

@@ -195,7 +195,7 @@ impl Session {
         }
         let reason = reason.trim();
         if reason.is_empty() {
-            return self.message("Please say what is wrong, so the sysop knows what to look for.");
+            return self.message("Please say what is wrong, so the admin knows what to look for.");
         }
         if reason.chars().count() > MAX_REASON || reason.chars().any(char::is_control) {
             return self.message(&format!(
@@ -217,7 +217,7 @@ impl Session {
         }
         match store.report(What::Profile, target.id, id, reason).await {
             Ok(Filed::Already) => self.message(&format!(
-                "You have reported {}'s profile already; the sysop will look at it.",
+                "You have reported {}'s profile already; the admin will look at it.",
                 target.handle
             )),
             Ok(Filed::Taken { count, hidden }) => {
@@ -233,13 +233,13 @@ impl Session {
                         thea_store::activity::Entry::new(
                             LogKind::Report,
                             Some(target.id),
-                            format!("profile hidden after {count} reports, until the sysop looks at it"),
+                            format!("profile hidden after {count} reports, until the admin looks at it"),
                         ),
                     )
                     .await;
                 }
                 self.message(&format!(
-                    "Thank you. The sysop will look at {}'s profile.",
+                    "Thank you. The admin will look at {}'s profile.",
                     target.handle
                 ));
             }
@@ -264,7 +264,7 @@ impl Session {
             .filter(|f| sysop || f.shown_to == ShownTo::Members)
             .map(|f| {
                 let label = if f.shown_to == ShownTo::Admins {
-                    format!("{} (sysop only)", f.label)
+                    format!("{} (admin only)", f.label)
                 } else {
                     f.label
                 };

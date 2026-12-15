@@ -18,7 +18,7 @@ Screen(
         Line(points: [(561, 718), (1358, 718), (1358, 301)], pen: Pen(color: "gray", width: 2)),
         Rect(rect: (566, 306, 788, 48), fill: Gradient(Linear(from: (560, 0), to: (1360, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (580, 312, 760, 40), text: "Nothing here yet", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
-        Text(rect: (600, 380, 720, 160), text: "The screen you asked for is not on this board yet. The sysop has been told.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
+        Text(rect: (600, 380, 720, 160), text: "The screen you asked for is not on this board yet. The admin has been told.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
         Button(rect: (600, 600, 340, 70), style: Raised(caption: "&Back"), actions: [Back]),
         Button(rect: (980, 600, 340, 70), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),
     ],

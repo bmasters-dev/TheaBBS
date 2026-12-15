@@ -52,7 +52,7 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     }
     let (scroll, content) = ui::page(
         "Documents and screens",
-        "Screens are what callers see; documents are the pages of text screens open with Document(name: ...). Both are files in the board's folders, read again each time you come here.",
+        "Screens are what members see; documents are the pages of text screens open with Document(name: ...). Both are files in the board's folders, read again each time you come here.",
     );
     scroll.set_vexpand(true);
     holder.append(&scroll);

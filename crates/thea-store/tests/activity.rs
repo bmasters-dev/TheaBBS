@@ -15,7 +15,7 @@ async fn entries_are_written_read_filtered_and_pruned() {
     let ann = s.create_user("Ann", "a good password", false).await.expect("ann");
     let e = Entry::new(Kind::Login, Some(ann.id), "from 127.0.0.1").node(Some(3));
     assert!(s.log_activity(&e).await.expect("log"));
-    s.log_activity(&Entry::new(Kind::BadLogin, None, "handle \"Bob\""))
+    s.log_activity(&Entry::new(Kind::BadLogin, None, "username \"Bob\""))
         .await
         .expect("log");
     s.log_activity(&Entry::new(Kind::Upload, Some(ann.id), "demo.zip").about(42))

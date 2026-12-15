@@ -128,9 +128,9 @@ def screen(name, title, items, comment, transition="Fade", timers=None, menus=Tr
         lines.append('            Item(text: "F&iles", actions: [Goto("files")]),')
         lines.append('            Item(text: "Ma&il", actions: [Goto("mail")]),')
         lines.append('            Item(text: "&Chat", actions: [Goto("chat")]),')
-        lines.append('            Item(text: "&Who is on", actions: [Goto("whos_online")]),')
+        lines.append('            Item(text: "&Who's online", actions: [Goto("whos_online")]),')
         lines.append("            Separator,")
-        lines.append('            Item(text: "&Log off", actions: [Goto("sign_out")]),')
+        lines.append('            Item(text: "Sign &out", actions: [Goto("sign_out")]),')
         lines.append("        ]),")
         lines.append("    ],")
     lines.append("    items: [")
@@ -402,7 +402,7 @@ area("whoison", "Who is on", "Who is on",
 screen("logoff", "Log off", [
     sky(),
     *banner("Log off"),
-    text(0, 260, 1920, 160, "Thanks for calling, {user.username}!", face="script", size=110, color="gold",
+    text(0, 260, 1920, 160, "Thanks for visiting, {user.username}!", face="script", size=110, color="gold",
          align="Center", shadow=(4, "black")),
     text(0, 450, 1920, 50, "You were on for {session.minutes_on} minutes. Come back soon.", size=34,
          color="white", align="Center"),
@@ -417,7 +417,7 @@ screen("out_of_time", "Out of time", [
     *window(560, 300, 800, 420, "Time is up"),
     text(600, 380, 720, 160, "You have used all your time for now. Your time comes back at the start of "
          "the next period; the sysop can tell you more.", size=30, wrap=True),
-    button(600, 600, 340, 70, "&Log off", ["SignOut"]),
+    button(600, 600, 340, 70, "Sign &out", ["SignOut"]),
     button(980, 600, 340, 70, "&Page the sysop", ["Page"]),
 ], "Shown when session.out_of_time becomes true. Logs off by itself after a minute.",
     timers=["Timer(after: 60, actions: [SignOut])"], menus=False)

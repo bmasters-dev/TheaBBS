@@ -11,7 +11,7 @@ async fn fresh() -> (tempfile::TempDir, Store) {
 fn login_error(r: Result<thea_store::User, LoginErrorOr>) -> LoginError {
     match r {
         Err(LoginErrorOr::Login(e)) => e,
-        other => panic!("expected a login error, got {other:?}"),
+        other => panic!("expected a sign-in error, got {other:?}"),
     }
 }
 

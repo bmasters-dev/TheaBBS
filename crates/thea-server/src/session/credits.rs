@@ -247,5 +247,5 @@ impl Session {
 
 /// What a caller is told when a purchase can't be given.
 fn not_ready(item: &str) -> String {
-    format!("{item} can't be bought just now: the sysop hasn't finished setting it up. Nothing was spent.")
+    format!("{item} can't be bought just now: the admin hasn't finished setting it up. Nothing was spent.")
 }

@@ -49,7 +49,7 @@ impl Session {
             return self.message("Guests can't chat. Join the board to talk with the members.");
         }
         if self.waiting_for_approval().await {
-            return self.message("Mail, Chat and paging open when the sysop approves your account.");
+            return self.message("Mail and Chat open when the admin approves your account.");
         }
         let room = match self.board.store.room_by_name(name).await {
             Ok(Some(r)) => r,

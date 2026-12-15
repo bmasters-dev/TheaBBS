@@ -41,7 +41,7 @@ fn note(board: &Board, text: String) {
     let e = Entry::new(
         Kind::Setting,
         None,
-        format!("{text} (by the sysop, with thea-conf)"),
+        format!("{text} (by the admin, with thea-conf)"),
     );
     let _ = board.run(board.store.log_activity(&e));
 }
@@ -89,9 +89,9 @@ pub fn set_guests(board: &Board, on: bool) -> Result<String, String> {
     board.run(join::set_guests(&board.store, on)).map_err(words)?;
     note(board, format!("guests {}", if on { "on" } else { "off" }));
     Ok(if on {
-        "Guests may call, on the guest template.".into()
+        "Guests may visit, on the guest template.".into()
     } else {
-        "Guests may not call.".into()
+        "Guests may not visit.".into()
     })
 }
 
@@ -104,9 +104,9 @@ pub fn set_hide_locked(board: &Board, hide: bool) -> Result<String, String> {
         format!("locked tiles {}", if hide { "hidden" } else { "grayed" }),
     );
     Ok(if hide {
-        "Tiles a caller may not use are hidden.".into()
+        "Tiles a member may not use are hidden.".into()
     } else {
-        "Tiles a caller may not use are grayed out.".into()
+        "Tiles a member may not use are grayed out.".into()
     })
 }
 
@@ -129,9 +129,9 @@ pub fn set_local_only(board: &Board, local: bool) -> Result<String, String> {
         format!("access set to {}", if local { "local" } else { "internet" }),
     );
     Ok(if local {
-        "Only this computer and the local network may call.".into()
+        "Only this computer and the local network may connect.".into()
     } else {
-        "Callers from the internet may call.".into()
+        "Visitors from the internet may connect.".into()
     })
 }
 
@@ -168,13 +168,13 @@ pub fn set_time_zone(board: &Board, zone: &str) -> Result<String, String> {
 
 pub fn set_paging(board: &Board, hours: &str) -> Result<String, String> {
     let h = PagingHours::parse(hours).ok_or_else(|| {
-        format!("{hours:?} is not paging hours: use always, never, or a range such as 18:00-23:00")
+        format!("{hours:?} is not chat hours: use always, never, or a range such as 18:00-23:00")
     })?;
     board
         .run(board.store.set_setting(PAGING_HOURS, &format!("\"{h}\"")))
         .map_err(words)?;
-    note(board, format!("paging hours set to {h}"));
-    Ok(format!("Paging hours: {h}."))
+    note(board, format!("chat hours set to {h}"));
+    Ok(format!("Chat hours: {h}."))
 }
 
 pub fn set_expired(board: &Board, what: &Expired) -> Result<String, String> {
@@ -191,7 +191,7 @@ pub fn set_expired(board: &Board, what: &Expired) -> Result<String, String> {
         .map_err(words)?;
     let said = match what {
         Expired::Keep => "Accounts past their last day carry on as they are.".to_string(),
-        Expired::Refuse => "Accounts past their last day are refused at login.".to_string(),
+        Expired::Refuse => "Accounts past their last day are refused at sign-in.".to_string(),
         Expired::Template(t) => format!("Accounts past their last day are put on {t}."),
     };
     note(board, format!("expired accounts: {said}"));
@@ -208,8 +208,8 @@ pub fn set_reserved(board: &Board, list: &str) -> Result<String, String> {
     board
         .run(join::set_reserved(&board.store, &list))
         .map_err(words)?;
-    note(board, "reserved handles changed".into());
-    Ok(format!("{} reserved handles.", list.len()))
+    note(board, "reserved usernames changed".into());
+    Ok(format!("{} reserved usernames.", list.len()))
 }
 
 /// Invitations that can still be used, for invite mode.
@@ -272,7 +272,7 @@ mod tests {
         assert!(set_paging(&b, "teatime").is_err());
         set_expired(&b, &Expired::Refuse).expect("expired");
         set_reserved(&b, "sysop, admin ,").expect("reserved");
-        assert!(set_reserved(&b, "sysop, bad name!").is_err_and(|e| e.contains("could never be a handle")));
+        assert!(set_reserved(&b, "admin, bad name!").is_err_and(|e| e.contains("could never be a username")));
         let c = current(&b);
         assert_eq!(c.join, JoinMode::Open);
         assert!(c.guests && c.hide_locked && c.local_only);

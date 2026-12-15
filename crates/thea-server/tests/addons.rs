@@ -320,13 +320,14 @@ async fn events_and_jobs() {
     assert!(scheduler::ask(store, "hello.nothing", now).await.is_err());
     scheduler::addon_tick(&b, now + 1).await;
     let s = row(store.jobs().await.expect("jobs"));
-    assert_eq!((s.last_ok, s.last_text.as_str()), (true, "0 clicks, 1 logins."));
+    assert_eq!((s.last_ok, s.last_text.as_str()), (true, "0 clicks, 1 sign-ins."));
     let log = store
         .activity(&thea_store::activity::Filter::default())
         .await
         .expect("log");
     assert!(
-        log.iter().any(|e| e.text == "Hello: Report: 0 clicks, 1 logins."),
+        log.iter()
+            .any(|e| e.text == "Hello: Report: 0 clicks, 1 sign-ins."),
         "{:?}",
         log.iter().map(|e| &e.text).collect::<Vec<_>>()
     );

@@ -17,9 +17,9 @@ Screen(
             Item(text: "F&iles", actions: [Goto("files")]),
             Item(text: "Ma&il", actions: [Goto("mail")]),
             Item(text: "&Chat", actions: [Goto("chat")]),
-            Item(text: "&Who is on", actions: [Goto("whos_online")]),
+            Item(text: "&Who's online", actions: [Goto("whos_online")]),
             Separator,
-            Item(text: "&Log off", actions: [Goto("sign_out")]),
+            Item(text: "Sign &out", actions: [Goto("sign_out")]),
         ]),
     ],
     items: [
@@ -35,7 +35,7 @@ Screen(
         If(when: "session.guest", then: [ Text(rect: (0, 400, 1920, 50), text: "You are visiting as a guest: look around, and join when you like.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center) ], else: [
         If(when: "session.new_member or user.visits <= 1", then: [ Text(rect: (0, 400, 1920, 50), text: "This is your first call. Make yourself at home.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center) ], else: [ Text(rect: (0, 400, 1920, 50), text: "Call number {user.visits} · last time {user.last_visit_at:relative}", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center) ]) ]),
         If(when: "session.new_mail", then: [ Button(rect: (760, 650, 400, 80), style: Raised(caption: "You have &mail!"), tip: "{user.new.mail:count(new letter)}", actions: [Goto("mail")]) ]),
-        If(when: "session.expired", then: [ Text(rect: (0, 470, 1920, 50), text: "Your membership has run out: ask the sysop to renew it.", font: Font(face: "sans", size: (0, 30), style: []), color: "#ffb0b0", align: Center) ]),
+        If(when: "session.expired", then: [ Text(rect: (0, 470, 1920, 50), text: "Your membership has run out: ask the admin to renew it.", font: Font(face: "sans", size: (0, 30), style: []), color: "#ffb0b0", align: Center) ]),
         Button(rect: (760, 770, 400, 90), style: Raised(caption: "&Continue"), tip: "On to the board", actions: [Home]),
         Text(rect: (0, 880, 1920, 40), text: "Goes on by itself after 20 seconds", font: Font(face: "sans", size: (0, 24), style: []), color: "#c0d8ff", align: Center),
         Include("parts/footer"),

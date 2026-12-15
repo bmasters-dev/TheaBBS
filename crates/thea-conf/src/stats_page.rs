@@ -63,7 +63,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
         let (which, refresh) = (which.clone(), refresh.clone());
         about.connect_selected_notify(move |d| {
             let (on, hint) = match d.selected() {
-                1 => (true, "a handle"),
+                1 => (true, "a username"),
                 2 => (true, "library/file, such as main/welcome.txt"),
                 _ => (false, ""),
             };

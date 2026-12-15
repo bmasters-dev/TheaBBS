@@ -723,7 +723,7 @@ fn buttons_and_menu_items_that_log_off_are_marked() {
     menus: [
         Menu(title: "&Board", items: [
             Item(text: "&Home", actions: [Home]),
-            Item(text: "&Log off", actions: [Logoff]),
+            Item(text: "&Sign out", actions: [Logoff]),
         ]),
     ],
     items: [

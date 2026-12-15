@@ -219,7 +219,7 @@ impl View {
             }
             SysopPage::Broadcast => {
                 root.append(&label(
-                    "To everyone on now. It shows as a notice from the sysop; callers who come later do not see it.",
+                    "To everyone on now. It shows as a notice from the admin; members who come later do not see it.",
                     &["dim-label"],
                 ));
                 let t = gtk::TextView::builder()
@@ -423,7 +423,7 @@ impl View {
                     "Turn away",
                     "Removes the account",
                     format!(
-                        "Turn {} away? The account is removed, and the handle held for a while.",
+                        "Turn {} away? The account is removed, and the username held for a while.",
                         m.handle
                     ),
                     "Turn away",
@@ -541,7 +541,7 @@ impl View {
             let mut title = format!("{handle}'s profile");
             if r.hidden {
                 title.push_str(if r.reports.is_empty() {
-                    " \u{b7} hidden by the sysop"
+                    " \u{b7} hidden by the admin"
                 } else {
                     " \u{b7} hidden from members"
                 });

@@ -98,7 +98,7 @@ fn default_text(name: &str) -> &'static str {
         "user.username" => "Ann",
         "user.real_name" => "Ann Smith",
         "user.language" => "en",
-        "user.template" => "new user",
+        "user.template" => "new member",
         "user.time_zone" => "UTC",
         "user.visits" => "17",
         "user.age" => "34",

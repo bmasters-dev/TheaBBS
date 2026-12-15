@@ -25,7 +25,7 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow, editing: Option<ProfileF
     };
     let (_, content) = ui::page(
         "Profile fields",
-        "What members fill in about themselves in their About you window, besides where they are and a line about them. Each field says who else sees it: every member (shown and searched in Search) or only the sysop.",
+        "What members fill in about themselves in their About you window, besides where they are and a line about them. Each field says who else sees it: every member (shown and searched in Search) or only the admin.",
     );
     let redraw: Rc<dyn Fn(Option<ProfileField>)> = {
         let (state, pane) = (state.clone(), pane.clone());
@@ -157,12 +157,12 @@ fn form(
         "A line under the field in the member's window.",
         &help,
     );
-    let shown = gtk::DropDown::from_strings(&["Every member", "Only the sysop"]);
+    let shown = gtk::DropDown::from_strings(&["Every member", "Only the admin"]);
     shown.set_selected(if f.shown_to == ShownTo::Admins { 1 } else { 0 });
     ui::row(
         &rows,
         "Who sees it",
-        "Besides the member: every member, who can also find them by it in Search, or only the sysop (members holding the admin.users power), whose Search finds it too.",
+        "Besides the member: every member, who can also find them by it in Search, or only the admin (members holding the admin.users power), whose Search finds it too.",
         &shown,
     );
     let show_choices = {

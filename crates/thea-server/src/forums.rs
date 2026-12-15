@@ -153,7 +153,7 @@ fn refused(why: &str) -> Vec<ForumNews> {
     vec![ForumNews::Refused(why.into())]
 }
 
-const NOT_OPEN: &str = "That conference is not open to you.";
+const NOT_OPEN: &str = "That forum is not open to you.";
 const GONE: &str = "That topic is no longer there.";
 
 /// A body as posted: a good rich-text document with something in it.
@@ -195,7 +195,7 @@ async fn conferences(store: &Store, who: &Who<'_>) -> ForumNews {
 
 async fn topics(store: &Store, who: &Who<'_>, conference: i64) -> Vec<ForumNews> {
     let Ok(Some(c)) = store.conference(conference).await else {
-        return refused("That conference is no longer there.");
+        return refused("That forum is no longer there.");
     };
     let may = may(store, who, c.id).await;
     if !may.read {
@@ -376,7 +376,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
         } => {
             let may = may(store, who, conference).await;
             if !may.add_topic {
-                return refused("You may not start topics in this conference.");
+                return refused("You may not start topics in this forum.");
             }
             if let Err(why) = check_body(&body) {
                 return refused(why);
@@ -407,7 +407,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
                 Err(news) => return news,
             };
             if !may.write {
-                return refused("You may not write in this conference.");
+                return refused("You may not write in this forum.");
             }
             if t.locked && !may.moderate {
                 return refused("This topic is locked.");
@@ -488,7 +488,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, ask: ForumAsk, out: &mut Outco
                         conference = c.id;
                         store.move_topic(t.id, c.id).await
                     }
-                    Ok(None) => return refused("That conference is no longer there."),
+                    Ok(None) => return refused("That forum is no longer there."),
                     Err(e) => Err(e),
                 },
             };

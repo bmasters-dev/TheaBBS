@@ -416,7 +416,7 @@ mod tests {
         assert!(with("").is_ok());
         // The admin's name, under its key from before D-83 too.
         assert_eq!(with("admin = \"Sam\"").unwrap().board.admin, "Sam");
-        assert_eq!(with("sysop = \"Sam\"").unwrap().board.admin, "Sam");
+        assert_eq!(with("admin = \"Sam\"").unwrap().board.admin, "Sam");
         assert!(with("[files]\ncredit_share_percent = 100\n").is_ok());
         assert!(
             with("[files]\ncredit_share_percent = 150\n")

@@ -452,7 +452,7 @@ mod tests {
         };
         assert_eq!(mnemonic(&c("Files", Some(1))), "F_iles");
         assert_eq!(mnemonic(&c("my_file", None)), "my__file");
-        assert_eq!(mnemonic(&c("Log off", Some(0))), "_Log off");
+        assert_eq!(mnemonic(&c("Sign out", Some(0))), "_Sign out");
     }
 
     #[test]

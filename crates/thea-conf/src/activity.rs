@@ -71,9 +71,9 @@ pub fn entries(
             at: thea_server::live::when(r.at, &tz),
             kind: r.kind.replace('_', " "),
             who: match (r.handle, r.node) {
-                (Some(h), Some(n)) => format!("{h} (node {n})"),
+                (Some(h), Some(n)) => format!("{h} (connection {n})"),
                 (Some(h), None) => h,
-                (None, Some(n)) => format!("node {n}"),
+                (None, Some(n)) => format!("connection {n}"),
                 (None, None) => "-".into(),
             },
             // Entries written before the store cut them (0.7.0).
@@ -144,14 +144,14 @@ mod tests {
         let ann = b
             .run(b.store.create_user("Ann", "a good password", false))
             .expect("ann");
-        let login = thea_store::activity::Entry::new(Kind::Login, Some(ann.id), "logged on").node(Some(2));
+        let login = thea_store::activity::Entry::new(Kind::Login, Some(ann.id), "signed in").node(Some(2));
         b.run(b.store.log_activity(&login)).expect("log");
         b.note(Kind::Setting, None, "something changed");
 
         let all = entries(&b, None, "", 1, 0).expect("all");
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].kind, "setting", "newest first");
-        assert_eq!(all.iter().filter(|e| e.who == "Ann (node 2)").count(), 1);
+        assert_eq!(all.iter().filter(|e| e.who == "Ann (connection 2)").count(), 1);
         assert_eq!(entries(&b, Some(Kind::Setting), "", 1, 0).expect("kind").len(), 1);
         assert_eq!(entries(&b, None, "ann", 1, 0).expect("ann").len(), 1);
         assert!(entries(&b, None, "nobody", 1, 0).is_err());

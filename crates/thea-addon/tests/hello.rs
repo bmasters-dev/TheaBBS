@@ -185,7 +185,7 @@ fn loads_draws_and_keeps_notes() {
     );
     assert_eq!(i.value(&bob(), "logins"), Ok(Some(thea_addon::Value::Number(1))));
     let report = i.run_job("report").expect("report");
-    assert!(report.ends_with(" clicks, 1 logins."), "{report}");
+    assert!(report.ends_with(" clicks, 1 sign-ins."), "{report}");
     assert_eq!(i.run_job("nightly"), Err(Error::Said("no job nightly".into())));
     i.shutdown().expect("shutdown");
     assert_eq!(

@@ -63,6 +63,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 - The add-on interface (still unreleased) says `visitor` for who is asking, a member's
   `username` and `admin`, `users-read.by-username`, `notify.visitor`, and the events
   `sign-in` and `sign-out`. Add-ons built for an earlier 0.7 test build must be rebuilt.
+- Everything the programs and the starter board say uses the new words: admin, username,
+  member (visitor where guests count), visit, sign in and out, chat request ("Ask the admin
+  to chat", "Invite someone to chat"), who's online, announcements, forum and connection.
+  The terminal's Sysop menu is the Admin menu. A new board's documents are `announcements`
+  and `admin`; on its main menu, News is key N and Sign out key S.
 
 ## [0.6.0] - 2026-12-14
 

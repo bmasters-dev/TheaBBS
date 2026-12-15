@@ -96,8 +96,8 @@ impl Capability {
             Capability::UsersFlags => "read, set and clear members' flags",
             Capability::UsersCredits => "read members' credits, and give or take them",
             Capability::MailSend => "send members mail",
-            Capability::Notify => "show notices to callers, to members and to everyone on",
-            Capability::ScreensNavigate => "send callers to other screens",
+            Capability::Notify => "show notices to members, to members and to everyone on",
+            Capability::ScreensNavigate => "send members to other screens",
             Capability::Events => {
                 "hear what members do: sign in and out, join, post, upload, download, get mail, \
                  chat (never what they write)"

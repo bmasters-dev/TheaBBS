@@ -207,7 +207,7 @@ impl Store {
             sqlx::Error::Database(d) if d.is_unique_violation() => {
                 refused(format!("there is already a library called {name:?}"))
             }
-            sqlx::Error::Database(d) if d.is_foreign_key_violation() => refused("there is no such conference"),
+            sqlx::Error::Database(d) if d.is_foreign_key_violation() => refused("there is no such forum"),
             other => StoreError::Db(other),
         })?;
         self.library_by_name(name)

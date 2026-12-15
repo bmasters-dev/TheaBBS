@@ -1353,7 +1353,7 @@ impl View {
                 format!(
                     "{} by {}",
                     day(d.file.uploaded_at),
-                    d.file.uploader.as_deref().unwrap_or("the sysop")
+                    d.file.uploader.as_deref().unwrap_or("the admin")
                 ),
             ),
             ("File date", day(d.file.file_date)),

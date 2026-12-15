@@ -25,7 +25,7 @@ pub fn summary(f: &ProfileField) -> String {
     }
     s.push_str(match f.shown_to {
         ShownTo::Members => "; every member sees it",
-        ShownTo::Admins => "; only the sysop sees it",
+        ShownTo::Admins => "; only the admin sees it",
     });
     s
 }
@@ -149,7 +149,7 @@ mod tests {
         };
         add(&b, &birthday).expect("add");
         assert!(add(&b, &birthday).is_err(), "twice");
-        assert_eq!(summary(&birthday), "a date; only the sysop sees it");
+        assert_eq!(summary(&birthday), "a date; only the admin sees it");
         shift(&b, "birthday", true).expect("up");
         let keys: Vec<String> = list(&b).expect("list").into_iter().map(|f| f.key).collect();
         assert_eq!(keys, ["birthday", "platform"]);

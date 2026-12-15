@@ -192,7 +192,7 @@ impl SlotWin {
                         v.refresh(t);
                     }
                 }
-                None => frame.words("Log in to transfer files."),
+                None => frame.words("Sign in to transfer files."),
             },
             SlotKind::Chat => match &mut self.chat {
                 Some(c) => {
@@ -441,7 +441,7 @@ impl WhoView {
         let root = column(8);
         pad(&root, 12);
         let top = row(8);
-        top.append(&label("Note with a page:", &[]));
+        top.append(&label("Note with the request:", &[]));
         let note = gtk::Entry::builder()
             .placeholder_text("optional")
             .max_length(thea_proto::live::MAX_PAGE_NOTE as i32)
@@ -488,7 +488,10 @@ impl WhoView {
             return;
         }
         let grid = gtk::Grid::builder().row_spacing(6).column_spacing(24).build();
-        for (x, h) in ["Node", "Handle", "", "Doing", "On for"].iter().enumerate() {
+        for (x, h) in ["Connection", "Username", "", "Doing", "On for"]
+            .iter()
+            .enumerate()
+        {
             grid.attach(&label(h, &["heading"]), x as i32, 0, 1, 1);
         }
         for (i, c) in callers.iter().enumerate() {
@@ -509,7 +512,7 @@ impl WhoView {
                 } else {
                     format!("Ask {} to chat", c.handle)
                 };
-                let b = button("Page", &tip, move || here.run(|w| w.page = Some(node)));
+                let b = button("Invite", &tip, move || here.run(|w| w.page = Some(node)));
                 b.set_sensitive(!c.busy);
                 // A grayed-out button still shows why.
                 b.set_has_tooltip(true);

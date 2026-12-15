@@ -55,7 +55,7 @@ pub const JOBS: [Job; 6] = [
     Job {
         name: "end-dates",
         title: "Apply end dates",
-        about: "Moves members past their end date to the template the board names for it, as their next login would. Nothing happens when the board refuses them or does nothing.",
+        about: "Moves members past their end date to the template the board names for it, as their next sign-in would. Nothing happens when the board refuses them or does nothing.",
         first: Timetable::daily(0, 5),
     },
     Job {
@@ -67,7 +67,7 @@ pub const JOBS: [Job; 6] = [
     Job {
         name: "records",
         title: "Clear expired records",
-        about: "Deletes remember-me tokens past their date, login attempts older than the activity log keeps, used-up invitations, and holds on removed members' handles that ran out.",
+        about: "Deletes remember-me tokens past their date, sign-in attempts older than the activity log keeps, used-up invitations, and holds on removed members' usernames that ran out.",
         first: Timetable::daily(3, 40),
     },
     Job {
@@ -275,7 +275,7 @@ async fn end_dates(store: &Store, now: i64) -> Result<String, String> {
     };
     if refused > 0 {
         said.push_str(&format!(
-            " {} past the end date, refused at login.",
+            " {} past the end date, refused at sign-in.",
             plural(refused, "member is", "members are")
         ));
     }
@@ -385,13 +385,13 @@ async fn records(store: &Store, now: i64) -> Result<String, String> {
         parts.push(plural(c.tokens, "remember-me token", "remember-me tokens"));
     }
     if c.attempts > 0 {
-        parts.push(plural(c.attempts, "login attempt", "login attempts"));
+        parts.push(plural(c.attempts, "sign-in attempt", "sign-in attempts"));
     }
     if c.invites > 0 {
         parts.push(plural(c.invites, "invitation", "invitations"));
     }
     if c.handles > 0 {
-        parts.push(plural(c.handles, "held handle", "held handles"));
+        parts.push(plural(c.handles, "held username", "held usernames"));
     }
     Ok(format!("Deleted {}.", parts.join(", ")))
 }

@@ -289,7 +289,7 @@ impl Online {
         self.unread_mail = 0;
         self.pictures = None;
         self.live = live::Live::default();
-        self.status = "The board did not keep your place: log in again".into();
+        self.status = "The board did not keep your place: sign in again".into();
     }
 
     /// Gets an asset from the cache, or asks the board for it.
@@ -507,7 +507,7 @@ impl App {
                 o.status = "Connected".into();
             }
             ToTerminal::LoggedIn { user, token, resume } => {
-                o.status = format!("Logged in as {user}");
+                o.status = format!("Signed in as {user}");
                 let address = self
                     .boards
                     .list
@@ -1187,7 +1187,7 @@ impl App {
         let title = o.slots.get(&channel).map(|w| w.title.clone()).unwrap_or_default();
         let doing = match leave {
             Leave::HangUp => "Disconnecting",
-            Leave::Press(_) | Leave::Menu(_) => "Logging off",
+            Leave::Press(_) | Leave::Menu(_) => "Signing out",
             Leave::Quit => "Quitting",
             Leave::Close(_) => "Closing the window",
         };

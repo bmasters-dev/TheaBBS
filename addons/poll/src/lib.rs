@@ -243,7 +243,7 @@ impl generator::Guest for Plugin {
 impl form_handler::Guest for Plugin {
     fn submit(visitor: Visitor, fields: Vec<(String, String)>) -> Result<Reply, String> {
         let Some(member) = visitor.member else {
-            return Err("Log in as a member to vote.".into());
+            return Err("Sign in as a member to vote.".into());
         };
         POLL.with(|p| {
             let p = p.borrow();

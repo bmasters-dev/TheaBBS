@@ -132,7 +132,7 @@ impl events::Guest for Hello {
 impl scheduled::Guest for Hello {
     fn run(job: String) -> Result<String, String> {
         match job.as_str() {
-            "report" => Ok(format!("{} clicks, {} logins.", clicks(), logins())),
+            "report" => Ok(format!("{} clicks, {} sign-ins.", clicks(), logins())),
             _ => Err(format!("no job {job}")),
         }
     }

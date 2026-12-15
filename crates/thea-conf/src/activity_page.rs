@@ -13,7 +13,7 @@ const SHOWN: i64 = 500;
 pub fn build(state: &Shared) -> gtk::Widget {
     let (scroll, content) = ui::page(
         "Activity log",
-        "What happened on the board: logins, uploads, posts, approvals, changes made by you, and more. Readable with the board stopped too.",
+        "What happened on the board: sign-ins, uploads, posts, approvals, changes made by you, and more. Readable with the board stopped too.",
     );
     let mut kinds = vec!["every kind".to_string()];
     kinds.extend(Kind::ALL.iter().map(|k| act::kind_words(*k)));
@@ -162,7 +162,7 @@ fn keeps(state: &Shared) -> Option<gtk::Expander> {
         |b| Some(act::keep_days(b).to_string()),
     ));
     keep.append(&gtk::Label::new(Some(
-        "days. Older ones are deleted each night (Scheduled jobs), and so are login attempts.",
+        "days. Older ones are deleted each night (Scheduled jobs), and so are sign-in attempts.",
     )));
     content.append(&keep);
     let note = gtk::Label::new(Some(

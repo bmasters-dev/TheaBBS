@@ -30,8 +30,8 @@ pub async fn expire(store: &Store, user: &User, now: i64, at_login: bool) -> Exp
         None => Expiry::Carries,
         Some("refuse") => {
             if at_login {
-                info!(user = %user.handle, "login refused: the account expired");
-                let text = format!("{} was refused at login: the account expired", user.handle);
+                info!(user = %user.handle, "sign-in refused: the account expired");
+                let text = format!("{} was refused at sign-in: the account expired", user.handle);
                 activity::log(store, Entry::new(Kind::Expired, Some(user.id), text)).await;
             }
             Expiry::Refused

@@ -70,7 +70,7 @@ impl SysopPage {
     /// The menu's and the window's name.
     pub fn title(self) -> &'static str {
         match self {
-            SysopPage::Who => "Who is on (sysop)",
+            SysopPage::Who => "Who's online (admin)",
             SysopPage::Log => "Activity log",
             SysopPage::Waiting => "Waiting for approval",
             SysopPage::Broadcast => "Broadcast",

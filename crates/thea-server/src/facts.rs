@@ -688,7 +688,7 @@ mod tests {
     fn conditions() {
         let mut t = Table::default();
         t.set("session.new_member", true);
-        t.set("form.error", "Wrong handle or password.");
+        t.set("form.error", "Wrong username or password.");
         t.set("form.empty", "  ");
         t.add_flag("SysOp");
         assert!(condition(&t, " session.new_member "));
@@ -696,7 +696,7 @@ mod tests {
         assert!(condition(&t, "form.error != blank"));
         assert!(condition(&t, "form.empty == blank"));
         assert!(condition(&t, "form.missing == blank"));
-        assert!(condition(&t, "sysop and flag.sysop"));
+        assert!(condition(&t, "admin and flag.sysop"));
         assert!(!condition(&t, "games"));
         assert!(!condition(&t, "user.age > 18"), "no age: false");
         assert!(!condition(&t, "form.x = blank"), "does not parse: false");
@@ -746,7 +746,7 @@ mod tests {
             last_call_at: Some(SAT),
             expires_at: Some(SAT + 86_400 * 2 + 5),
             real_name: Some("Ann Smith".into()),
-            template: Some("new user".into()),
+            template: Some("new member".into()),
             language: Some("en".into()),
             time_zone: Some("Europe/London".into()),
             birth_date: Some("1990-06-01".into()),

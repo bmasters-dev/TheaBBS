@@ -19,7 +19,7 @@ pub const OUT_OF_TIME: &str = "out_of_time";
 const OUT_MINUTES: u32 = 2;
 
 /// What a caller whose time ran out is told when they try anything else.
-pub const ONLY_WHEN_OUT: &str = "Your time is up: you can log off, or page the sysop.";
+pub const ONLY_WHEN_OUT: &str = "Your time is up: you can sign out, or ask the admin to chat.";
 
 /// What a caller whose time ran out may still send (the guide test's
 /// A22): the screen (which is the out_of_time one), logging off, and
@@ -101,7 +101,7 @@ impl Session {
                 return;
             }
             self.clock.end = None;
-            return self.end("Your time is up. Thanks for calling.");
+            return self.end("Your time is up. Thanks for visiting.");
         }
         if self.clock.finish.is_some_and(|t| t <= now) {
             self.clock.finish = None;

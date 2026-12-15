@@ -136,7 +136,7 @@ fn check(scope: Scope, p: &str) -> Result<(), StoreError> {
         return refuse(format!("{p} is set for the whole board only"));
     }
     if FORUM_PERMISSIONS.contains(&p) && matches!(scope, Scope::Library { .. }) {
-        return refuse(format!("{p} is a forum permission: set it for a conference"));
+        return refuse(format!("{p} is a forum permission: set it for a forum"));
     }
     Ok(())
 }

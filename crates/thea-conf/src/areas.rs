@@ -31,18 +31,18 @@ pub fn conference(board: &Board, id: i64) -> Result<Conference, String> {
     board
         .run(board.store.conference(id))
         .map_err(words)?
-        .ok_or_else(|| "that conference is no longer on the board".into())
+        .ok_or_else(|| "that forum is no longer on the board".into())
 }
 
 pub fn create_conference(board: &Board, name: &str, title: &str) -> Result<(i64, String), String> {
     let c = board
         .run(board.store.create_conference(name.trim(), title))
         .map_err(words)?;
-    board.note(Kind::Setting, None, format!("made the conference {}", c.name));
+    board.note(Kind::Setting, None, format!("made the forum {}", c.name));
     Ok((
         c.id,
         format!(
-            "Made the conference {}. Screens open it with OpenForums(conference: \"{}\").",
+            "Made the forum {}. Screens open it with OpenForums(forum: \"{}\").",
             c.title, c.name
         ),
     ))
@@ -56,15 +56,15 @@ pub fn set_conference(board: &Board, id: i64, title: &str, description: &str) ->
         .map_err(words)?;
     let mut did = Vec::new();
     if title.trim() != c.title {
-        did.push(format!("retitled the conference {} \"{}\"", c.name, title.trim()));
+        did.push(format!("retitled the forum {} \"{}\"", c.name, title.trim()));
     }
     if description.trim() != c.description.trim() {
-        did.push(format!("changed the conference {}'s description", c.name));
+        did.push(format!("changed the forum {}'s description", c.name));
     }
     if !did.is_empty() {
         board.note(Kind::Setting, None, did.join("; "));
     }
-    Ok(format!("Saved the conference {}.", c.name))
+    Ok(format!("Saved the forum {}.", c.name))
 }
 
 /// Moves a conference one place up (or down) in the order callers see.
@@ -73,7 +73,7 @@ pub fn move_conference(board: &Board, id: i64, up: bool) -> Result<String, Strin
     let at = all
         .iter()
         .position(|c| c.id == id)
-        .ok_or("that conference is no longer on the board")?;
+        .ok_or("that forum is no longer on the board")?;
     let to = if up { at.checked_sub(1) } else { Some(at + 1) }
         .filter(|t| *t < all.len())
         .ok_or_else(|| {
@@ -89,7 +89,7 @@ pub fn move_conference(board: &Board, id: i64, up: bool) -> Result<String, Strin
     board.note(
         Kind::Setting,
         None,
-        format!("conferences in order: {}", names.join(", ")),
+        format!("forums in order: {}", names.join(", ")),
     );
     Ok(format!("In order: {}.", names.join(", ")))
 }
@@ -220,7 +220,7 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
                 .run(s.set_library(id, None, None, None, Some(*on)))
                 .map_err(words)?;
             format!(
-                "Callers {} upload to {}.",
+                "Members {} upload to {}.",
                 if *on { "may" } else { "may not" },
                 l.name
             )
@@ -467,7 +467,7 @@ pub fn approve(board: &Board, id: i64, bonus_mib: u32) -> Result<String, String>
         let what = format!("a bonus of {bonus_mib} MB to {to}, for {}", f.name);
         board.note_about(Kind::Credit, None, Some(id), what);
     }
-    Ok(format!("{said} The uploader hears by mail at their next call."))
+    Ok(format!("{said} The uploader hears by mail at their next visit."))
 }
 
 /// Turns an upload down: it is deleted and the uploader told why.
@@ -490,7 +490,7 @@ pub fn reject(board: &Board, id: i64, reason: &str) -> Result<String, String> {
         Some(id),
         format!("{} rejected{why}", f.name),
     );
-    Ok(format!("{said} The uploader hears by mail at their next call."))
+    Ok(format!("{said} The uploader hears by mail at their next visit."))
 }
 
 /// Removes a file from its library and deletes it from the folder.
@@ -563,10 +563,9 @@ pub fn area_permissions(board: &Board, scope: Scope) -> Result<Vec<AreaPermissio
 fn area_name(board: &Board, scope: Scope) -> String {
     match scope {
         Scope::System => "the whole board".into(),
-        Scope::Conference(id) => conference(board, id).map_or_else(
-            |_| "a conference".into(),
-            |c| format!("the conference {}", c.name),
-        ),
+        Scope::Conference(id) => {
+            conference(board, id).map_or_else(|_| "a forum".into(), |c| format!("the forum {}", c.name))
+        }
         Scope::Library { id, .. } => library(board, id).map_or_else(
             |_| "a library".into(),
             |i| format!("the library {}", i.library.name),
@@ -636,7 +635,7 @@ pub fn set_room_topic(board: &Board, id: i64, topic: &str) -> Result<String, Str
     };
     board.note(Kind::Setting, None, did);
     Ok(format!(
-        "{}'s topic is set: callers who come in from now on see it.",
+        "{}'s topic is set: members who come in from now on see it.",
         r.title
     ))
 }
@@ -726,7 +725,7 @@ mod tests {
             .filter(|r| r.text.contains(what))
             .map(|r| {
                 r.text
-                    .trim_end_matches(" (by the sysop, with thea-conf)")
+                    .trim_end_matches(" (by the admin, with thea-conf)")
                     .to_string()
             })
             .collect()
@@ -895,9 +894,9 @@ mod tests {
         set_area_permission(&b, conf, "download", "user.visits > 3").expect("conf");
         let p = area_permissions(&b, lib).expect("lib");
         let dl = p.iter().find(|p| p.name == "download").expect("dl");
-        assert_eq!(dl.otherwise, "user.visits > 3", "the conference decides");
+        assert_eq!(dl.otherwise, "user.visits > 3", "the forum decides");
 
-        assert!(set_area_permission(&b, lib, "download", "sysop or").is_err());
+        assert!(set_area_permission(&b, lib, "download", "admin or").is_err());
         set_area_permission(&b, lib, "download", "sysop").expect("lib");
         let p = area_permissions(&b, lib).expect("lib");
         assert_eq!(
@@ -924,7 +923,7 @@ mod tests {
         let (id, said) = create_room(&b, "lounge", "The Lounge").expect("room");
         assert!(said.contains("Chat(\"lounge\")"), "{said}");
         set_room_topic(&b, id, "Welcome!").expect("topic");
-        assert!(set_room_access(&b, id, "sysop or").is_err());
+        assert!(set_room_access(&b, id, "admin or").is_err());
         set_room_access(&b, id, "\"vip\" in user.flags").expect("access");
         set_room_log(&b, id, true).expect("log");
         let r = room(&b, id).expect("room");

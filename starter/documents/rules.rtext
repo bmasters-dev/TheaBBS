@@ -1,6 +1,6 @@
 // The house rules: shown by the "House rules" tile and the join screen.
 // TheaBBS rich text (docs/content.md §1). Placeholders such as {bbs.name}
-// are filled in when a caller opens the document.
+// are filled in when a member opens the document.
 (
   version: 1,
   blocks: [
@@ -12,13 +12,13 @@
     Item(list: Number, runs: [(text: "Keep it legal, ", style: (bold: true)), (text: "and only upload what you may share.")]),
     Item(list: Number, runs: [(text: "One account each.", style: (bold: true))]),
     Item(list: Number, runs: [(text: "Keep private things private. ", style: (bold: true)), (text: "Private mail and private chat are locked so only the people in them can read them; please do not copy them anywhere public.")]),
-    Item(list: Number, runs: [(text: "The sysop's word is final.", style: (bold: true))]),
-    Para(runs: [(text: "What the sysop can see: ", style: (bold: true)), (text: "which files you download, which pictures you view and which videos you watch, and when. Not what is in your private mail or private chats: those stay locked.")]),
-    Para(runs: [(text: "Leaving: ", style: (bold: true)), (text: "ask the sysop to close your account (page them, or send mail). Your posts and uploads stay, shown as by a former member, unless you ask for your data to be erased too: then they go as well.")]),
+    Item(list: Number, runs: [(text: "The admin's word is final.", style: (bold: true))]),
+    Para(runs: [(text: "What the admin can see: ", style: (bold: true)), (text: "which files you download, which pictures you view and which videos you watch, and when. Not what is in your private mail or private chats: those stay locked.")]),
+    Para(runs: [(text: "Leaving: ", style: (bold: true)), (text: "ask the admin to close your account (ask them to chat, or send mail). Your posts and uploads stay, shown as by a former member, unless you ask for your data to be erased too: then they go as well.")]),
     Rule,
     Quote([
-      Para(runs: [(text: "A board is only as friendly as the people who call it.")]),
+      Para(runs: [(text: "A board is only as friendly as the people who visit it.")]),
     ]),
-    Para(align: Right, runs: [(text: "{bbs.sysop}, your sysop", style: (italic: true))]),
+    Para(align: Right, runs: [(text: "{bbs.admin}, your admin", style: (italic: true))]),
   ],
 )

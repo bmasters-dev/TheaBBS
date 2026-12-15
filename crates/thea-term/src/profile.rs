@@ -243,11 +243,11 @@ impl View {
         let root = column(10);
         pad(&root, 14);
         root.append(&label(
-            "What other members see when they find you in Search. Fields marked \u{201c}sysop only\u{201d} are seen by you and the sysop alone.",
+            "What other members see when they find you in Search. Fields marked \u{201c}admin only\u{201d} are seen by you and the admin alone.",
             &["dim-label"],
         ));
         let hidden = label(
-            "Members reported your profile, so other members do not see it until the sysop has looked at it.",
+            "Members reported your profile, so other members do not see it until the admin has looked at it.",
             &["error"],
         );
         hidden.set_visible(false);
@@ -373,7 +373,7 @@ impl View {
             n.set_xalign(1.0);
             names.append(&n);
             if sysop_only {
-                let only = label("sysop only", &["dim-label", "caption"]);
+                let only = label("admin only", &["dim-label", "caption"]);
                 only.set_xalign(1.0);
                 names.append(&only);
             }
@@ -444,7 +444,7 @@ impl View {
         if s.fields.is_empty() {
             let none = row(0);
             none.append(&label(
-                "The sysop has not added any other fields.",
+                "The admin has not added any other fields.",
                 &["dim-label"],
             ));
             self.grid.attach(&none, 1, y, 1, 1);

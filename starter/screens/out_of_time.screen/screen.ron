@@ -19,8 +19,8 @@ Screen(
         Line(points: [(561, 718), (1358, 718), (1358, 301)], pen: Pen(color: "gray", width: 2)),
         Rect(rect: (566, 306, 788, 48), fill: Gradient(Linear(from: (560, 0), to: (1360, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (580, 312, 760, 40), text: "Time is up", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
-        Text(rect: (600, 380, 720, 160), text: "You have used all your time for now. Your time comes back at the start of the next period; the sysop can tell you more.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
-        Button(rect: (600, 600, 340, 70), style: Raised(caption: "&Log off"), actions: [SignOut]),
-        Button(rect: (980, 600, 340, 70), style: Raised(caption: "&Page the sysop"), actions: [ChatWithAdmin]),
+        Text(rect: (600, 380, 720, 160), text: "You have used all your time for now. Your time comes back at the start of the next period; the admin can tell you more.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
+        Button(rect: (600, 600, 340, 70), style: Raised(caption: "&Sign out"), actions: [SignOut]),
+        Button(rect: (980, 600, 340, 70), style: Raised(caption: "Ask the &admin to chat"), actions: [ChatWithAdmin]),
     ],
 )

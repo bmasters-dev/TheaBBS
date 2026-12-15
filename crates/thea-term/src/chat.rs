@@ -413,7 +413,7 @@ impl View {
         let input = {
             let (h1, h2) = (here.clone(), here.clone());
             SpellEntry::new(
-                "Type here; /me for an action, @handle to mention",
+                "Type here; /me for an action, @username to mention",
                 move |t| h1.run(|c| c.input.text = t),
                 move || h2.run(ChatWin::send_typed),
             )

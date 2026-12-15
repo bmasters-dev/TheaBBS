@@ -90,7 +90,7 @@ impl Session {
 
     pub(super) async fn open_sysop(&mut self, page: SysopPage) {
         if !self.sysop_pages().await.contains(&page) {
-            return self.message("That window is for the sysop.");
+            return self.message("That window is for the admin.");
         }
         if let Some(&channel) = self.sysop_channels(page).first() {
             self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
@@ -130,7 +130,7 @@ impl Session {
     pub(super) async fn sysop_ask(&mut self, channel: u32, ask: SysopAsk) {
         let Some(page) = self.slots.get(&channel).and_then(|s| s.sysop) else {
             return self.hostile(&format!(
-                "a sysop request on channel {channel}, not a Sysop window"
+                "an admin request on channel {channel}, not an Admin window"
             ));
         };
         if !self.sysop_pages().await.contains(&page) {
@@ -196,7 +196,7 @@ impl Session {
             }
             (SysopPage::Waiting, _) => Err("You do not hold the power for that.".into()),
             (SysopPage::Broadcast, SysopAsk::Broadcast { text }) => self.sysop_broadcast(&text).await,
-            _ => return self.hostile("a sysop request for another window"),
+            _ => return self.hostile("an admin request for another window"),
         };
         let news = match done {
             Ok(text) => SysopNews::Done(text),
@@ -221,7 +221,7 @@ impl Session {
             return Err("That is your own call: use Disconnect in the Terminal menu.".into());
         }
         let Some(callee) = self.board.callee(node) else {
-            return Err(format!("Nobody is on node {node} now."));
+            return Err(format!("Nobody is on connection {node} now."));
         };
         // A helper watching the board cannot hang up on a sysop (C5).
         let sysop = |flags: &[String]| flags.iter().any(|f| f == thea_store::templates::ADMIN_FLAG);
@@ -230,7 +230,7 @@ impl Session {
             let theirs = self.board.store.user_by_handle(&callee.handle).await;
             if theirs.ok().flatten().is_some_and(|u| sysop(&u.flags)) {
                 return Err(format!(
-                    "{} is a sysop: only another sysop can disconnect them.",
+                    "{} is an admin: only another admin can disconnect them.",
                     callee.handle
                 ));
             }
@@ -248,16 +248,16 @@ impl Session {
                 reason: reason.clone(),
             },
         ) {
-            return Err(format!("Nobody is on node {node} now."));
+            return Err(format!("Nobody is on connection {node} now."));
         }
-        info!(%by, node, handle = %callee.handle, %reason, "disconnected a caller");
+        info!(%by, node, handle = %callee.handle, %reason, "disconnected a member");
         self.log(
             Kind::Kicked,
-            format!("disconnected {} on node {node}: {reason}", callee.handle),
+            format!("disconnected {} on connection {node}: {reason}", callee.handle),
             None,
         )
         .await;
-        Ok(format!("{} on node {node} is disconnected.", callee.handle))
+        Ok(format!("{} on connection {node} is disconnected.", callee.handle))
     }
 
     async fn sysop_message(&mut self, node: u32, text: &str) -> Result<String, String> {
@@ -266,16 +266,16 @@ impl Session {
             return Err(format!("A message is 1 to {MAX_TEXT} characters."));
         }
         let Some(callee) = self.board.callee(node) else {
-            return Err(format!("Nobody is on node {node} now."));
+            return Err(format!("Nobody is on connection {node} now."));
         };
         // Shown as "From the sysop: …", as a broadcast is.
         let notice = Notice::new(NoticeKind::Broadcast, text);
         if !self.board.post(node, Live::Notice(notice)) {
-            return Err(format!("Nobody is on node {node} now."));
+            return Err(format!("Nobody is on connection {node} now."));
         }
         self.log(
             Kind::PageUser,
-            format!("sent {} on node {node} a message: {text}", callee.handle),
+            format!("sent {} on connection {node} a message: {text}", callee.handle),
             None,
         )
         .await;
@@ -287,10 +287,10 @@ impl Session {
         let Some((by, reason)) = self.kicked.take() else {
             return;
         };
-        info!(address = %self.caller.address, %by, "disconnected by a sysop");
+        info!(address = %self.caller.address, %by, "disconnected by an admin");
         self.log(Kind::Kicked, format!("disconnected by {by}: {reason}"), None)
             .await;
-        self.end(&format!("The sysop disconnected you: {reason}"));
+        self.end(&format!("The admin disconnected you: {reason}"));
     }
 
     // ----- the activity log ------------------------------------------------
@@ -446,9 +446,9 @@ impl Session {
                 continue;
             }
             let said = if r.text.starts_with("removed ") && r.text.contains("picture") {
-                "The sysop removed your profile picture."
+                "The admin removed your profile picture."
             } else if r.text.starts_with("cleared what ") {
-                "The sysop cleared what you wrote about yourself: where you are, your line and your profile fields."
+                "The admin cleared what you wrote about yourself: where you are, your line and your profile fields."
             } else {
                 continue;
             };
@@ -467,7 +467,7 @@ impl Session {
                 let who = r.handle.as_deref().unwrap_or("a former member");
                 // A member turned away at login has no other way to ask (C19).
                 if r.kind == expired {
-                    return r.text.contains("refused at login").then(|| {
+                    return r.text.contains("refused at sign-in").then(|| {
                         format!(
                             "{who} tried to call, but their account has expired. thea-conf, Members, Last day renews it."
                         )
@@ -478,7 +478,7 @@ impl Session {
                     && r.user != Some(me)
                 {
                     Some(format!(
-                        "{who} reported {rest}. Sysop, then Waiting for approval, shows the reports."
+                        "{who} reported {rest}. Admin, then Waiting for approval, shows the reports."
                     ))
                 } else if r.text.starts_with("profile hidden after ") {
                     Some(format!(
@@ -697,7 +697,7 @@ impl Session {
         )
         .await;
         Ok(format!(
-            "Turned {} away: the account is gone, and the handle held for a while.",
+            "Turned {} away: the account is gone, and the username held for a while.",
             r.handle
         ))
     }
@@ -724,9 +724,9 @@ impl Session {
 
 fn log_row(r: thea_store::activity::Row) -> LogRow {
     let who = match (&r.handle, r.node) {
-        (Some(h), Some(n)) => format!("{h} (node {n})"),
+        (Some(h), Some(n)) => format!("{h} (connection {n})"),
         (Some(h), None) => h.clone(),
-        (None, Some(n)) => format!("node {n}"),
+        (None, Some(n)) => format!("connection {n}"),
         (None, None) => String::new(),
     };
     LogRow {

@@ -56,9 +56,9 @@ use thea_screen::FORMLESS;
 /// The account number guests are given: no account has it.
 pub const GUEST_ID: i64 = 0;
 pub const DEFAULT_NEW_USER_TEMPLATE: &str = crate::starter::NEW_USER;
-const WRONG: &str = "Wrong handle or password.";
+const WRONG: &str = "Wrong username or password.";
 /// Said when a remembered login no longer works.
-const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten from another computer, or the remembering ran out. Please log in with your password.";
+const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten from another computer, or the remembering ran out. Please sign in with your password.";
 
 mod addon;
 mod chat;
@@ -90,7 +90,7 @@ const MEDIA_LIMIT: usize = 100_000;
 /// Where a caller is in logging in (protocol.md §5): password, then the
 /// two-step code, a new password, and two-step set-up, as each applies.
 /// What a join is told when its handle cannot be had.
-const TAKEN: &str = "That handle is taken. Please choose another.";
+const TAKEN: &str = "That username is taken. Please choose another.";
 
 #[derive(Debug)]
 enum Stage {
@@ -364,9 +364,9 @@ impl Session {
         if let Some(t) = token {
             match self.board.store.use_token(&t).await {
                 Ok(Some((user, trusted))) if !user.must_change_password => {
-                    info!(user = %user.handle, address = %self.caller.address, trusted, "token login");
+                    info!(user = %user.handle, address = %self.caller.address, trusted, "token sign-in");
                     if let Err(e) = self.board.store.note_login(user.id, &self.caller.address).await {
-                        warn!("recording a token login: {e}");
+                        warn!("recording a token sign-in: {e}");
                     }
                     // A trusted device skips the code (D-34); any other
                     // token still needs it if the account has two-step on.
@@ -374,15 +374,15 @@ impl Session {
                     return self.proceed(user, true, trusted).await;
                 }
                 Ok(Some((user, _))) => {
-                    info!(user = %user.handle, "token login refused: a new password must be chosen first");
+                    info!(user = %user.handle, "token sign-in refused: a new password must be chosen first");
                     self.restart("sign_in").await;
-                    return self.message("Please log in with your password: you need to choose a new one.");
+                    return self.message("Please sign in with your password: you need to choose a new one.");
                 }
                 Ok(None) => {
                     // Forgotten from another computer, run out, or the
                     // account is gone: the terminal drops it, and the
                     // caller hears why the board asks (the guide test's A25).
-                    info!(address = %self.caller.address, "a remembered login is no longer valid");
+                    info!(address = %self.caller.address, "a remembered sign-in is no longer valid");
                     self.out.push((CONTROL, ToTerminal::ForgetLogin));
                     self.restart("sign_in").await;
                     return self.message(FORGOTTEN);
@@ -596,7 +596,7 @@ impl Session {
                     ));
                 }
                 if self.user().is_none() {
-                    return self.hostile("a files request before logging in");
+                    return self.hostile("a files request before signing in");
                 }
                 self.files_answer(channel, ask).await;
             }
@@ -605,7 +605,7 @@ impl Session {
                     return self.hostile(&format!("a search on channel {channel}, not the Search window"));
                 }
                 if self.user().is_none() {
-                    return self.hostile("a search before logging in");
+                    return self.hostile("a search before signing in");
                 }
                 self.search_ask(channel, ask).await;
             }
@@ -620,13 +620,13 @@ impl Session {
             ToServer::Report { what, reason } => self.report(what, &reason).await,
             ToServer::OpenSysop(page) => {
                 if self.user().is_none() {
-                    return self.hostile("a Sysop window before logging in");
+                    return self.hostile("an Admin window before signing in");
                 }
                 self.open_sysop(page).await;
             }
             ToServer::Sysop(ask) => {
                 if self.user().is_none() {
-                    return self.hostile("a sysop request before logging in");
+                    return self.hostile("an admin request before signing in");
                 }
                 self.sysop_ask(channel, ask).await;
             }
@@ -662,7 +662,7 @@ impl Session {
             ToServer::Page { node, note } => self.page_user(node, &note).await,
             ToServer::PageAnswer { page, answer } => self.answer_page(page, answer),
             ToServer::DoNotDisturb(on) if self.user().is_some() => self.set_busy(on),
-            ToServer::DoNotDisturb(_) => self.hostile("do not disturb before logging in"),
+            ToServer::DoNotDisturb(_) => self.hostile("do not disturb before signing in"),
             ToServer::CloseSlot { channel: SCREEN } => self.end("Goodbye."),
             ToServer::CloseSlot { channel } => {
                 if let Some(slot) = self.slots.remove(&channel) {
@@ -809,9 +809,9 @@ impl Session {
                 Action::SignOut => {
                     // The board list says why the call ended (C20).
                     let why = if self.clock.out {
-                        "Your time was up. Thanks for calling."
+                        "Your time was up. Thanks for visiting."
                     } else {
-                        "Goodbye. Thanks for calling."
+                        "Goodbye. Thanks for visiting."
                     };
                     return self.end(why);
                 }
@@ -868,10 +868,10 @@ impl Session {
                 Action::SetFlag(f) | Action::ClearFlag(f) | Action::ToggleFlag(f)
                     if self.user().is_none() || self.guest =>
                 {
-                    debug!(flag = %f, "flag action before login or by a guest: ignored");
+                    debug!(flag = %f, "flag action before sign-in or by a guest: ignored");
                 }
                 Action::ApplyTemplate { .. } if self.user().is_none() || self.guest => {
-                    debug!("ApplyTemplate before login or by a guest: ignored");
+                    debug!("ApplyTemplate before sign-in or by a guest: ignored");
                 }
                 Action::SetFlag(f) => changed |= self.flag_action(Some(true), &f, &table).await,
                 Action::ClearFlag(f) => changed |= self.flag_action(Some(false), &f, &table).await,
@@ -1044,9 +1044,9 @@ impl Session {
         if let Some(id) = self.user().filter(|_| !self.guest).map(|u| u.id)
             && matches!(self.board.store.user(id).await, Ok(None))
         {
-            info!(address = %self.caller.address, "account removed while on: logged off");
+            info!(address = %self.caller.address, "account removed while on: signed out");
             self.stage = Stage::Login;
-            return self.end("The sysop has closed your account. Goodbye.");
+            return self.end("The admin has closed your account. Goodbye.");
         }
         self.send_powers().await;
         self.notice_approval().await;
@@ -1143,7 +1143,7 @@ impl Session {
         }
         self.notify(
             NoticeKind::Broadcast,
-            "The sysop approved your account: Files, Mail, Chat and paging are open.",
+            "The admin approved your account: Files, Mail and Chat are open.",
         );
     }
 
@@ -1271,7 +1271,7 @@ impl Session {
     }
 
     fn open_who(&mut self) {
-        if let Some(channel) = self.open_slot(SlotKind::WhoIsOn, "Who is on") {
+        if let Some(channel) = self.open_slot(SlotKind::WhoIsOn, "Who's online") {
             self.fill_slot(channel);
         }
     }
@@ -1459,7 +1459,7 @@ impl Session {
 
     async fn login(&mut self, form: Form) {
         if !self.at_the_door() {
-            return self.message("You are already logged in.");
+            return self.message("You are already signed in.");
         }
         let handle = form.get("handle").trim().to_string();
         let key = handle::key(&handle);
@@ -1480,11 +1480,11 @@ impl Session {
             }
             Err(LoginErrorOr::Login(why)) => {
                 self.board.limiter().failed(&self.caller.address, &key, now);
-                info!(address = %self.caller.address, ?why, "login failed");
+                info!(address = %self.caller.address, ?why, "sign-in failed");
                 let what = if why == LoginError::Locked {
                     "a closed account"
                 } else {
-                    "wrong handle or password"
+                    "wrong username or password"
                 };
                 let text = format!("as \"{handle}\" from {}: {what}", self.caller.address);
                 activity::log(
@@ -1500,7 +1500,7 @@ impl Session {
                 self.again(msg, &form).await;
             }
             Err(LoginErrorOr::Store(e)) => {
-                warn!("login: {e}");
+                warn!("sign-in: {e}");
                 self.again(
                     "The board could not check that just now. Please try again.",
                     &form,
@@ -1513,14 +1513,14 @@ impl Session {
     /// Joining (accounts.md §1), as the board's join mode allows (D-17).
     async fn join(&mut self, form: Form) {
         if !self.at_the_door() {
-            return self.message("You are already logged in.");
+            return self.message("You are already signed in.");
         }
         let store = self.board.store.clone();
         let mode = join::join_mode(&store).await;
         if mode == JoinMode::Closed {
             return self
                 .again(
-                    "This board is not taking new members. Please ask the sysop.",
+                    "This board is not taking new members. Please ask the admin.",
                     &form,
                 )
                 .await;
@@ -1534,7 +1534,7 @@ impl Session {
         let refusal = if let Err(why) = handle::check(&handle) {
             Some(format!("{}{}.", why[..1].to_uppercase(), &why[1..]))
         } else if handle::is_reserved_in(&handle, &reserved) {
-            Some("That handle is kept for the board. Please choose another.".into())
+            Some("That username is kept for the board. Please choose another.".into())
         } else if store.handle_held(&handle).await.unwrap_or(true) {
             // A removed member's, for a while (#62): said as taken, which
             // tells a stranger nothing about them.
@@ -1573,7 +1573,7 @@ impl Session {
         match store.create_user(&handle, form.get("password"), false).await {
             Ok(user) => {
                 self.keep_secrets = false;
-                info!(user = %user.handle, address = %self.caller.address, %mode, "new user");
+                info!(user = %user.handle, address = %self.caller.address, %mode, "new member");
                 let text = format!("{} joined from {} ({mode})", user.handle, self.caller.address);
                 activity::log(
                     &store,
@@ -1590,7 +1590,7 @@ impl Session {
                 }
                 let user = self.starting_template(user, mode).await;
                 if let Err(e) = store.note_login(user.id, &self.caller.address).await {
-                    warn!("recording a new user's login: {e}");
+                    warn!("recording a new member's sign-in: {e}");
                 }
                 self.newuser = true;
                 self.proceed(user, false, false).await;
@@ -1604,7 +1604,7 @@ impl Session {
                 self.again(&why, &form).await;
             }
             Err(e) => {
-                warn!("new user: {e}");
+                warn!("new member: {e}");
                 self.again("The board could not do that just now. Please try again.", &form)
                     .await;
             }
@@ -1617,7 +1617,7 @@ impl Session {
         let store = &self.board.store;
         let name = if mode == JoinMode::Approval {
             if let Err(e) = store.set_awaiting_approval(user.id, true).await {
-                warn!("marking a new user as waiting for approval: {e}");
+                warn!("marking a new member as waiting for approval: {e}");
             }
             crate::starter::RESTRICTED.to_string()
         } else {
@@ -1627,14 +1627,14 @@ impl Session {
         match store.template(&name).await {
             Ok(Some(t)) => {
                 if let Err(e) = store.apply_template(user.id, t.id, Apply::Absolute).await {
-                    warn!("new user template: {e}");
+                    warn!("new member template: {e}");
                 }
                 if let Err(e) = store.give_start_balance(user.id).await {
                     warn!("starting balance: {e}");
                 }
             }
-            Ok(None) => warn!(template = %name, "a new user's template does not exist on this board"),
-            Err(e) => warn!("new user template: {e}"),
+            Ok(None) => warn!(template = %name, "a new member's template does not exist on this board"),
+            Err(e) => warn!("new member template: {e}"),
         }
         store.user(user.id).await.ok().flatten().unwrap_or(user)
     }
@@ -1643,7 +1643,7 @@ impl Session {
     /// guest template, and nothing kept afterwards.
     async fn guest(&mut self) {
         if !self.at_the_door() {
-            return self.message("You are already logged in.");
+            return self.message("You are already signed in.");
         }
         let store = &self.board.store;
         if !join::guests(store).await {
@@ -1766,7 +1766,7 @@ impl Session {
         match expiry::expire(store, &user, thea_store::now(), true).await {
             Expiry::Carries => Some(user),
             Expiry::Refused => {
-                self.end("Your account has expired. The sysop is told you called, and can renew it.");
+                self.end("Your account has expired. The admin is told you came by, and can renew it.");
                 None
             }
             Expiry::Moved(t) => {
@@ -1888,7 +1888,7 @@ impl Session {
             };
             self.goto("change_password").await;
         } else if required && !user.two_step {
-            info!(user = %user.handle, "two-step login is required: set-up first");
+            info!(user = %user.handle, "two-step sign-in is required: set-up first");
             self.setting_up = None;
             self.stage = Stage::Setup { user, remember };
             self.goto("totp_setup").await;
@@ -1900,7 +1900,7 @@ impl Session {
     /// "Too many tries" if this address or handle must wait (D-16).
     fn too_many(&self, key: &str, now: u64) -> Option<String> {
         let secs = self.board.limiter().check(&self.caller.address, key, now)?;
-        info!(address = %self.caller.address, "login refused: too many failures");
+        info!(address = %self.caller.address, "sign-in refused: too many failures");
         let minutes = secs.div_ceil(60);
         Some(format!(
             "Too many tries. Please wait {minutes} minute{}.",
@@ -1955,7 +1955,7 @@ impl Session {
             .totp_secret(user.id)
             .await
             .map_err(|e| e.to_string())?
-            .ok_or("two-step login is not on for this account")?;
+            .ok_or("two-step sign-in is not on for this account")?;
         let secret = self.board.secret_key.open(user.id, &sealed)?;
         let Some(step) = twostep::matching_step(&secret, typed, now) else {
             return Ok(CodeCheck::Wrong);
@@ -2010,7 +2010,7 @@ impl Session {
             Err(e) => Err(e),
         };
         if let Err(e) = stored {
-            warn!(user = %user.handle, "turning two-step login on: {e}");
+            warn!(user = %user.handle, "turning two-step sign-in on: {e}");
             return self
                 .again(
                     "The board could not do that just now. Please try again.",
@@ -2020,7 +2020,7 @@ impl Session {
         }
         self.board.limiter().succeeded(&key);
         self.setting_up = None;
-        info!(user = %user.handle, "two-step login turned on");
+        info!(user = %user.handle, "two-step sign-in turned on");
         let mut user = user;
         user.two_step = true;
         match remember {
@@ -2029,7 +2029,7 @@ impl Session {
                 self.stage = Stage::In(user);
                 // The screen first: a message sent before it goes with the old one.
                 self.home().await;
-                self.message("Two-step login is on. You will be asked for a code when you log in.");
+                self.message("Two-step sign-in is on. You will be asked for a code when you sign in.");
             }
         }
     }
@@ -2137,7 +2137,7 @@ impl Session {
     async fn goto(&mut self, name: &str) {
         let name = thea_screen::names::modern_screen(name);
         if !self.allowed(name) {
-            return self.hostile(&format!("Goto({name:?}) before logging in"));
+            return self.hostile(&format!("Goto({name:?}) before signing in"));
         }
         self.history.truncate(self.pos + 1);
         self.history.push(name.to_string());
@@ -2344,7 +2344,7 @@ impl Session {
     /// The caller as the forums see them, with fresh facts.
     async fn forum_answer(&mut self, channel: u32, ask: ForumAsk) {
         let Some(u) = self.user().cloned() else {
-            return self.hostile("a forum request before logging in");
+            return self.hostile("a forum request before signing in");
         };
         let table = self.table().await;
         let who = forums::Who {
@@ -2397,7 +2397,7 @@ impl Session {
                 return self.message("Those libraries are not on this board.");
             }
             Err(e) => {
-                warn!("conference {name}: {e}");
+                warn!("forum {name}: {e}");
                 return self.message("Those libraries are not on this board.");
             }
         };
@@ -2584,11 +2584,11 @@ impl Session {
             Ok(None) => {
                 warn!(conference = %name, "OpenForums names a conference that does not exist: \
                     thea-admin conference create {name} \"Title\"");
-                return self.message("That conference is not on this board.");
+                return self.message("That forum is not on this board.");
             }
             Err(e) => {
-                warn!("conference {name}: {e}");
-                return self.message("That conference is not on this board.");
+                warn!("forum {name}: {e}");
+                return self.message("That forum is not on this board.");
             }
         };
         let table = self.table().await;
@@ -2601,7 +2601,7 @@ impl Session {
             edit_minutes: self.board.config.forums.edit_minutes,
         };
         if !forums::may(store, &who, conference.id).await.read {
-            return self.message("That conference is not open to you.");
+            return self.message("That forum is not open to you.");
         }
         let title = if title.trim().is_empty() {
             conference.title.clone()

@@ -264,7 +264,7 @@ impl Store {
         .await
         .map_err(|e| match e {
             sqlx::Error::Database(d) if d.is_unique_violation() => {
-                StoreError::Refused(format!("the handle {handle:?} is taken"))
+                StoreError::Refused(format!("the username {handle:?} is taken"))
             }
             other => StoreError::Db(other),
         })?

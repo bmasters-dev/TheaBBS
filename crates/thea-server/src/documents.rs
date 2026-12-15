@@ -286,7 +286,7 @@ mod tests {
     #[tokio::test]
     async fn the_starter_documents_read() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../starter/documents");
-        for name in ["rules", "bulletins", "sysop"] {
+        for name in ["rules", "announcements", "admin"] {
             let doc = load(&dir, name, 0)
                 .await
                 .unwrap_or_else(|e| panic!("{name}: {}", e.0));

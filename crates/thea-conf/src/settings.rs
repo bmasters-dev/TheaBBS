@@ -52,11 +52,11 @@ fn builtin_help(section: &str, key: &str) -> &'static str {
         ("server", "listen") => {
             "Addresses and ports the board listens on, comma separated: 0.0.0.0:28800 is every network, port 28800."
         }
-        ("server", "names") => "The names callers dial, which the board's certificate is made for.",
+        ("server", "names") => "The names members dial, which the board's certificate is made for.",
         ("server", "greeting") => {
-            "Sent to callers who are not using the TheaBBS terminal; then the line drops."
+            "Sent to members who are not using the TheaBBS terminal; then the line drops."
         }
-        ("server", "home") => "The first screen after logging in, and where Home goes.",
+        ("server", "home") => "The first screen after signing in, and where Home goes.",
         ("server", "min_terminal") => "Terminals older than this version are asked to update.",
         ("paths", _) => {
             "A folder or file of the board, relative to the board folder. Edit the settings file by hand, with the board stopped, to move it."

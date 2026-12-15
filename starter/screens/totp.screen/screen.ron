@@ -1,7 +1,7 @@
 // Two-step login (accounts.md §2, D-18). The handler is the built-in totp.
 Screen(
     format: 1,
-    title: "Two-step login",
+    title: "Two-step sign-in",
     background: Solid("#000820"),
     margin: Some(Solid("black")),               // the bands beside the screen on wide or tall windows
     transition: Fade,
@@ -10,7 +10,7 @@ Screen(
         Rect(rect: (0, 0, 1920, 130), fill: Gradient(Linear(from: (0, 0), to: (1920, 0), stops: [(0.0, "navy"), (0.5, "#1084d0"), (1.0, "navy")]))),
         Line(points: [(0, 130), (1920, 130)], pen: Pen(color: "gold", width: 3)),
         Text(rect: (40, 18, 1100, 90), text: "{bbs.name}", font: Font(face: "logotype", size: (0, 72), style: [Bold]), color: "gold", shadow: Some(Shadow(depth: 3, color: "black"))),
-        Text(rect: (1000, 22, 880, 40), text: "Two-step login", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
+        Text(rect: (1000, 22, 880, 40), text: "Two-step sign-in", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Right),
         Text(rect: (1000, 70, 880, 36), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 26), style: []), color: "#c0d8ff", align: Right),
         Rect(rect: (618, 308, 700, 420), fill: Solid("#00000060")),
         Rect(rect: (610, 300, 700, 420), pen: Some(Pen(color: "black")), fill: Solid("silver")),

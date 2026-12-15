@@ -639,7 +639,7 @@ mod tests {
                 control: 0,
                 rect: (0, 0, 200, 30),
                 kind: FieldKind::Text { max: 40 },
-                label: "Handle".into(),
+                label: "Username".into(),
                 required: false,
                 pattern: None,
                 hint: String::new(),

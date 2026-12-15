@@ -419,7 +419,7 @@ impl MailWin {
                 }
                 None => {
                     self.saves.clear();
-                    self.say("Log in to save attachments.", true);
+                    self.say("Sign in to save attachments.", true);
                 }
             }
         }
@@ -693,7 +693,7 @@ impl MailWin {
                     }
                     None => {
                         let _ = std::fs::remove_dir_all(&folder);
-                        failed = Some("Attachments need the Transfers window: log in again.".into());
+                        failed = Some("Attachments need the Transfers window: sign in again.".into());
                         Stage::Writing
                     }
                 },
@@ -1019,7 +1019,7 @@ impl View {
         compose_box.set_hexpand(true);
         compose_box.append(&label("New letter", &["title-4"]));
         let fields = gtk::Grid::builder().row_spacing(6).column_spacing(10).build();
-        let to = compose_entry(&here, "handles, separated by commas", |c, t| c.to = t);
+        let to = compose_entry(&here, "usernames, separated by commas", |c, t| c.to = t);
         let subject = compose_entry(&here, "", |c, t| c.subject = t);
         subject.set_max_length(150);
         fields.attach(&label("To", &[]), 0, 0, 1, 1);

@@ -100,7 +100,7 @@ pub async fn set_reserved(store: &Store, list: &[String]) -> Result<(), thea_sto
     for h in list {
         if let Err(why) = thea_store::handle::check(h) {
             return Err(thea_store::StoreError::Refused(format!(
-                "{h:?} could never be a handle: {why}"
+                "{h:?} could never be a username: {why}"
             )));
         }
     }

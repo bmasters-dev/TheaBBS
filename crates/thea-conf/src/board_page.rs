@@ -40,7 +40,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
         state,
         &join,
         "Guests",
-        "Callers without an account, on the guest template.",
+        "Visitors without an account, on the guest template.",
         cur.guests,
         bs::set_guests,
     );
@@ -48,12 +48,12 @@ pub fn build(state: &Shared) -> gtk::Widget {
         state,
         &join,
         "Hide locked tiles",
-        "Off: tiles a caller may not use are grayed out. On: they are hidden.",
+        "Off: tiles a member may not use are grayed out. On: they are hidden.",
         cur.hide_locked,
         bs::set_hide_locked,
     );
     let steps = [Required::None, Required::Admins, Required::Everyone];
-    let pick = gtk::DropDown::from_strings(&["up to each member", "sysops must", "everyone must"]);
+    let pick = gtk::DropDown::from_strings(&["up to each member", "admins must", "everyone must"]);
     pick.set_selected(steps.iter().position(|r| *r == cur.two_step).unwrap_or(0) as u32);
     {
         let state = state.clone();
@@ -65,7 +65,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
     }
     ui::row(
         &join,
-        "Two-step login",
+        "Two-step sign-in",
         "Who must use a code from an authenticator app as well as a password.",
         &pick,
     );
@@ -84,7 +84,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
         "Keep it local while you test the board at home.",
         &pick,
     );
-    let reserved = ui::entry(&cur.reserved.join(", "), "sysop, admin", 32);
+    let reserved = ui::entry(&cur.reserved.join(", "), "admin, admin", 32);
     {
         let state = state.clone();
         ui::on_commit(&reserved, move |e| {
@@ -94,8 +94,8 @@ pub fn build(state: &Shared) -> gtk::Widget {
     }
     ui::row(
         &join,
-        "Reserved handles",
-        "Handles nobody may join as, comma separated.",
+        "Reserved usernames",
+        "Usernames nobody may join as, comma separated.",
         &reserved,
     );
 
@@ -129,7 +129,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
     ui::row(
         &time,
         "Paging hours",
-        "When “Page the sysop” rings you: always, never, or 18:00-23:00.",
+        "When “Ask the admin to chat” reaches you: always, never, or 18:00-23:00.",
         &paging,
     );
     let templates = state
@@ -138,7 +138,10 @@ pub fn build(state: &Shared) -> gtk::Widget {
         .as_ref()
         .map(thea_conf::members::templates)
         .unwrap_or_default();
-    let mut choices = vec!["carry on as they are".to_string(), "refuse at login".to_string()];
+    let mut choices = vec![
+        "carry on as they are".to_string(),
+        "refuse at sign-in".to_string(),
+    ];
     choices.extend(templates.iter().map(|t| format!("put on {t}")));
     let refs: Vec<&str> = choices.iter().map(String::as_str).collect();
     let pick = gtk::DropDown::from_strings(&refs);

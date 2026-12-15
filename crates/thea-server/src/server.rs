@@ -44,7 +44,7 @@ pub async fn serve(board: Arc<Board>, listener: TcpListener) {
 async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
     if !crate::access::admits(board.local_only(), peer.ip()) {
         // Dropped without a word, so the board does not announce itself.
-        info!(%peer, "refused: the board takes local calls only");
+        info!(%peer, "refused: the board takes local connections only");
         return;
     }
     let _ = tcp.set_nodelay(true);
@@ -167,7 +167,7 @@ where
             said = Instant::now();
         }
         if session.ended {
-            if let Some(e) = session.activity(activity::Kind::Logout, "logged off") {
+            if let Some(e) = session.activity(activity::Kind::Logout, "signed out") {
                 activity::log(&board.store, e).await;
             }
             info!(

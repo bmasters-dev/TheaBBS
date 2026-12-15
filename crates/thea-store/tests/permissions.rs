@@ -49,8 +49,8 @@ async fn the_most_specific_scope_wins() {
         "user.visits > 2"
     );
     // Setting again replaces; clearing falls back to the wider scope.
-    s.set_permission(lib, "download", "vip or sysop").await.unwrap();
-    assert_eq!(s.permission(lib, "download").await.unwrap(), "vip or sysop");
+    s.set_permission(lib, "download", "vip or admin").await.unwrap();
+    assert_eq!(s.permission(lib, "download").await.unwrap(), "vip or admin");
     assert!(s.clear_permission(lib, "download").await.unwrap());
     assert!(!s.clear_permission(lib, "download").await.unwrap());
     assert_eq!(s.permission(lib, "download").await.unwrap(), "members");
@@ -70,7 +70,7 @@ async fn what_may_be_set_where() {
     );
     assert!(
         s.set_permission(lib, "write", "true").await.is_err(),
-        "forums stop at conferences"
+        "forums stop at forums"
     );
     assert!(
         s.set_permission(Scope::Conference(2), "write", "true")
@@ -78,12 +78,12 @@ async fn what_may_be_set_where() {
             .is_ok()
     );
     assert!(s.set_permission(Scope::System, "fly", "true").await.is_err());
-    s.set_permission(Scope::System, "admin.forums", "sysop or moderator")
+    s.set_permission(Scope::System, "admin.forums", "admin or moderator")
         .await
         .unwrap();
     let powers = s.admin_powers().await.unwrap();
     assert_eq!(powers.len(), ADMIN_POWERS.len());
-    assert!(powers.contains(&("admin.forums".into(), "sysop or moderator".into())));
+    assert!(powers.contains(&("admin.forums".into(), "admin or moderator".into())));
     assert!(powers.contains(&("admin.users".into(), "admin".into())));
 }
 

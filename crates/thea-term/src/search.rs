@@ -221,7 +221,7 @@ impl View {
                 b.append(&label(&top, &["heading"]));
                 if m.hidden {
                     b.append(&label(
-                        "Hidden from members after reports, until the sysop looks at it.",
+                        "Hidden from members after reports, until the admin looks at it.",
                         &["error"],
                     ));
                 }
@@ -237,7 +237,7 @@ impl View {
                 }
                 let last = m
                     .last_call
-                    .map_or("never called".to_string(), |t| format!("last call {}", day(t)));
+                    .map_or("never visited".to_string(), |t| format!("last visit {}", day(t)));
                 b.append(&label(
                     &format!(
                         "member since {} \u{b7} {} call{} \u{b7} {last}",
@@ -261,7 +261,7 @@ impl View {
                 }
                 let report = gtk::Button::with_label("Report\u{2026}");
                 report.add_css_class("flat");
-                report.set_tooltip_text(Some("Tell the sysop something is wrong with this profile"));
+                report.set_tooltip_text(Some("Tell the admin something is wrong with this profile"));
                 {
                     let (here, handle) = (here.clone(), m.handle.clone());
                     report.connect_clicked(move |btn| {
@@ -346,7 +346,7 @@ fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>)
     pad(&body, 16);
     body.append(&label(
         &format!(
-            "What is wrong with {handle}'s profile? The sysop reads this; {handle} does not. When enough members report a profile, it is hidden until the sysop has looked."
+            "What is wrong with {handle}'s profile? The admin reads this; {handle} does not. When enough members report a profile, it is hidden until the admin has looked."
         ),
         &[],
     ));
@@ -375,7 +375,7 @@ fn ask_reason(here: &Here<SearchWin>, handle: &str, parent: Option<gtk::Window>)
         let b = button("Report", "", move || {
             let why = reason.text().trim().to_string();
             if why.is_empty() {
-                reason.set_placeholder_text(Some("say why first: the sysop reads it"));
+                reason.set_placeholder_text(Some("say why first: the admin reads it"));
                 reason.add_css_class("error");
                 reason.grab_focus();
                 return;

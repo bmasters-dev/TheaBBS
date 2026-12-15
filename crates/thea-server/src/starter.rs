@@ -16,7 +16,7 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
         ("admin", "Runs the board: every admin power", false),
         (
             "games",
-            "Shows the games menu; callers turn it on and off themselves",
+            "Shows the games menu; members turn it on and off themselves",
             true,
         ),
         (
@@ -40,7 +40,7 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
     }
     if store.template(RESTRICTED).await?.is_none() {
         let t = store
-            .create_template(RESTRICTED, "Waiting for the sysop's approval: no downloads")
+            .create_template(RESTRICTED, "Waiting for the admin's approval: no downloads")
             .await?;
         store
             .set_template_allowance(t.id, "download_files", "day", Some(0))
@@ -51,7 +51,10 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
     }
     if store.template(GUEST).await?.is_none() {
         let t = store
-            .create_template(GUEST, "Callers without an account: short visits, file lists only")
+            .create_template(
+                GUEST,
+                "Visitors without an account: short visits, file lists only",
+            )
             .await?;
         store
             .set_template_allowance(t.id, "minutes", "call", Some(30))

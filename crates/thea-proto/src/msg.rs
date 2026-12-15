@@ -62,7 +62,7 @@ impl SlotKind {
             SlotKind::Forums => "in the forums",
             SlotKind::Libraries | SlotKind::Upload => "in the files",
             SlotKind::Mail => "reading mail",
-            SlotKind::WhoIsOn => "looking at who is on",
+            SlotKind::WhoIsOn => "looking at who's online",
             SlotKind::Chat | SlotKind::Private => "chatting",
             SlotKind::Search => "searching",
             SlotKind::Transfers => "moving files",

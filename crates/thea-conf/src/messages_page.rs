@@ -25,7 +25,7 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     }
     let (scroll, content) = ui::page(
         "Messages",
-        "Say something to callers who are on now, and read what callers left for you when nobody answered \u{201c}Page the sysop\u{201d}.",
+        "Say something to members who are on now, and read what members left for you when nobody answered \u{201c}Ask the admin to chat\u{201d}.",
     );
     scroll.set_vexpand(true);
     holder.append(&scroll);
@@ -39,11 +39,11 @@ fn fill(state: &Shared, holder: &gtk::Box) {
         &format!("Up to {MAX_BROADCAST} characters. It shows at once on every screen it goes to."),
         &text,
     );
-    let to = ui::entry("", "everyone who is on", 18);
+    let to = ui::entry("", "everyone who's online", 18);
     ui::row(
         &send,
         "To",
-        "A member's handle, or empty for everyone who is on. Callers who come later do not see it.",
+        "A member's username, or empty for everyone who's online. Members who come later do not see it.",
         &to,
     );
     let button = gtk::Button::with_label("Send");

@@ -946,7 +946,7 @@ impl Transfers {
                 ),
                 UpState::Done(true) => (
                     Status::Plain(format!(
-                        "In {}, waiting for the sysop to approve it",
+                        "In {}, waiting for the admin to approve it",
                         u.library_title
                     )),
                     None,
