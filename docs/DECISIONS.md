@@ -15,6 +15,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-78 | **GitHub Discussions** on, with GitHub's categories: questions (Q&A), ideas and boards (Show and tell) go there, bugs in issues; the new-issue page points the way | 2026-12-14 |
 | D-79 | **Nightly backups** as a scheduled job, on from the start: daily at 04:00, keeping the newest 7 of its own; hand-made backups never deleted (brought forward from M8) | 2026-12-14 |
 | D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
+| D-81 | **Two ways in**: the dedicated terminal stays the main one (end-to-end encryption you can trust, boards at home without a domain); a **web terminal** comes later as one of the last milestones (M10), for convenience | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -626,4 +627,11 @@ These affect the first code. The rest can wait until their milestone.
 - **Asked** (`plan-m7.md`, Q1 to Q4, one at a time): the sample game, the sample form handler, which hooks and capabilities come in M7, and how add-ons are installed and trusted.
 - **Decision**: the sample game is **trivia for everyone on at once** (one question to every player, a timer, scores, credits for the winner), with questions written for TheaBBS. The sample form handler is **a poll** (the question and answers in its settings, votes through a form, results as bars, `poll.voted` in conditions). M7 brings **the core hooks**: windows with shared state, values and functions, generated items, form handlers, events and scheduled jobs; and the capabilities `storage`, `log`, `clock`, `ui`, `users.read`, `users.flags`, `users.credits`, `mail.send`, `notify` and `screens.navigate`. Upload checks, mail filters, viewers, `http`, `forums.*`, `files.*` and `users.allowances` wait until a real add-on needs them.
 - **Installing**: an add-on is a folder or a `.theaaddon` file (a zip of the folder), installed from `thea-conf`'s **Add-ons** page or `thea-admin addon install`. The sysop reads what it asks to do, in words, and nothing runs until it is granted. No signatures in M7: the sandbox and the grant protect the board.
+- **Decided 2026-12-14 by the user.**
+
+### D-81 A web terminal beside the dedicated one (decided 2026-12-14)
+
+- **Asked** (the sysop: the pros and cons of a dedicated terminal against a web browser): could callers use a browser instead, as large web applications show is possible?
+- **Weighed**: a browser needs nothing installed, runs on every device, is always the board's own version, and takes links. Against it: the board would serve the code that does the encrypting, so a hostile or hacked board could read keys and letters, the reason D-11 keeps boards from sending programs; a browser needs a recognized certificate and a domain, where a terminal remembers a home board's own key; function keys, separate windows, sound and resumable downloads all fight the browser; and the GTK windows would be rebuilt for the web. Whether a community is closed is the board's choice (join modes), not the client's, and the protocol is documented and open, so neither way is a walled garden.
+- **Decision**: **both**. The dedicated terminal stays the main way in, for security and everything it does; a **web terminal** comes as one of the last milestones (**M10**, after M9), for convenience. The renderer and the protocol carry over (WebAssembly in a canvas, over a WebSocket); the windows are rebuilt for the web. A board turns it on if it wants it, and it tells callers plainly that private mail and private chat are safest in the terminal.
 - **Decided 2026-12-14 by the user.**

@@ -14,6 +14,7 @@ Status: draft, 2026-12-13. A proposed order of work. Each milestone ends with so
 | M7 | **Add-ons** | install an add-on and play a multi-user game in its window | Wasmtime host, WIT interface, Rust add-on SDK, one sample game, one form handler |
 | M8 | **Ready to live with** | install from a `.deb`, back up and restore, run the starter board | packaging, systemd hardening, `thea-admin`, starter board, terminal builds for Windows |
 | M9 | **Easy to install, easy to keep up to date** | install a board with one command from GitHub; let `thea-conf` find a new version and, once you say yes, update the board itself; install the terminal as easily as any desktop program, and have it offer its own updates | an install command, signed releases, a sysop-side updater with approval, a terminal updater and easy terminal installers (Windows and Linux); the open questions are below |
+| M10 | **The web terminal** (D-81) | visit a board from a web browser, with nothing to install, from a link | the screen renderer in WebAssembly on a canvas, a WebSocket way in on the server, the windows (forums, mail, files, chat) rebuilt for the web, a board setting to turn it on, and plain words to callers that private mail and chat are safest in the terminal |
 
 From the end of M4, each milestone ends with its two guides (terminal and sysop) brought up to date and a test session by the most capable model working from them (**D-46**).
 
@@ -26,6 +27,13 @@ Asked for on 2026-12-14; to discuss, one at a time, when M9 begins:
 3. **Where the terminal's updates come from.** D-11 decided that boards never send programs to callers, and that still looks right: a caller visits many boards, anyone can run one, and a board that could push a program would let one hacked board put software on every caller's computer. Recommended instead: the terminal fetches its own updates, signed, from the project's releases, and asks before installing. A board that needs a newer terminal already says so (`min_terminal`, protocol versions), and the terminal then offers its update right there. Protocol versions keep old and new terminals and boards talking (`protocol.md` §4). This would change D-11 from "no self-updater" to "a signed self-updater from the project, never from a board".
 4. **Installing the terminal.** Recommended: a Windows installer, and a Flatpak for Linux (on Flathub, it installs from the software center and updates with the rest of the desktop). Callers are not expected to use a command line.
 5. **Signing.** Whose key signs releases, and where it is kept: the user's to hold, off the build machine.
+
+### M10: questions to settle before it starts
+
+1. **Private mail and private chat on the web**: off, read-only, or on with a warning (the board serves the code that would hold the keys, D-81).
+2. **Certificates**: the web way in needs a recognized certificate; whether the server gets one itself (Let's Encrypt) or the sysop puts it behind a web server they already run.
+3. **What the web windows are built with**: plain HTML, or the same Rust code drawn on a canvas.
+4. **Which browsers**: probably the current Firefox, Chrome-family and Safari, and phones if the screens can fit them.
 
 Side projects, separate from TheaBBS:
 
