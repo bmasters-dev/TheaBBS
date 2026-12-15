@@ -69,7 +69,7 @@ There is no general file system or network access.
 
 ### 4.1 Interface draft
 
-A first WIT draft is in `../prototypes/addon-wit/wit/addon.wit`; its test parses it with `wit-parser` and resolves three worlds. Three rules shape it:
+The interface is in `crates/thea-addon/wit/` (M7, `plan-m7.md`). Three rules shape it:
 
 - **One imported interface per capability.** When the server loads a component it reads the component's imports and refuses it if any is not granted. The manifest's capability list cannot understate what the add-on uses, and no call is denied at run time.
 - **One exported interface per hook.** An add-on exports only the hooks it implements (`window`, `generator`, `values`, `form-handler`, `events`, `scheduled`, `upload-check`, `mail-filter`, `viewer`), plus `lifecycle` (`init` with the settings, `shutdown` before a reload).
@@ -79,7 +79,7 @@ The SDK generates an add-on's world from its `addon.toml`, so the capabilities l
 
 ## 5. Package
 
-An add-on is a directory or a `.rbaddon` archive:
+An add-on is a directory or a `.theaaddon` archive (a zip of the directory, D-80):
 
 ```
 trivia/

@@ -14,6 +14,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-77 | Versions **0.MILESTONE.FIX** (0.6.0 ends M6), one for all programs; tags, CHANGELOG.md, GitHub releases with a Linux build; first release v0.6.0 when M6 closes | 2026-12-14 |
 | D-78 | **GitHub Discussions** on, with GitHub's categories: questions (Q&A), ideas and boards (Show and tell) go there, bugs in issues; the new-issue page points the way | 2026-12-14 |
 | D-79 | **Nightly backups** as a scheduled job, on from the start: daily at 04:00, keeping the newest 7 of its own; hand-made backups never deleted (brought forward from M8) | 2026-12-14 |
+| D-80 | **M7, add-ons**: sample game trivia for everyone on; sample form handler a poll; the core hooks and capabilities; installed from a folder or `.theaaddon` and granted by the sysop, no signatures yet | 2026-12-14 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -618,4 +619,11 @@ These affect the first code. The rest can wait until their milestone.
 - **Asked** (the sysop: "how can we make backups a scheduled job?"): planned for M8, it was brought forward. Should the job be on from the start, for new boards and for boards made before it?
 - **Decision**: **on**, daily at 04:00 (after the tidying jobs), keeping the newest 7 scheduled backups, without library files, in the board's `backups/` folder. A board never backed up is how boards are lost, and seven backups without library files are small.
 - **With it**: scheduled backups have their own name (`theabbs-auto-<time>.zip`), and only those are ever deleted, so a backup made by hand is safe. How many are kept, library files and the folder are board settings, on the Backups page and in `thea-admin backup keep|library-files|folder`; the time and the on/off switch are the job's, like every job. Neither kind of backup takes the other's folder.
+- **Decided 2026-12-14 by the user.**
+
+### D-80 The shape of M7, add-ons (decided 2026-12-14)
+
+- **Asked** (`plan-m7.md`, Q1 to Q4, one at a time): the sample game, the sample form handler, which hooks and capabilities come in M7, and how add-ons are installed and trusted.
+- **Decision**: the sample game is **trivia for everyone on at once** (one question to every player, a timer, scores, credits for the winner), with questions written for TheaBBS. The sample form handler is **a poll** (the question and answers in its settings, votes through a form, results as bars, `poll.voted` in conditions). M7 brings **the core hooks**: windows with shared state, values and functions, generated items, form handlers, events and scheduled jobs; and the capabilities `storage`, `log`, `clock`, `ui`, `users.read`, `users.flags`, `users.credits`, `mail.send`, `notify` and `screens.navigate`. Upload checks, mail filters, viewers, `http`, `forums.*`, `files.*` and `users.allowances` wait until a real add-on needs them.
+- **Installing**: an add-on is a folder or a `.theaaddon` file (a zip of the folder), installed from `thea-conf`'s **Add-ons** page or `thea-admin addon install`. The sysop reads what it asks to do, in words, and nothing runs until it is granted. No signatures in M7: the sandbox and the grant protect the board.
 - **Decided 2026-12-14 by the user.**
