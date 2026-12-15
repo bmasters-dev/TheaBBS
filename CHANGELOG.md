@@ -50,7 +50,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   in `screen-history/`, listed with what changed and a picture, and any can be put back as a
   draft. A draft can be published at a set time (by the board, while it's open; a time missed
   while it was closed is caught up when it opens) or thrown away. The activity log has a new
-  kind, **screen**, for these.
+  kind, **screen**, for these. **See it as** draws a screen as a visitor, a member of
+  any template, a named member or the admin would see it, with what they don't see faded;
+  **Try it** makes its buttons work (going to other screens and back, setting flags).
 - **`thea-admin screen pack`, `screen unpack` and `screen check`** (M10): a screen turns into one
   file or a folder in place, and every screen (or one) is checked against the board.
 - **Debian packages, under way** (M8, D-86): `scripts/build-debs.sh` makes `theabbs` (the

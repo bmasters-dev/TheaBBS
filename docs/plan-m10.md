@@ -300,6 +300,20 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
   selected and edited.
 - **Try it**: a mode where buttons work as in the terminal (going to other screens, setting
   flags), without the board.
+- **Done** (2026-12-15). `seeas.rs` in the library: a `Viewer` (nobody in particular, a
+  visitor, a member of a template, a real member, the admin) sets the builder's sample
+  values: the flags (the template's, the flags granted to all), a few values (`user.template`,
+  `user.username`, `user.approved`, `session.guest`) and the admin powers worked out from the
+  board's own expressions, as the session does. `seeas::run` runs a button's actions for Try
+  it: `Goto`, `Back`, `Home`, `If`, `Message`, `Confirm` and the flags; the rest say what
+  they would do on the board, in the words `thea-view` uses (`describe` moved to
+  `thea_screen::describe` so both share it). `tree::not_showing` gathers what the viewer
+  doesn't see, which the canvas draws at 30 % over the screen, and a click can select it (a
+  switch in the menu leaves it out instead, remembered between runs). In the window: an
+  **As: …** menu button (templates read from the board when the builder opens; a member by
+  username), and a **Try it** switch: a click presses the button under it in the screen as
+  drawn (buttons from included screens too), going to another screen opens it (its draft if
+  it has one), Back goes back through them, and Esc goes back to building.
 
 ## 10.9 Accessibility
 

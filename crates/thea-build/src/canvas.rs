@@ -575,8 +575,9 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
                 Some("crosshair")
             } else {
                 let doc = a.doc.as_ref();
-                let over = doc
-                    .and_then(|d| geom::pick(&d.screen, &a.samples, (cx, cy), false, &|p| d.untouchable(p)));
+                let over = doc.and_then(|d| {
+                    geom::pick(&d.screen, &a.samples, (cx, cy), a.faded, &|p| d.untouchable(p))
+                });
                 over.filter(|p| a.selection.contains(p)).map(|_| "move")
             };
             ui2.canvas.set_cursor_from_name(cursor);
@@ -795,7 +796,7 @@ fn begin(app: &Shared, ui: &Ui, x: f64, y: f64, adding: bool) {
     let picked = a
         .doc
         .as_ref()
-        .and_then(|d| geom::pick(&d.screen, &a.samples, at, false, &|p| d.untouchable(p)));
+        .and_then(|d| geom::pick(&d.screen, &a.samples, at, a.faded, &|p| d.untouchable(p)));
     // A background (an item over the whole canvas) not yet selected is
     // where a rubber band starts, as on an empty form.
     let background = picked
@@ -1479,6 +1480,9 @@ pub fn keys(app: &Shared, ui: &Ui) {
             (gdk::Key::bracketright | gdk::Key::braceright, true, true) => act(&ui2, "stack::front"),
             (gdk::Key::bracketleft | gdk::Key::braceleft, true, true) => act(&ui2, "stack::back"),
             (gdk::Key::Escape, false, _) => {
+                if super::seeing::stop_trying(&ui2) {
+                    return glib::Propagation::Stop;
+                }
                 if app.borrow().tool.is_some() {
                     super::tools::set_tool(&app, &ui2, None);
                     say(&ui2, Ok("Back to the pointer.".into()));

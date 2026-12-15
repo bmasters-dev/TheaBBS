@@ -10,6 +10,7 @@ use gtk4 as gtk;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 use thea_build::doc::{Dirs, Document, valid_name};
 use thea_build::geom;
@@ -27,6 +28,7 @@ mod look;
 mod menus;
 mod panel;
 mod publishing;
+mod seeing;
 mod tools;
 
 use canvas::{canvas_input, draw_canvas, grid_menu, keys};
@@ -88,6 +90,15 @@ struct App {
     took_point: Option<std::time::Instant>,
     /// When the open screen's draft is set to be published, if it is.
     set_for: Option<i64>,
+    /// Who the screen is drawn for (See it as, 10.8).
+    viewer: thea_build::seeas::Viewer,
+    /// What the board says about flags and powers, read when the builder
+    /// opens.
+    board: thea_build::seeas::Board,
+    /// What the viewer doesn't see is drawn faded (else not at all).
+    faded: bool,
+    /// Try it: buttons work; the screens gone through, for Back.
+    trying: Option<Vec<String>>,
 }
 
 impl std::fmt::Debug for App {
@@ -117,6 +128,8 @@ struct Ui {
     zoom: gtk::MenuButton,
     save: gtk::Button,
     publish: gtk::Button,
+    see_as: gtk::MenuButton,
+    try_it: gtk::ToggleButton,
     /// The Selected panel's fields.
     panel: panel::Panel,
     /// Set while the item list is filled or selected from code, so its
@@ -381,6 +394,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         zoom: zoom.clone(),
         save,
         publish: gtk::Button::with_label("Publish"),
+        see_as: gtk::MenuButton::new(),
+        try_it: gtk::ToggleButton::with_label("Try it"),
         panel: props_panel,
         quiet: Rc::new(std::cell::Cell::new(false)),
     };
@@ -406,12 +421,19 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         newest_first: look.newest_first,
         took_point: None,
         set_for: None,
+        viewer: thea_build::seeas::Viewer::nobody(),
+        board: thea_build::seeas::Board::default(),
+        faded: look.faded,
+        trying: None,
     }));
 
     fill_screens(&app, &ui);
     connect(&app, &ui, &new);
     publish_slot.append(&publishing::header(&app, &ui));
     header_end.pack_end(&grid_menu(&app, &ui));
+    seeing::load_board(&app);
+    header_end.pack_end(&seeing::header(&app, &ui));
+    seeing::connect(&app, &ui);
     let menu = menus::install(&app, &ui);
     menus::arrange_button(&arrange, &menu);
     menus::context_menu(&app, &ui, &menu);
@@ -462,6 +484,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
                 right: middle.width() - middle.position(),
                 items: right.position(),
                 newest_first: app.borrow().newest_first,
+                faded: app.borrow().faded,
             }
             .save();
             glib::Propagation::Proceed
@@ -1150,7 +1173,42 @@ fn picture(app: &mut App, size: (u32, u32)) -> Option<gtk::cairo::ImageSurface> 
     let frame = app
         .renderer
         .render(&resolution.screen, &resolution.assets, size, &UiState::default())?;
-    let surface = thea_canvas::gtk_view::surface_of(&frame.pixmap)?;
+    let mut surface = thea_canvas::gtk_view::surface_of(&frame.pixmap)?;
+    // What this viewer doesn't see, faded over it (See it as, 10.8).
+    let doc = app.doc.as_ref()?;
+    let ghost = app
+        .faded
+        .then(|| tree::not_showing(&doc.screen, &app.samples, &|p| doc.hidden(p)))
+        .flatten();
+    if let Some(ghost) = ghost {
+        let pkg = Arc::new(thea_screen::package::Package {
+            source: String::new(),
+            screen: ghost,
+            assets: doc.assets.clone(),
+            builder: None,
+        });
+        let r = thea_screen::resolve::resolve(&doc.name, &pkg, &app.samples, &app.folder);
+        if let Some(over) = app
+            .renderer
+            .render(&r.screen, &r.assets, size, &UiState::default())
+            .and_then(|f| thea_canvas::gtk_view::surface_of(&f.pixmap))
+            && let Ok(both) =
+                gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, size.0 as i32, size.1 as i32)
+            && let Ok(cr) = gtk::cairo::Context::new(&both)
+        {
+            if cr.set_source_surface(&surface, 0.0, 0.0).is_ok() {
+                let _ = cr.paint();
+            }
+            if cr.set_source_surface(&over, 0.0, 0.0).is_ok() {
+                let _ = cr.paint_with_alpha(FADED);
+            }
+            drop(cr);
+            surface = both;
+        }
+    }
     app.picture = Some((app.generation, size, surface.clone()));
     Some(surface)
 }
+
+/// How strongly what the viewer doesn't see shows through.
+const FADED: f64 = 0.3;

@@ -239,6 +239,29 @@ pub fn shows(screen: &Screen, path: &ItemPath, env: &dyn Env) -> bool {
     true
 }
 
+/// The items that don't show for `env` (leaving out what `skip` says), on
+/// their own over a clear background, in drawing order: the builder draws
+/// them faded over the screen, so they can still be found (See it as,
+/// plan-m10.md 10.8). None when every item shows.
+pub fn not_showing(screen: &Screen, env: &dyn Env, skip: &dyn Fn(&ItemPath) -> bool) -> Option<Screen> {
+    let items: Vec<Item> = paths(screen)
+        .into_iter()
+        .filter(|p| !shows(screen, p, env) && !skip(p))
+        .filter_map(|p| item(screen, &p).cloned())
+        .filter(|it| !matches!(it, Item::If { .. }))
+        .collect();
+    if items.is_empty() {
+        return None;
+    }
+    let mut out = screen.clone();
+    out.background = thea_screen::types::Background::Solid("#00000000".into());
+    out.margin = None;
+    out.menus.clear();
+    out.timers.clear();
+    out.items = items;
+    Some(out)
+}
+
 /// Every item's path, in drawing order.
 pub fn paths(screen: &Screen) -> Vec<ItemPath> {
     fn walk(it: &Item, path: ItemPath, out: &mut Vec<ItemPath>) {

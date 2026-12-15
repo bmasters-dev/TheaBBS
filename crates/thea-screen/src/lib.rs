@@ -10,6 +10,7 @@
 
 pub mod check;
 pub mod color;
+pub mod describe;
 pub mod folder;
 pub mod names;
 pub mod package;

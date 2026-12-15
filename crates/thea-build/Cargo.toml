@@ -21,6 +21,7 @@ thea-expr = { path = "../thea-expr" }
 thea-render = { path = "../thea-render" }
 thea-screen = { path = "../thea-screen" }
 thea-server = { path = "../thea-server" }
+thea-store = { path = "../thea-store" }
 
 [dev-dependencies]
 tempfile = "3"

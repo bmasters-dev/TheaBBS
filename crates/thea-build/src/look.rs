@@ -22,6 +22,9 @@ pub struct Look {
     pub items: i32,
     /// The Items list shows what is drawn on top first.
     pub newest_first: bool,
+    /// What the viewer chosen in See it as doesn't see is drawn faded
+    /// (else not at all).
+    pub faded: bool,
 }
 
 impl Default for Look {
@@ -35,6 +38,7 @@ impl Default for Look {
             right: 305,
             items: 460,
             newest_first: false,
+            faded: true,
         }
     }
 }
@@ -70,6 +74,7 @@ impl Look {
             right: pick(self.right, 120, 4000, d.right),
             items: pick(self.items, 40, 8000, d.items),
             newest_first: self.newest_first,
+            faded: self.faded,
         }
     }
 

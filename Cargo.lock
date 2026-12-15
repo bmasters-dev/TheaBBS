@@ -4374,6 +4374,7 @@ dependencies = [
  "thea-render",
  "thea-screen",
  "thea-server",
+ "thea-store",
 ]
 
 [[package]]
