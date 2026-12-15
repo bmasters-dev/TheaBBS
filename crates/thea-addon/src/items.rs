@@ -8,7 +8,7 @@
 //! make its own voting form.
 
 use std::path::Path;
-use thea_screen::types::{Action, Item, Screen};
+use thea_screen::types::{Action, FieldKind, Item, Screen};
 
 /// The most an add-on's screen may be, as text.
 pub const MAX_TEXT: usize = 256 * 1024;
@@ -87,6 +87,14 @@ fn items(list: &[Item], navigate: bool, own: Option<&str>, count: &mut usize) ->
                 items(then, navigate, own, count)?;
                 items(otherwise, navigate, own, count)?;
             }
+            Item::Field {
+                kind: FieldKind::Password,
+                ..
+            } => {
+                // A password box drawn by an add-on could pass for the
+                // board's own sign-in and hand it what is typed.
+                return Err("add-ons may not ask for passwords".into());
+            }
             Item::Include(_) => return Err("add-on windows cannot include other screens".into()),
             Item::Generated { .. } => return Err("add-on windows cannot hold generated items".into()),
             Item::Image { .. } | Item::Sound { .. } => {
@@ -133,6 +141,19 @@ mod tests {
         format!(
             "Screen(format: 1, title: \"Game\", canvas: (800, 600), background: Solid(\"navy\"), items: [{items}])"
         )
+    }
+
+    #[test]
+    fn no_password_fields() {
+        let field = r#"Field(id: "pw", rect: (0, 0, 300, 50), kind: Password, label: "Password")"#;
+        assert!(
+            check(&screen(field), false)
+                .expect_err("refused")
+                .contains("passwords")
+        );
+        assert!(check_generated(&format!("[{field}]"), "game", false).is_err());
+        let text = r#"Field(id: "name", rect: (0, 0, 300, 50), kind: Text(max: 20), label: "Name")"#;
+        assert!(check(&screen(text), false).is_ok());
     }
 
     #[test]

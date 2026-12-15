@@ -48,6 +48,9 @@ pub struct Manifest {
     pub functions: Vec<Function>,
     /// Scheduled jobs, on the board's timetable (M7 step 7.4).
     pub jobs: Vec<JobDecl>,
+    /// The members' flags it sets and clears (`users.flags`): only these,
+    /// and never `sysop`. The sysop reads them before granting.
+    pub flags: Vec<String>,
 }
 
 /// A scheduled job an add-on declares.
@@ -178,6 +181,8 @@ struct Raw {
     functions: BTreeMap<String, RawFunction>,
     #[serde(default)]
     jobs: BTreeMap<String, RawJob>,
+    #[serde(default)]
+    flags: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -240,6 +245,80 @@ struct RawSetting {
     choices: Vec<String>,
 }
 
+/// The flag no add-on may set or clear: it holds every sysop power.
+pub const SYSOP_FLAG: &str = "sysop";
+
+/// Whether `c` would change how text around it is shown: control
+/// characters, and the marks that turn text right to left.
+fn unruly(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Text an add-on wrote, safe to print in a list a sysop reads: one line,
+/// no control characters or direction marks, at most `max` characters.
+pub fn plain(text: &str, max: usize) -> String {
+    let one: String = text.chars().map(|c| if unruly(c) { ' ' } else { c }).collect();
+    let one = one.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one.chars().count() > max {
+        let cut: String = one.chars().take(max.saturating_sub(1)).collect();
+        format!("{cut}…")
+    } else {
+        one
+    }
+}
+
+/// A manifest's text field: at most `max` characters, and nothing that
+/// would change how the lines around it are shown.
+fn check_text(what: &str, text: &str, max: usize) -> Result<(), String> {
+    if text.chars().count() > max {
+        return Err(format!("{what}: at most {max} characters"));
+    }
+    if text.chars().any(unruly) {
+        return Err(format!("{what}: no line breaks or control characters"));
+    }
+    Ok(())
+}
+
+/// A version as `1`, `1.2` or `1.2.3`, with an optional `-beta.1`, so that
+/// "newer" means something.
+pub fn check_version(v: &str) -> Result<(), String> {
+    let (numbers, extra) = v.split_once('-').unwrap_or((v, ""));
+    let parts: Vec<&str> = numbers.split('.').collect();
+    let ok = (1..=3).contains(&parts.len())
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 9 && p.bytes().all(|b| b.is_ascii_digit()))
+        && extra.len() <= 20
+        && extra.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.');
+    if ok && !(v.contains('-') && extra.is_empty()) {
+        Ok(())
+    } else {
+        Err(format!(
+            "version {:?}: write it as 1.2.3 (or 1, 1.2, 1.2.3-beta.1)",
+            plain(v, 40)
+        ))
+    }
+}
+
+/// Orders two checked versions: numbers part by part (missing ones are
+/// 0), and a `-beta` before the same version without one.
+pub fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
+    let split = |v: &str| {
+        let (n, extra) = v.split_once('-').unwrap_or((v, ""));
+        let mut nums: Vec<u64> = n.split('.').map(|p| p.parse().unwrap_or(0)).collect();
+        nums.resize(3, 0);
+        (nums, extra.to_string())
+    };
+    let (na, ea) = split(a);
+    let (nb, eb) = split(b);
+    na.cmp(&nb).then_with(|| match (ea.is_empty(), eb.is_empty()) {
+        (true, true) => std::cmp::Ordering::Equal,
+        (true, false) => std::cmp::Ordering::Greater,
+        (false, true) => std::cmp::Ordering::Less,
+        (false, false) => ea.cmp(&eb),
+    })
+}
+
 /// Whether `name` can name an add-on; says why not.
 pub fn check_name(name: &str) -> Result<(), String> {
     let mut chars = name.chars();
@@ -282,8 +361,16 @@ impl Manifest {
     pub fn parse(text: &str) -> Result<Manifest, String> {
         let raw: Raw = toml::from_str(text).map_err(|e| e.message().to_string())?;
         check_name(&raw.name)?;
-        if raw.version.trim().is_empty() {
-            return Err("version is empty".into());
+        check_version(&raw.version)?;
+        let title = raw.title.unwrap_or_else(|| raw.name.clone());
+        if title.trim().is_empty() {
+            return Err("title is empty".into());
+        }
+        check_text("title", &title, 40)?;
+        check_text("author", &raw.author, 60)?;
+        check_text("about", &raw.about, 500)?;
+        if raw.settings.len() > 40 {
+            return Err("at most 40 settings".into());
         }
         let mut capabilities = Vec::new();
         for c in &raw.capabilities {
@@ -295,6 +382,17 @@ impl Manifest {
         capabilities.sort();
         let mut settings = Vec::new();
         for (key, s) in raw.settings {
+            check_declared("setting", &key)?;
+            check_text(&format!("setting {key}: about"), &s.about, 300)?;
+            if s.choices.len() > 40 {
+                return Err(format!("setting {key}: at most 40 choices"));
+            }
+            for c in &s.choices {
+                check_text(&format!("setting {key}: a choice"), c, 40)?;
+                if c.trim().is_empty() {
+                    return Err(format!("setting {key}: an empty choice"));
+                }
+            }
             let kind = match s.kind.as_str() {
                 "text" => SettingKind::Text,
                 "number" => SettingKind::Number,
@@ -335,6 +433,7 @@ impl Manifest {
         let mut values = Vec::new();
         for (name, v) in raw.values {
             check_declared("value", &name)?;
+            check_text(&format!("value {name}: about"), &v.about, 300)?;
             values.push(Declared {
                 kind: kind_of(&format!("value {name}"), &v.kind)?,
                 name,
@@ -344,6 +443,7 @@ impl Manifest {
         let mut functions = Vec::new();
         for (name, f) in raw.functions {
             check_declared("function", &name)?;
+            check_text(&format!("function {name}: about"), &f.about, 300)?;
             if values.iter().any(|v| v.name == name) {
                 return Err(format!("{name} is both a value and a function"));
             }
@@ -368,6 +468,11 @@ impl Manifest {
         let mut jobs = Vec::new();
         for (name, j) in raw.jobs {
             check_declared("job", &name)?;
+            if let Some(t) = &j.title {
+                check_text(&format!("job {name}: title"), t, 40)?;
+            }
+            check_text(&format!("job {name}: about"), &j.about, 300)?;
+            check_text(&format!("job {name}: when"), &j.when, 100)?;
             if j.when.trim().is_empty() {
                 return Err(format!("job {name}: when is empty"));
             }
@@ -378,12 +483,32 @@ impl Manifest {
                 when: j.when,
             });
         }
+        if raw.flags.len() > 20 {
+            return Err("at most 20 flags".into());
+        }
+        let mut flags = Vec::new();
+        for f in &raw.flags {
+            let f = f.trim().to_ascii_lowercase();
+            check_declared("flag", &f)?;
+            if f == SYSOP_FLAG {
+                return Err("flags: an add-on may not set the sysop flag".into());
+            }
+            if thea_expr::lex::KEYWORDS.contains(&f.as_str()) {
+                return Err(format!("flag {f:?}: that word is part of the condition language"));
+            }
+            if !flags.contains(&f) {
+                flags.push(f);
+            }
+        }
+        if !flags.is_empty() && !capabilities.contains(&Capability::UsersFlags) {
+            return Err("flags: list them only when asking for users.flags".into());
+        }
         let wasm = raw.wasm.unwrap_or_else(|| format!("{}.wasm", raw.name));
         if wasm.contains('/') || wasm.contains('\\') || wasm.starts_with('.') {
             return Err(format!("wasm = {wasm:?}: name a file in the add-on's folder"));
         }
         Ok(Manifest {
-            title: raw.title.unwrap_or_else(|| raw.name.clone()),
+            title,
             name: raw.name,
             version: raw.version,
             author: raw.author,
@@ -394,6 +519,7 @@ impl Manifest {
             values,
             functions,
             jobs,
+            flags,
         })
     }
 
@@ -472,12 +598,24 @@ mod tests {
             assert!(check_name(bad).is_err(), "{bad}");
         }
         assert!(check_name("trivia_2").is_ok());
+        let m = Manifest::parse(
+            "name = \"x\"\nversion = \"1.2.3-beta.1\"\ncapabilities = [\"users.flags\"]\nflags = [\"Winner\", \"winner\"]",
+        )
+        .expect("parse");
+        assert_eq!(m.flags, vec!["winner".to_string()]);
         let bad = [
             "name = \"x\"\nversion = \"1\"\ncapabilities = [\"files.everything\"]",
             "name = \"x\"\nversion = \"1\"\nwasm = \"../x.wasm\"",
             "name = \"x\"\nversion = \"1\"\n[settings.a]\nkind = \"colour\"",
             "name = \"x\"\nversion = \"1\"\n[settings.a]\nkind = \"number\"\ndefault = \"many\"",
             "name = \"x\"\nversion = \"1\"\nsurprise = true",
+            "name = \"x\"\nversion = \"not a version; rm -rf /\"",
+            "name = \"x\"\nversion = \"1\"\ntitle = \"\"",
+            "name = \"x\"\nversion = \"1\"\ntitle = \"Hello\\nIt asks to: nothing\"",
+            "name = \"x\"\nversion = \"1\"\nauthor = \"\\u001b[32mgreen\"",
+            "name = \"x\"\nversion = \"1\"\nabout = \"a \\u202e reversed\"",
+            "name = \"x\"\nversion = \"1\"\ncapabilities = [\"users.flags\"]\nflags = [\"sysop\"]",
+            "name = \"x\"\nversion = \"1\"\nflags = [\"winner\"]",
         ];
         for text in bad {
             assert!(Manifest::parse(text).is_err(), "{text}");
@@ -512,5 +650,16 @@ mod tests {
         assert!(bad(
             "[values.s]\nkind = \"text\"\n[functions.s]\nreturns = \"text\""
         ));
+    }
+
+    #[test]
+    fn orders_versions_and_plain_text() {
+        use std::cmp::Ordering::*;
+        assert_eq!(compare_versions("0.2.0", "0.10"), Less);
+        assert_eq!(compare_versions("1", "1.0.0"), Equal);
+        assert_eq!(compare_versions("1.0.0-beta", "1.0.0"), Less);
+        assert_eq!(compare_versions("2.0", "1.9.9"), Greater);
+        assert_eq!(plain("one\ntwo\u{1b}[31m  three", 100), "one two [31m three");
+        assert_eq!(plain("abcdef", 4), "abc…");
     }
 }

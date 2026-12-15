@@ -7,6 +7,7 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 use std::rc::Rc;
 use thea_conf::addons;
+use thea_server::addons::Refused;
 
 pub fn build(state: &Shared) -> gtk::Widget {
     let (scroll, content) = ui::page(
@@ -54,8 +55,25 @@ pub fn build(state: &Shared) -> gtk::Widget {
         let (state, typed, refresh) = (state.clone(), typed.clone(), refresh.clone());
         install.connect_clicked(move |_| {
             let path = typed.text().to_string();
-            if ui::change(&state, |b| addons::install(b, &path)) {
+            let mut ask = None;
+            let done = ui::change(&state, |b| match addons::install(b, &path, false) {
+                Err(Refused::Replace(why)) => {
+                    ask = Some(why.clone());
+                    Err(why)
+                }
+                r => r.map_err(String::from),
+            });
+            if done {
                 typed.set_text("");
+            }
+            if let Some(why) = ask {
+                let (state2, typed, refresh) = (state.clone(), typed.clone(), refresh.clone());
+                ui::confirm(&state, "Install it anyway?", &why, "Install anyway", move |yes| {
+                    if yes && ui::change(&state2, |b| addons::install(b, &path, true).map_err(String::from)) {
+                        typed.set_text("");
+                    }
+                    refresh();
+                });
             }
             refresh();
         });

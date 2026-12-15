@@ -49,6 +49,8 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
     for l in [&next, &last] {
         l.set_xalign(1.0);
         l.set_wrap(true);
+        // A long word (a path, a failure without spaces) wraps too.
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.set_max_width_chars(50);
     }
     let refresh: Rc<dyn Fn()> = {

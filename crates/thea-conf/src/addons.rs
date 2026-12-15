@@ -89,26 +89,29 @@ pub fn list(board: &Board) -> Result<Vec<Listed>, String> {
     Ok(out)
 }
 
-/// Installs the add-on in `typed` (a folder or a `.theaaddon` file).
-pub fn install(board: &Board, typed: &str) -> Result<String, String> {
+/// Installs the add-on in `typed` (a folder or a `.theaaddon` file);
+/// with `replace`, also in place of one it would not replace by itself
+/// (another author's, or not a newer version).
+pub fn install(board: &Board, typed: &str, replace: bool) -> Result<String, addons::Refused> {
     let typed = typed.trim();
     if typed.is_empty() {
-        return Err("Type or choose the add-on's folder or file first.".into());
+        return Err("Type or choose the add-on's folder or file first."
+            .to_string()
+            .into());
     }
     let config = board.config()?;
-    let i = board.run(addons::install(&board.store, &config, Path::new(typed)))?;
+    let i = board.run(addons::install(&board.store, &config, Path::new(typed), replace))?;
     let m = &i.manifest;
     board.note(
         Kind::Addon,
         None,
         format!("installed the add-on {} {}", m.name, m.version),
     );
-    let mut said = format!(
-        "{} {} {}.",
-        if i.new { "Installed" } else { "Updated" },
-        m.title,
-        m.version
-    );
+    let mut said = match &i.replaced {
+        None => format!("Installed {} {}.", m.title, m.version),
+        Some((v, a)) if *a == m.author => format!("Updated {} from {v} to {}.", m.title, m.version),
+        Some((v, _)) => format!("Replaced {} {v} with {} {}.", m.name, m.title, m.version),
+    };
     if !i.ungranted.is_empty() {
         said.push_str(" Read what it asks to do, then Grant it.");
     } else if i.new {
@@ -177,8 +180,8 @@ mod tests {
         )
         .expect("write");
         let b = Board::open(d.path()).expect("open");
-        assert!(install(&b, " ").is_err());
-        assert!(install(&b, "/nowhere/at/all").is_err());
+        assert!(install(&b, " ", false).is_err());
+        assert!(install(&b, "/nowhere/at/all", false).is_err());
         assert!(list(&b).expect("list").is_empty());
         // Installing needs a built add-on; the server's tests do that. Here
         // a board that knows an add-on whose files are gone still lists it.

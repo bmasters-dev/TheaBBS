@@ -2637,25 +2637,45 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
                     println!("    granted: {}", a.granted.join(", "));
                 }
                 if !a.problem.is_empty() {
-                    println!("    {}", a.problem);
+                    println!("    {}", thea_server::addons::plain(&a.problem, 300));
                 }
             }
             Ok(())
         }
-        ["install", from] => {
-            let i = addons::install(&store, &board, Path::new(from)).await?;
-            let m = &i.manifest;
-            println!(
-                "{} {} {} {}.",
-                if i.new { "Installed" } else { "Updated" },
-                m.title,
-                m.version,
-                if m.author.is_empty() {
-                    String::new()
-                } else {
-                    format!("by {}", m.author)
+        ["install", from] | ["install", from, "--replace"] | ["install", "--replace", from] => {
+            let replace = rest.contains(&"--replace");
+            let i = match addons::install(&store, &board, Path::new(from), replace).await {
+                Ok(i) => i,
+                Err(addons::Refused::Replace(why)) => {
+                    return Err(format!(
+                        "{why}\nTo install it anyway: thea-admin addon install --replace {from}"
+                    ));
                 }
-            );
+                Err(e) => return Err(e.into()),
+            };
+            let m = &i.manifest;
+            let by = if m.author.is_empty() {
+                String::new()
+            } else {
+                format!(" by {}", m.author)
+            };
+            match &i.replaced {
+                None => println!("Installed {} {}{by}.", m.title, m.version),
+                Some((v, a)) if *a == m.author => {
+                    println!("Updated {} from {v} to {}{by}.", m.title, m.version)
+                }
+                Some((v, a)) => println!(
+                    "Replaced {} {v}{} with {} {}{by}. Nothing is granted to it yet.",
+                    m.name,
+                    if a.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" by {a}")
+                    },
+                    m.title,
+                    m.version
+                ),
+            }
             if !m.about.is_empty() {
                 println!("  {}", m.about);
             }
@@ -2669,10 +2689,19 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
                 }
             }
             if !i.ungranted.is_empty() {
-                println!(
-                    "  Nothing runs until you grant it: thea-admin addon grant {}",
-                    m.name
-                );
+                let what: Vec<&str> = i.ungranted.iter().map(|c| c.name()).collect();
+                if i.new || i.replaced.as_ref().is_some_and(|(_, a)| *a != m.author) {
+                    println!(
+                        "  Nothing runs until you grant it: thea-admin addon grant {}",
+                        m.name
+                    );
+                } else {
+                    println!(
+                        "  This version asks for more ({}). It waits until you grant it: thea-admin addon grant {}",
+                        what.join(", "),
+                        m.name
+                    );
+                }
             }
             if i.new {
                 println!("  Then switch it on: thea-admin addon on {}", m.name);
@@ -2701,7 +2730,11 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
             }
             let values = store.addon_settings(name).await.map_err(words_of)?;
             for (s, (_, v)) in m.settings.iter().zip(m.settings_with(&values)) {
-                println!("  setting {} = {v:?}  {}", s.key, s.about);
+                let kind = match &s.kind {
+                    thea_server::addons::SettingKind::Choice(c) => format!(" (one of {})", c.join(", ")),
+                    _ => String::new(),
+                };
+                println!("  setting {} = {v:?}{kind}  {}", s.key, s.about);
             }
             for v in &m.values {
                 println!(
@@ -2724,10 +2757,12 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
                 );
             }
             for j in &m.jobs {
-                println!(
-                    "  job {}.{} ({}), {}  {}",
-                    m.name, j.name, j.title, j.when, j.about
-                );
+                let job = format!("{}.{}", m.name, j.name);
+                let when = match store.job(&job).await {
+                    Ok(Some(s)) => s.timetable.to_string(),
+                    _ => j.when.clone(),
+                };
+                println!("  job {job} ({}), {when}  {}", j.title, j.about);
             }
             if let Some(r) = row {
                 println!(
@@ -2740,7 +2775,7 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
                     }
                 );
                 if !r.problem.is_empty() {
-                    println!("{}", r.problem);
+                    println!("{}", thea_server::addons::plain(&r.problem, 300));
                 }
             }
             Ok(())
@@ -2748,13 +2783,13 @@ async fn addon(config: Option<&str>, rest: &[&str]) -> Result<(), String> {
         ["grant", name] => {
             let caps = addons::grant(&store, &board, name).await?;
             let list: Vec<&str> = caps.iter().map(|c| c.name()).collect();
-            let said = if list.is_empty() {
-                format!("the add-on {name} needs nothing granted")
+            if list.is_empty() {
+                println!("The add-on {name} needs nothing granted.");
             } else {
-                format!("granted the add-on {name}: {}", list.join(", "))
-            };
-            note(&store, Kind::Addon, None, said.clone()).await;
-            println!("{}.", capitalized(&said));
+                let said = format!("granted the add-on {name}: {}", list.join(", "));
+                note(&store, Kind::Addon, None, said.clone()).await;
+                println!("{}.", capitalized(&said));
+            }
             Ok(())
         }
         [on @ ("on" | "off"), name] => {
@@ -3362,7 +3397,7 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
             .collect();
         found.sort();
         for addon in found {
-            match thea_server::addons::install(&store, &config, &addon).await {
+            match thea_server::addons::install(&store, &config, &addon, false).await {
                 Ok(i) => samples.push(i.manifest.name),
                 Err(e) => eprintln!("thea-admin: the add-on in {}: {e}", addon.display()),
             }

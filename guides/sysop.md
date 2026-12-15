@@ -928,7 +928,7 @@ caller's computer.
 
 ```
 thea-admin addon list
-thea-admin addon install <folder or .theaaddon file>
+thea-admin addon install [--replace] <folder or .theaaddon file>
 thea-admin addon show <name>
 thea-admin addon grant <name>
 thea-admin addon on|off <name>
@@ -946,7 +946,11 @@ thea-admin addon remove <name>
 - **on** starts it on a running board within a second; **off** stops
   it. `addon list` says why one that is on isn't running, for example
   "It asks for users.credits, which the sysop has not granted".
-- **A new version** replaces the old one when you install it. The board
+- **A new version** (a higher version number, by the same author)
+  replaces the old one when you install it. Anything else with the same
+  name, an older or the same version, or another author's add-on, is
+  refused unless you add `--replace`; another author's then starts with
+  nothing granted. The board
   starts it when nobody has the add-on's window open. If it asks for
   more than the old version did, it waits for `addon grant` again, and
   the old version keeps running meanwhile.
@@ -963,8 +967,11 @@ thea-admin addon remove <name>
   most 1,000,000 credits at a time, and never takes a balance below
   nothing.
 - An add-on allowed to send callers to screens (`screens.navigate`)
-  can't send them to the login screens or to `out_of_time`, and moves
-  only callers who are logged in.
+  can't send them to the login screens, to `out_of_time` or to a shared
+  part in `parts/`, moves only callers who are logged in, and can move
+  a caller at most three times before the caller does something.
+- An add-on allowed to set flags (`users.flags`) sets only the flags it
+  names, which `install` and `grant` list, and never `sysop`.
 - **Events**: an add-on can ask to hear what members do: log in and
   off, join, upload, download, post (the conference and topic), get
   mail, talk in a chat room, have a flag changed or credits given. It

@@ -937,7 +937,7 @@ impl Term {
 }
 
 /// A shop in place of the welcome screen: the balance, and two things to buy.
-fn shop_screen(b: &TestBoard) {
+async fn shop_screen(b: &TestBoard) {
     let screen = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
         Text(rect: (0, 0, 900, 40), text: "balance={user.balance}", font: Font(face: "sans", size: (0, 20)), color: "white"),
         Button(rect: (0, 100, 300, 60), style: Raised(caption: "&VIP"), actions: [
@@ -947,7 +947,7 @@ fn shop_screen(b: &TestBoard) {
             Purchase(item: "Gold", price: 500, then: [ApplyTemplate(id: "Gold", mode: Absolute)]),
         ]),
     ])"#;
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), screen).expect("write");
+    put_screen(b, "welcome", screen).await;
 }
 
 #[tokio::test]
@@ -955,7 +955,7 @@ async fn a_purchase_button_buys_a_template_and_too_few_credits_change_nothing() 
     use thea_proto::msg::DialogKind;
     let b = board().await;
     second_sysop(&b).await;
-    shop_screen(&b);
+    shop_screen(&b).await;
     let store = &b.running.board.store;
     for name in ["VIP", "Gold"] {
         let t = store.create_template(name, "").await.expect("template");
@@ -1254,7 +1254,7 @@ async fn every_name_reaches_a_screen() {
         r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [{}])"#,
         items.join(",\n")
     );
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), screen).expect("write");
+    put_screen(&b, "welcome", &screen).await;
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
@@ -1308,7 +1308,7 @@ async fn flags_change_what_an_online_caller_sees() {
         off = label("games off"),
         vip = label("a vip"),
     );
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), screen).expect("write");
+    put_screen(&b, "welcome", &screen).await;
 
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
@@ -1355,6 +1355,22 @@ async fn flags_change_what_an_online_caller_sees() {
 
 /// Joins as `handle` on a fresh connection; returns the terminal and
 /// whatever came after the form was sent (the first main message).
+/// Writes a board screen and waits until the board has read it: the
+/// screen watcher reloads within a second or so, and a reload that came
+/// late would show the screen again in the middle of a test.
+async fn put_screen(b: &TestBoard, name: &str, text: &str) {
+    let board = &b.running.board;
+    let mut reload = board.reload.subscribe();
+    reload.mark_unchanged();
+    let dir = b._dir.path().join(format!("screens/{name}.screen"));
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("screen.ron"), text).expect("write");
+    // No reload within 3 seconds: the watcher's first look came after the
+    // write, so none will come; forgetting the cache is enough.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(3), reload.changed()).await;
+    board.screens.forget();
+}
+
 async fn try_join(b: &TestBoard, handle: &str, code: Option<&str>) -> (Term, ToTerminal) {
     let (mut t, _) = Term::dial(b.port, None, None).await;
     t.screen().await;
@@ -1460,7 +1476,7 @@ async fn approval_opens_the_board_while_the_caller_is_on() {
         yes = text_item("everything open"),
         no = text_item("waiting for the sysop"),
     );
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), screen).expect("write");
+    put_screen(&b, "welcome", &screen).await;
     let (mut t, m) = try_join(&b, "Pat", None).await;
     assert!(matches!(m, ToTerminal::LoggedIn { .. }), "{m:?}");
     assert_eq!(t.screen().await, "Welcome");
@@ -1799,7 +1815,7 @@ async fn wrong_codes_count_toward_the_login_limit() {
 // ----- permissions (plan-m3.md §3.7) ------------------------------------
 
 /// A welcome screen that shows every admin power and the address.
-fn powers_screen(b: &TestBoard) {
+async fn powers_screen(b: &TestBoard) {
     let items: Vec<String> = thea_store::permissions::ADMIN_POWERS
         .iter()
         .map(|p| format!("user.may.{p}"))
@@ -1816,7 +1832,7 @@ fn powers_screen(b: &TestBoard) {
         r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [{}])"#,
         items.join(",\n")
     );
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), screen).expect("write");
+    put_screen(b, "welcome", &screen).await;
 }
 
 async fn powers_of(b: &TestBoard, handle: &str, password: &str) -> (Term, Vec<String>) {
@@ -1837,7 +1853,7 @@ async fn a_fresh_board_gives_admin_powers_only_to_sysops() {
         .create_user("Ann", "a good password", false)
         .await
         .expect("Ann");
-    powers_screen(&b);
+    powers_screen(&b).await;
 
     let (_, ann) = powers_of(&b, "Ann", "a good password").await;
     for p in thea_store::permissions::ADMIN_POWERS {
@@ -6762,7 +6778,7 @@ async fn install_addon(b: &TestBoard, name: &str, settings: &[(&str, &str)]) {
     .expect("wasm");
     let board = &b.running.board;
     let (store, config) = (&board.store, &board.config);
-    thea_server::addons::install(store, config, pkg.path())
+    thea_server::addons::install(store, config, pkg.path(), false)
         .await
         .expect("install");
     thea_server::addons::grant(store, config, name)
@@ -6864,7 +6880,7 @@ async fn two_callers_share_an_addon_window() {
         Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Hello"), actions: [Plugin(name: "hello")]),
         Button(rect: (0, 200, 300, 60), style: Raised(caption: "&Nothing"), actions: [Plugin(name: "nothing")]),
     ])"#;
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    put_screen(&b, "welcome", welcome).await;
     install_hello(&b).await;
 
     let (mut owl, _) = Term::dial(b.port, None, None).await;
@@ -6962,7 +6978,7 @@ async fn addon_values_generated_items_and_forms() {
         Button(rect: (0, 400, 300, 60), style: Raised(caption: "&Send"), actions: [Submit(to: "hello")]),
     ])"#
     );
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    put_screen(&b, "welcome", &welcome).await;
     install_hello(&b).await;
     // The board's screen check knows hello's names.
     let known = thea_server::screen_check::Known::read(&b.running.board.store, &b.running.board.config).await;
@@ -7075,6 +7091,50 @@ async fn probe(
     }
 }
 
+/// A screen whose condition asks an add-on to send the caller to that
+/// same screen moves them a few times, then stops: the caller is not
+/// trapped and the board does not spin (M7 test session, A1).
+#[tokio::test(flavor = "multi_thread")]
+async fn an_addon_cannot_keep_moving_a_caller() {
+    let b = board().await;
+    let font = r#"font: Font(face: "sans", size: (0, 20)), color: "white""#;
+    let trap = format!(
+        r#"Screen(format: 1, title: "Trap", background: Solid("navy"), items: [
+        If(when: "probe.run(\"go trap\") != blank", then: [Text(rect: (0, 0, 900, 40), text: "here", {font})]),
+        Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Main"), actions: [Goto("main")]),
+    ])"#
+    );
+    put_screen(&b, "trap", &trap).await;
+    install_addon(&b, "probe", &[]).await;
+    let board = b.running.board.clone();
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    t.screen().await;
+    let node = board
+        .who(None)
+        .into_iter()
+        .find(|c| c.handle == "Night Owl")
+        .expect("on")
+        .node;
+    assert_eq!(probe(&board, node, "go trap").await, Ok("going".into()));
+    let end = std::time::Instant::now() + WAIT;
+    while t.screen().await != "Trap" {
+        assert!(std::time::Instant::now() < end, "never reached Trap");
+    }
+    // It settles: soon no more screens come.
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    t.sync().await;
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    let got = t.sync().await;
+    assert!(
+        !got.iter().any(|m| matches!(m, ToTerminal::ShowScreen { .. })),
+        "still moving: {got:?}"
+    );
+    // And the caller can leave.
+    assert_ne!(t.press("M").await, "Trap");
+}
+
 /// Each capability reaches the board, logs what it changes, and stops
 /// where it should (M7 step 7.5).
 #[tokio::test(flavor = "multi_thread")]
@@ -7119,6 +7179,10 @@ async fn addons_reach_the_board_through_their_capabilities() {
     assert_eq!(run("flag Sam winner off").await, Ok("done".into()));
     assert_eq!(run("has Sam winner").await, Ok("false".into()));
     assert!(run("flag Sam no+good on").await.is_err());
+    // Only the flags its manifest lists, and never sysop.
+    assert!(run("flag Sam sysop on").await.is_err());
+    assert!(run(&format!("flag Sam {} on", "trusted_uploader")).await.is_err());
+    assert_eq!(run("has Sam sysop").await, Ok("false".into()));
 
     // users.credits: never below nothing, never too much at once.
     assert_eq!(run("give Sam 5 a prize").await, Ok("5".into()));
@@ -7140,7 +7204,7 @@ async fn addons_reach_the_board_through_their_capabilities() {
 
     // screens.navigate: not to the screens of logging in or running out
     // of time, nor to one that is not there; elsewhere, yes.
-    for refused in ["login", "out_of_time", "no_such_screen"] {
+    for refused in ["login", "out_of_time", "no_such_screen", "parts/footer"] {
         assert_eq!(run(&format!("go {refused}")).await, Ok("going".into()));
     }
     assert_eq!(run("go files").await, Ok("going".into()));
@@ -7229,7 +7293,7 @@ async fn two_members_play_a_game_of_trivia() {
     let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
         Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Trivia"), actions: [Plugin(name: "trivia")]),
     ])"#;
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    put_screen(&b, "welcome", welcome).await;
     install_addon(
         &b,
         "trivia",
@@ -7328,7 +7392,7 @@ async fn a_member_votes_in_the_poll() {
         Generated(plugin: "poll", args: "0 300 900"),
     ])"#
     );
-    std::fs::write(b._dir.path().join("screens/welcome.screen/screen.ron"), welcome).expect("write");
+    put_screen(&b, "welcome", &welcome).await;
     install_addon(
         &b,
         "poll",

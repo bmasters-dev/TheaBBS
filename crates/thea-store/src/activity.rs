@@ -4,6 +4,9 @@
 
 use crate::{Store, StoreError, now};
 
+/// The longest text an activity entry keeps.
+pub const MAX_TEXT: usize = 1000;
+
 /// What an entry records. The names are stored, so they never change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
@@ -211,6 +214,7 @@ impl Store {
     }
 
     /// Writes an entry, if its kind is kept. Says whether it was written.
+    /// Writes an entry, its text cut to [`MAX_TEXT`] characters.
     pub async fn log_activity(&self, e: &Entry) -> Result<bool, StoreError> {
         if !self.activity_kinds().await?.contains(&e.kind) {
             return Ok(false);
@@ -224,7 +228,7 @@ impl Store {
         .bind(e.node.map(i64::from))
         .bind(e.kind.name())
         .bind(e.related)
-        .bind(&e.text)
+        .bind(crate::shortened(&e.text, MAX_TEXT).as_ref())
         .execute(&self.pool)
         .await?;
         Ok(true)

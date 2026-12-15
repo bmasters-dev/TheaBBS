@@ -237,8 +237,10 @@ Games, forms and more, each in a sandbox that can do only what you
 grant it (the sysop guide, section 18).
 
 - **Install an add-on**: type the add-on's folder or its `.theaaddon`
-  file, or **Choose a file…**, then **Install**. A newer version
-  replaces the one installed.
+  file, or **Choose a file…**, then **Install**. A newer version by the
+  same author replaces the one installed; for anything else with the
+  same name (an older version, or another author's) it asks **Install it
+  anyway?** first, and another author's starts with nothing granted.
 - Each add-on in the list shows its name and version, who made it, and
   **It asks to:** what it wants to do, in words. Read that before you
   grant it.

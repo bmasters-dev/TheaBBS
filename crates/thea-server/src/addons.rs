@@ -22,6 +22,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime};
+pub use thea_addon::manifest::{SettingKind, plain};
 use thea_addon::{Capability, Hook, Host, Instance, Level, Loaded, Manifest, Member, Out, Services};
 use thea_proto::live::{Notice, NoticeKind};
 use thea_store::Store;
@@ -48,6 +49,8 @@ pub struct Installed {
     pub new: bool,
     /// What it asks for that is not granted yet.
     pub ungranted: Vec<Capability>,
+    /// What it replaced: the version and author installed before.
+    pub replaced: Option<(String, String)>,
 }
 
 /// What a capability lets an add-on do, as the sysop reads it:
@@ -56,7 +59,17 @@ pub fn asks(manifest: &Manifest) -> Vec<String> {
     manifest
         .capabilities
         .iter()
-        .map(|c| format!("{} ({})", c.words(), c.name()))
+        .map(|c| match c {
+            Capability::UsersFlags if manifest.flags.is_empty() => {
+                format!("read members' flags ({})", c.name())
+            }
+            Capability::UsersFlags => format!(
+                "read members' flags, and set and clear these: {} ({})",
+                manifest.flags.join(", "),
+                c.name()
+            ),
+            _ => format!("{} ({})", c.words(), c.name()),
+        })
         .collect()
 }
 
@@ -64,11 +77,50 @@ fn granted_of(names: &[String]) -> Vec<Capability> {
     names.iter().filter_map(|n| Capability::parse(n)).collect()
 }
 
+/// Why an add-on was not installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refused {
+    /// It would replace one the board has in a way that needs saying so
+    /// (`replace`): another author's, or not a newer version.
+    Replace(String),
+    Other(String),
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Refused::Replace(s) | Refused::Other(s) => f.write_str(s),
+        }
+    }
+}
+
+impl From<String> for Refused {
+    fn from(s: String) -> Refused {
+        Refused::Other(s)
+    }
+}
+
+impl From<Refused> for String {
+    fn from(r: Refused) -> String {
+        r.to_string()
+    }
+}
+
 /// Installs the add-on in `from` (a folder, or a `.theaaddon` file) into
-/// the board's add-ons folder, replacing an older version. It is checked
-/// first: its manifest, and that its component loads and uses no more than
-/// it asks for. A new add-on is off, with nothing granted.
-pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Installed, String> {
+/// the board's add-ons folder. It is checked first: its manifest, and that
+/// its component loads and uses no more than it asks for. A new add-on is
+/// off, with nothing granted.
+///
+/// An add-on of the same name is replaced only by a newer version from
+/// the same author, keeping what was granted; anything else (an older or
+/// the same version, or another author's) only with `replace`, and
+/// another author's then starts with nothing granted.
+pub async fn install(
+    store: &Store,
+    config: &Config,
+    from: &Path,
+    replace: bool,
+) -> Result<Installed, Refused> {
     let dir = folder(config);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let staging = dir.join(format!(".installing-{}", std::process::id()));
@@ -79,6 +131,32 @@ pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Inst
             copy_folder(&from2, &staging2)?;
         } else {
             unpack(&from2, &staging2)?;
+        }
+        // Plain words for what a package is missing, not the board's
+        // temporary folder (the guide test's C6 and B9).
+        let toml = staging2.join(thea_addon::manifest::MANIFEST);
+        let text = std::fs::read_to_string(&toml)
+            .map_err(|_| "This add-on has no addon.toml at the top of its folder or file.".to_string())?;
+        let m = Manifest::parse(&text).map_err(|e| format!("This add-on's addon.toml: {e}."))?;
+        if !staging2.join(&m.wasm).is_file() {
+            return Err(format!(
+                "This add-on has no {} beside its addon.toml. Build it first \
+                 (cargo build --release --target wasm32-wasip2) and put the .wasm there.",
+                m.wasm
+            ));
+        }
+        // Only what the board runs is kept: the manifest and the
+        // component (add-ons read no files of their own).
+        for entry in std::fs::read_dir(&staging2).map_err(|e| e.to_string())?.flatten() {
+            let name = entry.file_name();
+            if name != thea_addon::manifest::MANIFEST && *name != *m.wasm {
+                let p = entry.path();
+                let _ = if p.is_dir() {
+                    std::fs::remove_dir_all(&p)
+                } else {
+                    std::fs::remove_file(&p)
+                };
+            }
         }
         let host = Host::new().map_err(|e| e.to_string())?;
         let loaded = host
@@ -97,10 +175,39 @@ pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Inst
         Ok(m) => m,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&staging);
-            return Err(e);
+            return Err(e.into());
         }
     };
     let dest = dir.join(&manifest.name);
+    let before = Manifest::load(&dest).ok();
+    let other_author = before.as_ref().is_some_and(|b| b.author != manifest.author);
+    if let (Some(b), false) = (&before, replace) {
+        let refused = if other_author {
+            Some(format!(
+                "The board already has an add-on called {}: {} by {}. This one is by {}; \
+                 put in that one's place, it would start with nothing granted.",
+                manifest.name,
+                plain(&b.title, 40),
+                plain(&b.author, 60),
+                plain(&manifest.author, 60),
+            ))
+        } else if thea_addon::manifest::compare_versions(&manifest.version, &b.version)
+            != std::cmp::Ordering::Greater
+        {
+            Some(format!(
+                "{} {} is installed, and this is {}, which is not newer.",
+                plain(&b.title, 40),
+                plain(&b.version, 20),
+                manifest.version,
+            ))
+        } else {
+            None
+        };
+        if let Some(why) = refused {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(Refused::Replace(why));
+        }
+    }
     if dest.exists() {
         let old = dir.join(format!(".replaced-{}-{}", manifest.name, std::process::id()));
         let _ = std::fs::remove_dir_all(&old);
@@ -108,18 +215,44 @@ pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Inst
         let r = std::fs::rename(&staging, &dest);
         if let Err(e) = r {
             let _ = std::fs::rename(&old, &dest);
-            return Err(format!("{}: {e}", dest.display()));
+            return Err(format!("{}: {e}", dest.display()).into());
         }
         let _ = std::fs::remove_dir_all(&old);
     } else {
         std::fs::rename(&staging, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
     }
     let known = store.addon(&manifest.name).await.map_err(|e| e.to_string())?;
+    let now = thea_store::now();
     store
-        .note_addon(&manifest.name, &manifest.version, thea_store::now())
+        .note_addon(&manifest.name, &manifest.version, now)
         .await
         .map_err(|e| e.to_string())?;
-    let granted = known.as_ref().map(|k| granted_of(&k.granted)).unwrap_or_default();
+    if other_author && known.is_some() {
+        store
+            .set_addon_granted(&manifest.name, &[])
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    // Its jobs: on the timetable at once, and those it no longer has gone.
+    if let Some(b) = &before {
+        for j in &b.jobs {
+            if !manifest.jobs.iter().any(|n| n.name == j.name) {
+                let _ = store.remove_job(&format!("{}.{}", manifest.name, j.name)).await;
+            }
+        }
+    }
+    for j in &manifest.jobs {
+        if let Ok(t) = thea_store::jobs::Timetable::parse(&j.when) {
+            let _ = store
+                .ensure_job(&format!("{}.{}", manifest.name, j.name), t, now)
+                .await;
+        }
+    }
+    let granted = if other_author {
+        Vec::new()
+    } else {
+        known.as_ref().map(|k| granted_of(&k.granted)).unwrap_or_default()
+    };
     let ungranted = manifest
         .capabilities
         .iter()
@@ -130,6 +263,7 @@ pub async fn install(store: &Store, config: &Config, from: &Path) -> Result<Inst
         manifest,
         new: known.is_none(),
         ungranted,
+        replaced: before.map(|b| (b.version, b.author)),
     })
 }
 
@@ -765,6 +899,7 @@ impl Runtime {
         let services = BoardServices {
             name: name.to_string(),
             title: name.to_string(),
+            flags: Vec::new(),
             board: Arc::downgrade(board),
             handle: tokio::runtime::Handle::current(),
         };
@@ -776,6 +911,7 @@ impl Runtime {
             let values = loaded.manifest.settings_with(&settings);
             let services = BoardServices {
                 title: title.clone(),
+                flags: manifest.flags.clone(),
                 ..services
             };
             let worker = Worker::start(&name, host, loaded, Box::new(services), values)?;
@@ -841,6 +977,8 @@ const MAX_CREDITS: i64 = 1_000_000;
 struct BoardServices {
     name: String,
     title: String,
+    /// The flags its manifest lists: the only ones it may set or clear.
+    flags: Vec<String>,
     board: Weak<Board>,
     handle: tokio::runtime::Handle,
 }
@@ -939,6 +1077,15 @@ impl Services for BoardServices {
     }
 
     fn set_flag(&mut self, member: i64, flag: &str, on: bool) -> Result<(), String> {
+        let flag = flag.trim().to_ascii_lowercase();
+        if !self.flags.contains(&flag) {
+            return Err(if self.flags.is_empty() {
+                "it lists no flags in addon.toml, so it may set none".to_string()
+            } else {
+                format!("it may set only the flags it lists: {}", self.flags.join(", "))
+            });
+        }
+        let flag = flag.as_str();
         let title = self.title.clone();
         self.on(async |b| {
             let r = if on {

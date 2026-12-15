@@ -67,6 +67,7 @@ version = "1.0.0"
 author = "Your name"
 about = "One or two sentences the sysop reads before installing it."
 capabilities = ["ui", "users.credits", "notify"]
+# flags = ["champion"]     # with users.flags: the only flags it may set
 
 [settings.prize]
 kind = "number"            # text, number, yes-no, or choice (with choices = [...])
@@ -88,6 +89,12 @@ about = "Forgets scores older than a year."
 when = "weekly on Sunday at 04:00"
 ```
 
+- **version** is written `1.2.3` (or `1`, `1.2`, `1.2.3-beta.1`). A
+  board replaces an installed add-on only with a newer version by the
+  same author; anything else the sysop must ask for.
+- **title** (at most 40 characters), **author** (60) and **about** (500)
+  are one line each: no line breaks or control characters. The sysop
+  reads them before granting.
 - **capabilities** lists what it asks to do (section 5). The board reads
   the component's imports when it loads it and refuses it if they ask
   for more than this list, so the list is always honest.
@@ -159,7 +166,7 @@ letter. Only members' own actions make them, never another add-on's.
 | `log`, `clock`, `storage` | Always granted: write to the server log and the activity log; read the time and the board's time zone; keep notes, for the board and for each member |
 | `ui` | Draw in its own windows |
 | `users.read` | Look members up by number or handle |
-| `users.flags` | Read, set and clear members' flags |
+| `users.flags` | Read members' flags; set and clear the ones `flags` lists in `addon.toml`, never `sysop` |
 | `users.credits` | Read balances; give or take credits, with a reason the member sees |
 | `mail.send` | Send board mail to a member, signed with the add-on's title |
 | `notify` | Show a notice to a caller, to a member, or to everyone on |
@@ -198,7 +205,8 @@ the screen for each caller, so placeholders such as `{user.handle}` and
 which hands the click back to `on-input`, and, with `screens.navigate`,
 `Goto`, `Back` and `Home`. Anything else could hand out flags or credits
 through a button. Windows have no menus, timers (use `tick`), includes,
-generated items, pictures or sounds yet. A screen is at most 256 KB.
+generated items, pictures or sounds yet, and no `Password` fields: a
+password box drawn by an add-on could pass for the board's own sign-in. A screen is at most 256 KB.
 `ui.show` says why it refused one; log it, as the samples do.
 
 To show something to everyone, draw in every open window: that is how
@@ -239,14 +247,17 @@ shows the screen, so the caller never waits on a slow add-on.
 On a test board (never one people use):
 
 ```
-thea-admin addon install addons/myaddon-folder
+cp target/addons/wasm32-wasip2/release/myaddon.wasm addons/myaddon/
+thea-admin addon install addons/myaddon
 thea-admin addon show myaddon
 thea-admin addon grant myaddon
 thea-admin addon on myaddon
 ```
 
-A running board picks it up within a second, and a new version when you
-install it again (once nobody has its window open). `thea-admin addon
+The folder needs the built `.wasm` beside `addon.toml` (the first line
+copies it there); the board keeps only those two files. A running board
+picks it up within a second, and a new version (a higher `version`) when
+you install it again (once nobody has its window open). `thea-admin addon
 list` says why one that is on isn't running. Put a button on a screen:
 
 ```ron

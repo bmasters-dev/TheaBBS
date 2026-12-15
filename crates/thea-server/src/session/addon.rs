@@ -57,6 +57,10 @@ fn fits(v: &thea_expr::Value, t: &thea_expr::Type) -> bool {
 const MINOR: u16 = 1;
 const TOO_OLD: &str = "This terminal is too old for add-ons. Please update it.";
 
+/// How many screens add-ons may move a caller through before the
+/// caller does something themselves.
+const MAX_HOPS: u8 = 3;
+
 /// What an add-on window shows now.
 #[derive(Debug)]
 pub(super) struct Drawn {
@@ -197,14 +201,22 @@ impl Session {
 
     /// Sends the caller to a screen for an add-on (`screens.navigate`):
     /// only once they are logged in and have time left, and never to the
-    /// screens of logging in or of running out of time, or to one that
-    /// is not there. Refused, it is only logged.
+    /// screens of logging in or of running out of time, to a shared part
+    /// (`parts/`), or to one that is not there; and at most
+    /// [`MAX_HOPS`] times before the caller does something themselves, so
+    /// a screen whose add-on sends the caller to it again cannot trap
+    /// them. Refused, it is only logged.
     async fn addon_goto(&mut self, addon: &str, screen: &str) {
-        let refused = if self.user().is_none() {
+        let refused = if self.addon_hops >= MAX_HOPS {
+            Some("an add-on has moved the caller too often without the caller doing anything")
+        } else if self.user().is_none() {
             Some("the caller has not logged in")
         } else if self.clock.out {
             Some("the caller is out of time")
-        } else if super::OPEN.contains(&screen) || screen == super::clock::OUT_OF_TIME {
+        } else if super::OPEN.contains(&screen)
+            || screen == super::clock::OUT_OF_TIME
+            || screen.starts_with("parts/")
+        {
             Some("add-ons may not send callers there")
         } else if self.board.screens.load(screen).is_err() {
             Some("there is no such screen")
@@ -213,7 +225,10 @@ impl Session {
         };
         match refused {
             Some(why) => warn!(addon, screen, "not sent to the screen: {why}"),
-            None => self.goto(screen).await,
+            None => {
+                self.addon_hops += 1;
+                self.goto(screen).await
+            }
         }
     }
 

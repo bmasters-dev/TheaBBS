@@ -52,6 +52,7 @@ impl Known {
                     values: Vec::new(),
                     functions: Vec::new(),
                     jobs: Vec::new(),
+                    flags: Vec::new(),
                 })
             })
             .collect();

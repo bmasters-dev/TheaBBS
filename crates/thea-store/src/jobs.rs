@@ -308,6 +308,15 @@ impl Store {
 
     /// Forgets the jobs whose names start with `prefix` (a removed
     /// add-on's, `trivia.`).
+    /// Removes one job (an add-on's new version no longer has it).
+    pub async fn remove_job(&self, name: &str) -> Result<bool, StoreError> {
+        let r = sqlx::query("DELETE FROM jobs WHERE name = ?")
+            .bind(name)
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
     pub async fn remove_jobs(&self, prefix: &str) -> Result<u64, StoreError> {
         let pattern = format!("{}%", prefix.replace('%', "").replace('_', "\\_"));
         let r = sqlx::query("DELETE FROM jobs WHERE name LIKE ? ESCAPE '\\'")
@@ -317,7 +326,10 @@ impl Store {
         Ok(r.rows_affected())
     }
 
+    /// Notes a run; its text cut to 300 characters.
     pub async fn record_job_run(&self, name: &str, at: i64, ok: bool, text: &str) -> Result<(), StoreError> {
+        let text = crate::shortened(text, 300);
+        let text = text.as_ref();
         sqlx::query("UPDATE jobs SET last_run = ?, last_ok = ?, last_text = ?, asked = NULL WHERE name = ?")
             .bind(at)
             .bind(ok)

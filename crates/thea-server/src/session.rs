@@ -258,6 +258,9 @@ pub struct Session {
     slots: BTreeMap<u32, Slot>,
     /// What add-ons asked for this caller's windows, to do after `deliver`.
     addon_news: Vec<(String, thea_addon::Out)>,
+    /// Screens add-ons moved the caller to since the caller last did
+    /// something: a limit, so one cannot keep them moving for ever.
+    addon_hops: u8,
     next_channel: u32,
     /// The Sysop windows the terminal was last told it may open.
     powers_sent: Option<Vec<thea_proto::sysop::SysopPage>>,
@@ -323,6 +326,7 @@ impl Session {
             starts: Vec::new(),
             slots: BTreeMap::new(),
             addon_news: Vec::new(),
+            addon_hops: 0,
             next_channel: SCREEN + 1,
             powers_sent: None,
             seen_activity,
@@ -511,6 +515,18 @@ impl Session {
         }
         if self.clock.out && !clock::open_when_out(&m) {
             return self.message(clock::ONLY_WHEN_OUT);
+        }
+        // The caller did something themselves (not the terminal fetching
+        // pictures for a screen it was sent): add-ons may move them again.
+        if matches!(
+            m,
+            ToServer::Pressed { .. }
+                | ToServer::Key { .. }
+                | ToServer::Menu { .. }
+                | ToServer::Submit { .. }
+                | ToServer::Navigate(_)
+        ) {
+            self.addon_hops = 0;
         }
         match m {
             ToServer::Ping => self.out.push((CONTROL, ToTerminal::Pong)),

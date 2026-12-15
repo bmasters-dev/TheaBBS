@@ -87,6 +87,8 @@ impl Store {
 
     /// Says why it is not running ('' when it is).
     pub async fn set_addon_problem(&self, name: &str, problem: &str) -> Result<(), StoreError> {
+        let problem = crate::shortened(problem, 300);
+        let problem = problem.as_ref();
         sqlx::query("UPDATE addons SET problem = ? WHERE name = ? AND problem != ?")
             .bind(problem)
             .bind(name)

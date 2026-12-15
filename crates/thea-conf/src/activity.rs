@@ -76,7 +76,8 @@ pub fn entries(
                 (None, Some(n)) => format!("node {n}"),
                 (None, None) => "-".into(),
             },
-            text: r.text,
+            // Entries written before the store cut them (0.7.0).
+            text: thea_store::shortened(&r.text, thea_store::activity::MAX_TEXT).into_owned(),
         })
         .rev()
         .collect())

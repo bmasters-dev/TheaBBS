@@ -54,7 +54,7 @@ In M7 (step 7.5), with what each does on the board and the limits the board keep
 | `storage` | Its own key-value notes, for the board and for each member (always granted) | Removed with the add-on |
 | `ui` | Draw in its own windows | The item rule below |
 | `users.read` | Look members up by number or handle: number, handle, whether sysop | |
-| `users.flags` | Whether a member has a flag; set and clear a member's own flags | Logged ("Trivia gave the flag winner"); flags from templates stay |
+| `users.flags` | Whether a member has a flag; set and clear the flags its manifest lists (`flags = ["winner"]`), never `sysop` | Logged ("Trivia gave the flag winner"); flags from templates stay; the grant text names the flags |
 | `users.credits` | A balance; give or take credits with a reason | Never below nothing; at most 1,000,000 at a time; logged under `credit`, the member sees the reason |
 | `mail.send` | Board mail to a member, signed with the add-on's title | Logged with the subject (never the body) |
 | `notify` | A notice to a caller, to a member if on, or to everyone on | At most 500 characters |

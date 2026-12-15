@@ -91,7 +91,7 @@ async fn install_grant_run_reload_and_remove() {
     let b: Arc<Board> = running.board.clone();
     let (store, config) = (&b.store, &b.config);
 
-    let i = addons::install(store, config, hello("0.1.0", "\"ui\"").path())
+    let i = addons::install(store, config, hello("0.1.0", "\"ui\"").path(), false)
         .await
         .expect("install");
     assert!(i.new);
@@ -148,7 +148,7 @@ async fn install_grant_run_reload_and_remove() {
 
     // A new version waits while Bob has it open, then takes over.
     b.addons.window("hello", 7, true);
-    addons::install(store, config, hello("0.2.0", "\"ui\"").path())
+    addons::install(store, config, hello("0.2.0", "\"ui\"").path(), false)
         .await
         .expect("again");
     tokio::time::sleep(Duration::from_millis(2500)).await;
@@ -157,9 +157,14 @@ async fn install_grant_run_reload_and_remove() {
     until("0.2.0", async || version(&b).as_deref() == Some("0.2.0")).await;
 
     // One that asks for more waits for the sysop; the old one runs on.
-    let more = addons::install(store, config, hello("0.3.0", "\"ui\", \"users.credits\"").path())
-        .await
-        .expect("more");
+    let more = addons::install(
+        store,
+        config,
+        hello("0.3.0", "\"ui\", \"users.credits\"").path(),
+        false,
+    )
+    .await
+    .expect("more");
     assert_eq!(more.ungranted, vec![thea_addon::Capability::UsersCredits]);
     until("the reason", async || problem(&b).await.contains("users.credits")).await;
     assert!(
@@ -186,17 +191,48 @@ async fn install_grant_run_reload_and_remove() {
         }
         zip.finish().expect("finish");
     }
-    let i = addons::install(store, config, &zip_path)
+    let i = addons::install(store, config, &zip_path, false)
         .await
         .expect("from a file");
     assert!(!i.new);
     assert!(i.ungranted.is_empty());
     until("0.4.0", async || version(&b).as_deref() == Some("0.4.0")).await;
 
+    // Not newer, or another author's: only when told to replace it.
+    let older = addons::install(store, config, hello("0.3.0", "\"ui\"").path(), false).await;
+    assert!(matches!(older, Err(addons::Refused::Replace(_))), "{older:?}");
+    let theirs = hello("9.0.0", "\"ui\"");
+    let m = std::fs::read_to_string(theirs.path().join("addon.toml")).expect("read");
+    std::fs::write(
+        theirs.path().join("addon.toml"),
+        format!("author = \"Someone Else\"\n{m}"),
+    )
+    .expect("write");
+    let other = addons::install(store, config, theirs.path(), false).await;
+    assert!(
+        matches!(&other, Err(addons::Refused::Replace(why)) if why.contains("Someone Else")),
+        "{other:?}"
+    );
+    assert_eq!(version(&b).as_deref(), Some("0.4.0"));
+    let i = addons::install(store, config, theirs.path(), true)
+        .await
+        .expect("replaced");
+    assert_eq!(i.replaced, Some(("0.4.0".to_string(), String::new())));
+    assert_eq!(i.ungranted, vec![thea_addon::Capability::Ui], "nothing granted");
+    assert!(
+        store
+            .addon("hello")
+            .await
+            .expect("read")
+            .expect("row")
+            .granted
+            .is_empty()
+    );
+
     // A broken file changes nothing.
     std::fs::write(file.path().join("bad.theaaddon"), b"not a zip").expect("write");
     assert!(
-        addons::install(store, config, &file.path().join("bad.theaaddon"))
+        addons::install(store, config, &file.path().join("bad.theaaddon"), false)
             .await
             .is_err()
     );
@@ -222,7 +258,9 @@ async fn events_and_jobs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../addons/hello");
     std::fs::copy(root.join("addon.toml"), src.path().join("addon.toml")).expect("manifest");
     std::fs::copy(built().join("hello.wasm"), src.path().join("hello.wasm")).expect("wasm");
-    addons::install(store, config, src.path()).await.expect("install");
+    addons::install(store, config, src.path(), false)
+        .await
+        .expect("install");
     addons::grant(store, config, "hello").await.expect("grant");
     store.set_addon_enabled("hello", true).await.expect("on");
     until("hello to start", async || version(&b).is_some()).await;

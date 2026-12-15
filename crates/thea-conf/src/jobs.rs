@@ -56,7 +56,11 @@ pub fn list(board: &Board) -> Result<Vec<Listed>, String> {
                         "off".into()
                     },
                     last: match s.last_run {
-                        Some(t) => format!("{}: {}", scheduler::when(t, &tz), s.last_text),
+                        Some(t) => format!(
+                            "{}: {}",
+                            scheduler::when(t, &tz),
+                            thea_store::shortened(&s.last_text, 300)
+                        ),
                         None => "not run yet".into(),
                     },
                     last_ok: s.last_ok,

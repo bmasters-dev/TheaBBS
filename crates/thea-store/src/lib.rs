@@ -149,6 +149,18 @@ pub struct User {
     pub flags: Vec<String>,
 }
 
+/// `text` cut to at most `max` characters, with `…` where it was cut:
+/// one long line must not swamp a list a person reads (the end-of-M7 test
+/// session's A2).
+pub fn shortened(text: &str, max: usize) -> std::borrow::Cow<'_, str> {
+    if text.chars().count() <= max {
+        std::borrow::Cow::Borrowed(text)
+    } else {
+        let cut: String = text.chars().take(max.saturating_sub(1)).collect();
+        std::borrow::Cow::Owned(format!("{cut}…"))
+    }
+}
+
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
