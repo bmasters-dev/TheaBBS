@@ -135,6 +135,16 @@ fn is_picture(item: &Item) -> bool {
     kind(item) == Some(Holds::Pictures)
 }
 
+fn is_hotspot(item: &Item) -> bool {
+    matches!(
+        item,
+        Item::Button {
+            style: ButtonStyle::Hotspot,
+            ..
+        }
+    )
+}
+
 fn middle(r: Rect) -> (f64, f64) {
     let r = geom::normal(r);
     (
@@ -226,6 +236,17 @@ pub fn target(
     let cells = b.cells();
     let full = |c: &Rect| !inside(screen, env, *c, skip).is_empty();
     let under = cells.iter().find(|c| geom::contains(**c, mid));
+    // A hotspot is made to lie over something: dropped on a full cell it
+    // stays put when it is all inside what is there (a part of a map),
+    // else covers it (the topmost), instead of moving on.
+    if is_hotspot(item)
+        && let Some(c) = under
+        && let Some((_, r)) = inside(screen, env, *c, skip).last()
+    {
+        let (r, a) = (geom::normal(*r), geom::normal(at));
+        let within = a.0 >= r.0 && a.1 >= r.1 && a.0 + a.2 <= r.0 + r.2 && a.1 + a.3 <= r.1 + r.3;
+        return Some(if within { a } else { r });
+    }
     let cell = under
         .filter(|c| !full(c))
         .or_else(|| cells.iter().find(|c| !full(c)))
@@ -352,6 +373,29 @@ mod tests {
         assert_eq!(r, Some((105, 225, 290, 90)));
         // Outside the box: nothing.
         assert_eq!(target(&b, &s, &env, &s.items[1], (600, 120, 50, 30), &[]), None);
+    }
+
+    #[test]
+    fn a_hotspot_dropped_on_a_picture_covers_it() {
+        // A picture in the first cell of a box that takes anything.
+        let s = screen(
+            r#"Image(rect: (150,110,200,80), src: "img/a.png"),
+               Button(rect: (0,0,50,30), style: Hotspot, actions: [])"#,
+        );
+        let env = Samples::default();
+        let b = [SnapBox {
+            holds: Holds::Anything,
+            ..column()
+        }];
+        // Dropped on the picture, sticking out: over it, exactly.
+        let r = target(&b, &s, &env, &s.items[1], (300, 120, 100, 30), &[]);
+        assert_eq!(r, Some((150, 110, 200, 80)));
+        // Drawn over a part of it: kept as drawn.
+        let r = target(&b, &s, &env, &s.items[1], (160, 120, 40, 20), &[]);
+        assert_eq!(r, Some((160, 120, 40, 20)));
+        // Dropped on an empty cell: fills it, as any button does.
+        let r = target(&b, &s, &env, &s.items[1], (200, 330, 50, 30), &[]);
+        assert_eq!(r, Some((105, 345, 290, 90)));
     }
 
     #[test]

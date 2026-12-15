@@ -1301,8 +1301,11 @@ stopped while you work.
   sit) or fill the cell. Click the tab to choose the box: drag the
   tab to move it with everything in it, drag its handles to resize
   (what's in it follows), Delete removes the box but not what's in
-  it. Hold Ctrl while dragging to keep an item out of a box. Members
-  never see snap boxes.
+  it. Hold Ctrl while dragging to keep an item out of a box. A
+  hotspot is the one thing that may share a cell: dropped on a
+  picture (or anything) already in a cell, it covers it exactly; drawn
+  or dropped all inside it, say over one part of a map, it stays as it
+  is. Members never see snap boxes.
 - **Layouts**: **Save as layout…** keeps the screen (background,
   boxes and everything on it) in `screen-layouts/` in the board
   folder. **New screen…** can start from one of yours or from those
@@ -1348,7 +1351,10 @@ work and when you close it. Ctrl+Z and Ctrl+Shift+Z undo and redo.
   board's settings decide the screen's conditions. What they don't
   see is drawn faded, and you can still click it to change it (the
   menu's **Show what they don't see, faded** leaves it out instead).
-- **Try it** makes the buttons work as they would for that person:
+- **Try it** shows the screen as that person sees it, with none of
+  the builder's own marks (grid, snap boxes, guides, rulers, the
+  faded items and the ones you hid), and makes the buttons work as
+  they would for them:
   they go to other screens (the builder opens them, your drafts
   included), go back, and set flags, which change what shows.
   What only the board can do, such as opening mail, is described at

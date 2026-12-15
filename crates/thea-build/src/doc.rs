@@ -305,7 +305,17 @@ impl Document {
         })
     }
 
-    /// The same, shared, for drawing.
+    /// The whole screen, shared, as members see it: what the builder hides
+    /// too (Try it).
+    pub fn as_members_see_it(&self) -> Arc<Package> {
+        Arc::new(Package {
+            source: String::new(),
+            screen: self.screen.clone(),
+            assets: self.assets.clone(),
+            builder: None,
+        })
+    }
+
     /// The screen as the canvas draws it: without what the builder hides.
     pub fn shared(&self) -> Arc<Package> {
         let hidden: Vec<ItemPath> = self

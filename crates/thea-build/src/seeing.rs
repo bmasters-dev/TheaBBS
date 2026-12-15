@@ -116,7 +116,7 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     show_label(app, ui);
 
     ui.try_it.set_tooltip_text(Some(
-        "Click buttons as a member would: they go to other screens and set flags (Esc stops)",
+        "See the screen as a member does, with no grid or boxes, and its buttons working: they go to other screens and set flags (Esc stops)",
     ));
     {
         let (app, ui2) = (app.clone(), ui.clone());
@@ -231,7 +231,13 @@ fn ask_member(app: &Shared, ui: &Ui) {
 fn trying(app: &Shared, ui: &Ui, on: bool) {
     if !on {
         if app.borrow_mut().trying.take().is_some() {
+            {
+                let mut a = app.borrow_mut();
+                a.picture = None;
+                a.generation += 1;
+            }
             ui.canvas.set_cursor_from_name(None);
+            ui.canvas.queue_draw();
             say(ui, Ok("Back to building.".into()));
         }
         return;
@@ -244,6 +250,9 @@ fn trying(app: &Shared, ui: &Ui, on: bool) {
     {
         let mut a = app.borrow_mut();
         a.trying = Some(vec![name]);
+        // Drawn again without what the viewer doesn't see.
+        a.picture = None;
+        a.generation += 1;
         a.selection.clear();
         a.boxsel = None;
         a.tool = None;
@@ -297,7 +306,7 @@ fn press(app: &Shared, ui: &Ui, x: f64, y: f64) {
         let a = app.borrow();
         let Some(doc) = &a.doc else { return };
         let at = super::canvas::to_canvas(&a, ui, x, y);
-        let r = thea_screen::resolve::resolve(&doc.name, &doc.shared(), &a.samples, &a.folder);
+        let r = thea_screen::resolve::resolve(&doc.name, &doc.as_members_see_it(), &a.samples, &a.folder);
         r.screen
             .items
             .iter()

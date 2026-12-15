@@ -1224,15 +1224,23 @@ fn picture(app: &mut App, size: (u32, u32)) -> Option<gtk::cairo::ImageSurface> 
         return Some(pic.clone());
     }
     let doc = app.doc.as_ref()?;
-    let resolution = thea_screen::resolve::resolve(&doc.name, &doc.shared(), &app.samples, &app.folder);
+    let resolution = thea_screen::resolve::resolve(
+        &doc.name,
+        &if app.trying.is_some() {
+            doc.as_members_see_it()
+        } else {
+            doc.shared()
+        },
+        &app.samples,
+        &app.folder,
+    );
     let frame = app
         .renderer
         .render(&resolution.screen, &resolution.assets, size, &UiState::default())?;
     let mut surface = thea_canvas::gtk_view::surface_of(&frame.pixmap)?;
     // What this viewer doesn't see, faded over it (See it as, 10.8).
     let doc = app.doc.as_ref()?;
-    let ghost = app
-        .faded
+    let ghost = (app.faded && app.trying.is_none())
         .then(|| tree::not_showing(&doc.screen, &app.samples, &|p| doc.hidden(p)))
         .flatten();
     if let Some(ghost) = ghost {

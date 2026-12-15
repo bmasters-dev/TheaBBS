@@ -343,3 +343,8 @@ from a description (D-97, with the AI sysbot); themes shared between boards (lat
 - The admin guide gets a chapter on the builder (the screens chapter points to it); the
   configuration guide its button; `screen-format.md` its new fields. A test session from the
   guides (D-46). It includes dropping pictures and sounds from the file manager (10.4).
+
+**Asked for along the way (2026-12-15):** Try it now shows the screen clean, as members see it:
+no grid, snap boxes, guides, rulers, faded or hidden items. A hotspot dropped on a full snap-box
+cell covers what is in it (or stays as drawn when it lies all inside it) instead of jumping to the
+next free cell.

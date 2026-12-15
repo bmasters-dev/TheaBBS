@@ -191,6 +191,11 @@ pub fn draw_canvas(app: &Shared, ui: &Ui) {
             }
             cr.restore().ok();
         }
+        // Try it shows the screen as a member does: none of the builder's
+        // own lines, boxes, handles or rulers.
+        if a.trying.is_some() {
+            return;
+        }
         let Some(doc) = &a.doc else { return };
         let extras = doc.extras.clone();
 

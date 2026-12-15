@@ -52,7 +52,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   while it was closed is caught up when it opens) or thrown away. The activity log has a new
   kind, **screen**, for these. **See it as** draws a screen as a visitor, a member of
   any template, a named member or the admin would see it, with what they don't see faded;
-  **Try it** makes its buttons work (going to other screens and back, setting flags).
+  **Try it** shows the screen clean, as members see it (no grid, snap boxes, guides, rulers or
+  faded items), and makes its buttons work (going to other screens and back, setting flags).
+  A hotspot dropped on a full snap-box cell covers what is there instead of moving on.
   A **screen reader check** lists buttons and fields without words and pictures without alt
   text (publishing waits until there are none) and text hard to read; the Tab order shows as
   numbers on the canvas and is set by clicking the items in turn.
