@@ -1,7 +1,8 @@
 # TheaBBS M10 work plan: the screen builder
 
-Status: **agreed** 2026-12-15, the roadmap's M10 questions answered by the admin (D-91 to
-D-97). Follows `roadmap.md` (M10) and builds on `thea-view` and the screen format
+Status: **done** 2026-12-15 (the test session's findings fixed: #112 to #116, #118, #120; #117
+and #119 stay open, low priority). Agreed 2026-12-15, the roadmap's M10 questions answered by the
+admin (D-91 to D-97). Follows `roadmap.md` (M10) and builds on `thea-view` and the screen format
 (`screen-format.md`). Within D-89: the builder runs on the board's own computer, only while the
 admin has it open.
 
@@ -357,3 +358,12 @@ The admin asked how to delete a screen: **Delete the screen…** (beside Publish
 the screens that lead to it (thea_build::links), refuses the ones the board needs
 (thea_server::publish::needed: sign-in-free screens, welcome, out_of_time, home), keeps the
 published versions in screen-history (Places::delete) and logs it.
+
+**The test session (2026-12-15):** a Fable session worked through the guides on its own board
+(`docs/tests/m10-guide-test.md`): 20 program bugs, 11 guide errors, 21 suggestions, no crash.
+Filed as #112 to #120 and fixed the same day: one builder per board and a builder that watches
+the board folder (#112, watch.rs, `Places::changed_since_published`); the starter main menu's
+words and a check window that follows the screen (#113); flags and screen templates in the
+board's check, PlaySound passed over (#114); the Files tab (#115); the editing bugs (#116); the
+guide errors (#118); old words (#120). Two things the test found are features for later:
+sounds played by the terminal (#121) and a screen's own fonts (#122).
