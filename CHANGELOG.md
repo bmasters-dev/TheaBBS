@@ -18,7 +18,9 @@ The newest is first. While a version is being made, its notes collect under **Un
   (`Generated`), and send it forms (`Submit(to: "trivia")`). Add-ons can hear what members
   do (log in, post, upload and so on; never what a letter or chat line says) and bring
   scheduled jobs of their own, listed with the board's jobs in `thea-conf` and
-  `thea-admin job`.
+  `thea-admin job`. What add-ons change on the board (flags, credits, letters) is in the
+  activity log; they give or take at most 1,000,000 credits at a time, and can't send callers
+  to the login screens or keep them on the out-of-time screen.
 
 - **Nightly backups**: a new scheduled job, on from the start, backs the board up every night
   at 04:00 and keeps the newest 7. The number kept, library files and the folder are set on

@@ -45,23 +45,24 @@ One add-on can do several of these:
 
 The host exposes functions grouped into **capabilities**. An add-on's manifest declares which it needs; the sysop sees the list and grants them when installing.
 
-| Capability | Functions |
-|---|---|
-| `users.read` | Look up users and their public fields |
-| `users.flags` | Read, set and clear flags |
-| `users.credits` | Read balances; add ledger entries |
-| `users.allowances` | Read and change allowances and usage |
-| `mail.send` | Send mail as the add-on ("TriviaBot") or as the system |
-| `forums.read`, `forums.post` | Read and post messages |
-| `files.read`, `files.write` | Read file records and contents; add files |
-| `screens.navigate` | Send the caller to a screen, open slots |
-| `notify` | Page users, send notifications, broadcast to the board |
-| `storage` | Its own key-value store, global and per user (always granted) |
-| `http` | Outgoing HTTP to hosts listed in its manifest (for news feeds, weather) |
-| `log` | Write to the activity log and the server log (always granted) |
+In M7 (step 7.5), with what each does on the board and the limits the board keeps:
 
-| `ui` | Draw items into the add-on's own windows (granted to add-ons that have a window) |
-| `clock` | The time in the board's time zone (always granted) |
+| Capability | Functions | On the board |
+|---|---|---|
+| `log` | Server log and activity log lines (always granted) | Activity lines are "<title>: <text>", at most 500 characters |
+| `clock` | The time and the board's time zone (always granted) | |
+| `storage` | Its own key-value notes, for the board and for each member (always granted) | Removed with the add-on |
+| `ui` | Draw in its own windows | The item rule below |
+| `users.read` | Look members up by number or handle: number, handle, whether sysop | |
+| `users.flags` | Whether a member has a flag; set and clear a member's own flags | Logged ("Trivia gave the flag winner"); flags from templates stay |
+| `users.credits` | A balance; give or take credits with a reason | Never below nothing; at most 1,000,000 at a time; logged under `credit`, the member sees the reason |
+| `mail.send` | Board mail to a member, signed with the add-on's title | Logged with the subject (never the body) |
+| `notify` | A notice to a caller, to a member if on, or to everyone on | At most 500 characters |
+| `screens.navigate` | Send a caller to a screen; `Goto`, `Back` and `Home` in its items | Only callers who are logged in and have time left; never to the screens of logging in or of running out of time, nor to one that is not there |
+
+Later, where a real add-on needs them: `users.allowances`, `forums.read` and `forums.post`, `files.read` and `files.write`, and `http` (outgoing, to hosts listed in the manifest).
+
+None of these calls makes an event (§5): what add-ons do is never told to other add-ons.
 
 There is no general file system or network access.
 

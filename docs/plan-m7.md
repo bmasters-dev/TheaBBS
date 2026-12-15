@@ -190,6 +190,22 @@ Asked one at a time; the sysop took each recommendation (D-80).
 
 - The host functions of Q3, each checked once at load (imports) and
   written to the activity log where they change something.
+- **Done** (2026-12-14): most of the board's side came with 7.1
+  (`BoardServices`); this step went through each one against a running
+  board with a new test add-on, `addons/probe`, which imports every
+  capability and runs one command at a time through a function. Found
+  and fixed: an add-on's `goto` was dropped unless the caller had its
+  window open, and could have sent a caller to the login screen (which
+  ends a logged-in call as hostile) or to `out_of_time`; now it goes
+  only for callers logged in with time left, never to those screens or
+  one that is missing, and is otherwise only logged. Credits are capped
+  at 1,000,000 a call (the ledger's sum could have overflowed), and
+  letters an add-on sends are in the activity log with their subject.
+  The call test is `addons_reach_the_board_through_their_capabilities`.
+
+  **Notes**: there is no limit on how many notices or letters an add-on
+  sends; the activity log shows the letters, and an add-on that spams
+  is switched off. A limit can come if one is needed.
 
 ## 7.6 The samples
 

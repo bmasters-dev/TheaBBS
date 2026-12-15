@@ -169,6 +169,11 @@ impl Session {
     /// What add-ons asked for this caller's windows (from `deliver`).
     pub(super) async fn addon_news(&mut self) {
         for (addon, out) in std::mem::take(&mut self.addon_news) {
+            if let Out::Goto { screen, .. } = &out {
+                // screens.navigate: with or without the add-on's window.
+                self.addon_goto(&addon, screen).await;
+                continue;
+            }
             let Some(channel) = self.addon_channel(&addon) else {
                 // Closed meanwhile.
                 continue;
@@ -185,9 +190,30 @@ impl Session {
                     }
                     self.close_slot(channel);
                 }
-                Out::Goto { screen, .. } => self.goto(&screen).await,
                 _ => {}
             }
+        }
+    }
+
+    /// Sends the caller to a screen for an add-on (`screens.navigate`):
+    /// only once they are logged in and have time left, and never to the
+    /// screens of logging in or of running out of time, or to one that
+    /// is not there. Refused, it is only logged.
+    async fn addon_goto(&mut self, addon: &str, screen: &str) {
+        let refused = if self.user().is_none() {
+            Some("the caller has not logged in")
+        } else if self.clock.out {
+            Some("the caller is out of time")
+        } else if super::OPEN.contains(&screen) || screen == super::clock::OUT_OF_TIME {
+            Some("add-ons may not send callers there")
+        } else if self.board.screens.load(screen).is_err() {
+            Some("there is no such screen")
+        } else {
+            None
+        };
+        match refused {
+            Some(why) => warn!(addon, screen, "not sent to the screen: {why}"),
+            None => self.goto(screen).await,
         }
     }
 

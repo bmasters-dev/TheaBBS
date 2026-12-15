@@ -833,6 +833,9 @@ fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
     }
 }
 
+/// The most credits an add-on gives or takes in one go.
+const MAX_CREDITS: i64 = 1_000_000;
+
 /// The board's side of the capabilities, for one add-on. It runs on the
 /// add-on's thread, so it waits for the database there.
 struct BoardServices {
@@ -967,6 +970,9 @@ impl Services for BoardServices {
     }
 
     fn give(&mut self, member: i64, amount: i64, reason: &str) -> Result<i64, String> {
+        if amount.abs() > MAX_CREDITS {
+            return Err(format!("at most {MAX_CREDITS} credits at a time"));
+        }
         let title = self.title.clone();
         let reason: String = reason.chars().take(200).collect();
         self.on(async |b| {
@@ -1002,6 +1008,15 @@ impl Services for BoardServices {
             let body = crate::mail::body(&format!("{body}\n\n— {title}"));
             let subject: String = subject.chars().take(120).collect();
             crate::mail::system_mail(b, u.id, &u.handle, &subject, &body).await;
+            activity::log(
+                &b.store,
+                Entry::new(
+                    Kind::Addon,
+                    Some(u.id),
+                    format!("{title} mailed {}: {subject}", u.handle),
+                ),
+            )
+            .await;
             Ok(())
         })
         .unwrap_or_else(|| Err("the board is stopping".into()))

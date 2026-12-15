@@ -6724,27 +6724,36 @@ async fn pictures_go_up_at_once_and_enough_reports_hide_a_profile() {
 
 /// Builds `addons/hello` once and installs it on `b`, granted and on.
 async fn install_hello(b: &TestBoard) {
+    install_addon(b, "hello").await;
+}
+
+/// Builds the test add-ons once (`addons/hello`, `addons/probe`), then
+/// installs `name` on the board, granted and on, and waits for it to run.
+async fn install_addon(b: &TestBoard, name: &str) {
     use std::sync::OnceLock;
     static BUILT: OnceLock<std::path::PathBuf> = OnceLock::new();
-    let built = BUILT.get_or_init(|| {
+    let root = BUILT.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let target = root.join("target/addons");
         let status = std::process::Command::new(env!("CARGO"))
-            .args(["build", "--release", "--quiet", "-p", "hello", "--target-dir"])
+            .args(["build", "--release", "--quiet", "-p", "hello", "-p", "probe"])
+            .arg("--target-dir")
             .arg(&target)
             .current_dir(root.join("addons"))
             .env_remove("CARGO_TARGET_DIR")
             .env_remove("RUSTFLAGS")
             .status()
             .expect("cargo");
-        assert!(status.success(), "building addons/hello");
-        root.join("addons/hello")
+        assert!(status.success(), "building the test add-ons");
+        root
     });
     let pkg = tempfile::tempdir().expect("dir");
-    std::fs::copy(built.join("addon.toml"), pkg.path().join("addon.toml")).expect("manifest");
+    let source = root.join("addons").join(name);
+    std::fs::copy(source.join("addon.toml"), pkg.path().join("addon.toml")).expect("manifest");
+    let wasm = format!("{name}.wasm");
     std::fs::copy(
-        built.join("../../target/addons/wasm32-wasip2/release/hello.wasm"),
-        pkg.path().join("hello.wasm"),
+        root.join("target/addons/wasm32-wasip2/release").join(&wasm),
+        pkg.path().join(&wasm),
     )
     .expect("wasm");
     let board = &b.running.board;
@@ -6752,13 +6761,13 @@ async fn install_hello(b: &TestBoard) {
     thea_server::addons::install(store, config, pkg.path())
         .await
         .expect("install");
-    thea_server::addons::grant(store, config, "hello")
+    thea_server::addons::grant(store, config, name)
         .await
         .expect("grant");
-    store.set_addon_enabled("hello", true).await.expect("on");
+    store.set_addon_enabled(name, true).await.expect("on");
     let end = std::time::Instant::now() + Duration::from_secs(20);
-    while board.addons.window_title("hello").is_none() {
-        assert!(std::time::Instant::now() < end, "hello did not start");
+    while !board.addons.running().iter().any(|r| r.name == name) {
+        assert!(std::time::Instant::now() < end, "{name} did not start");
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
@@ -7029,5 +7038,123 @@ async fn addon_values_generated_items_and_forms() {
     while seen().await != Some(thea_addon::Value::Text("Night Owl left".into())) {
         assert!(std::time::Instant::now() < end, "never heard the logoff");
         tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Runs one of `probe`'s commands for the caller on `session`; what it
+/// said, or why not.
+async fn probe(
+    board: &std::sync::Arc<thea_server::board::Board>,
+    session: u32,
+    command: &str,
+) -> Result<String, String> {
+    let caller = thea_addon::Caller {
+        session: u64::from(session),
+        member: None,
+    };
+    let command = thea_addon::Value::Text(command.into());
+    match board
+        .addons
+        .act(board, "probe", move |i| i.function(&caller, "run", &[command]))
+        .await
+        .expect("running")
+    {
+        Ok(thea_addon::Value::Text(s)) => Ok(s),
+        Ok(other) => panic!("{other:?}"),
+        Err(thea_addon::Error::Said(s)) => Err(s),
+        Err(e) => panic!("{e:?}"),
+    }
+}
+
+/// Each capability reaches the board, logs what it changes, and stops
+/// where it should (M7 step 7.5).
+#[tokio::test(flavor = "multi_thread")]
+async fn addons_reach_the_board_through_their_capabilities() {
+    let b = board().await;
+    install_addon(&b, "probe").await;
+    let board = b.running.board.clone();
+    let store = &board.store;
+    let sam = store
+        .create_user("Sam", "a good password", false)
+        .await
+        .expect("sam");
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.login("Night Owl", "correct horse battery", false).await;
+    t.screen().await;
+    let node = board
+        .who(None)
+        .into_iter()
+        .find(|c| c.handle == "Night Owl")
+        .expect("on")
+        .node;
+    let owl = store
+        .user_by_handle("Night Owl")
+        .await
+        .expect("read")
+        .expect("owl")
+        .id;
+    let run = async |command: &str| probe(&board, node, command).await;
+
+    // users.read
+    assert_eq!(run("who Sam").await, Ok(format!("Sam #{} sysop=false", sam.id)));
+    assert_eq!(
+        run(&format!("who #{owl}")).await,
+        Ok(format!("Night Owl #{owl} sysop=true"))
+    );
+    assert_eq!(run("who Nobody").await, Err("no member Nobody".into()));
+
+    // users.flags
+    assert_eq!(run("flag Sam winner on").await, Ok("done".into()));
+    assert_eq!(run("has Sam winner").await, Ok("true".into()));
+    assert_eq!(run("flag Sam winner off").await, Ok("done".into()));
+    assert_eq!(run("has Sam winner").await, Ok("false".into()));
+    assert!(run("flag Sam no+good on").await.is_err());
+
+    // users.credits: never below nothing, never too much at once.
+    assert_eq!(run("give Sam 5 a prize").await, Ok("5".into()));
+    assert_eq!(run("balance Sam").await, Ok("5".into()));
+    assert_eq!(run("give Sam -20 a forfeit").await, Ok("0".into()));
+    assert!(run("give Sam 9223372036854775807 everything").await.is_err());
+    assert_eq!(run("balance Sam").await, Ok("0".into()));
+
+    // mail.send
+    assert_eq!(run("mail Sam You won | Well played.").await, Ok("sent".into()));
+
+    // notify: the caller, a member, everyone.
+    assert_eq!(run("tell me just you").await, Ok("told".into()));
+    assert_eq!(t.notice(NoticeKind::Board).await, "just you");
+    assert_eq!(run(&format!("tell #{owl} you by name")).await, Ok("told".into()));
+    assert_eq!(t.notice(NoticeKind::Board).await, "you by name");
+    assert_eq!(run("tell all everybody").await, Ok("told".into()));
+    assert_eq!(t.notice(NoticeKind::Board).await, "everybody");
+
+    // screens.navigate: not to the screens of logging in or running out
+    // of time, nor to one that is not there; elsewhere, yes.
+    for refused in ["login", "out_of_time", "no_such_screen"] {
+        assert_eq!(run(&format!("go {refused}")).await, Ok("going".into()));
+    }
+    assert_eq!(run("go files").await, Ok("going".into()));
+    assert_eq!(t.screen().await, "File libraries");
+
+    // log
+    assert_eq!(run("note all quiet").await, Ok("noted".into()));
+
+    // What changed something is in the activity log, under the add-on.
+    let log: Vec<String> = store
+        .activity(&thea_store::activity::Filter::default())
+        .await
+        .expect("log")
+        .into_iter()
+        .map(|e| e.text)
+        .collect();
+    for line in [
+        "Probe gave the flag winner",
+        "Probe took the flag winner",
+        "+5 credits from Probe: a prize",
+        "Probe mailed Sam: You won",
+        "Probe: all quiet",
+    ] {
+        assert!(log.iter().any(|l| l == line), "no {line:?} in {log:?}");
     }
 }

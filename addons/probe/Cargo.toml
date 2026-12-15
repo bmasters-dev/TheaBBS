@@ -1,0 +1,17 @@
+[package]
+name = "probe"
+description = "An add-on that uses every capability, one command at a time. The board's tests use it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+thea-addon-sdk = { path = "../sdk" }

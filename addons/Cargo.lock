@@ -112,6 +112,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "probe"
+version = "0.7.0-dev"
+dependencies = [
+ "thea-addon-sdk",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

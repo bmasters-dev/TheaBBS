@@ -1,0 +1,11 @@
+name = "probe"
+title = "Probe"
+version = "0.1.0"
+author = "TheaBBS"
+about = "Uses every capability, one command at a time. For the board's tests; not for a real board."
+capabilities = ["ui", "users.read", "users.flags", "users.credits", "mail.send", "notify", "screens.navigate"]
+
+[functions.run]
+args = ["text"]
+returns = "text"
+about = "Runs one command and says what came of it."
