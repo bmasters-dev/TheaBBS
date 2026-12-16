@@ -63,8 +63,7 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 6. **Packed or unpacked.** *Decided 2026-12-15 (D-96): packed on the board, not as recommended; M10 builds `screen pack` and `unpack` for hand-editing.* Recommended: screens stay unpacked folders on the board (live
    reload, hand-editing); the builder exports and imports packed `.screen` files to share
    screens between boards.
-7. **A first draft from a description** *(decided 2026-12-15, D-97: later, with the sysbot)*, with the AI sysbot's local model: later, when the
-   sysbot exists.
+7. **A first draft from a description** *(D-97: later, with the sysbot; dropped with it, D-101)*.
 
 ### Back burner: the web terminal (was M11)
 
@@ -123,23 +122,16 @@ Asked for on 2026-12-14; a to-do, not a milestone (issue #105). Modeled on the L
 - **On the board:** each member picks a language in their profile, and the server sends its own messages in it; a screen can have a version per language (`welcome.de/`), falling back to the board's own; the starter screens come in English first.
 - Placeholders, flags, action names and screen names stay the same in every language: they are the language people program screens in, not text people read.
 
-### Later: an AI sysbot
+### Rejected: an AI sysbot
 
-Asked for on 2026-12-14. A way for a board to have an AI helper that knows the house rules and talks with members as a human moderator would. TheaBBS doesn't bundle a model: the admin runs [llama.cpp](https://github.com/ggml-org/llama.cpp)'s server (or anything with the same HTTP interface) on a computer they choose, and the board connects to it. The natural shape is an add-on, once add-ons can reach the network (`http`, held back in M7, `plan-m7.md` Q3), limited to the one address the admin gives. To settle when it starts:
-
-1. **What it may do**: answer questions in chat rooms and forums, greet new members, point to the rules; and whether it may act (hide a post, mute someone) or only report to the admin (the community reports, #82's moderation) for a person to decide. Recommended to begin with: talk and report, never act alone.
-2. **Saying what it is**: always shown as a bot, never passing for a person.
-3. **What it sees**: public chat and forums only; never private mail or private chat (they are end-to-end encrypted, so it couldn't anyway), and only what the admin lets it read.
-4. **Learning the rules**: from the board's own documents (the house rules), given to the model with each question rather than training a model.
-5. **Keeping it in check**: everything it says and does in the activity log, a limit on how often it speaks, and an off switch in `thea-conf`.
-6. **Helping members too**, once the above works: summing up a long forum thread, translating a post, and search that understands what a member means rather than only the words they typed. Each is its own switch, and nothing private is ever sent to the model.
+Asked for on 2026-12-14 (an AI helper that knew the house rules and talked with members, using the admin's own local model); rejected by the admin on 2026-12-15 (D-101). The builder's first draft from a description, which was to use it, went with it.
 
 ### Ideas added on 2026-12-14, from the user's own spec
 
 The user's spec was read for anything worth adding; these were chosen. To settle one at a time when each comes up:
 
 - **No port forwarding (M9, or a small milestone of its own).** A board at home is hard to reach today: the admin must open a port on the router, and many home connections can't. A board could instead be reachable by its key, with a connection made straight through the router where possible and through a relay where not (a library such as Iroh does this). Members keep the board's address and certificate pinning as now; only the way the bytes travel changes. To settle: whose relays (the project's, the admin's own, or both), and whether it is on by default.
-- **Accessibility and the screen designer (with the designer, M10, D-22).** Every button has a label a screen reader can speak (the designer won't save one without it), a sensible keyboard order, the terminal works with Orca, and a text-only view of any screen. For the designer itself: drafts and a history of each screen's versions, publishing a screen at a set time, previewing it as a member, a visitor or the admin would see it, themes shared between boards, and a first draft of a screen from a description, using the local model of the AI sysbot if the board has one.
+- **Accessibility and the screen designer (with the designer, M10, D-22).** Every button has a label a screen reader can speak (the designer won't save one without it), a sensible keyboard order, the terminal works with Orca, and a text-only view of any screen. For the designer itself: drafts and a history of each screen's versions, publishing a screen at a set time, previewing it as a member, a visitor or the admin would see it, and themes shared between boards. (A first draft of a screen from a description was dropped with the AI sysbot, D-101.)
 - **Moderation and upload checks (with the legal tools above).** Warnings, restrictions that end on their own (no posting for a week), a way for a member to appeal, and a public log of moderation actions without private details. For uploads: a malware scan with ClamAV (off by default; the admin installs it), spotting a file that is already in the libraries by its hash, and later checking against lists of known abuse material where the law and the providers allow it.
 - **Updates that roll back (M9, question 2).** After an update the board checks itself; if it doesn't come up healthy, the backup taken just before is put back and the admin is told. *Taken into M9 as 9.4 (D-90): the admin is told and given one command to undo it.*
 - **Phone-sized screens (with the web terminal, on the back burner).** A screen can have a portrait version, and buttons on a phone are large enough for a finger.

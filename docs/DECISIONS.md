@@ -31,10 +31,11 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-94 | **M10 question 4, previewing**: a **See it as** menu: a visitor, a member of each of the board's templates, a real member picked by username, or the admin, from the board's own templates and flags, with `thea-view`'s sample values for the rest | 2026-12-15 |
 | D-95 | **M10 question 5, accessibility**: every button and field needs a label a screen reader can speak, and the builder won't publish without them (it lists what's missing and jumps to each); the Tab order is shown as numbers on the canvas and changed by clicking in turn | 2026-12-15 |
 | D-96 | **M10 question 6, packed on the board**: the builder saves each screen as one packed `.screen` file (as the format spec says); hand-editing goes through `thea-admin screen unpack` and `screen pack`, which M10 builds; live reload follows packed files too | 2026-12-15 |
-| D-97 | **M10 question 7, a first draft from a description**: not in M10; it comes with the AI sysbot, which links the board to the admin's own local model | 2026-12-15 |
+| D-97 | **M10 question 7, a first draft from a description**: not in M10; it comes with the AI sysbot, which links the board to the admin's own local model. *Dropped with the sysbot (D-101).* | 2026-12-15 |
 | D-98 | **Web question 1, private mail and chat**: off on the web; keys never enter a browser; the web says letters are waiting and points to the terminal | 2026-12-15 |
 | D-99 | **The web terminal goes on the back burner** (the admin, 2026-12-15): no longer a milestone; it may come back later. D-81's design, D-98 and the open questions are kept for then | 2026-12-15 |
 | D-100 | **M11 is loose ends** (the admin's choice, 2026-12-15): the old GitHub milestones' issues fixed, written into the specs or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` | 2026-12-15 |
+| D-101 | **No AI sysbot** (the admin, 2026-12-15): rejected, not postponed. With it goes the builder's first draft from a description (D-97), which was to use its model | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -885,7 +886,8 @@ The first of the roadmap's M9 questions, asked one at a time.
 - **Asked**: whether the builder makes a first draft of a screen from a description, with a
   local model, in M10, later, or never.
 - **Decision**: **later, with the AI sysbot**, which sets up the link to the admin's own local
-  model (llama.cpp's server). M10 stays on the designer itself.
+  model (llama.cpp's server). M10 stays on the designer itself. *Dropped on 2026-12-15 with the
+  sysbot itself (D-101).*
 
 ### D-98 M11 question 1: private mail and private chat on the web (decided 2026-12-15)
 
@@ -918,3 +920,11 @@ The first of the roadmap's M9 questions, asked one at a time.
   old GitHub milestones (M1, M2, M4, M5, M6) are fixed, written into the specs or closed with
   the reason; the terminal plays screens' sounds (#121); the builder's small things (#117)
   are fixed. The plan is `plan-m11.md`. The admin's own testing follows it.
+
+### D-101 No AI sysbot (decided 2026-12-15)
+
+- **Asked**: nothing; the admin said, during M11: "we're not going to do that one".
+- **Decision**: **the AI sysbot is rejected**: TheaBBS will have no AI helper linked to a local
+  model, in chat, forums or anywhere else. The roadmap's "Later: an AI sysbot" section is gone.
+  The builder's first draft of a screen from a description (D-97) was to use the sysbot's model,
+  so it goes with it. D-89's "nothing goes out" no longer needs an exception for it.
