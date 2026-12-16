@@ -589,8 +589,9 @@ on the starter board:
   a window of its own, where everyone with it open plays together
   (anyone presses **Start a game**; answer with **A** to **D**), and the
   board's poll is beside it: pick an answer and press **Vote**, and the
-  results show as bars. If the admin hasn't switched them on, trivia
-  says it isn't working and the poll shows nothing.
+  results show as bars. If the admin hasn't switched them on, the
+  trivia box says it isn't running (with no **Play trivia** button) and
+  the poll shows nothing.
 - **Two-step sign-in** (section 3).
 - **About you**: **Where you are** (a town, a state or a country, at
   most 40 characters) and **A line about you** (at most 160). **Save**

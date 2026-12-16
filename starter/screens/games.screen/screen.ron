@@ -1,6 +1,6 @@
 // The games corner: the sample add-ons, trivia and the poll (M7 step 7.6). Members reach it from
 // the main menu once they turn the games corner on in their settings. Both add-ons come installed
-// but off: until the admin grants and starts them, the trivia button says it is not working and
+// but off: until the admin grants and starts them, the trivia box says it is not running and
 // the poll shows nothing.
 Screen(
     format: 1,
@@ -34,9 +34,15 @@ Screen(
         Rect(rect: (86, 196, 748, 48), fill: Gradient(Linear(from: (80, 0), to: (840, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (100, 202, 720, 40), text: "Trivia", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
         Text(rect: (120, 270, 680, 180), text: "Everyone with the game open plays together: the same question to all, a clock, and points for being right and quick. The winner of a game with two players or more wins credits.", font: Font(face: "sans", size: (0, 28), style: []), color: "black", wrap: true),
-        Text(rect: (120, 480, 680, 40), text: "Playing now: {trivia.playing}", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "navy"),
-        If(when: "not session.guest", then: [ Text(rect: (120, 530, 680, 40), text: "Your points: {trivia.points} · games won: {trivia.wins}", font: Font(face: "sans", size: (0, 28), style: []), color: "black") ]),
-        Button(rect: (200, 640, 520, 80), style: Raised(caption: "&Play trivia"), tip: "Opens the game in its own window", actions: [Plugin(name: "trivia")]),
+        // Trivia that is not running has no count of players: the box says
+        // so instead of showing empty numbers and a button that can't work.
+        If(when: "trivia.playing != blank", then: [
+            Text(rect: (120, 480, 680, 40), text: "Playing now: {trivia.playing}", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "navy"),
+            If(when: "not session.guest", then: [ Text(rect: (120, 530, 680, 40), text: "Your points: {trivia.points} · games won: {trivia.wins}", font: Font(face: "sans", size: (0, 28), style: []), color: "black") ]),
+            Button(rect: (200, 640, 520, 80), style: Raised(caption: "&Play trivia"), tip: "Opens the game in its own window", actions: [Plugin(name: "trivia")]),
+        ], else: [
+            Text(rect: (120, 480, 680, 120), text: "Trivia is not running on this board just now. Once the admin starts it, you can play here.", font: Font(face: "sans", size: (0, 28), style: []), color: "navy", wrap: true),
+        ]),
 
         // The poll, on the right: what it shows comes from the poll add-on.
         Rect(rect: (1008, 198, 840, 760), fill: Solid("#00000060")),

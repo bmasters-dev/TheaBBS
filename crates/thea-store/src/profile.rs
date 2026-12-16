@@ -225,8 +225,15 @@ pub fn check_value(f: &ProfileField, value: &str) -> Result<String, String> {
             let (Ok(y), Ok(m), Ok(d)) = (y.parse::<i64>(), m.parse::<i64>(), d.parse::<i64>()) else {
                 return Err(bad());
             };
-            if !(1..=9999).contains(&y) || !(1..=12).contains(&m) || d < 1 || d > days_in(y, m) {
+            if !(1..=9999).contains(&y) || !(1..=12).contains(&m) || d < 1 {
                 return Err(bad());
+            }
+            // Written right, but no such day (T20).
+            if d > days_in(y, m) {
+                return Err(format!(
+                    "{name}: there is no {y:04}-{m:02}-{d:02}; that month has {} days.",
+                    days_in(y, m)
+                ));
             }
             Ok(format!("{y:04}-{m:02}-{d:02}"))
         }
@@ -534,6 +541,12 @@ mod tests {
         for bad in ["1900-02-29", "2026-13-01", "2026-04-31", "March 4", "2026/01/01"] {
             assert!(check_value(&f(Kind::Date), bad).is_err(), "{bad}");
         }
+        // A date written right but not on the calendar says so, not the format.
+        let e = check_value(&f(Kind::Date), "1990-02-30").unwrap_err();
+        assert!(
+            e.contains("there is no 1990-02-30; that month has 28 days"),
+            "{e}"
+        );
         assert_eq!(check_value(&f(Kind::YesNo), "Y"), Ok("yes".into()));
         assert!(check_value(&f(Kind::YesNo), "maybe").is_err());
         assert_eq!(check_value(&f(Kind::Choice), "amiga"), Ok("Amiga".into()));
