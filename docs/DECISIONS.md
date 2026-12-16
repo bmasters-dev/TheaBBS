@@ -1058,3 +1058,19 @@ in FOR-YOU:
   does); the News greeting names nobody; the Files window opens at 1200×760; F3 Mail is gray
   unless approved and not a guest.
 
+
+### D-108 Easy to install: 0.11.0, amd64 first, and the demo on the release (decided 2026-12-16)
+
+After the Cloud Nine demo, the work turns to making TheaBBS easy to install, before M12.
+- **0.11.0** is the first release with Debian packages and the package source. It closes M11
+  and follows the `0.MILESTONE.FIX` rule, so 0.8–0.10 are skipped; its changelog says it
+  covers M8–M11. The README's "From 0.8 on" becomes "From 0.11 on".
+- **amd64 only** at first. arm64 (Raspberry Pi) follows once its build libraries are
+  installed here; the README says so, and an issue keeps it.
+- **The Cloud Nine demo** is a ready, filled board folder attached to each release
+  (`cloud-nine-demo-X.Y.Z.tar.gz`), not a package (GitHub Pages refuses files over 100 MB):
+  install TheaBBS, download it, unpack it, open it. `demo/cloud-nine/build.sh` makes it from a
+  checkout.
+- The README's Install section is rewritten for three readers: visiting boards (the
+  terminal package), running a board (the package source and `install.sh`), and trying the
+  demo. Every path is tried on the clean Debian 13 test VM before it's called done.

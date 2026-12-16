@@ -11,7 +11,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `docs/DECISIONS.md` lists them (music songs that don't fit aren't started, command-line
   removals now need `--yes` in scripts, names like "staff" or "support" can't be joined with,
   and so on). Say if any should go the other way.
-- [ ] **For M8: a key to sign the packages (D-86, question 2).** When
+- [ ] **This week (0.11.0, D-108): a key to sign the packages (D-86, question 2).** When
   you are at the machine, tell Claude and it walks you through it step
   by step: a new OpenPGP key for TheaBBS releases only, its main key
   saved to a USB stick that then lives in a drawer, and a signing
@@ -20,7 +20,7 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   (Claude then commits the *public* half as `packaging/apt/theabbs.asc`,
   which the terminal package carries; until then the packages build
   only with a test key.)
-- [ ] **For M8: building for the Raspberry Pi (arm64, D-86 question
+- [ ] **Later, not for 0.11.0 (D-108): building for the Raspberry Pi (arm64, D-86 question
   4).** The packages for ordinary PCs build here already. For arm64,
   the programs have to be linked against the arm64 versions of GTK and
   GStreamer, which only an admin can add to this computer. When you're
@@ -36,9 +36,9 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   It adds libraries only, nothing that runs; Claude does the rest
   (`scripts/build-debs.sh arm64`). If you'd rather not, a Raspberry Pi
   with Debian 13 can build them itself; tell Claude which you prefer.
-- [ ] **For M8: switching on GitHub Pages for the package source (D-86,
+- [ ] **This week (0.11.0, D-108): switching on GitHub Pages for the package source (D-86,
   question 1).** The package source lives on a branch called
-  `gh-pages`, which the first 0.8 release makes. GitHub serves it only
+  `gh-pages`, which the first 0.11 release makes. GitHub serves it only
   once Pages is switched on: on GitHub, **Settings → Pages → Build and
   deployment**, Source "Deploy from a branch", branch `gh-pages`,
   folder `/ (root)`, Save. It's a repository setting, so Claude hasn't
