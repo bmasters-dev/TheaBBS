@@ -163,6 +163,9 @@ impl Session {
         } else {
             Vec::new()
         };
+        if let Some(slot) = self.slots.get_mut(&channel) {
+            slot.logged = room.keep_log;
+        }
         let news = ChatNews::Room {
             title: room.title,
             topic: room.topic,
@@ -214,6 +217,35 @@ impl Session {
                     Ok(Some(r)) => r,
                     _ => return,
                 };
+                // The admin turned the room's log on or off since this
+                // window opened: say so first (T18). A line that would now
+                // be kept is not sent until it is said again, knowing.
+                let told = self.slots.get(&channel).is_some_and(|s| s.logged);
+                if told != r.keep_log {
+                    if let Some(slot) = self.slots.get_mut(&channel) {
+                        slot.logged = r.keep_log;
+                    }
+                    let note = if r.keep_log {
+                        format!(
+                            "This room keeps a log now: what is said here is saved. {}",
+                            thea_proto::chat::NOT_SENT
+                        )
+                    } else {
+                        "This room no longer keeps a log.".to_string()
+                    };
+                    self.out.push((
+                        channel,
+                        ToTerminal::Chat(ChatNews::Line(ChatLine {
+                            at: thea_store::now(),
+                            from: String::new(),
+                            kind: LineKind::Board,
+                            text: note,
+                        })),
+                    ));
+                    if r.keep_log {
+                        return;
+                    }
+                }
                 if let Some(m) = self.me_member() {
                     self.happened(thea_addon::Event::Chat(m, r.title.clone()));
                 }

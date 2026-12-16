@@ -200,6 +200,8 @@ struct Slot {
     /// A Files window's library list as last sent, so a change is sent
     /// once and nothing else is (#73).
     libraries: Option<Vec<thea_proto::files::LibraryInfo>>,
+    /// A Chat window was told its room keeps a log (T18).
+    logged: bool,
 }
 
 #[derive(Debug)]
@@ -1285,6 +1287,7 @@ impl Session {
                 addon: None,
                 drawn: None,
                 libraries: None,
+                logged: false,
             },
         );
         self.out.push((

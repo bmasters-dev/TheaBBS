@@ -204,6 +204,10 @@ impl Session {
             };
             match callee {
                 None => Some("That member has left.".to_string()),
+                // Yourself on another computer (T18).
+                Some(c) if !c.guest && c.username.eq_ignore_ascii_case(&username) => {
+                    Some("That is you, on another computer: you can't ask yourself to chat.".to_string())
+                }
                 Some(c) if c.busy => Some(format!("{} does not want to be disturbed right now.", c.username)),
                 Some(c) if c.guest => Some("Guests can't take part in private chats.".to_string()),
                 // A private chat is end-to-end encrypted: without keys on

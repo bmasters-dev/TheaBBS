@@ -510,7 +510,11 @@ impl WhoView {
             grid.attach(&label(&username, &[]), 1, y, 1, 1);
             // The button comes before the long "doing" text, so a
             // narrow window never pushes it out of sight.
-            if !c.you {
+            // Not for yourself on another computer either (T18).
+            let me_elsewhere = visitors
+                .iter()
+                .any(|v| v.you && v.username.eq_ignore_ascii_case(&c.username));
+            if !c.you && !me_elsewhere {
                 let (here, connection) = (self.here.clone(), c.connection);
                 let tip = if c.busy {
                     format!("{} does not want to be disturbed", c.username)

@@ -37,8 +37,9 @@ pub struct ChatWin {
     stick: bool,
     /// What the window asks the board, sent after drawing.
     pub outbox: Vec<ChatAsk>,
-    /// The line last sent, to put back if the board refuses it.
-    sent: Option<String>,
+    /// Lines sent and not yet heard back, oldest first: a refusal is for
+    /// the oldest, which goes back in the box (T18).
+    sent: std::collections::VecDeque<String>,
 }
 
 /// A line that looks like a command but is not one ("/me" alone,
@@ -93,12 +94,20 @@ impl ChatWin {
             ChatNews::Line(l) => {
                 // Refused for coming too fast: the line goes back in the
                 // box, unless something new is typed there (#75).
-                if l.kind == LineKind::Board
-                    && l.text.ends_with(thea_proto::chat::NOT_SENT)
-                    && let Some(line) = self.sent.take()
-                    && self.input.text.is_empty()
-                {
-                    self.input.text = line;
+                if l.kind == LineKind::Board && l.text.ends_with(thea_proto::chat::NOT_SENT) {
+                    if let Some(line) = self.sent.pop_front()
+                        && self.input.text.is_empty()
+                    {
+                        self.input.text = line;
+                    }
+                } else if let Some(i) = self.sent.iter().position(|s| {
+                    s.trim() == l.text.trim()
+                        || s.trim()
+                            .strip_prefix("/me ")
+                            .is_some_and(|r| l.text.contains(r.trim()))
+                }) {
+                    // Heard back: it and any before it are settled.
+                    self.sent.drain(..=i);
                 }
                 self.lines.push(l);
                 if self.lines.len() > KEEP {
@@ -120,7 +129,10 @@ impl ChatWin {
             self.stick = true;
         } else {
             let line = std::mem::take(&mut self.input.text);
-            self.sent = Some(line.clone());
+            self.sent.push_back(line.clone());
+            if self.sent.len() > 20 {
+                self.sent.pop_front();
+            }
             self.outbox.push(ChatAsk::Say(line));
             crate::gtk_ui::act_later(|a| a.spell.checker.forget_ignored());
         }
@@ -231,7 +243,21 @@ impl SpellEntry {
             .max_length(MAX_LINE as i32)
             .hexpand(true)
             .build();
-        entry.connect_changed(move |e| on_change(e.text().to_string()));
+        entry.connect_changed(move |e| {
+            // A line pasted past the limit is cut: say so, not silently (T18).
+            let full = e.text().chars().count() >= MAX_LINE;
+            let icon = full.then_some("dialog-warning-symbolic");
+            if e.secondary_icon_name().as_deref() != icon {
+                e.set_secondary_icon_name(icon);
+                e.set_secondary_icon_tooltip_text(
+                    full.then(|| {
+                        format!("A line holds at most {MAX_LINE} characters: the rest was left out.")
+                    })
+                    .as_deref(),
+                );
+            }
+            on_change(e.text().to_string());
+        });
         entry.connect_activate(move |_| on_enter());
         let wrong: std::rc::Rc<std::cell::RefCell<Vec<Range<usize>>>> = Default::default();
         // Fixes for the word under a right click, added to the entry's own menu.
