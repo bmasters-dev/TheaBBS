@@ -17,7 +17,6 @@ TheaBBS is for **small hobby boards** run on the admin's own computer, not for c
 | M8 | **Ready to live with** | install from a `.deb`, back up and restore, run the starter board | packaging as `.deb` only (D-82), from a signed package source, systemd hardening, `thea-admin`, starter board; Debian only (Windows: whenever, below) |
 | M9 | **Easy to install, easy to keep up to date** | install a board with one command; install the terminal with a double click; get new versions with the system's own updates, be told by the open board when one is waiting, see what changed, and undo one that can't open the board | `install.sh`, `.deb`s that add the package source, update notices, what's new, undoing an update, for Debian (`plan-m9.md`, D-87, D-90) |
 | M10 | **The screen builder** (D-22, D-88) | make and change the board's screens in a window, see them as members will, and publish them, without writing RON by hand | the designer, with labels for screen readers, drafts and history, previews as a member, a visitor or the admin; the questions are below, settled one at a time |
-| M11 | **The web terminal** (D-81) | visit a board from a web browser, with nothing to install, from a link | the screen renderer in WebAssembly on a canvas, a WebSocket way in on the server, the windows (forums, mail, files, chat) rebuilt for the web, a board setting to turn it on, and plain words to members that private mail and chat are safest in the terminal |
 
 From the end of M4, each milestone ends with its two guides (terminal and admin) brought up to date and a test session by the most capable model working from them (**D-46**).
 
@@ -66,10 +65,14 @@ Settled since: packages are `.deb` only (**D-82**), from one signed package sour
 7. **A first draft from a description** *(decided 2026-12-15, D-97: later, with the sysbot)*, with the AI sysbot's local model: later, when the
    sysbot exists.
 
-### M11: questions to settle before it starts
+### Back burner: the web terminal (was M11)
 
-1. **Private mail and private chat on the web**: off, read-only, or on with a warning (the board serves the code that would hold the keys, D-81).
-2. **Certificates**: the web way in needs a recognized certificate; whether the server gets one itself (Let's Encrypt) or the admin puts it behind a web server they already run.
+Put on the back burner by the admin on 2026-12-15 (**D-99**): no longer a milestone, and it may come back later. What it was to be: visit a board from a web browser, with nothing to install, from a link; the screen renderer in WebAssembly on a canvas, a WebSocket way in on the server, the windows (forums, mail, files, chat) rebuilt for the web, a board setting to turn it on (D-81).
+
+Its questions, kept for when it returns:
+
+1. **Private mail and private chat on the web**: *Decided 2026-12-15 (D-98): off, as recommended; keys never enter a browser.* Off, read-only, or on with a warning (the board serves the code that would hold the keys, D-81).
+2. **Certificates** *(asked 2026-12-15; set aside with the web terminal, D-99)*: the web way in needs a recognized certificate; whether the server gets one itself (Let's Encrypt) or the admin puts it behind a web server they already run.
 3. **What the web windows are built with**: plain HTML, or the same Rust code drawn on a canvas.
 4. **Which browsers**: probably the current Firefox, Chrome-family and Safari, and phones if the screens can fit them.
 
@@ -107,7 +110,7 @@ Asked for on 2026-12-14; a to-do, not a milestone (issue #109). **The security q
 
 ### Wish: an Android terminal
 
-Asked for on 2026-12-14; a wish, not a milestone (issue #108). A terminal for Android phones and tablets, so members can visit from mobile. To settle when it comes: whether it shares the Rust screen renderer (as the web terminal will, M10) or starts as the web terminal on the phone; how screens made for a 1920×1080 window fit a phone; touch in place of keys and hover tips; and how it's published (an APK from the releases, F-Droid, or the Play Store).
+Asked for on 2026-12-14; a wish, not a milestone (issue #108). A terminal for Android phones and tablets, so members can visit from mobile. To settle when it comes: whether it shares the Rust screen renderer (as the web terminal would, if it comes back) or starts as the web terminal on the phone; how screens made for a 1920×1080 window fit a phone; touch in place of keys and hover tips; and how it's published (an APK from the releases, F-Droid, or the Play Store).
 
 ### Later: other languages, the way Leah does it
 
@@ -138,7 +141,7 @@ The user's spec was read for anything worth adding; these were chosen. To settle
 - **Accessibility and the screen designer (with the designer, M10, D-22).** Every button has a label a screen reader can speak (the designer won't save one without it), a sensible keyboard order, the terminal works with Orca, and a text-only view of any screen. For the designer itself: drafts and a history of each screen's versions, publishing a screen at a set time, previewing it as a member, a visitor or the admin would see it, themes shared between boards, and a first draft of a screen from a description, using the local model of the AI sysbot if the board has one.
 - **Moderation and upload checks (with the legal tools above).** Warnings, restrictions that end on their own (no posting for a week), a way for a member to appeal, and a public log of moderation actions without private details. For uploads: a malware scan with ClamAV (off by default; the admin installs it), spotting a file that is already in the libraries by its hash, and later checking against lists of known abuse material where the law and the providers allow it.
 - **Updates that roll back (M9, question 2).** After an update the board checks itself; if it doesn't come up healthy, the backup taken just before is put back and the admin is told. *Taken into M9 as 9.4 (D-90): the admin is told and given one command to undo it.*
-- **Phone-sized screens (M11).** A screen can have a portrait version, and buttons on a phone are large enough for a finger.
+- **Phone-sized screens (with the web terminal, on the back burner).** A screen can have a portrait version, and buttons on a phone are large enough for a finger.
 - **Boards sharing forums (a future milestone).** Forums carried between boards, first in the old style of passing messages from board to board, later perhaps with ActivityPub so the wider web can follow along.
 - **Voice rooms (a future milestone).** Talking, not only typing, in a room on the board.
 - **Post-quantum encryption: already done.** The terminal and board agree their keys with X25519 and ML-KEM-768 together (rustls with aws-lc-rs), which protects today's traffic from a future quantum computer. A test (`thea-net` `tls.rs`, `the_key_exchange_is_post_quantum`) keeps it that way.

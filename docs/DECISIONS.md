@@ -32,6 +32,8 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-95 | **M10 question 5, accessibility**: every button and field needs a label a screen reader can speak, and the builder won't publish without them (it lists what's missing and jumps to each); the Tab order is shown as numbers on the canvas and changed by clicking in turn | 2026-12-15 |
 | D-96 | **M10 question 6, packed on the board**: the builder saves each screen as one packed `.screen` file (as the format spec says); hand-editing goes through `thea-admin screen unpack` and `screen pack`, which M10 builds; live reload follows packed files too | 2026-12-15 |
 | D-97 | **M10 question 7, a first draft from a description**: not in M10; it comes with the AI sysbot, which links the board to the admin's own local model | 2026-12-15 |
+| D-98 | **Web question 1, private mail and chat**: off on the web; keys never enter a browser; the web says letters are waiting and points to the terminal | 2026-12-15 |
+| D-99 | **The web terminal goes on the back burner** (the admin, 2026-12-15): no longer a milestone; it may come back later. D-81's design, D-98 and the open questions are kept for then | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -883,3 +885,26 @@ The first of the roadmap's M9 questions, asked one at a time.
   local model, in M10, later, or never.
 - **Decision**: **later, with the AI sysbot**, which sets up the link to the admin's own local
   model (llama.cpp's server). M10 stays on the designer itself.
+
+### D-98 M11 question 1: private mail and private chat on the web (decided 2026-12-15)
+
+- **Asked**: whether the web terminal offers private mail and private chat (off, read-only,
+  or on with a warning).
+- **Weighed**: a browser could open the member's keys as a second computer does, from the
+  key backup and the key passphrase (D-37). But the board serves the web page's code, so a
+  hacked or hostile board could take the passphrase once and read all of that member's
+  private mail, past and future. Read-only needs the passphrase too, so it takes the same
+  risk for less use.
+- **Decision**: **off.** Keys never enter a browser. The web says how many private letters
+  are waiting and that private mail and private chat are in the terminal, with a way to
+  download it. Public chat, forums, files and the rest work on the web.
+
+### D-99 The web terminal goes on the back burner (decided 2026-12-15)
+
+- **Asked** (the second M11 question, on certificates): how the web way in gets a
+  certificate a browser recognizes.
+- **Decision** (the admin, after thinking it over): **not now.** The web terminal is no
+  longer a milestone and may come back later. D-81's design, D-98 and the questions still
+  open (certificates, what the web windows are built with, which browsers) wait in the
+  roadmap until then. Nothing built so far depends on it; the dedicated terminal stays the
+  one way in.
