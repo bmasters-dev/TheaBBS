@@ -206,12 +206,18 @@ thea-admin --config ~/myboard user create Sam --admin
 thea-server ~/myboard
 ```
 
+(`init` prints the last line as `thea-server ~/myboard/thea-server.toml`:
+the folder and the settings file in it do the same.)
+
 - `init` makes the board folder: the settings file `thea-server.toml`, the
   database, a certificate, and the **starter board**: its screens,
   documents, templates, flags, the **General** forum, and the
   **Lobby** and **Games room** chat rooms. It prints the board's **key**:
   publish it where your members can check it, since their terminals show
-  it in their board list.
+  it in their board list. Every new board listens on port 28800: for a
+  second board on the same computer, change `listen` in its
+  `thea-server.toml` (section 3) to another port, such as
+  `["127.0.0.1:28840"]`, before you start it.
 - `user create … --admin` asks for the password twice and makes your
   account. The board's first admin account also posts a **welcome topic**
   in General, signed by you, for the first members to answer.
@@ -979,8 +985,10 @@ thea-admin doc check
 Screens are what members see between windows: the sign-in, the menus and
 the welcome. Each is in the screens folder, as one file (`main.screen`)
 or a folder of the same name holding a `screen.ron` file and its
-pictures. The format is in `docs/screen-format.md`. The starter screens
-are a good place to copy from (`starter/README.md` lists them).
+pictures. The format is in `docs/screen-format.md`. The screens a new
+board starts with (in its screens folder: `main`, `welcome`, `sign_in`,
+`games`, the footer in `parts/footer` and the rest) are a good place to
+copy from.
 
 - **The screen builder** (`thea-build`, or **Screen builder** in
   thea-conf) makes and changes screens in a window, as members will see
@@ -1019,10 +1027,16 @@ are a good place to copy from (`starter/README.md` lists them).
   "screen problem" warning in the log; thea-conf's **Documents and
   screens** page lists the same. (`thea-view` sees only the screens
   folder, so it can't tell.)
-- Screen actions open the windows: `OpenForums`, `Chat("lobby")`,
-  `Mail`, `WriteMail("{bbs.admin}")`, `WhosOnline`, `ChatWithMember`, `ChatWithAdmin`,
-  `Document`, `OpenLibraries`, `Upload("uploads")`, `Search`,
-  `Transfers`, and so on.
+- Screen actions open the windows. Some take nothing: `Mail`,
+  `WhosOnline`, `ChatWithMember`, `ChatWithAdmin`, `Search`,
+  `Transfers`, `Profile`. Some take one name in brackets:
+  `Chat("lobby")`, `WriteMail("{bbs.admin}")`, `Upload("uploads")`.
+  And some name their parts, the window's title among them:
+  `OpenForums(forum: "main", title: "Forums")`,
+  `OpenLibraries(forum: "main", title: "Files")`,
+  `Document(name: "rules", title: "House rules")`. The builder's
+  **Add a step…** (section 19) asks for each part, so you needn't
+  remember them; `docs/screen-format.md` section 11 lists every action.
 - **Tooltips.** Give a button a `tip` and it shows when the mouse rests
   on it; leave it out (or empty) and nothing pops up. This works for every
   button style, the invisible `Hotspot` over part of a picture included:
@@ -1434,7 +1448,11 @@ current value beside the icon. Boxes that ask first keep their words.
   manager, or use the **Files** tab beside **Items**, which lists the
   screen's pictures and sounds, how often each is used, and can add,
   put on screen, replace, and remove those nothing uses. They travel
-  inside the screen, and land on the grid. Each is looked at first: a
+  inside the screen, and land on the grid. A picture goes in as it is,
+  with any **camera notes** in it (where and when a photo was taken):
+  members get them with the screen. For a photo, save a copy without
+  them first (most photo editors have "export" or "remove location";
+  `exiftool -all= photo.jpg` does it too). Each is looked at first: a
   file that isn't really a picture or a sound is refused. (A screen's
   own fonts aren't drawn yet, so fonts are refused too; choose one of
   the faces under **Typeface**.) A sound put on the screen plays
@@ -1452,7 +1470,7 @@ current value beside the icon. Boxes that ask first keep their words.
   them over or under others (Ctrl+] and Ctrl+[, with Shift for all
   the way), and puts them in a condition (Ctrl+G). Copy on one
   screen and paste on another: pictures and sounds come along.
-- **Selected** (under Items) shows every setting of what you
+- **Selected** (under Items) shows the settings of what you
   selected, ready to change: place and size, words, colors (type a
   name such as `gold` or `#ffcc00`, or pick from the swatch), fonts,
   pictures and icons from the screen's files (or **Add…** a new
@@ -1461,7 +1479,9 @@ current value beside the icon. Boxes that ask first keep their words.
   name for what it means. Select several items to change what they
   share at once; settings that differ say "(they differ)". **As
   screen format** shows the item as written in the screen file, for
-  anything the fields don't cover (Ctrl+Enter or **Apply** keeps it).
+  the few things the fields don't cover, such as a text's shadow
+  (`shadow: Some(Shadow(depth: 3, color: "black"))`) or its words in
+  other languages (Ctrl+Enter or **Apply** keeps it).
   Each change is one step for undo, however many times you clicked
   the same arrows. Click the canvas, or the gray around it, to give
   the keys back to the screen.
