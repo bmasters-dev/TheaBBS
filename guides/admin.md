@@ -1516,6 +1516,7 @@ current value beside the icon. Boxes that ask first keep their words.
   have a **Choose…** too. The menu bar shows as an indented list:
   each menu, its items (with what they do in words), lines and
   submenus, and **only when** groups with their **Otherwise:**.
+  A click chooses a row; a double-click (or **Change…**) changes it.
   Choose a menu and **Add an item…** to put one at its end, or
   choose an item to add after it; **Add a menu…** with a menu (or
   nothing) chosen adds one to the bar. An item has its words, a tip

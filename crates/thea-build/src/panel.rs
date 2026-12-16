@@ -38,6 +38,9 @@ struct State {
     shown: String,
     /// The control of each field, to give the focus back after a change.
     controls: BTreeMap<&'static str, gtk::Widget>,
+    /// Which items (or the screen) the fields are for: another choice
+    /// starts the panel at its top.
+    whose: String,
 }
 
 impl Panel {
@@ -184,6 +187,17 @@ pub fn show(app: &Shared, ui: &Ui) {
         return;
     }
     let p = &ui.panel;
+    let whose = format!("{screen}{:?}", chosen.iter().map(|(p, _)| p).collect::<Vec<_>>());
+    if p.state.borrow().whose != whose {
+        p.state.borrow_mut().whose = whose;
+        if let Some(scroll) = p
+            .fields
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        {
+            scroll.vadjustment().set_value(0.0);
+        }
+    }
     while let Some(c) = p.fields.first_child() {
         p.fields.remove(&c);
     }
@@ -230,6 +244,31 @@ pub fn show(app: &Shared, ui: &Ui) {
     let mut st = p.state.borrow_mut();
     st.shown = shown;
     st.controls = controls;
+}
+
+/// Scrolls the panel so the first of `keys` it shows is in view (the
+/// screen reader check's Select brings "Said by screen readers" up).
+pub fn reveal(ui: &Ui, keys: &[&str]) {
+    let Some(w) = keys
+        .iter()
+        .find_map(|k| ui.panel.state.borrow().controls.get(k).cloned())
+    else {
+        return;
+    };
+    let fields = ui.panel.fields.clone();
+    // Once the new fields have their places.
+    glib::idle_add_local_once(move || {
+        let Some(scroll) = fields
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        else {
+            return;
+        };
+        if let Some(at) = w.compute_point(&scroll, &gtk::graphene::Point::new(0.0, 0.0)) {
+            let adj = scroll.vadjustment();
+            adj.set_value(adj.value() + f64::from(at.y()) - 48.0);
+        }
+    });
 }
 
 /// The field whose control has the focus, if one has.
@@ -417,6 +456,7 @@ fn control(
         Kind::Int { min, max } => {
             let spin = gtk::SpinButton::with_range(min as f64, max as f64, 1.0);
             spin.set_numeric(true);
+            spin.set_width_chars(4);
             wheel_scrolls_panel(&spin);
             spin.set_value(now.parse().unwrap_or(0.0));
             if mixed {
@@ -430,6 +470,7 @@ fn control(
         Kind::Num { min, max, step } => {
             let spin = gtk::SpinButton::with_range(min, max, step);
             spin.set_digits(2);
+            spin.set_width_chars(4);
             spin.set_numeric(true);
             wheel_scrolls_panel(&spin);
             spin.set_value(now.parse().unwrap_or(0.0));
@@ -697,6 +738,8 @@ fn text_entry(
 ) -> gtk::Widget {
     let entry = gtk::Entry::new();
     entry.set_text(now);
+    // Small at least, as wide as the dock allows (#145 B19).
+    entry.set_width_chars(4);
     if mixed {
         entry.set_placeholder_text(Some("(they differ)"));
     }
@@ -731,7 +774,7 @@ fn choice(
 ) -> gtk::Widget {
     let shown: Vec<String> = words.iter().map(|w| props::choice_words(prop.key, w)).collect();
     let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
-    let drop = gtk::DropDown::from_strings(&shown);
+    let drop = super::short_drop(&shown, 30);
     match words.iter().position(|w| w == now) {
         Some(i) if !mixed => drop.set_selected(i as u32),
         _ => drop.set_selected(gtk::INVALID_LIST_POSITION),
@@ -775,7 +818,7 @@ fn file_control(
         })
         .collect();
     let shown_str: Vec<&str> = shown.iter().map(String::as_str).collect();
-    let drop = gtk::DropDown::from_strings(&shown_str);
+    let drop = super::short_drop(&shown_str, 30);
     drop.set_hexpand(true);
     match words.iter().position(|w| w == now) {
         Some(i) if !mixed => drop.set_selected(i as u32),
@@ -832,6 +875,8 @@ fn color_control(
     let entry = gtk::Entry::new();
     entry.set_text(now);
     entry.set_hexpand(true);
+    // Small at least, as wide as the dock allows (#145 B19).
+    entry.set_width_chars(4);
     if mixed {
         entry.set_placeholder_text(Some("(they differ)"));
     } else if now.is_empty() {

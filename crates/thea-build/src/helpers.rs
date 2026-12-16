@@ -221,6 +221,8 @@ pub fn edit_steps(
     let body = gtk::Box::new(gtk::Orientation::Vertical, 10);
     body.append(&wrapped("The steps, done one after another when it is clicked:"));
     let list = gtk::ListBox::new();
+    // A click chooses a row; a double-click or Enter changes it.
+    list.set_activate_on_single_click(false);
     list.set_selection_mode(gtk::SelectionMode::Single);
     list.add_css_class("boxed-list");
     let scroll = gtk::ScrolledWindow::builder()
@@ -1070,14 +1072,8 @@ pub fn edit_condition(parent: &gtk::Window, names: Rc<Names>, now: &str, done: R
                 "<b>Reads:</b> {}",
                 gtk::glib::markup_escape_text(&condition_say(&t, any.get()))
             ));
-            text.set_text(&if c.is_empty() {
-                "(empty: always shown)".to_string()
-            } else {
-                c.clone()
-            });
-            let bad = (!c.is_empty())
-                .then(|| props::check_condition(&c).err())
-                .flatten();
+            text.set_text(&c);
+            let bad = props::check_condition(&c).err();
             problem.set_visible(bad.is_some());
             problem.set_text(&bad.unwrap_or_default());
             ok.set_sensitive(problem.text().is_empty());
@@ -1460,6 +1456,8 @@ pub fn edit_menus(
          items to it; choose an item to add after it.",
     ));
     let list = gtk::ListBox::new();
+    // A click chooses a row; a double-click or Enter changes it.
+    list.set_activate_on_single_click(false);
     list.add_css_class("boxed-list");
     let scroll = gtk::ScrolledWindow::builder()
         .child(&list)
@@ -1783,6 +1781,8 @@ pub fn edit_timers(
          another screen stops them.",
     ));
     let list = gtk::ListBox::new();
+    // A click chooses a row; a double-click or Enter changes it.
+    list.set_activate_on_single_click(false);
     list.add_css_class("boxed-list");
     let scroll = gtk::ScrolledWindow::builder()
         .child(&list)

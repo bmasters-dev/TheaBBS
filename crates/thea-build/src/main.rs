@@ -567,6 +567,44 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
 }
 
 /// A panel with a heading over `child`, scrolling.
+/// A drop-down whose button cuts a long choice short with … at `chars`
+/// wide (so neither a choice nor a narrow dock makes it wider); the list
+/// shows the choices whole.
+pub(crate) fn short_drop(choices: &[&str], chars: i32) -> gtk::DropDown {
+    let drop = gtk::DropDown::from_strings(choices);
+    let factory = |short: bool| {
+        let f = gtk::SignalListItemFactory::new();
+        f.connect_setup(move |_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            let l = gtk::Label::new(None);
+            l.set_xalign(0.0);
+            if short {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                l.set_max_width_chars(chars);
+                l.set_width_chars(chars.min(6));
+            }
+            item.set_child(Some(&l));
+        });
+        f.connect_bind(|_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            if let (Some(l), Some(s)) = (
+                item.child().and_downcast::<gtk::Label>(),
+                item.item().and_downcast::<gtk::StringObject>(),
+            ) {
+                l.set_text(&s.string());
+            }
+        });
+        f
+    };
+    drop.set_factory(Some(&factory(true)));
+    drop.set_list_factory(Some(&factory(false)));
+    drop
+}
+
 fn side(heading: &str, child: &impl IsA<gtk::Widget>) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let h = gtk::Label::new(Some(heading));
@@ -974,56 +1012,9 @@ fn ask_new(app: &Shared, ui: &Ui) {
             .map(|(i, b)| (format!("{}: {}", b.name, b.about), Start::Builtin(i))),
     );
     let names: Vec<&str> = starts.iter().map(|(n, _)| n.as_str()).collect();
-    let from = gtk::DropDown::from_strings(&names);
-    // A long name is cut short with …, so choosing one doesn't widen the
-    // dialog (and move its buttons); the list shows them whole.
-    {
-        let shown = gtk::SignalListItemFactory::new();
-        shown.connect_setup(|_, item| {
-            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
-                return;
-            };
-            let l = gtk::Label::new(None);
-            l.set_xalign(0.0);
-            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            l.set_max_width_chars(40);
-            l.set_width_chars(40);
-            item.set_child(Some(&l));
-        });
-        shown.connect_bind(|_, item| {
-            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
-                return;
-            };
-            if let (Some(l), Some(s)) = (
-                item.child().and_downcast::<gtk::Label>(),
-                item.item().and_downcast::<gtk::StringObject>(),
-            ) {
-                l.set_text(&s.string());
-            }
-        });
-        let whole = gtk::SignalListItemFactory::new();
-        whole.connect_setup(|_, item| {
-            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
-                return;
-            };
-            let l = gtk::Label::new(None);
-            l.set_xalign(0.0);
-            item.set_child(Some(&l));
-        });
-        whole.connect_bind(|_, item| {
-            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
-                return;
-            };
-            if let (Some(l), Some(s)) = (
-                item.child().and_downcast::<gtk::Label>(),
-                item.item().and_downcast::<gtk::StringObject>(),
-            ) {
-                l.set_text(&s.string());
-            }
-        });
-        from.set_factory(Some(&shown));
-        from.set_list_factory(Some(&whole));
-    }
+    // A long name is cut short, so choosing one doesn't widen the dialog
+    // (and move its buttons).
+    let from = short_drop(&names, 40);
     let note = gtk::Label::new(Some(
         "Lower-case letters, digits, _ and -, with / for a folder. It's a draft until you publish it.",
     ));

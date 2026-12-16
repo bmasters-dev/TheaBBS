@@ -471,7 +471,10 @@ fn row(app: &Shared, ui: &Ui, need: &Need, what: &str) -> gtk::Box {
     b.append(&label);
     {
         let (app, ui, path) = (app.clone(), ui.clone(), path.clone());
-        select.connect_clicked(move |_| jump(&app, &ui, &path));
+        select.connect_clicked(move |_| {
+            jump(&app, &ui, &path);
+            super::panel::reveal(&ui, &["label", "alt"]);
+        });
     }
     b.append(&select);
     if picture {

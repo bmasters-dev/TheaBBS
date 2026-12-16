@@ -236,14 +236,14 @@ impl Test {
     }
 }
 
-/// The tests joined: all must hold, or (`any`) one is enough.
+/// The tests joined: all must hold, or (`any`) one is enough. With none,
+/// `true`: always shown, as it reads.
 pub fn condition_text(tests: &[Test], any: bool) -> String {
-    tests
-        .iter()
-        .filter(|t| t.whole())
-        .map(Test::text)
-        .collect::<Vec<_>>()
-        .join(if any { " or " } else { " and " })
+    let parts: Vec<String> = tests.iter().filter(|t| t.whole()).map(Test::text).collect();
+    if parts.is_empty() {
+        return "true".into();
+    }
+    parts.join(if any { " or " } else { " and " })
 }
 
 /// In words.
@@ -300,7 +300,7 @@ fn test_of(piece: &str) -> Option<Test> {
 /// plain tests all joined by `and`, or all by `or`.
 pub fn condition_split(text: &str) -> Option<(Vec<Test>, bool)> {
     let t = text.trim();
-    if t.is_empty() {
+    if t.is_empty() || t == "true" {
         return Some((Vec::new(), false));
     }
     let (ands, ors) = (t.contains(" and "), t.contains(" or "));
@@ -367,6 +367,10 @@ mod tests {
         let (tests, any) = condition_split("games or session.guest").unwrap();
         assert!(any);
         assert_eq!(condition_text(&tests, any), "flag.games or session.guest");
+        // No tests: always shown, which a group's condition can say.
+        assert_eq!(condition_text(&[], false), "true");
+        assert!(props::check_condition("true").is_ok());
+        assert_eq!(condition_split("true"), Some((Vec::new(), false)));
         // Mixed, or with brackets: not for the helper.
         assert_eq!(condition_split("a and b or c"), None);
         assert_eq!(condition_split("(a or b) and c"), None);

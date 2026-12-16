@@ -35,7 +35,7 @@ impl Default for Look {
             maximized: false,
             left: 230,
             screens: 300,
-            right: 305,
+            right: 360,
             items: 460,
             newest_first: false,
             faded: true,
