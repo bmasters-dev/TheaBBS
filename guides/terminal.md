@@ -53,6 +53,10 @@ The terminal opens on your **board list**.
   **Notes**. Then **Save**.
 - **Connect** calls the board. **Edit** changes its entry.
   **Remove** asks again before it removes the board.
+- **Export…** saves your list in a `.theaboards` file to give a friend:
+  the names and addresses only, never your sign-ins or the boards' keys.
+  **Import…** adds the boards from such a file that aren't on your list
+  yet.
 - **Someone else** shows once this computer remembers your sign-in
   (section 3). It calls without it, so another member at the same
   computer can sign in; your remembered sign-in stays for next time.

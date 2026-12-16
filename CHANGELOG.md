@@ -8,6 +8,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Export and import the board list** (#26): Export… saves the names and addresses in a
+  `.theaboards` file to give a friend, never sign-ins or keys; Import… adds the boards that aren't
+  on the list yet.
 - **Update notices** (M9, D-90): when a newer TheaBBS is installed while the board is open, the
   board says, once, to close it and open it again: in its window, to admins signed in, in the
   activity log, and as a bar in `thea-conf`. TheaBBS never looks for updates itself.
@@ -103,6 +106,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- Questions such as "Not sent yet" open over the window they are about (Mail, when Mail asks),
+  which stays in front, instead of over the main window (#72). A transition carries on when the
+  window changes size while it plays (#7).
 - **Local-only ends outside connections** (#27): switching the board to `access local` ends the
   connections from outside its own network at once, telling each member why; before, they stayed
   until they left.

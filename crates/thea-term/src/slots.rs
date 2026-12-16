@@ -95,6 +95,11 @@ impl Drop for SlotWin {
 }
 
 impl SlotWin {
+    /// Its desktop window, once shown.
+    pub fn window(&self) -> Option<gtk::Window> {
+        self.frame.as_ref().map(|f| f.window.clone())
+    }
+
     pub fn new(kind: SlotKind, title: String) -> SlotWin {
         SlotWin {
             kind,

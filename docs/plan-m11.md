@@ -59,6 +59,12 @@ one in use), #73 (lines and counts that go stale), #74 (things that move or hide
 pointer), #75 (the player, chat and the guest menu), #7 (a transition skipped on resize), and
 what is left of #26 (the board list's export and import, a modal key-change warning).
 
+*Part done 2026-12-15:* #72 (questions open over the window they are about, which is kept in
+front; tried on Xvfb with kwin), #7 (the old screen is stretched to the new size), #26 (Export…
+and Import… on the board list; the key-change warning was already modal, and Connect again after
+a dropped line was tried in the window). Two leftover "call"s became "visit". #73 to #75 are being
+checked against the GTK4 terminal, as most were found before it.
+
 ## 11.4 The network
 
 - #20: a board with a certificate valid for its name (Let's Encrypt and the like) is checked

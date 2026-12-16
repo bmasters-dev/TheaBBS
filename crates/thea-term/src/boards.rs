@@ -70,6 +70,89 @@ impl Boards {
     }
 }
 
+// ----- sharing the list (terminal.md §2) -----------------------------------
+
+/// A shared board: its name and address only. Sign-in tokens and pinned
+/// keys never leave the computer.
+#[derive(Debug, Serialize, Deserialize)]
+struct Shared {
+    name: String,
+    address: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct SharedFile {
+    boards: Vec<Shared>,
+}
+
+/// What a shared list may hold: more is refused, not cut.
+const MAX_SHARED: usize = 500;
+/// The longest name kept from a shared list.
+const MAX_NAME: usize = 80;
+/// The largest shared list read.
+pub const MAX_SHARED_BYTES: u64 = 256 * 1024;
+
+/// The list as a file to share: names and addresses only.
+pub fn export(list: &[Entry]) -> String {
+    let file = SharedFile {
+        boards: list
+            .iter()
+            .map(|e| Shared {
+                name: e.name.clone(),
+                address: e.address.clone(),
+            })
+            .collect(),
+    };
+    ron::ser::to_string_pretty(&file, ron::ser::PrettyConfig::default()).unwrap_or_default()
+}
+
+/// Boards read from a shared list, each address checked. The names are
+/// cut to a sensible length; a board with a bad address is left out.
+pub fn import(text: &str) -> Result<Vec<Entry>, String> {
+    let file = ron::from_str::<SharedFile>(text)
+        .map_err(|_| "That isn't a list of boards saved by the TheaBBS terminal.".to_string())?;
+    if file.boards.len() > MAX_SHARED {
+        return Err(format!("That list has more than {MAX_SHARED} boards."));
+    }
+    Ok(file
+        .boards
+        .into_iter()
+        .filter(|b| parse_address(&b.address).is_ok())
+        .map(|b| {
+            let name: String = b
+                .name
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(MAX_NAME)
+                .collect();
+            let address = b.address.trim().to_string();
+            Entry {
+                name: if name.is_empty() { address.clone() } else { name },
+                address,
+                ..Entry::default()
+            }
+        })
+        .collect())
+}
+
+impl Boards {
+    /// Adds the boards not on the list yet (by address); (added, already there).
+    pub fn add_new(&mut self, found: Vec<Entry>) -> (usize, usize) {
+        let (mut added, mut there) = (0, 0);
+        for e in found {
+            let same = |o: &Entry| o.address.eq_ignore_ascii_case(&e.address);
+            if self.list.iter().any(same) {
+                there += 1;
+            } else {
+                self.list.push(e);
+                added += 1;
+            }
+        }
+        (added, there)
+    }
+}
+
 #[cfg(unix)]
 pub(crate) fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
@@ -143,6 +226,50 @@ mod tests {
         for bad in ["", "host:0", "host:99999", "::1:5", "a b", "host:x", "[::1"] {
             assert!(parse_address(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_shared_list_carries_names_and_addresses_only() {
+        let mine = vec![Entry {
+            name: "Harbor Light".into(),
+            address: "bbs.example.org:2900".into(),
+            notes: "my notes".into(),
+            last_visit: Some(5),
+            token: Some("secret-token".into()),
+            pin: Some("secret-pin".into()),
+        }];
+        let text = export(&mine);
+        assert!(!text.contains("secret") && !text.contains("notes"));
+        let back = import(&text).unwrap();
+        assert_eq!(back.len(), 1);
+        assert_eq!(
+            (back[0].name.as_str(), back[0].address.as_str()),
+            ("Harbor Light", "bbs.example.org:2900")
+        );
+        assert!(back[0].token.is_none() && back[0].pin.is_none());
+    }
+
+    #[test]
+    fn importing_skips_bad_addresses_and_boards_already_listed() {
+        let text = r#"(boards: [
+            (name: "Good", address: "good.example:28800"),
+            (name: "Bad", address: "not an address"),
+            (name: "", address: "noname.example"),
+            (name: "Again", address: "HERE.example"),
+        ])"#;
+        let found = import(text).unwrap();
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[1].name, "noname.example");
+        let mut b = Boards {
+            list: vec![Entry {
+                name: "Here".into(),
+                address: "here.example".into(),
+                ..Entry::default()
+            }],
+            path: PathBuf::new(),
+        };
+        assert_eq!(b.add_new(found), (2, 1));
+        assert!(import("hello").is_err());
     }
 
     #[test]

@@ -1086,14 +1086,14 @@ impl App {
     /// would throw something away (#59).
     fn slot_close(&mut self, channel: u32) {
         let Some(o) = &mut self.online else { return };
-        let Some(w) = o.slots.get(&channel) else { return };
+        let Some(w) = o.slots.get_mut(&channel) else {
+            return;
+        };
         if w.unsent().is_some() {
             if o.leaving.is_none() {
                 o.leaving = Some(Leave::Close(channel));
-                // The question is asked in the main window.
-                if let Some(ui) = &self.ui {
-                    ui.window.present();
-                }
+                // The question is asked over this window, kept in front (#72).
+                w.focus = true;
             }
             return;
         }
@@ -1172,8 +1172,9 @@ impl App {
         }
     }
 
-    /// What "Not sent yet" asks about now: (what, window title, doing).
-    fn leave_question(&mut self) -> Option<(String, String, &'static str)> {
+    /// What "Not sent yet" asks about now: (what, window title, doing,
+    /// the window it is in).
+    fn leave_question(&mut self) -> Option<(String, String, &'static str, Option<gtk::Window>)> {
         let o = self.online.as_mut()?;
         let leave = o.leaving?;
         let Some((channel, what)) = (match leave {
@@ -1191,7 +1192,9 @@ impl App {
             Leave::Quit => "Quitting",
             Leave::Close(_) => "Closing the window",
         };
-        Some((what.to_string(), title, doing))
+        // Asked over the window that holds the unsent text (#72).
+        let window = o.slots.get(&channel).and_then(SlotWin::window);
+        Some((what.to_string(), title, doing, window))
     }
 
     fn answer_chat_request(&mut self, page: u64, answer: thea_proto::live::ChatAnswer) {

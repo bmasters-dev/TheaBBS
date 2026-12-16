@@ -1172,7 +1172,7 @@ impl Dialog {
             match k.step.clone_kind() {
                 Kind::Unlock => {
                     body.append(&label(&format!(
-                        "Your keys for {board} are locked with your key passphrase (this computer has no system keyring). Type it to read and send private messages this call."
+                        "Your keys for {board} are locked with your key passphrase (this computer has no system keyring). Type it to read and send private messages this visit."
                     ), &[]));
                     let e = secret("key passphrase", &k.form.a, |f, t| f.a = t, Some(Keys::unlock));
                     body.append(&e);

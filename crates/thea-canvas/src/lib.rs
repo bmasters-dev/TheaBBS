@@ -312,9 +312,17 @@ impl ScreenView {
 
     fn picture(&mut self) -> Option<Pixmap> {
         let frame = self.frame.as_ref()?;
-        let Some(p) = &self.playing else {
+        let Some(p) = &mut self.playing else {
             return Some(frame.pixmap.clone());
         };
+        // The window changed size mid-way: stretch the old screen to the
+        // new size and carry on (#7).
+        let (w, h) = (frame.pixmap.width(), frame.pixmap.height());
+        if (p.from.width(), p.from.height()) != (w, h)
+            && let Some(s) = transition::scaled(&p.from, w, h)
+        {
+            p.from = s;
+        }
         let t = p.started.elapsed().as_secs_f32() * 1000.0 / p.ms as f32;
         if t >= 1.0 {
             self.playing = None;

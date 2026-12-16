@@ -238,10 +238,10 @@ impl MainUi {
                 Box::new(move |parent| key_warning(parent, &name, &before, &now)),
             ));
         }
-        if let Some(leave) = app.leave_question() {
+        if let Some((what, title, doing, window)) = app.leave_question() {
             wanted.push((
-                format!("leave {leave:?}"),
-                Box::new(move |parent| not_sent(parent, &leave.0, &leave.1, leave.2)),
+                format!("leave {what} {title} {doing}"),
+                Box::new(move |parent| not_sent(window.as_ref().unwrap_or(parent), &what, &title, doing)),
             ));
         }
         if let Some(o) = &app.online {
@@ -270,18 +270,34 @@ impl MainUi {
             if !stay {
                 w.destroy();
             }
-            stay
+            // One that went with the window it was over (closed while it
+            // asked) opens again over another.
+            stay && w.is_visible()
         });
-        let parent: &gtk::Window = self.window.upcast_ref();
         for (k, make) in wanted {
-            if let std::collections::btree_map::Entry::Vacant(e) = self.questions.entry(k) {
-                e.insert(make(parent));
+            if !self.questions.contains_key(&k) {
+                let parent = self.in_use();
+                self.questions.insert(k, make(&parent));
             }
         }
     }
 }
 
-/// Opens a question's window over the main window.
+impl MainUi {
+    /// The window a question opens over: the one in use (Mail, when it is
+    /// Mail that asks; Transfers, when the line drops while it is in
+    /// front), or the main window when none of the board's windows is (#72).
+    fn in_use(&self) -> gtk::Window {
+        let main: &gtk::Window = self.window.upcast_ref();
+        self.window
+            .application()
+            .and_then(|a| a.active_window())
+            .filter(|w| w.is_visible() && !w.is_modal() && !self.questions.values().any(|q| q == w))
+            .unwrap_or_else(|| main.clone())
+    }
+}
+
+/// Opens a question's window over the window in use.
 type MakeWindow = Box<dyn FnOnce(&gtk::Window) -> gtk::Window>;
 
 /// The window's actions: menus and shortcuts.
@@ -319,7 +335,8 @@ struct BoardList {
     notice: gtk::Label,
     grid: gtk::Grid,
     none: gtk::Label,
-    add: gtk::Button,
+    /// Add, Export and Import.
+    add: gtk::Box,
     editor_box: gtk::Box,
     editor: Option<BoardEditor>,
     /// What the grid shows, to rebuild it only when that changes.
@@ -330,6 +347,101 @@ struct BoardEditor {
     index: Option<usize>,
     save: gtk::Button,
     problem: gtk::Label,
+}
+
+/// The file filter for shared board lists.
+fn board_lists() -> gio::ListStore {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some("Board lists"));
+    filter.add_pattern("*.theaboards");
+    let filters = gio::ListStore::new::<gtk::FileFilter>();
+    filters.append(&filter);
+    filters
+}
+
+/// Export…: the list's names and addresses, in a file (terminal.md §2).
+fn export_boards(parent: Option<gtk::Window>) {
+    let mut text = None;
+    act(|a| {
+        if a.boards.list.is_empty() {
+            a.notice("There are no boards to export yet.", false);
+        } else {
+            text = Some(crate::boards::export(&a.boards.list));
+        }
+    });
+    let Some(text) = text else { return };
+    let dialog = gtk::FileDialog::builder()
+        .title("Export the board list")
+        .modal(true)
+        .initial_name("boards.theaboards")
+        .filters(&board_lists())
+        .build();
+    dialog.save(parent.as_ref(), None::<&gio::Cancellable>, move |r| {
+        let file = match r {
+            Ok(file) => file,
+            Err(e) if e.matches(gtk::DialogError::Dismissed) => return,
+            Err(e) => return act(|a| a.notice(format!("The file chooser did not open: {e}."), true)),
+        };
+        let Some(path) = file.path() else { return };
+        let words = match std::fs::write(&path, text) {
+            Ok(()) => (
+                format!(
+                    "Saved the list in {}: names and addresses only.",
+                    path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+                ),
+                false,
+            ),
+            Err(e) => (format!("The list could not be saved: {e}."), true),
+        };
+        act(|a| a.notice(words.0, words.1));
+    });
+}
+
+/// Import…: adds the boards of a shared list that aren't on this one yet.
+fn import_boards(parent: Option<gtk::Window>) {
+    let dialog = gtk::FileDialog::builder()
+        .title("Import a board list")
+        .modal(true)
+        .filters(&board_lists())
+        .build();
+    dialog.open(parent.as_ref(), None::<&gio::Cancellable>, move |r| {
+        let file = match r {
+            Ok(file) => file,
+            Err(e) if e.matches(gtk::DialogError::Dismissed) => return,
+            Err(e) => return act(|a| a.notice(format!("The file chooser did not open: {e}."), true)),
+        };
+        let Some(path) = file.path() else { return };
+        let read = std::fs::metadata(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|m| {
+                if m.len() > crate::boards::MAX_SHARED_BYTES {
+                    Err("That file is too big to be a board list.".to_string())
+                } else {
+                    std::fs::read_to_string(&path).map_err(|_| "That file isn't a board list.".to_string())
+                }
+            })
+            .and_then(|t| crate::boards::import(&t));
+        act(|a| match read {
+            Err(why) => a.notice(why, true),
+            Ok(found) if found.is_empty() => a.notice("That list has no boards in it.", false),
+            Ok(found) => {
+                let (added, there) = a.boards.add_new(found);
+                let mut words = match added {
+                    0 => "Nothing new: every board in that list is on yours already.".to_string(),
+                    1 => "Added 1 board.".to_string(),
+                    n => format!("Added {n} boards."),
+                };
+                if added > 0 && there > 0 {
+                    let was = if there == 1 { "was" } else { "were" };
+                    words.push_str(&format!(" {there} {was} on your list already."));
+                }
+                match a.boards.save() {
+                    Ok(()) => a.notice(words, false),
+                    Err(e) => a.notice(format!("The list could not be saved: {e}."), true),
+                }
+            }
+        });
+    });
 }
 
 impl BoardList {
@@ -344,9 +456,20 @@ impl BoardList {
         body.append(&grid);
         let none = label("No boards yet. Add one with its address.", &["dim-label"]);
         body.append(&none);
-        let add = button("Add a board", "", || {
+        let add = row(6);
+        add.append(&button("Add a board", "", || {
             act(|a| a.list.editing = Some((None, Entry::default())))
-        });
+        }));
+        let export = button(
+            "Export…",
+            "Save the list's names and addresses in a file to give a friend; sign-ins and keys stay here",
+            || {},
+        );
+        export.connect_clicked(|b| export_boards(b.root().and_downcast::<gtk::Window>()));
+        add.append(&export);
+        let import = button("Import…", "Add the boards in a list someone exported", || {});
+        import.connect_clicked(|b| import_boards(b.root().and_downcast::<gtk::Window>()));
+        add.append(&import);
         add.set_halign(gtk::Align::Start);
         add.set_margin_top(8);
         body.append(&add);

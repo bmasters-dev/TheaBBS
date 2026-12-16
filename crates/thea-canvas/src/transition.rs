@@ -58,8 +58,29 @@ fn dir4(d: Dir4) -> (f32, f32) {
     }
 }
 
+/// `old` stretched to `w`×`h`, so a transition carries on when the window
+/// changes size while it plays (#7). `None` for an empty size.
+pub fn scaled(old: &Pixmap, w: u32, h: u32) -> Option<Pixmap> {
+    let mut out = Pixmap::new(w, h)?;
+    let sx = w as f32 / old.width().max(1) as f32;
+    let sy = h as f32 / old.height().max(1) as f32;
+    out.draw_pixmap(
+        0,
+        0,
+        old.as_ref(),
+        &tiny_skia::PixmapPaint {
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..Default::default()
+        },
+        tiny_skia::Transform::from_scale(sx, sy),
+        None,
+    );
+    Some(out)
+}
+
 /// Draws the transition at time `t` (0 = all old, 1 = all new) into `out`.
-/// The three pictures must be the same size; if not, `out` gets `new`.
+/// The three pictures must be the same size (see [`scaled`]); if not, `out`
+/// gets `new`.
 pub fn frame(kind: Transition, old: &Pixmap, new: &Pixmap, t: f32, out: &mut Pixmap) {
     let (w, h) = (new.width(), new.height());
     let same = |p: &Pixmap| p.width() == w && p.height() == h;
@@ -287,6 +308,16 @@ mod tests {
         frame(Transition::SweepVertical, &old, &new, 0.5, &mut out);
         let row = |y: usize| out.data()[y * 64 * 4];
         assert_eq!((row(0), row(23), row(24), row(47)), (255, 255, 0, 0));
+    }
+
+    #[test]
+    fn a_resized_old_picture_still_fades() {
+        let old = scaled(&Pixmap::new(10, 10).unwrap(), 64, 48).unwrap();
+        assert_eq!((old.width(), old.height()), (64, 48));
+        let new = filled(200);
+        let mut out = Pixmap::new(64, 48).unwrap();
+        frame(Transition::Fade, &old, &new, 0.5, &mut out);
+        assert!(out.data()[0] > 0 && out.data()[0] < 200);
     }
 
     #[test]

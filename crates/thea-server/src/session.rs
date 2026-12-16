@@ -2105,7 +2105,7 @@ impl Session {
         if !self.guest
             && let Err(e) = self.board.store.record_visit(user.id).await
         {
-            warn!("recording a call: {e}");
+            warn!("recording a visit: {e}");
         }
         let token = if remember && !self.guest {
             match self
