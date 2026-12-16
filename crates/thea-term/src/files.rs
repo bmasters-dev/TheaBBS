@@ -7,7 +7,9 @@
 
 use crate::editor::{EditorView, Env, RichEditor};
 use crate::gallery::{self, Did, GalleryView, Pictures, Prefs, Viewer, ViewerView};
-use crate::gtk_ui::{self, Here, button, column, label, line, pad, row};
+use crate::gtk_ui::{
+    self, CANCEL_ICON, DELETE_ICON, Here, OK_ICON, column, label, line, pad, row, tool, worded,
+};
 use crate::reader::{DocArea, next_id};
 use crate::transfers::UploadRequest;
 use gtk::prelude::*;
@@ -787,6 +789,11 @@ impl FilesWin {
 // ----- the window ------------------------------------------------------------
 
 /// The pending upload's judging controls, set from the model each update.
+/// The Upload button's name.
+const UPLOAD: &str = "Upload\u{2026}";
+/// The icon of looking at a picture.
+const VIEW_ICON: &str = "thea-view-symbolic";
+
 struct Judge {
     bonus: gtk::Button,
     ask: gtk::Button,
@@ -931,7 +938,7 @@ impl View {
         pad(&browse, 8);
 
         // Find, Upload…, Refresh.
-        let top = row(8);
+        let top = row(4);
         top.append(&line("Find:", &[]));
         let find = gtk::SearchEntry::builder()
             .placeholder_text("part of a name or title")
@@ -948,12 +955,16 @@ impl View {
         top.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         let upload = {
             let here = here.clone();
-            button("Upload\u{2026}", "", move || here.run(FilesWin::upload_here))
+            tool("thea-upload-symbolic", UPLOAD, "", move || {
+                here.run(FilesWin::upload_here)
+            })
         };
         top.append(&upload);
         top.append(&{
             let here = here.clone();
-            button("Refresh", "", move || here.run(FilesWin::refresh_all))
+            tool("view-refresh-symbolic", "Refresh", "", move || {
+                here.run(FilesWin::refresh_all)
+            })
         });
         browse.append(&top);
         // Always a line, so the panes below do not jump.
@@ -989,8 +1000,12 @@ impl View {
 
         // Details or Thumbnails, the size, where the member is.
         let bar = row(8);
-        let as_list = gtk::ToggleButton::with_label("Details");
-        let as_tiles = gtk::ToggleButton::with_label("Thumbnails");
+        let as_list = thea_icons::toggle(
+            "thea-details-view-symbolic",
+            "Details",
+            "The files as a list, with columns",
+        );
+        let as_tiles = thea_icons::toggle("view-grid-symbolic", "Thumbnails", "The files as pictures");
         as_tiles.set_group(Some(&as_list));
         for (b, on) in [(&as_list, false), (&as_tiles, true)] {
             let here = here.clone();
@@ -1030,9 +1045,12 @@ impl View {
         bar.append(&sizes);
         let play_all = {
             let here = here.clone();
-            button("Play all", "Plays the songs on show, in order", move || {
-                here.run(FilesWin::play_all)
-            })
+            tool(
+                "media-playlist-consecutive-symbolic",
+                "Play all",
+                "Plays the songs on show, in order",
+                move || here.run(FilesWin::play_all),
+            )
         };
         play_all.set_halign(gtk::Align::End);
         play_all.set_hexpand(true);
@@ -1122,14 +1140,14 @@ impl View {
         // A chosen file's details, below.
         let pane = column(6);
         pad(&pane, 6);
-        let head = row(8);
+        let head = row(4);
         let d_name = line("", &["title-4"]);
         d_name.set_hexpand(true);
         d_name.set_selectable(true);
         head.append(&d_name);
         let d_view = {
             let here = here.clone();
-            button("View", "", move || here.run(FilesWin::view_details))
+            tool(VIEW_ICON, "View", "", move || here.run(FilesWin::view_details))
         };
         let d_stars = {
             let here = here.clone();
@@ -1138,7 +1156,8 @@ impl View {
         head.append(&d_view);
         let d_queue = {
             let here = here.clone();
-            button(
+            tool(
+                "thea-queue-add-symbolic",
                 "Add to queue",
                 "Plays after the songs already queued",
                 move || here.run(FilesWin::queue_details),
@@ -1147,14 +1166,19 @@ impl View {
         head.append(&d_queue);
         let d_download = {
             let here = here.clone();
-            button("Download", "Adds it to your transfers", move || {
-                here.run(FilesWin::download_details)
-            })
+            tool(
+                "thea-download-symbolic",
+                "Download",
+                "Adds it to your transfers",
+                move || here.run(FilesWin::download_details),
+            )
         };
         head.append(&d_download);
         head.append(&{
             let here = here.clone();
-            button("Close", "", move || here.run(FilesWin::close_details))
+            tool("window-close-symbolic", "Close", "", move || {
+                here.run(FilesWin::close_details)
+            })
         });
         pane.append(&head);
         pane.append(&d_stars.widget);
@@ -1279,8 +1303,12 @@ impl View {
         let in_library = matches!(f.showing, Showing::Library(_));
         self.upload.set_visible(in_library);
         self.upload.set_sensitive(f.rights.upload);
-        self.upload
-            .set_tooltip_text((!f.rights.upload).then_some("This library does not take uploads from you"));
+        let tip = if f.rights.upload {
+            ""
+        } else {
+            "This library does not take uploads from you"
+        };
+        thea_icons::name_it(&self.upload, UPLOAD, tip);
         let about = match f.showing {
             Showing::Library(id) => f
                 .libraries
@@ -1513,16 +1541,18 @@ impl View {
             }
         }
         let play = match d.file.media {
-            Some(MediaKind::Picture) => Some("View"),
-            Some(MediaKind::Video | MediaKind::Music) => Some("Play"),
+            Some(MediaKind::Picture) => Some((VIEW_ICON, "View")),
+            Some(MediaKind::Video | MediaKind::Music) => Some(("media-playback-start-symbolic", "Play")),
             None => None,
         };
         let song = d.file.media == Some(MediaKind::Music);
         self.d_stars.show(Some(&d.file));
         let listed = f.files.iter().any(|x| x.id == d.file.id);
         match play {
-            Some(word) if d.rights.view && !d.file.missing && listed => {
-                self.d_view.set_label(word);
+            Some((icon, word)) if d.rights.view && !d.file.missing && listed => {
+                if self.d_view.icon_name().as_deref() != Some(icon) {
+                    thea_icons::make_tool(&self.d_view, icon, word, "");
+                }
                 self.d_view.set_visible(true);
             }
             _ => self.d_view.set_visible(false),
@@ -1725,7 +1755,12 @@ fn upload_window(here: &Here<FilesWin>, u: &UploadForm, parent: Option<&gtk::Win
         });
     }
     file_row.append(&path);
-    let choose = button("Choose\u{2026}", "", || {});
+    let choose = tool(
+        "document-open-symbolic",
+        "Choose\u{2026}",
+        "Pick the file to send",
+        || {},
+    );
     {
         let here = here.clone();
         choose.connect_clicked(move |b| {
@@ -1813,7 +1848,9 @@ fn upload_window(here: &Here<FilesWin>, u: &UploadForm, parent: Option<&gtk::Win
     ));
     let send = {
         let here = here.clone();
-        button("Send", "", move || here.run(FilesWin::send_upload))
+        tool("document-send-symbolic", "Send", "", move || {
+            here.run(FilesWin::send_upload)
+        })
     };
     send.add_css_class("suggested-action");
     let cancel_here = here.clone();
@@ -1821,7 +1858,7 @@ fn upload_window(here: &Here<FilesWin>, u: &UploadForm, parent: Option<&gtk::Win
     let cancel = std::rc::Rc::new(cancel);
     let cancel_button = {
         let cancel = cancel.clone();
-        button("Cancel", "", move || cancel())
+        tool(CANCEL_ICON, "Cancel", "Esc", move || cancel())
     };
     body.append(&gtk_ui::buttons(vec![send.clone(), cancel_button]));
     let window = gtk_ui::modal(parent, "Send a file", &body, move || cancel());
@@ -1884,7 +1921,8 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
     let r = row(8);
     r.append(&{
         let here = here.clone();
-        button(
+        tool(
+            OK_ICON,
             "Approve",
             "Others can see it; its uploader earns credit as others download it",
             move || here.run(|f| f.judge(|_| Some(FileAsk::Approve { file, bonus_mib: 0 }))),
@@ -1912,7 +1950,8 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
     r.append(&line("MiB", &[]));
     let bonus = {
         let here = here.clone();
-        button(
+        tool(
+            "thea-approve-bonus-symbolic",
             "Approve with bonus",
             "Adds that much to the uploader's download allowance now",
             move || {
@@ -1923,7 +1962,10 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
         )
     };
     r.append(&bonus);
-    body.append(&r);
+    // Approving and turning down on one line, wrapping only when narrow.
+    let judging = thea_icons::bar();
+    judging.set_column_spacing(16);
+    thea_icons::put(&judging, &r);
     let r = row(8);
     r.append(&line("Reason:", &[]));
     let reason = gtk::Entry::builder()
@@ -1946,21 +1988,26 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
     r.append(&reason);
     let ask = {
         let here = here.clone();
-        button("Reject\u{2026}", "", move || {
-            here.run(|f| {
-                f.judge(|d| {
-                    d.rejecting = true;
-                    None
-                })
-            });
-        })
+        tool(
+            DELETE_ICON,
+            "Reject\u{2026}",
+            "With the reason typed beside it; asks first",
+            move || {
+                here.run(|f| {
+                    f.judge(|d| {
+                        d.rejecting = true;
+                        None
+                    })
+                });
+            },
+        )
     };
     r.append(&ask);
     let confirm = row(8);
     confirm.append(&label("Delete it and tell the uploader?", &["error"]));
     confirm.append(&{
         let here = here.clone();
-        button("Reject", "", move || {
+        worded(DELETE_ICON, "Reject", "", move || {
             here.run(|f| {
                 f.judge(|d| {
                     Some(FileAsk::Reject {
@@ -1973,7 +2020,7 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
     });
     confirm.append(&{
         let here = here.clone();
-        button("Keep it", "", move || {
+        worded("edit-undo-symbolic", "Keep it", "", move || {
             here.run(|f| {
                 f.judge(|d| {
                     d.rejecting = false;
@@ -1983,7 +2030,8 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
         })
     });
     confirm.set_visible(false);
-    body.append(&r);
+    thea_icons::put(&judging, &r);
+    body.append(&judging);
     body.append(&confirm);
     Judge { bonus, ask, confirm }
 }

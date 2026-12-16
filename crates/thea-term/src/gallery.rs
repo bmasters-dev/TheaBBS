@@ -115,6 +115,8 @@ pub struct ViewerView {
     name: gtk::Label,
     title: gtk::Label,
     download: gtk::Button,
+    /// Whether the Download tip says it may be downloaded.
+    download_tip: bool,
     stage: gtk::Overlay,
     still: gtk::Picture,
     video: gtk::Picture,
@@ -144,7 +146,7 @@ impl std::fmt::Debug for ViewerView {
 
 impl ViewerView {
     pub fn new(on: impl Fn(Did) + 'static) -> ViewerView {
-        use crate::gtk_ui::{button, label, line, row};
+        use crate::gtk_ui::{label, line, row, tool};
         style();
         let on = Rc::new(on);
         let send = |did: Did| {
@@ -152,11 +154,26 @@ impl ViewerView {
             move || on(did)
         };
         let widget = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        let top = row(6);
-        top.append(&button("Back to the gallery", "Esc", send(Did::Close)));
+        let top = row(4);
+        top.append(&tool(
+            "thea-gallery-symbolic",
+            "Back to the gallery",
+            "Esc",
+            send(Did::Close),
+        ));
         top.append(&gtk::Separator::new(gtk::Orientation::Vertical));
-        top.append(&button("Previous", "Left arrow", send(Did::Step(-1))));
-        top.append(&button("Next", "Right arrow", send(Did::Step(1))));
+        top.append(&tool(
+            "go-previous-symbolic",
+            "Previous",
+            "Left arrow",
+            send(Did::Step(-1)),
+        ));
+        top.append(&tool(
+            "go-next-symbolic",
+            "Next",
+            "Right arrow",
+            send(Did::Step(1)),
+        ));
         let count = label("", &["dim-label"]);
         count.set_hexpand(true);
         top.append(&count);
@@ -165,14 +182,25 @@ impl ViewerView {
             crate::stars::Stars::new(move |n| on(Did::Rate(n)))
         };
         top.append(&stars.widget);
-        top.append(&button("Details", "", send(Did::Details)));
-        let download = button(
+        top.append(&tool(
+            "document-properties-symbolic",
+            "Details",
+            "",
+            send(Did::Details),
+        ));
+        let download = tool(
+            "thea-download-symbolic",
             "Download",
             "Adds the original to your transfers",
             send(Did::Download),
         );
         top.append(&download);
-        top.append(&button("Full screen", "F11", send(Did::FullScreen)));
+        top.append(&tool(
+            "view-fullscreen-symbolic",
+            "Full screen",
+            "F11",
+            send(Did::FullScreen),
+        ));
         crate::gtk_ui::pad(&top, 4);
         top.set_margin_bottom(0);
         widget.append(&top);
@@ -258,8 +286,12 @@ impl ViewerView {
 
         let controls = row(6);
         crate::gtk_ui::pad(&controls, 4);
-        let play = button("Pause", "Space", send(Did::Toggle));
-        play.set_width_request(70);
+        let play = tool(
+            "media-playback-pause-symbolic",
+            "Pause",
+            "Space",
+            send(Did::Toggle),
+        );
         controls.append(&play);
         let clock = label("", &["monospace"]);
         clock.set_wrap(false);
@@ -323,6 +355,7 @@ impl ViewerView {
             name,
             title,
             download,
+            download_tip: true,
             stage,
             still,
             video,
@@ -404,11 +437,15 @@ impl ViewerView {
         }
         self.download
             .set_sensitive(may_download && file.is_some_and(|f| !f.missing));
-        self.download.set_tooltip_text(Some(if may_download {
+        let tip = if may_download {
             "Adds the original to your transfers"
         } else {
             "Downloading this file is not open to you"
-        }));
+        };
+        if self.download_tip != may_download {
+            self.download_tip = may_download;
+            thea_icons::name_it(&self.download, "Download", tip);
+        }
 
         let video = file.is_some_and(|f| f.media == Some(MediaKind::Video));
         let shown = if video {
@@ -455,7 +492,14 @@ impl ViewerView {
 
         self.controls.set_visible(v.player.is_some());
         if let Some(p) = &v.player {
-            self.play.set_label(if p.playing { "Pause" } else { "Play" });
+            let (icon, name) = if p.playing {
+                ("media-playback-pause-symbolic", "Pause")
+            } else {
+                ("media-playback-start-symbolic", "Play")
+            };
+            if self.play.icon_name().as_deref() != Some(icon) {
+                thea_icons::make_tool(&self.play, icon, name, "Space");
+            }
             let at = p.position().unwrap_or(0.0);
             let long = p.duration().unwrap_or(0.0);
             crate::gtk_ui::set_label(

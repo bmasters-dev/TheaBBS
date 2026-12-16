@@ -5,7 +5,7 @@ use crate::chat::ChatWin;
 use crate::editor::Env;
 use crate::files::FilesWin;
 use crate::forums::ForumWin;
-use crate::gtk_ui::{Here, act, button, column, label, pad, row, set_text};
+use crate::gtk_ui::{Here, act, column, label, pad, row, set_text, tool};
 use crate::keys::Keys;
 use crate::mail::MailWin;
 use crate::private::PrivateWin;
@@ -517,7 +517,10 @@ impl WhoView {
                 } else {
                     format!("Ask {} to chat", c.username)
                 };
-                let b = button("Invite", &tip, move || here.run(|w| w.page = Some(connection)));
+                let b = tool("thea-chat-invite-symbolic", "Invite", &tip, move || {
+                    here.run(|w| w.page = Some(connection))
+                });
+                b.set_halign(gtk::Align::Start);
                 b.set_sensitive(!c.busy);
                 // A grayed-out button still shows why.
                 b.set_has_tooltip(true);

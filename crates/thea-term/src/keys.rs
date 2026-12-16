@@ -1070,7 +1070,7 @@ impl KeysUi {
     }
 
     fn warning(&mut self, k: &Keys, parent: &gtk::Window) {
-        use crate::gtk_ui::{button, buttons, column, label, modal, pad};
+        use crate::gtk_ui::{OK_ICON, buttons, column, label, modal, pad, worded};
         let Some((username, _)) = k.changed.first() else {
             if let Some((_, w)) = self.warning.take() {
                 w.destroy();
@@ -1092,10 +1092,10 @@ impl KeysUi {
         body.append(&label(&format!(
             "Ask {username} by voice or in person, and compare your safety number in Window, Keys, before sending anything private."
         ), &[]));
-        let accept = button(&format!("Accept {username}'s new keys"), "", || {
+        let accept = worded(OK_ICON, &format!("Accept {username}'s new keys"), "", || {
             here().run(|k| k.answer_changed(true))
         });
-        let not_now = button("Not now", "", || here().run(|k| k.answer_changed(false)));
+        let not_now = worded(LATER, "Not now", "", || here().run(|k| k.answer_changed(false)));
         body.append(&buttons(vec![accept, not_now.clone()]));
         let w = modal(Some(parent), "A contact's keys changed", &body, || {
             here().run(|k| k.answer_changed(false))
@@ -1137,7 +1137,7 @@ impl KeysUi {
 
 impl Dialog {
     fn build(k: &Keys, title: &str, board: &str, parent: &gtk::Window, shape: String) -> Dialog {
-        use crate::gtk_ui::{button, buttons, column, label, modal, pad, row};
+        use crate::gtk_ui::{OK_ICON, buttons, column, label, modal, pad, row, worded};
         let body = column(8);
         pad(&body, 18);
         body.set_width_request(460);
@@ -1178,9 +1178,11 @@ impl Dialog {
                     body.append(&e);
                     first = Some(e.upcast());
                     body.append(&buttons(vec![
-                        button("Later", "", || here().run(Keys::later)),
-                        button("I forgot it", "", || here().run(Keys::forgot)),
-                        suggested(button("Unlock", "", || here().run(Keys::unlock))),
+                        worded(LATER, "Later", "", || here().run(Keys::later)),
+                        worded("dialog-question-symbolic", "I forgot it", "", || {
+                            here().run(Keys::forgot)
+                        }),
+                        suggested(worded(UNLOCK, "Unlock", "", || here().run(Keys::unlock))),
                     ]));
                     cancel = Keys::later;
                 }
@@ -1198,13 +1200,14 @@ impl Dialog {
                     body.append(&e);
                     first = Some(e.upcast());
                     body.append(&buttons(vec![
-                        button("Later", "", || here().run(Keys::later)),
-                        button(
+                        worded(LATER, "Later", "", || here().run(Keys::later)),
+                        worded(
+                            NEW_KEYS,
                             "Make new keys",
                             "Private mail sent to your old keys can't be read with new ones",
                             || here().run(Keys::make_new),
                         ),
-                        suggested(button("Restore", "", || here().run(Keys::restore))),
+                        suggested(worded(RESTORE, "Restore", "", || here().run(Keys::restore))),
                     ]));
                     cancel = Keys::later;
                 }
@@ -1214,8 +1217,8 @@ impl Dialog {
                         &[],
                     ));
                     body.append(&buttons(vec![
-                        button("Later", "", || here().run(Keys::later)),
-                        button("Make new keys", "", || here().run(Keys::make_new)),
+                        worded(LATER, "Later", "", || here().run(Keys::later)),
+                        worded(NEW_KEYS, "Make new keys", "", || here().run(Keys::make_new)),
                     ]));
                     cancel = Keys::later;
                 }
@@ -1224,11 +1227,15 @@ impl Dialog {
                         "The board has different keys for you, made on another computer. You can bring those here from their backup, or keep this computer's keys (the other computer's then stop working for new mail).",
                         &[],
                     ));
-                    let restore = button("Restore from the backup", "", || here().run(Keys::go_restore));
+                    let restore = worded(RESTORE, "Restore from the backup", "", || {
+                        here().run(Keys::go_restore)
+                    });
                     restore.set_sensitive(k.board.as_ref().is_some_and(|m| m.backup.is_some()));
                     body.append(&buttons(vec![
-                        button("Later", "", || here().run(Keys::later)),
-                        button("Keep this computer's keys", "", || here().run(Keys::keep_these)),
+                        worded(LATER, "Later", "", || here().run(Keys::later)),
+                        worded("computer-symbolic", "Keep this computer's keys", "", || {
+                            here().run(Keys::keep_these)
+                        }),
                         restore,
                     ]));
                     cancel = Keys::later;
@@ -1239,9 +1246,11 @@ impl Dialog {
                         k.username
                     ), &[]));
                     body.append(&buttons(vec![
-                        button("Later", "", || here().run(Keys::later)),
-                        button("Use the old keys", "", || here().run(Keys::use_leftover)),
-                        button("Make new keys", "", || here().run(Keys::retire_leftover)),
+                        worded(LATER, "Later", "", || here().run(Keys::later)),
+                        worded(RESTORE, "Use the old keys", "", || here().run(Keys::use_leftover)),
+                        worded(NEW_KEYS, "Make new keys", "", || {
+                            here().run(Keys::retire_leftover)
+                        }),
                     ]));
                     cancel = Keys::later;
                 }
@@ -1309,8 +1318,10 @@ impl Dialog {
                         "Later"
                     };
                     body.append(&buttons(vec![
-                        button(later, "", || here().run(Keys::protect_later)),
-                        suggested(button("Save", "", || here().run(Keys::save_passphrase))),
+                        worded(LATER, later, "", || here().run(Keys::protect_later)),
+                        suggested(worded("document-save-symbolic", "Save", "", || {
+                            here().run(Keys::save_passphrase)
+                        })),
                     ]));
                     cancel = Keys::protect_later;
                 }
@@ -1327,11 +1338,13 @@ impl Dialog {
                     let copy = {
                         let code = code.clone();
                         let c = c.clone();
-                        button("Copy", "", move || c.clipboard().set_text(&code))
+                        worded("edit-copy-symbolic", "Copy", "", move || {
+                            c.clipboard().set_text(&code)
+                        })
                     };
                     body.append(&buttons(vec![
                         copy,
-                        suggested(button("I have written it down", "", || {
+                        suggested(worded(OK_ICON, "I have written it down", "", || {
                             here().run(|k| k.step = Step::Ready)
                         })),
                     ]));
@@ -1355,6 +1368,15 @@ impl Dialog {
     }
 }
 
+/// The icon of "Later" and "Not now".
+const LATER: &str = "document-open-recent-symbolic";
+/// The icon of unlocking keys.
+const UNLOCK: &str = "changes-allow-symbolic";
+/// The icon of bringing keys back from a backup, or using older ones.
+const RESTORE: &str = "document-revert-symbolic";
+/// The icon of making new keys.
+const NEW_KEYS: &str = "thea-key-new-symbolic";
+
 fn suggested(b: gtk::Button) -> gtk::Button {
     b.add_css_class("suggested-action");
     b
@@ -1362,7 +1384,7 @@ fn suggested(b: gtk::Button) -> gtk::Button {
 
 impl KeysWindow {
     fn build(parent: &gtk::Window) -> KeysWindow {
-        use crate::gtk_ui::{button, column, label, pad, row};
+        use crate::gtk_ui::{column, label, pad, row, tool};
         let root = column(8);
         pad(&root, 16);
         root.set_width_request(480);
@@ -1384,7 +1406,12 @@ impl KeysWindow {
         });
         compare.connect_activate(|_| here().run(Keys::show_number));
         r.append(&compare);
-        let show = button("Show", "", || here().run(Keys::show_number));
+        let show = tool(
+            "system-search-symbolic",
+            "Show",
+            "Shows your safety number with them (Enter)",
+            || here().run(Keys::show_number),
+        );
         r.append(&show);
         root.append(&r);
         let window = gtk::Window::builder()
@@ -1410,7 +1437,7 @@ impl KeysWindow {
 
     /// The parts that change: the keys here, the backup, the last compare.
     fn fill(&self, k: &Keys) {
-        use crate::gtk_ui::{button, empty, label};
+        use crate::gtk_ui::{empty, label, tool};
         empty(&self.body);
         match &k.id {
             Some(id) => {
@@ -1438,14 +1465,14 @@ impl KeysWindow {
             && let Some(m) = &k.board
             && m.allowed
         {
-            let text = if k.file.exists() {
-                "Unlock my keys"
+            let (icon, text) = if k.file.exists() {
+                (UNLOCK, "Unlock my keys")
             } else if m.keys.is_some() {
-                "Bring my keys here"
+                (RESTORE, "Bring my keys here")
             } else {
-                "Set up my keys"
+                (NEW_KEYS, "Set up my keys")
             };
-            let b = button(text, "", || here().run(Keys::set_up_again));
+            let b = tool(icon, text, "", || here().run(Keys::set_up_again));
             b.set_halign(gtk::Align::Start);
             self.body.append(&b);
         }
@@ -1462,15 +1489,12 @@ impl KeysWindow {
             &[],
         ));
         if k.id.is_some() {
-            let b = button(
-                if backed_up {
-                    "Change the key passphrase"
-                } else {
-                    "Back up my keys"
-                },
-                "",
-                || here().run(Keys::change_passphrase),
-            );
+            let (icon, text) = if backed_up {
+                ("dialog-password-symbolic", "Change the key passphrase")
+            } else {
+                ("document-save-symbolic", "Back up my keys")
+            };
+            let b = tool(icon, text, "", || here().run(Keys::change_passphrase));
             b.set_halign(gtk::Align::Start);
             self.body.append(&b);
         }

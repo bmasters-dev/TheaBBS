@@ -5,7 +5,9 @@
 
 use crate::files::{day, size_words};
 use crate::gallery;
-use crate::gtk_ui::{Here, button, column, empty, label, line, pad, risky_button, row, set_text};
+use crate::gtk_ui::{
+    DELETE_ICON, Here, OK_ICON, column, empty, label, line, pad, risky_tool, row, set_text, tool,
+};
 use gtk::prelude::*;
 use gtk4 as gtk;
 use thea_proto::admin::{
@@ -236,7 +238,9 @@ impl View {
                 }
                 root.append(&t);
                 let h = here.clone();
-                let send = button("Send to everyone", "", move || h.run(AdminWin::send_broadcast));
+                let send = tool("mail-send-symbolic", "Send to everyone", "", move || {
+                    h.run(AdminWin::send_broadcast)
+                });
                 send.add_css_class("suggested-action");
                 send.set_halign(gtk::Align::Start);
                 root.append(&send);
@@ -339,11 +343,15 @@ impl View {
             if !c.you {
                 let connection = c.connection;
                 let h = self.here.clone();
-                r.append(&button("Message", "Sends what is typed above", move || {
-                    h.run(|s| s.message(connection))
-                }));
+                r.append(&tool(
+                    "mail-send-symbolic",
+                    "Message",
+                    "Sends what is typed above",
+                    move || h.run(|s| s.message(connection)),
+                ));
                 let h = self.here.clone();
-                let d = button(
+                let d = tool(
+                    "call-stop-symbolic",
                     "Disconnect",
                     "Ends their call; the reason typed above is shown to them",
                     move || h.run(|s| s.disconnect(connection)),
@@ -412,14 +420,15 @@ impl View {
                 }
                 r.append(&words);
                 let (h, who) = (self.here.clone(), m.username.clone());
-                let ok = button("Approve", "", move || {
+                let ok = tool(OK_ICON, "Approve", "", move || {
                     let username = who.clone();
                     h.run(|s| s.ask(AdminAsk::Approve { username }))
                 });
                 ok.add_css_class("suggested-action");
                 r.append(&ok);
                 let (h, who) = (self.here.clone(), m.username.clone());
-                let away = risky_button(
+                let away = risky_tool(
+                    DELETE_ICON,
                     "Turn away",
                     "Removes the account",
                     format!(
@@ -464,14 +473,15 @@ impl View {
                 ));
                 r.append(&words);
                 let (h, file) = (self.here.clone(), f.id);
-                let open = button(
+                let open = tool(
+                    "document-open-symbolic",
                     "Open",
                     "In a Files window, to look at it or download it",
                     move || h.run(|s| s.ask(AdminAsk::OpenFile { file })),
                 );
                 r.append(&open);
                 let h = self.here.clone();
-                let ok = button("Approve", "", move || {
+                let ok = tool(OK_ICON, "Approve", "", move || {
                     h.run(|s| {
                         s.ask(AdminAsk::File {
                             file,
@@ -483,7 +493,8 @@ impl View {
                 ok.add_css_class("suggested-action");
                 r.append(&ok);
                 let h = self.here.clone();
-                r.append(&risky_button(
+                r.append(&risky_tool(
+                    DELETE_ICON,
                     "Turn down",
                     "With the reason typed above",
                     format!(
@@ -554,16 +565,17 @@ impl View {
                 words.append(&label(&format!("{by}, {}: {why}", when(*at)), &["dim-label"]));
             }
             card.append(&words);
-            let acts = column(4);
+            let acts = row(4);
             acts.set_valign(gtk::Align::Start);
-            let act = |text: &str, tip: &str, ask: AdminAsk| {
+            let act = |icon: &str, text: &str, tip: &str, ask: AdminAsk| {
                 let h = self.here.clone();
-                button(text, tip, move || {
+                tool(icon, text, tip, move || {
                     let ask = ask.clone();
                     h.run(|s| s.ask(ask))
                 })
             };
             let fine = act(
+                OK_ICON,
                 "Looks fine",
                 "Clears the reports and shows the profile again",
                 AdminAsk::LooksFine(r.what.clone()),
@@ -573,20 +585,22 @@ impl View {
             // Every button is always there, grayed when it does not
             // apply, so none moves into another's place (C3).
             let hide = act(
+                "thea-hide-symbolic",
                 "Hide it",
                 "Hidden from members until you say it looks fine",
                 AdminAsk::Hide(r.what.clone()),
             );
             hide.set_sensitive(!r.hidden);
             acts.append(&hide);
-            let risky = |text: &str, tip: &str, question: String, ask: AdminAsk| {
+            let risky = |icon: &str, text: &str, tip: &str, question: String, ask: AdminAsk| {
                 let h = self.here.clone();
-                risky_button(text, tip, question, text, move || {
+                risky_tool(icon, text, tip, question, text, move || {
                     let ask = ask.clone();
                     h.run(|s| s.ask(ask))
                 })
             };
             let picture = risky(
+                DELETE_ICON,
                 "Remove the picture",
                 "",
                 format!("Remove {username}'s picture? It can't be brought back."),
@@ -598,6 +612,7 @@ impl View {
             acts.append(&picture);
             {
                 let clear = risky(
+                    "edit-clear-symbolic",
                     "Clear what they wrote",
                     "Where they are, their line and their fields",
                     format!(
@@ -658,7 +673,12 @@ fn log_controls(here: &Here<AdminWin>) -> gtk::Box {
         });
     }
     let h = here.clone();
-    let show = button("Show", "", move || h.run(AdminWin::show_log));
+    let show = tool(
+        "edit-find-symbolic",
+        "Show",
+        "Shows the entries that match",
+        move || h.run(AdminWin::show_log),
+    );
     show.add_css_class("suggested-action");
     r.append(&kind);
     r.append(&member);

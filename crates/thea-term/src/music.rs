@@ -5,7 +5,7 @@
 //! and count against the music allowance, not the video one.
 
 use crate::gallery::Pictures;
-use crate::gtk_ui::{self, button, label, line, row};
+use crate::gtk_ui::{self, label, line, row, tool};
 use crate::player::{Player, Tags, clock};
 use gtk::glib;
 use gtk::prelude::*;
@@ -231,6 +231,8 @@ pub struct MusicView {
     stars: crate::stars::Stars,
     queue: gtk::ListBox,
     queue_button: gtk::MenuButton,
+    /// What the Queue button's tip says now.
+    queue_said: String,
     queue_drawn: Option<u64>,
     on: Rc<dyn Fn(Do)>,
     /// Keeps updates coming while a song plays, whatever window is on top.
@@ -248,14 +250,8 @@ const PREVIOUS: &str = "media-skip-backward-symbolic";
 const NEXT: &str = "media-skip-forward-symbolic";
 const PLAY: &str = "media-playback-start-symbolic";
 const PAUSE: &str = "media-playback-pause-symbolic";
-
-/// A button showing one of the theme's icons, with words for the tip.
-fn icon_button(icon: &str, tip: &str, on: impl Fn() + 'static) -> gtk::Button {
-    let b = gtk::Button::from_icon_name(icon);
-    b.set_tooltip_text(Some(tip));
-    b.connect_clicked(move |_| on());
-    b
-}
+const QUEUE: &str = "thea-queue-symbolic";
+const QUEUE_TIP: &str = "The songs to play, in order";
 
 impl MusicView {
     pub fn new(on: impl Fn(Do) + 'static) -> MusicView {
@@ -301,10 +297,10 @@ impl MusicView {
         let buttons = row(0);
         buttons.add_css_class("linked");
         buttons.set_valign(gtk::Align::Center);
-        buttons.append(&icon_button(PREVIOUS, "Previous song", send(Do::Previous)));
-        let play = icon_button(PAUSE, "Pause or play", send(Do::Toggle));
+        buttons.append(&tool(PREVIOUS, "Previous song", "", send(Do::Previous)));
+        let play = tool(PAUSE, "Pause or play", "", send(Do::Toggle));
         buttons.append(&play);
-        buttons.append(&icon_button(NEXT, "Next song", send(Do::Next)));
+        buttons.append(&tool(NEXT, "Next song", "", send(Do::Next)));
         widget.append(&buttons);
 
         let middle = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -376,14 +372,21 @@ impl MusicView {
                 .child(&queue)
                 .build(),
         );
-        pop_box.append(&button("Stop and clear the queue", "", send(Do::Stop)));
+        let stop = tool(
+            "media-playback-stop-symbolic",
+            "Stop and clear the queue",
+            "",
+            send(Do::Stop),
+        );
+        stop.set_halign(gtk::Align::Start);
+        pop_box.append(&stop);
         let popover = gtk::Popover::builder().child(&pop_box).build();
         let queue_button = gtk::MenuButton::builder()
-            .label("Queue")
-            .tooltip_text("The songs to play, in order")
+            .icon_name(QUEUE)
             .popover(&popover)
             .valign(gtk::Align::Center)
             .build();
+        thea_icons::name_it(&queue_button, "Queue", QUEUE_TIP);
         widget.append(&queue_button);
 
         let beat = Rc::new(Cell::new(false));
@@ -416,6 +419,7 @@ impl MusicView {
             stars,
             queue,
             queue_button,
+            queue_said: String::new(),
             queue_drawn: None,
             on,
             beat,
@@ -480,9 +484,10 @@ impl MusicView {
         gtk_ui::set_label(&self.problem, why);
         self.problem.set_visible(!why.is_empty());
 
-        let word = format!("Queue ({} of {})", m.at + 1, m.queue.len());
-        if self.queue_button.label().as_deref() != Some(word.as_str()) {
-            self.queue_button.set_label(&word);
+        let word = format!("{QUEUE_TIP}: song {} of {}", m.at + 1, m.queue.len());
+        if self.queue_said != word {
+            thea_icons::name_it(&self.queue_button, "Queue", &word);
+            self.queue_said = word;
         }
         if self.queue_drawn != Some(m.seq) {
             self.queue_drawn = Some(m.seq);
@@ -511,10 +516,17 @@ impl MusicView {
             gtk_ui::set_bold(&name, i == m.at);
             r.append(&name);
             if let Some(s) = f.seconds {
-                r.append(&line(&clock(f64::from(s)), &["dim-label", "monospace"]));
+                let long = line(&clock(f64::from(s)), &["dim-label", "monospace"]);
+                long.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                r.append(&long);
             }
             let on = self.on.clone();
-            let out = button("\u{2715}", "Take it out of the queue", move || on(Do::Remove(i)));
+            let out = tool(
+                "list-remove-symbolic",
+                "Take it out",
+                "Takes it out of the queue",
+                move || on(Do::Remove(i)),
+            );
             out.add_css_class("flat");
             r.append(&out);
             self.queue.append(&r);

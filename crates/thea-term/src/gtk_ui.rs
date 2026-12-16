@@ -280,7 +280,9 @@ pub fn modal(
 
 /// A button for something that can't be undone: it asks `question` first,
 /// in a small window over its own, and does `on` only after `yes` (the
-/// guide test's A7). Cancel is the default.
+/// guide test's A7). Cancel is the default. The terminal's own windows
+/// use [`risky_tool`] now (D-106); this worded one stays for the rest.
+#[allow(dead_code)]
 pub fn risky_button(
     text: &str,
     tip: &str,
@@ -293,8 +295,40 @@ pub fn risky_button(
     if !tip.is_empty() {
         b.set_tooltip_text(Some(tip));
     }
+    ask_first(&b, question, DELETE_ICON, yes, on);
+    b
+}
+
+/// [`risky_button`] as a square icon-only button (D-106): `name` and `tip`
+/// are in its tooltip. Its question box keeps its words, `yes` shown with
+/// the same icon.
+pub fn risky_tool(
+    icon: &str,
+    name: &str,
+    tip: &str,
+    question: String,
+    yes: &str,
+    on: impl Fn() + 'static,
+) -> gtk::Button {
+    let b = thea_icons::tool(icon, name, tip);
+    b.add_css_class("destructive-action");
+    ask_first(&b, question, icon, yes, on);
+    b
+}
+
+/// The icon of a question box's Cancel (and No).
+pub const CANCEL_ICON: &str = "window-close-symbolic";
+/// The icon of a question box's OK, Yes and the like.
+pub const OK_ICON: &str = "object-select-symbolic";
+/// The icon of deleting, removing, throwing away.
+pub const DELETE_ICON: &str = "user-trash-symbolic";
+
+/// When `b` is clicked, asks `question` in a small window over its own,
+/// with worded Cancel and `yes` buttons, and does `on` only after `yes`.
+fn ask_first(b: &gtk::Button, question: String, yes_icon: &str, yes: &str, on: impl Fn() + 'static) {
     let on = Rc::new(on);
     let yes = yes.to_string();
+    let yes_icon = yes_icon.to_string();
     b.connect_clicked(move |b| {
         let parent = b.root().and_downcast::<gtk::Window>();
         let body = column(10);
@@ -309,10 +343,10 @@ pub fn risky_button(
                 }
             }
         };
-        let cancel = button("Cancel", "", close.clone());
+        let cancel = worded(CANCEL_ICON, "Cancel", "", close.clone());
         let go = {
             let (on, close) = (on.clone(), close.clone());
-            button(&yes, "", move || {
+            worded(&yes_icon, &yes, "", move || {
                 close();
                 on();
             })
@@ -323,7 +357,6 @@ pub fn risky_button(
         cancel.grab_focus();
         *shut.borrow_mut() = Some(w);
     });
-    b
 }
 
 /// Buttons in a row at the end of a dialog.

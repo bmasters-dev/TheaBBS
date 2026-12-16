@@ -1117,13 +1117,18 @@ pub struct View {
 
 impl View {
     pub fn new(here: Here<Transfers>) -> (View, gtk::Widget) {
-        use crate::gtk_ui::{button, column, line, pad, row};
+        use crate::gtk_ui::{column, line, pad, row, tool};
         let root = column(8);
         pad(&root, 12);
         let top = row(8);
         let clear = {
             let here = here.clone();
-            button("Clear finished", "", move || here.run(Transfers::clear_finished))
+            tool(
+                "edit-clear-all-symbolic",
+                "Clear finished",
+                "Takes the finished lines off the list",
+                move || here.run(Transfers::clear_finished),
+            )
         };
         top.append(&clear);
         let folder = line("", &["dim-label"]);
@@ -1157,7 +1162,7 @@ impl View {
     }
 
     pub fn refresh(&mut self, t: &Transfers) {
-        use crate::gtk_ui::{button, column, empty, label, line, row};
+        use crate::gtk_ui::{column, empty, label, line, row, tool};
         self.clear.set_visible(t.finished());
         let folder = format!("Downloads go to {}", t.folder.display());
         if self.folder.text() != folder {
@@ -1182,17 +1187,21 @@ impl View {
                 if l.failed {
                     let here = self.here.clone();
                     let key = l.key;
-                    top.append(&button("Retry", "", move || {
+                    top.append(&tool("view-refresh-symbolic", "Retry", "", move || {
                         here.run(|t| match key {
                             Key::Down(f) => t.retry(f),
                             Key::Up(u) => t.retry_upload(u),
                         })
                     }));
                 }
-                let word = if l.done || l.failed { "Remove" } else { "Cancel" };
+                let (icon, word, tip) = if l.done || l.failed {
+                    ("list-remove-symbolic", "Remove", "Takes it off the list")
+                } else {
+                    ("process-stop-symbolic", "Cancel", "Stops this transfer")
+                };
                 let here = self.here.clone();
                 let key = l.key;
-                top.append(&button(word, "", move || {
+                top.append(&tool(icon, word, tip, move || {
                     here.run(|t| match key {
                         Key::Down(f) => t.cancel(f),
                         Key::Up(u) => t.cancel_upload(u),

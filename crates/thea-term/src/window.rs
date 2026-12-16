@@ -3,7 +3,10 @@
 //! it (the board's dialogs, a dropped line, a changed key, unsent text,
 //! pages). GTK4 (D-65).
 
-use crate::gtk_ui::{act, button, buttons, column, empty, label, line, modal, pad, row, set_label, text_of};
+use crate::gtk_ui::{
+    CANCEL_ICON, DELETE_ICON, OK_ICON, act, buttons, column, empty, label, line, modal, pad, row, set_label,
+    text_of, tool, worded,
+};
 use crate::live::{CHAT_ANSWERS, chat_request_words, kind_label};
 use crate::{App, Entry, ago, board_problem};
 use gtk::prelude::*;
@@ -480,17 +483,23 @@ impl BoardList {
         let none = label("No boards yet. Add one with its address.", &["dim-label"]);
         body.append(&none);
         let add = row(6);
-        add.append(&button("Add a board", "", || {
+        add.append(&tool("list-add-symbolic", "Add a board", "", || {
             act(|a| a.list.editing = Some((None, Entry::default())))
         }));
-        let export = button(
+        let export = tool(
+            "document-save-as-symbolic",
             "Export…",
             "Save the list's names and addresses in a file to give a friend; sign-ins and keys stay here",
             || {},
         );
         export.connect_clicked(|b| export_boards(b.root().and_downcast::<gtk::Window>()));
         add.append(&export);
-        let import = button("Import…", "Add the boards in a list someone exported", || {});
+        let import = tool(
+            "document-open-symbolic",
+            "Import…",
+            "Add the boards in a list someone exported",
+            || {},
+        );
         import.connect_clicked(|b| import_boards(b.root().and_downcast::<gtk::Window>()));
         add.append(&import);
         add.set_halign(gtk::Align::Start);
@@ -595,27 +604,40 @@ impl BoardList {
             };
             key.set_width_request(130);
             self.grid.attach(&key, 3, y, 1, 1);
-            let b = row(6);
-            b.append(&button("Connect", "", move || act(|a| a.call(i))));
+            let b = row(4);
+            b.append(&tool(
+                "call-start-symbolic",
+                "Connect",
+                "Double-click the name too",
+                move || act(|a| a.call(i)),
+            ));
             if e.token.is_some() {
-                b.append(&button(
+                b.append(&tool(
+                    "system-switch-user-symbolic",
                     "Someone else",
                     "Sign in with another username this time; this computer still remembers yours",
                     move || act(|a| a.call_as_someone_else(i)),
                 ));
             }
             let entry = e.clone();
-            b.append(&button("Edit", "", move || {
+            b.append(&tool("document-edit-symbolic", "Edit", "", move || {
                 let entry = entry.clone();
                 act(|a| a.list.editing = Some((Some(i), entry)))
             }));
             if app.list.removing == Some(i) {
-                let really = button("Really remove", "", move || act(|a| a.remove_board(i)));
+                // The question, in place: its buttons keep their words.
+                let really = worded(DELETE_ICON, "Really remove", "", move || {
+                    act(|a| a.remove_board(i))
+                });
                 really.add_css_class("destructive-action");
                 b.append(&really);
-                b.append(&button("Keep", "", || act(|a| a.list.removing = None)));
+                b.append(&worded("edit-undo-symbolic", "Keep", "", || {
+                    act(|a| a.list.removing = None)
+                }));
             } else {
-                b.append(&button("Remove", "", move || act(|a| a.list.removing = Some(i))));
+                b.append(&tool(DELETE_ICON, "Remove", "Asks first", move || {
+                    act(|a| a.list.removing = Some(i))
+                }));
             }
             self.grid.attach(&b, 4, y, 1, 1);
         }
@@ -706,12 +728,14 @@ impl BoardEditor {
             .build();
         field(2, "Notes", frame.upcast_ref());
         into.append(&grid);
-        let save = button("Save", "", || act(App::save_board));
+        let save = tool("document-save-symbolic", "Save", "", || act(App::save_board));
         save.add_css_class("suggested-action");
         let problem = label("", &["dim-label"]);
-        let r = row(8);
+        let r = row(4);
         r.append(&save);
-        r.append(&button("Cancel", "", || act(|a| a.list.editing = None)));
+        r.append(&tool(CANCEL_ICON, "Cancel", "", || {
+            act(|a| a.list.editing = None)
+        }));
         r.append(&problem);
         into.append(&r);
         name.grab_focus();
@@ -746,10 +770,11 @@ impl StatusBar {
         live.set_hexpand(true);
         let mail = line("", &["heading"]);
         let keys = line("", &["dim-label"]);
-        let busy = gtk::ToggleButton::builder()
-            .label("Do not disturb")
-            .tooltip_text("Turn chat requests away while this is on")
-            .build();
+        let busy = thea_icons::toggle(
+            "notifications-disabled-symbolic",
+            "Do not disturb",
+            "Turn chat requests away while this is on",
+        );
         busy.add_css_class("flat");
         busy.connect_clicked(|_| act(App::toggle_do_not_disturb));
         let status = line("", &["dim-label"]);
@@ -845,7 +870,7 @@ fn question(
 fn board_dialog(parent: &gtk::Window, board: &str, kind: &DialogKind) -> gtk::Window {
     match kind {
         DialogKind::Message(text) => {
-            let ok = button("OK", "", || act(|a| a.answer_dialog(true)));
+            let ok = worded(OK_ICON, "OK", "", || act(|a| a.answer_dialog(true)));
             let w = question(
                 parent,
                 board,
@@ -858,8 +883,8 @@ fn board_dialog(parent: &gtk::Window, board: &str, kind: &DialogKind) -> gtk::Wi
             w
         }
         DialogKind::Confirm(text) => {
-            let yes = button("Yes", "", || act(|a| a.answer_dialog(true)));
-            let no = button("No", "", || act(|a| a.answer_dialog(false)));
+            let yes = worded(OK_ICON, "Yes", "", || act(|a| a.answer_dialog(true)));
+            let no = worded(CANCEL_ICON, "No", "", || act(|a| a.answer_dialog(false)));
             let w = question(
                 parent,
                 board,
@@ -891,12 +916,12 @@ fn board_dialog(parent: &gtk::Window, board: &str, kind: &DialogKind) -> gtk::Wi
                 .build();
             let frame = gtk::Frame::builder().child(&scroll).build();
             let v = view.clone();
-            let send = button("Send", "", move || {
+            let send = worded("mail-send-symbolic", "Send", "", move || {
                 let t = text_of(&v);
                 act(|a| a.reply_dialog(t))
             });
             send.add_css_class("suggested-action");
-            let cancel = button("Cancel", "", || act(|a| a.answer_dialog(false)));
+            let cancel = worded(CANCEL_ICON, "Cancel", "", || act(|a| a.answer_dialog(false)));
             let w = question(
                 parent,
                 board,
@@ -911,9 +936,11 @@ fn board_dialog(parent: &gtk::Window, board: &str, kind: &DialogKind) -> gtk::Wi
 }
 
 fn line_dropped(parent: &gtk::Window, reason: &str) -> gtk::Window {
-    let again = button("Connect again", "", || act(App::redial));
+    let again = worded("call-start-symbolic", "Connect again", "", || act(App::redial));
     again.add_css_class("suggested-action");
-    let list = button("Back to the board list", "", || act(App::give_up));
+    let list = worded("go-previous-symbolic", "Back to the board list", "", || {
+        act(App::give_up)
+    });
     let w = question(
         parent,
         "The line dropped",
@@ -933,8 +960,12 @@ fn line_dropped(parent: &gtk::Window, reason: &str) -> gtk::Window {
 }
 
 fn key_warning(parent: &gtk::Window, name: &str, before: &str, now: &str) -> gtk::Window {
-    let away = button("Don't connect", "", || act(|a| a.key_answer(false)));
-    let trust = button("Trust the new key", "", || act(|a| a.key_answer(true)));
+    let away = worded("call-stop-symbolic", "Don't connect", "", || {
+        act(|a| a.key_answer(false))
+    });
+    let trust = worded("dialog-password-symbolic", "Trust the new key", "", || {
+        act(|a| a.key_answer(true))
+    });
     trust.add_css_class("destructive-action");
     let w = question(
         parent,
@@ -963,8 +994,10 @@ fn key_warning(parent: &gtk::Window, name: &str, before: &str, now: &str) -> gtk
 }
 
 fn not_sent(parent: &gtk::Window, what: &str, title: &str, doing: &str) -> gtk::Window {
-    let back = button("Go back to it", "", || act(|a| a.leave_answer(false)));
-    let go = button("Throw it away", "", || act(|a| a.leave_answer(true)));
+    let back = worded("go-previous-symbolic", "Go back to it", "", || {
+        act(|a| a.leave_answer(false))
+    });
+    let go = worded(DELETE_ICON, "Throw it away", "", || act(|a| a.leave_answer(true)));
     go.add_css_class("destructive-action");
     let w = question(
         parent,
@@ -991,7 +1024,14 @@ fn chat_request_window(parent: &gtk::Window, p: &crate::live::ChatAsk) -> gtk::W
         .iter()
         .map(|(text, tip, answer)| {
             let answer = *answer;
-            button(text, tip, move || act(|a| a.answer_chat_request(page, answer)))
+            let icon = match answer {
+                thea_proto::live::ChatAnswer::Accept => "call-start-symbolic",
+                thea_proto::live::ChatAnswer::Refuse => CANCEL_ICON,
+                thea_proto::live::ChatAnswer::DoNotDisturb => "notifications-disabled-symbolic",
+            };
+            worded(icon, text, tip, move || {
+                act(|a| a.answer_chat_request(page, answer))
+            })
         })
         .collect();
     let lines: Vec<gtk::Widget> = lines.iter().map(|l| label(l, &[]).upcast()).collect();
