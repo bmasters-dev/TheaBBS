@@ -90,6 +90,7 @@ fn main() -> glib::ExitCode {
         .build();
     app.connect_activate(move |app| {
         thea_canvas::gtk_view::use_mascot_icon();
+        thea_icons::install();
         build(app, start.as_deref());
     });
     // The board folder was read above; GTK gets no arguments.

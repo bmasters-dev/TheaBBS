@@ -4567,6 +4567,7 @@ dependencies = [
  "thea-canvas",
  "thea-conf",
  "thea-expr",
+ "thea-icons",
  "thea-render",
  "thea-screen",
  "thea-server",
@@ -4593,6 +4594,7 @@ dependencies = [
  "tempfile",
  "thea-canvas",
  "thea-expr",
+ "thea-icons",
  "thea-rtext",
  "thea-screen",
  "thea-server",
@@ -4621,6 +4623,13 @@ dependencies = [
 [[package]]
 name = "thea-expr"
 version = "0.8.0-dev"
+
+[[package]]
+name = "thea-icons"
+version = "0.8.0-dev"
+dependencies = [
+ "gtk4",
+]
 
 [[package]]
 name = "thea-net"
@@ -4772,6 +4781,7 @@ dependencies = [
  "tempfile",
  "thea-canvas",
  "thea-e2e",
+ "thea-icons",
  "thea-net",
  "thea-proto",
  "thea-render",

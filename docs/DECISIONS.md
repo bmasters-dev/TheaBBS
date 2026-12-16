@@ -1005,3 +1005,26 @@ files".
   model, in chat, forums or anywhere else. The roadmap's "Later: an AI sysbot" section is gone.
   The builder's first draft of a screen from a description (D-97) was to use the sysbot's model,
   so it goes with it. D-89's "nothing goes out" no longer needs an exception for it.
+
+### D-106 Icon buttons in the terminal and the admin windows (decided 2026-12-15)
+
+The admin: "On all terminal screens I want to take the time to go through and make icons for
+all the buttons, leave square buttons with icons only and have tooltips that tell what the
+buttons are instead of labels. This will consolodate those interfaces so that they don't take
+up so much space. we also need the buttons on as few rows as possible. We do this for all
+interfaces in the terminal and in the admin app. we need to make the icons so that they honor
+light and dark modes too." Built in M11 as step 11.6d, asked one question at a time:
+
+- **Which windows**: the terminal's own windows (Files, Mail, Forums, the editor, Chat, the
+  viewer, settings and the rest), and both admin windows, `thea-conf` and `thea-build`. The
+  board's drawn screens (main menu tiles, the F-key bar) stay as each board designs them.
+- **Square, icon-only buttons**, the button's name (and what it does) in its tooltip and in its
+  accessible name, so screen readers still say it. Bars put their buttons on as few rows as
+  fit.
+- **Question boxes keep their words** (the admin: "Keep their words, but add icons on the left
+  of the word"): the buttons of a box asking before something hard to undo show an icon and
+  the word, so nobody erases a member by misreading an icon.
+- **Light and dark**: symbolic icons only, which the toolkit draws in the text color of the
+  theme in use. Where the desktop's icon theme has a fitting standard icon it is used; the
+  rest are drawn for TheaBBS, also symbolic, and ship inside the programs.
+

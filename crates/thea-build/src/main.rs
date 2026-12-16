@@ -223,6 +223,7 @@ fn main() -> glib::ExitCode {
             return;
         };
         thea_canvas::gtk_view::use_mascot_icon();
+        thea_icons::install();
         build(app, dirs, fonts, start.as_deref());
     });
     app.run_with_args(&["thea-build"])

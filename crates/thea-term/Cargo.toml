@@ -17,6 +17,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 thea-e2e = { path = "../thea-e2e" }
 jiff = "1.1.1"
 thea-canvas = { path = "../thea-canvas", features = ["gtk"] }
+thea-icons = { path = "../thea-icons" }
 gtk4 = { version = "0.11.5", features = ["v4_14"] }
 thea-net = { path = "../thea-net" }
 thea-proto = { path = "../thea-proto" }

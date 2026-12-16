@@ -143,6 +143,24 @@ pub fn button(text: &str, tip: &str, on: impl Fn() + 'static) -> gtk::Button {
     b
 }
 
+/// A square icon-only button (D-106): `name`, what the guides call it, and
+/// `tip` are in its tooltip and its accessible name.
+pub fn tool(icon: &str, name: &str, tip: &str, on: impl Fn() + 'static) -> gtk::Button {
+    let b = thea_icons::tool(icon, name, tip);
+    b.connect_clicked(move |_| on());
+    b
+}
+
+/// A button with `icon` to the left of `word`, for question boxes (D-106).
+pub fn worded(icon: &str, word: &str, tip: &str, on: impl Fn() + 'static) -> gtk::Button {
+    let b = thea_icons::worded(icon, word);
+    if !tip.is_empty() {
+        b.set_tooltip_text(Some(tip));
+    }
+    b.connect_clicked(move |_| on());
+    b
+}
+
 pub fn row(spacing: i32) -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Horizontal, spacing)
 }

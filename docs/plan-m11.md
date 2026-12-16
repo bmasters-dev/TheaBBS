@@ -160,6 +160,17 @@ Asked for by the admin during M11, priority high.
 Done 2026-12-15 (#124). Weighted by stars at the admin's word the same evening (Σ stars² ÷
 Σ stars). Ratings travel in tenths of a star, so `FileInfo` keeps `Eq`.
 
+## 11.6d Icon buttons (D-106, #125)
+
+Asked for by the admin during M11.
+
+1. **Icons**: a shared set of symbolic icons drawn for TheaBBS, built into each program, used
+   where the icon theme has no fitting standard one; they follow light and dark.
+2. **Terminal**: every button of its own windows square and icon-only, with a tooltip and an
+   accessible name; bars on as few rows as fit; question boxes show an icon beside the word.
+3. **thea-conf** and **thea-build** the same way.
+4. **Guides**: say the buttons show icons and the bold names are their tooltips.
+
 ## 11.7 The guides and the test session
 
 Both guides brought up to date, then a test session by the most capable model working from

@@ -16,6 +16,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 ron = "0.12.3"
 serde = { version = "1", features = ["derive"] }
 thea-canvas = { path = "../thea-canvas", features = ["gtk"] }
+thea-icons = { path = "../thea-icons" }
 thea-conf = { path = "../thea-conf" }
 thea-expr = { path = "../thea-expr" }
 thea-render = { path = "../thea-render" }

@@ -96,6 +96,7 @@ fn main() -> glib::ExitCode {
     let parts = RefCell::new(Some((boards, sizes, fonts, config, cache, args.first().cloned())));
     gapp.connect_activate(move |gapp| {
         thea_canvas::gtk_view::use_mascot_icon();
+        thea_icons::install();
         let Some((boards, sizes, fonts, config, cache, call)) = parts.borrow_mut().take() else {
             return;
         };
