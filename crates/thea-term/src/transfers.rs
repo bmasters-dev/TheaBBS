@@ -1183,7 +1183,23 @@ impl View {
                 let name = line(&l.name, &["heading"]);
                 name.set_hexpand(true);
                 top.append(&name);
-                top.append(&label(&crate::files::size_words(l.size), &["dim-label"]));
+                // A mail attachment travels sealed, a little bigger than
+                // the file the letter names (T19).
+                let sealed = matches!(l.key, Key::Down(f) if f < 0);
+                let size = label(
+                    &if sealed {
+                        format!("{} sealed", crate::files::size_words(l.size))
+                    } else {
+                        crate::files::size_words(l.size)
+                    },
+                    &["dim-label"],
+                );
+                if sealed {
+                    size.set_tooltip_text(Some(
+                        "The sealed copy the board keeps: the file itself, once opened, is the size the letter says.",
+                    ));
+                }
+                top.append(&size);
                 if l.failed {
                     let here = self.here.clone();
                     let key = l.key;

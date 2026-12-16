@@ -346,7 +346,7 @@ earn download allowance each time another member downloads your file.
 for approval** in the Files window. Click an upload to check it:
 **Download**, **View** and **Play** cost nothing while it waits, and
 **Looks like** names files on the board it resembles. Then choose
-**Approve**, **Approve with bonus** (some MiB of download allowance for
+**Approve**, **Approve with bonus** (some MB of download allowance for
 the uploader), or type a **Reason** and choose **Reject…**, then
 **Reject** to confirm.
 

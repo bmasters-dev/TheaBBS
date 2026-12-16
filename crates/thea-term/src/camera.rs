@@ -27,6 +27,7 @@ pub fn look(bytes: &[u8]) -> Found {
             found.notes = true;
             found.location |= contains(data, b"GPSLatitude") || contains(data, b"GPSLongitude");
         }
+        Part::Comment => found.notes |= !encoder_comment(data),
     };
     if bytes.starts_with(&[0xff, 0xd8]) {
         let _ = jpeg(bytes, &mut |kind, data| {
@@ -84,6 +85,27 @@ enum Part {
     Exif,
     /// XMP, IPTC, comments, text.
     Other,
+    /// A JPEG comment (COM segment).
+    Comment,
+}
+
+/// A JPEG comment an encoder writes about itself, not a note about the
+/// photo (T19): "Lavc61.19.100", "CREATOR: gd-jpeg v1.0 …", "Created
+/// with GIMP".
+fn encoder_comment(data: &[u8]) -> bool {
+    let t = String::from_utf8_lossy(data);
+    let t = t.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+    [
+        "Lavc",
+        "Lavf",
+        "CREATOR: gd-jpeg",
+        "Created with GIMP",
+        "File source:",
+        "Intel(R) JPEG",
+        "AppleMark",
+    ]
+    .iter()
+    .any(|p| t.starts_with(p))
 }
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -136,7 +158,8 @@ fn jpeg(b: &[u8], drop: &mut dyn FnMut(Part, &[u8]) -> bool) -> Option<Vec<u8>> 
             // APP2 is kept for a color profile only (a multi-picture index
             // would point at the second picture, which goes).
             0xe2 if data.starts_with(b"ICC_PROFILE\0") => None,
-            0xe1..=0xed | 0xef | 0xfe => Some((Part::Other, data)),
+            0xfe => Some((Part::Comment, data)),
+            0xe1..=0xed | 0xef => Some((Part::Other, data)),
             _ => None,
         };
         let gone = kind.is_some_and(|(k, d)| drop(k, d));
@@ -424,6 +447,19 @@ mod tests {
             usize::try_from(u32::from_le_bytes(clean[4..8].try_into().expect("4"))).expect("n"),
             clean.len() - 8
         );
+    }
+
+    #[test]
+    fn an_encoder_comment_is_not_a_camera_note() {
+        let (pic, _) = photo();
+        let mut f = vec![0xff, 0xd8];
+        f.extend(segment(0xfe, b"Lavc61.19.100"));
+        f.extend_from_slice(&pic[2..]);
+        assert!(!look(&f).notes);
+        let mut g = vec![0xff, 0xd8];
+        g.extend(segment(0xfe, b"Taken at Grandma's house"));
+        g.extend_from_slice(&pic[2..]);
+        assert!(look(&g).notes);
     }
 
     #[test]

@@ -1345,8 +1345,7 @@ impl View {
                 .map_or(String::new(), |l| l.description.clone()),
             Showing::NewFiles => "Files added since you last opened each library".into(),
             Showing::Waiting => {
-                "Uploads waiting for your approval, oldest first: check each, then approve or reject it"
-                    .into()
+                "Uploads waiting for your approval: check each, then approve or reject it".into()
             }
             Showing::Nothing => String::new(),
         };
@@ -1602,7 +1601,13 @@ impl View {
         if let Some(j) = &self.judge {
             j.bonus.set_sensitive(d.bonus().is_some());
             j.ask.set_visible(!d.rejecting);
+            let asking = d.rejecting && !j.confirm.is_visible();
             j.confirm.set_visible(d.rejecting);
+            if asking {
+                // The question sits at the foot of the details: on a short
+                // window, focus on its first button scrolls it into view (T19).
+                j.confirm.child_focus(gtk::DirectionType::TabForward);
+            }
         }
         if let (Some(area), Ok(Some(desc))) = (&mut self.d_area, &d.view) {
             area.refresh(desc.id, &desc.doc, &desc.pictures, env.renderer, env.assets);
@@ -1984,7 +1989,7 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
         });
     }
     r.append(&bonus_entry);
-    r.append(&line("MiB", &[]));
+    r.append(&line("MB", &[]));
     let bonus = {
         let here = here.clone();
         tool(
