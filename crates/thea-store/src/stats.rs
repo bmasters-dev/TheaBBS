@@ -10,6 +10,8 @@ use crate::{Store, StoreError};
 pub enum Use {
     View,
     Stream,
+    /// A song played in the music bar (D-103).
+    Music,
     Download,
 }
 
@@ -67,7 +69,7 @@ impl Store {
                AND (?2 IS NULL OR d.user_id = ?2) AND (?3 IS NULL OR d.file_id = ?3)
              UNION ALL
              SELECT m.user_id, u.username, m.file_id, f.name, l.name, m.at, m.kind,
-                    CASE WHEN m.kind = 'stream' THEN m.amount ELSE 0 END, 0
+                    CASE WHEN m.kind IN ('stream', 'music') THEN m.amount ELSE 0 END, 0
              FROM media_charges m
              LEFT JOIN users u ON u.id = m.user_id
              LEFT JOIN files f ON f.id = m.file_id
@@ -88,6 +90,7 @@ impl Store {
                     let kind = match kind.as_str() {
                         "view" => Use::View,
                         "stream" => Use::Stream,
+                        "music" => Use::Music,
                         "download" => Use::Download,
                         _ => return None,
                     };

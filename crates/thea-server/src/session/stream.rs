@@ -3,6 +3,12 @@
 //! chunks ahead of what it confirmed, as downloads do. Confirmed bytes
 //! count against `stream_bytes`, or `music_bytes` for music (D-103), except
 //! those this call already paid for (seeking back is free).
+//!
+//! Music is held to its allowance song by song (#130): a song that would
+//! go past what is left is refused before it starts, and every play of a
+//! song counts again. A stream from the song's first byte is a new play
+//! (the music bar starts each song so; seeking within one play is served
+//! from the terminal's own copy).
 
 use super::Session;
 use crate::files::{self, Who};
@@ -179,7 +185,26 @@ impl Session {
         let size = u64::try_from(f.size).unwrap_or(0);
         let from = from.min(size);
         let ahead = size.min(from + WINDOW * CHUNK as u64);
+        if music && from == 0 {
+            self.streamed.remove(&file);
+        }
         let paid = self.streamed.entry(file).or_default();
+        if let Some(b) = budget
+            && music
+        {
+            let needed = i64::try_from(uncovered(paid, from, size)).unwrap_or(i64::MAX);
+            if needed > 0 && b <= 0 {
+                return self.refuse_stream(channel, id, SPENT_MUSIC);
+            }
+            if needed > b {
+                let why = format!(
+                    "This song is {}, more than the {} of music your allowance has left for now. Download keeps the song instead, if your download allowance has room.",
+                    files::size_words(needed.unsigned_abs()),
+                    files::size_words(b.unsigned_abs()),
+                );
+                return self.refuse_stream(channel, id, &why);
+            }
+        }
         if budget.is_some_and(|b| b <= 0) && uncovered(paid, from, ahead) > 0 {
             return self.refuse_stream(channel, id, if music { SPENT_MUSIC } else { SPENT });
         }

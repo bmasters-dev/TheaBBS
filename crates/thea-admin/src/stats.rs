@@ -1,4 +1,4 @@
-//! `thea-admin stats`: views, streams and downloads for the whole board,
+//! `thea-admin stats`: views, streams, songs and downloads for the whole board,
 //! one member or one file (D-60).
 
 use thea_server::facts::{TIME_ZONE, json_string, time_zone};
@@ -43,24 +43,28 @@ pub async fn show(store: &Store, of: Of<'_>, days: Option<u32>, top: usize) -> R
     println!();
     let members = !matches!(of, Of::Member(_));
     println!(
-        "{:<12}{:>7}{:>9}{:>11}{:>12}{:>12}{:>12}{}",
+        "{:<12}{:>7}{:>9}{:>7}{:>11}{:>12}{:>12}{:>12}{:>12}{}",
         "",
         "Views",
         "Streams",
+        "Songs",
         "Downloads",
         "Unfinished",
         "Streamed",
+        "Music",
         "Downloaded",
         if members { "   Members" } else { "" }
     );
     for (name, t) in periods(&rows, &tz, now) {
         println!(
-            "{name:<12}{:>7}{:>9}{:>11}{:>12}{:>12}{:>12}{}",
+            "{name:<12}{:>7}{:>9}{:>7}{:>11}{:>12}{:>12}{:>12}{:>12}{}",
             t.views,
             t.streams,
+            t.songs,
             t.downloads,
             t.unfinished,
             size_words(t.streamed_bytes),
+            size_words(t.played_bytes),
             size_words(t.downloaded_bytes),
             if members {
                 format!("{:>10}", t.members)
@@ -147,22 +151,21 @@ fn list<K>(
     }
     println!("{title}:");
     println!(
-        "  {:>5}{:>9}{:>11}{:>12}{:>12}  {:<10}  {what}",
-        "Views", "Streams", "Downloads", "Unfinished", "Bytes", "Last used"
+        "  {:>5}{:>9}{:>7}{:>11}{:>12}{:>12}  {:<10}  {what}",
+        "Views", "Streams", "Songs", "Downloads", "Unfinished", "Bytes", "Last used"
     );
     for l in lines.iter().take(top) {
         let Tally {
             views,
             streams,
+            songs,
             downloads,
             unfinished,
-            streamed_bytes,
-            downloaded_bytes,
             ..
         } = l.tally;
         println!(
-            "  {views:>5}{streams:>9}{downloads:>11}{unfinished:>12}{:>12}  {:<10}  {}",
-            size_words(streamed_bytes + downloaded_bytes),
+            "  {views:>5}{streams:>9}{songs:>7}{downloads:>11}{unfinished:>12}{:>12}  {:<10}  {}",
+            size_words(l.tally.bytes()),
             date_words(l.last, tz),
             name(&l.key)
         );

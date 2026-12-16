@@ -4463,6 +4463,78 @@ async fn music_has_a_cover_and_its_own_allowance() {
         100_000
     );
     assert_eq!(store.media_used_since(pat_id, "stream", 0).await.expect("db"), 0);
+
+    // Playing the song again counts again (#130), even in the same visit.
+    pat.conn
+        .send(
+            ch,
+            &ask(FileAsk::Stream {
+                file: f.id,
+                id: 2,
+                from: 0,
+            }),
+            true,
+        )
+        .await
+        .expect("send");
+    stream_until(&mut pat, 2, 0, 100_000).await;
+    pat.conn
+        .send(ch, &ask(FileAsk::StreamAck { id: 2, upto: 100_000 }), true)
+        .await
+        .expect("send");
+    pat.conn
+        .send(ch, &ask(FileAsk::StreamStop { id: 2 }), true)
+        .await
+        .expect("send");
+    pat.conn
+        .send(ch, &ask(FileAsk::Libraries), true)
+        .await
+        .expect("send");
+    pat.until(|m| matches!(m, ToTerminal::Files(FileNews::Libraries(_))).then_some(()))
+        .await;
+    assert_eq!(
+        store.media_used_since(pat_id, "music", 0).await.expect("db"),
+        200_000
+    );
+
+    // A song that would go past what is left is not started at all.
+    store
+        .set_template_allowance(listeners.id, "music_bytes", "day", Some(250_000))
+        .await
+        .expect("allowance");
+    store
+        .apply_template(pat_id, listeners.id, thea_store::Apply::Absolute)
+        .await
+        .expect("apply");
+    pat.conn
+        .send(
+            ch,
+            &ask(FileAsk::Stream {
+                file: f.id,
+                id: 3,
+                from: 0,
+            }),
+            true,
+        )
+        .await
+        .expect("send");
+    let why = pat
+        .until(|m| match m {
+            ToTerminal::Files(FileNews::StreamChunk { id: 3, .. }) => panic!("the song started"),
+            ToTerminal::Files(FileNews::StreamRefused { id: 3, why }) => Some(why.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(why.starts_with("This song is "), "{why}");
+    assert!(why.contains("48.8 KB of music your allowance has left"), "{why}");
+
+    // And the admin's statistics count the song (A14).
+    let rows = store
+        .file_use(thea_store::stats::UseFilter::default())
+        .await
+        .expect("db");
+    let t = thea_server::stats::tally(&rows, &jiff::tz::TimeZone::UTC);
+    assert_eq!((t.songs, t.played_bytes, t.streams), (1, 200_000, 0));
 }
 
 #[tokio::test]

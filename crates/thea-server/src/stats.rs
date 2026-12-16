@@ -1,7 +1,7 @@
-//! The admin's statistics (D-60): views, streams and downloads, for the
-//! whole board, per file and per member. Each counts once per member, file
-//! and day in the board's time zone, so one evening of seeking through a
-//! video is one stream. Downloads count when their last byte arrives; ones
+//! The admin's statistics (D-60): views, streams, songs and downloads, for
+//! the whole board, per file and per member. Each counts once per member,
+//! file and day in the board's time zone, so one evening of seeking through
+//! a video is one stream, and a song played three times today one song. Downloads count when their last byte arrives; ones
 //! that never finished are counted apart. Bytes are summed exactly.
 
 use std::collections::{BTreeMap, HashSet};
@@ -16,11 +16,15 @@ use thea_store::stats::{Use, UseRow};
 pub struct Tally {
     pub views: u64,
     pub streams: u64,
+    /// Songs played in the music bar (D-103).
+    pub songs: u64,
     /// Finished downloads.
     pub downloads: u64,
     /// Downloads begun that never finished.
     pub unfinished: u64,
     pub streamed_bytes: u64,
+    /// Bytes of music played.
+    pub played_bytes: u64,
     pub downloaded_bytes: u64,
     /// Different members among the rows.
     pub members: u64,
@@ -29,7 +33,12 @@ pub struct Tally {
 impl Tally {
     /// Everything counted, for sorting "most used".
     pub fn uses(&self) -> u64 {
-        self.views + self.streams + self.downloads
+        self.views + self.streams + self.songs + self.downloads
+    }
+
+    /// Every byte sent: streamed, played and downloaded.
+    pub fn bytes(&self) -> u64 {
+        self.streamed_bytes + self.played_bytes + self.downloaded_bytes
     }
 }
 
@@ -57,6 +66,7 @@ pub fn tally<'a>(rows: impl IntoIterator<Item = &'a UseRow>, tz: &TimeZone) -> T
         let bytes = u64::try_from(r.bytes).unwrap_or(0);
         match r.kind {
             Use::Stream => t.streamed_bytes += bytes,
+            Use::Music => t.played_bytes += bytes,
             Use::Download => t.downloaded_bytes += bytes,
             Use::View => {}
         }
@@ -72,7 +82,7 @@ pub fn tally<'a>(rows: impl IntoIterator<Item = &'a UseRow>, tz: &TimeZone) -> T
             if !r.whole {
                 continue;
             }
-        } else if r.kind == Use::Stream && bytes == 0 {
+        } else if matches!(r.kind, Use::Stream | Use::Music) && bytes == 0 {
             continue;
         }
         members.insert(r.user);
@@ -80,6 +90,7 @@ pub fn tally<'a>(rows: impl IntoIterator<Item = &'a UseRow>, tz: &TimeZone) -> T
             match r.kind {
                 Use::View => t.views += 1,
                 Use::Stream => t.streams += 1,
+                Use::Music => t.songs += 1,
                 Use::Download => t.downloads += 1,
             }
         }
@@ -145,16 +156,8 @@ fn by<K: Ord + Clone>(rows: &[UseRow], tz: &TimeZone, key: impl Fn(&UseRow) -> K
         .filter(|l| l.tally.uses() + l.tally.unfinished > 0)
         .collect();
     lines.sort_by(|a, b| {
-        (
-            b.tally.uses(),
-            b.tally.unfinished,
-            b.tally.streamed_bytes + b.tally.downloaded_bytes,
-        )
-            .cmp(&(
-                a.tally.uses(),
-                a.tally.unfinished,
-                a.tally.streamed_bytes + a.tally.downloaded_bytes,
-            ))
+        (b.tally.uses(), b.tally.unfinished, b.tally.bytes())
+            .cmp(&(a.tally.uses(), a.tally.unfinished, a.tally.bytes()))
             .then_with(|| a.key.cmp(&b.key))
     });
     lines
@@ -228,6 +231,9 @@ mod tests {
             row(2, 3, TUE + 3600, Use::Download, 600, true),
             // Ann begins file 3 and never finishes.
             row(1, 3, TUE, Use::Download, 50, false),
+            // Carl plays song 4 twice on Tuesday: one song, both plays' bytes.
+            row(4, 4, TUE, Use::Music, 300, false),
+            row(4, 4, TUE + 900, Use::Music, 300, false),
         ];
         let t = tally(&rows, &tz);
         assert_eq!(
@@ -235,17 +241,19 @@ mod tests {
             Tally {
                 views: 1,
                 streams: 2,
+                songs: 1,
                 downloads: 1,
                 unfinished: 1,
                 streamed_bytes: 1850,
+                played_bytes: 600,
                 downloaded_bytes: 1050,
-                members: 2,
+                members: 3,
             }
         );
 
         let files = by_file(&rows, &tz);
         assert_eq!(files[0].key.name, "main/f1", "two streams beat one of anything");
-        assert_eq!(files.len(), 3);
+        assert_eq!(files.len(), 4);
         let members = by_member(&rows, &tz);
         assert_eq!(members[0].key.username, "u1");
         assert_eq!(members[0].tally.streams, 2);
@@ -260,8 +268,8 @@ mod tests {
             ..row(9, 1, TUE, Use::View, 0, false)
         });
         more.push(row(3, 3, TUE, Use::Download, 10, false));
-        assert_eq!(tally(&more, &tz).members, 4);
-        assert_eq!(by_member(&more, &tz).len(), 4);
+        assert_eq!(tally(&more, &tz).members, 5);
+        assert_eq!(by_member(&more, &tz).len(), 5);
 
         let [today, week, _, ever] = periods(&rows, &tz, TUE + DAY + 60);
         assert_eq!(today.1.streams, 1);

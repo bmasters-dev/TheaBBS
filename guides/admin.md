@@ -659,7 +659,10 @@ thea-admin flag remove <name> [--yes]
   `stream_bytes`, playing music against `music_bytes` (its own, so a
   board can be generous with one and not the other) and opening a picture
   against `view_files`, never against the download allowances;
-  downloading any of them still counts as a download.
+  downloading any of them still counts as a download. A song that would
+  not fit what is left of `music_bytes` is refused before it starts, and
+  each play of a song is charged again; a video is charged as it is
+  watched, and seeking back in it is free.
 - **Minutes** are counted while the member is on (not while they upload,
   unless `[time] stop_for_uploads` is false). They are told at 5 minutes
   and at 1 minute left. At zero they get `[time] finish_minutes` (2) to
@@ -883,13 +886,15 @@ thea-admin stats user <username> [--days <n>] [--top <n>]
 thea-admin stats file <library> <name> [--days <n>] [--top <n>]
 ```
 
-- `stats` shows pictures viewed, videos streamed and files downloaded
+- `stats` shows pictures viewed, videos streamed, songs played
+  (**Songs**, and their bytes under **Music**) and files downloaded
   today, this week, this month and ever (in the board's time zone), with
   the bytes and how many members, then the **most used files** and the
   **most active members**. `stats user` shows one member's totals and
   their files; `stats file` shows one file's and who used it.
 - Each counts **once per member, file and day**: a member seeking about in
-  a video all evening is one stream, and a download finished on a second
+  a video all evening is one stream, a song played three times today is
+  one song (its bytes all count), and a download finished on a second
   call is one download. Downloads count when their last byte arrives;
   ones never finished show as **Unfinished**. Bytes are counted exactly.
 - `--days 7` limits the lists to the last seven days; `--top 25` makes

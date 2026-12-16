@@ -348,7 +348,10 @@ you have left is refused before it starts, and an interrupted download
 costs only what arrived. Watching a video counts against streaming,
 playing music against its own music allowance, and looking at pictures
 against viewing, never against downloads; each is refused politely when
-used up.
+used up. A song is held to its allowance as a download is: one that would
+go past what you have left doesn't start (the music bar says so), and
+every time you play a song counts again, even the same song on the same
+day.
 
 Some boards also ask for uploads in return (a **ratio**, such as three
 downloads for each of your approved uploads, after a free start), and

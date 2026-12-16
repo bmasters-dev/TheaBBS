@@ -1,4 +1,4 @@
-//! The Statistics page's work (D-60): views, streams and downloads for the
+//! The Statistics page's work (D-60): views, streams, songs and downloads for the
 //! whole board, one member or one file, by period, then the most used
 //! files and the most active members. The counting is thea-admin's
 //! (`thea_server::stats`); this puts it in tables.
@@ -66,9 +66,10 @@ fn list<K>(
             vec![
                 t.views.to_string(),
                 t.streams.to_string(),
+                t.songs.to_string(),
                 t.downloads.to_string(),
                 t.unfinished.to_string(),
-                size(t.streamed_bytes + t.downloaded_bytes),
+                size(t.bytes()),
                 date_words(l.last, tz),
                 name(&l.key).clone(),
             ]
@@ -79,6 +80,7 @@ fn list<K>(
         columns: [
             "Views",
             "Streams",
+            "Songs",
             "Downloads",
             "Unfinished",
             "Bytes",
@@ -142,9 +144,11 @@ pub fn report(board: &Board, of: &Of, days: Option<u32>, top: usize) -> Result<R
         "",
         "Views",
         "Streams",
+        "Songs",
         "Downloads",
         "Unfinished",
         "Streamed",
+        "Music",
         "Downloaded",
     ]
     .map(String::from)
@@ -161,9 +165,11 @@ pub fn report(board: &Board, of: &Of, days: Option<u32>, top: usize) -> Result<R
                     name.to_string(),
                     t.views.to_string(),
                     t.streams.to_string(),
+                    t.songs.to_string(),
                     t.downloads.to_string(),
                     t.unfinished.to_string(),
                     size(t.streamed_bytes),
+                    size(t.played_bytes),
                     size(t.downloaded_bytes),
                 ];
                 if members {

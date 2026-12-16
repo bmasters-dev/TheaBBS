@@ -13,7 +13,7 @@ const TOP: usize = 25;
 pub fn build(state: &Shared) -> gtk::Widget {
     let (scroll, content) = ui::page(
         "Statistics",
-        "Views, streams and downloads of the board's files. Choose what about, and how far back the lists go.",
+        "Views, streams, songs and downloads of the board's files. Choose what about, and how far back the lists go.",
     );
     let about = gtk::DropDown::from_strings(&["the whole board", "one member", "one file"]);
     let which = ui::entry("", "", 24);

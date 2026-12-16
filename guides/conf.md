@@ -218,7 +218,7 @@ rooms**.
 
 ## 8. Statistics
 
-Views, streams and downloads of the board's files. Choose what about
+Views, streams, songs and downloads of the board's files. Choose what about
 (**the whole board**, **one member** by username, or **one file** as
 `library/file`, such as `main/welcome.txt`), how far back the lists go
 (ever, or the last 7, 30 or 365 days),

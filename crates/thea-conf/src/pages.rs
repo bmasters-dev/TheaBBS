@@ -76,7 +76,7 @@ impl Page {
             Page::Areas => "Forums, file libraries (scans, prices, pending uploads) and chat rooms.",
             Page::Messages => "Broadcasts to members, and messages left for the admin.",
             Page::Documents => "Importing documents; checking screens, as one file or a folder.",
-            Page::Statistics => "Downloads, views and streams by period, file and member.",
+            Page::Statistics => "Downloads, views, streams and songs by period, file and member.",
             Page::Activity => "The activity log, and which kinds of entry it keeps.",
             Page::Scheduler => "The board's nightly clean-ups: when each runs, how it went, run now.",
             Page::Backups => "Back up the board, and restore it.",
