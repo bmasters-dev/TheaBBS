@@ -88,10 +88,17 @@ struct Cache {
     /// The player asked for data that was not here yet.
     hungry: bool,
     ended: bool,
+    /// How many bytes the player asked for last (0: any).
+    want: u64,
 }
 
 impl Cache {
     /// Hands the player the next block if it is here (or the end).
+    ///
+    /// When the player asked for a number of bytes, exactly those come,
+    /// once all are here: a demuxer that pulls (MP4's does) took a longer
+    /// or shorter answer wrongly, and cut samples drew H.264 pictures with
+    /// green blocks (#138 T3).
     fn feed(&mut self, src: &gst_app::AppSrc) {
         if self.pos >= self.size {
             if !self.ended {
@@ -101,11 +108,18 @@ impl Cache {
             self.hungry = false;
             return;
         }
-        let end = first_gap(&self.have, self.pos).min(self.pos + BLOCK);
-        if end <= self.pos {
+        let here = first_gap(&self.have, self.pos);
+        let need = self.want.max(1);
+        if here < self.size.min(self.pos + need) {
             self.hungry = true;
             return;
         }
+        // Exactly what was asked: more is as bad as less.
+        let end = if self.want > 0 {
+            self.size.min(self.pos + need)
+        } else {
+            here.min(self.pos + BLOCK)
+        };
         let mut data = vec![0u8; usize::try_from(end - self.pos).unwrap_or(0)];
         if self.file.seek(SeekFrom::Start(self.pos)).is_err() || self.file.read_exact(&mut data).is_err() {
             self.hungry = true;
@@ -198,6 +212,7 @@ impl Player {
             pos: 0,
             hungry: false,
             ended: false,
+            want: 0,
         }));
         let pipeline = gst::ElementFactory::make("playbin")
             .property("uri", "appsrc://")
@@ -265,8 +280,9 @@ impl Player {
             let (c_need, c_seek) = (cache2.clone(), cache2.clone());
             appsrc.set_callbacks(
                 gst_app::AppSrcCallbacks::builder()
-                    .need_data(move |src, _len| {
+                    .need_data(move |src, len| {
                         if let Ok(mut c) = c_need.lock() {
+                            c.want = if len == u32::MAX { 0 } else { u64::from(len) };
                             c.feed(src);
                         }
                     })
@@ -371,13 +387,13 @@ impl Player {
     /// Keeps the board's stream where the player reads, confirms what may
     /// come next, and reads the player's news. Call it every frame.
     pub fn tick(&mut self) {
-        let (pos, size, gap) = match self.cache.lock() {
-            Ok(c) => (c.pos, c.size, first_gap(&c.have, c.pos)),
+        let (pos, size, gap, want) = match self.cache.lock() {
+            Ok(c) => (c.pos, c.size, first_gap(&c.have, c.pos), c.want),
             Err(_) => return,
         };
         // Confirm first: what came is paid for even when the stream stops.
         if let Some((id, next)) = self.stream {
-            let upto = next.min(pos + READ_AHEAD);
+            let upto = next.min(pos + READ_AHEAD.max(want));
             if upto > self.acked {
                 self.acked = upto;
                 self.outbox.push(FileAsk::StreamAck { id, upto });
