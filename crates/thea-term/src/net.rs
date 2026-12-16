@@ -19,8 +19,9 @@ pub enum ToNet {
 /// From the connection to the window.
 #[derive(Debug)]
 pub enum FromNet {
-    /// Connected; the board showed this key.
-    Dialed(Pin),
+    /// Connected; the board showed this key, and whether its certificate
+    /// checked out for its name (then it is not pinned, D-08).
+    Dialed(Pin, bool),
     /// The board's key is not the one pinned. Nothing was sent.
     KeyChanged {
         pinned: Pin,
@@ -62,8 +63,10 @@ const DROP_AFTER: Duration = Duration::from_secs(120);
 /// Wakes the window when something came from the network.
 pub type Wake = std::sync::Arc<dyn Fn() + Send + Sync>;
 
-/// Dials a board and sends `hello` once connected.
-pub fn dial(host: String, port: u16, pin: Option<Pin>, hello: ToServer, wake: Wake) -> Link {
+/// Dials a board and sends `hello` once connected. `named`: the board was
+/// trusted by its certificate's name last time, so it must be again (#20):
+/// a board that suddenly can't show one is refused, not learned afresh.
+pub fn dial(host: String, port: u16, pin: Option<Pin>, named: bool, hello: ToServer, wake: Wake) -> Link {
     let (tx, mut net_rx) = tmpsc::unbounded_channel();
     let (ui_tx, rx) = mpsc::channel();
     let tell = move |m: FromNet| {
@@ -98,7 +101,15 @@ pub fn dial(host: String, port: u16, pin: Option<Pin>, hello: ToServer, wake: Wa
                         };
                     }
                 };
-                tell(FromNet::Dialed(d.pin));
+                if named && !d.by_name {
+                    return tell(FromNet::Closed {
+                        reason: format!(
+                            "{host}'s certificate is no longer valid for its name. It may have run out, or someone may be pretending to be the board, so nothing was sent. Ask the admin; if they say it is safe, remove the board from your list and add it again."
+                        ),
+                        bye: false,
+                    });
+                }
+                tell(FromNet::Dialed(d.pin, d.by_name));
                 let conn = &mut d.connection;
                 if let Err(e) = conn.send(CONTROL, &hello, false).await {
                     return tell(FromNet::Closed {

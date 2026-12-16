@@ -557,6 +557,13 @@ impl BoardList {
                     l.set_tooltip_text(Some(p));
                     l
                 }
+                None if e.by_name => {
+                    let l = label("checked by name", &["dim-label"]);
+                    l.set_tooltip_text(Some(
+                        "This board has a certificate for its name, checked the usual way on every visit, so it can renew its key without a warning",
+                    ));
+                    l
+                }
                 None => label("not yet seen", &["dim-label"]),
             };
             key.set_width_request(130);

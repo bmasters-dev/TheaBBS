@@ -16,7 +16,7 @@ Status: draft, 2026-12-13, revised after review. Decisions marked **D-nn** are l
 - **Server identity** (**D-08**):
   - A board **without** a domain uses a self-signed certificate the server makes at first start. The terminal pins its public key the first time ("trust on first use", as SSH does) and warns loudly if it ever changes.
   - A board **with** a domain can use a normal certificate (for example Let's Encrypt). The terminal checks it by name in the usual way and does **not** pin it, because such certificates are renewed every few months, often with a new key.
-  - The terminal decides by what it is shown: a certificate valid for the name it dialed is checked by name; anything else falls back to pinning.
+  - The terminal decides by what it is shown: a certificate valid for the name it dialed (against the authorities the computer trusts) is checked by name; anything else falls back to pinning. A board once checked by name must stay so: if it later shows a certificate that isn't valid for its name, the terminal refuses before sending anything, rather than learning a new key.
 - **Plain-text members**: after accepting a connection the server reads the first bytes. A TLS handshake begins with byte `0x16`. Anything else, or silence for 3 seconds, gets a short text greeting ("This board needs the TheaBBS terminal. Get it at …"), and the server closes the connection.
 
 ## 3. Framing

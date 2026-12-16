@@ -19,9 +19,13 @@ pub struct Entry {
     /// The remember-me token, if the member ticked "remember me".
     #[serde(default)]
     pub token: Option<String>,
-    /// The board's key, learned on the first call (D-08).
+    /// The board's key, learned on the first visit (D-08).
     #[serde(default)]
     pub pin: Option<String>,
+    /// Its certificate checked out for its name on the last visit: trusted
+    /// the usual way, so no key is pinned (#20).
+    #[serde(default)]
+    pub by_name: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -237,6 +241,7 @@ mod tests {
             last_visit: Some(5),
             token: Some("secret-token".into()),
             pin: Some("secret-pin".into()),
+            by_name: false,
         }];
         let text = export(&mine);
         assert!(!text.contains("secret") && !text.contains("notes"));

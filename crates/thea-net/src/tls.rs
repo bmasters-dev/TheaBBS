@@ -4,8 +4,10 @@
 //! pins the certificate's public key the first time it sees it, as SSH does,
 //! and refuses (loudly) if it ever changes.
 //!
-//! Boards with a real certificate for their domain are not checked by name
-//! yet: for now every board is pinned (`ISSUES.md` #20).
+//! A board with a real certificate for its name (Let's Encrypt and the
+//! like) is checked the usual way, against the authorities the computer
+//! trusts, and not pinned, since such certificates are renewed with new
+//! keys (D-08, #20). Only boards without one are pinned.
 
 use crate::conn::NetError;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -14,6 +16,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, ServerConfig, SignatureScheme};
 use std::fmt;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// A server's public key fingerprint: BLAKE3 of its SubjectPublicKeyInfo.
@@ -141,18 +144,38 @@ pub fn pin_of_pem(cert_pem: &[u8]) -> Result<Pin, NetError> {
     Pin::of(&cert)
 }
 
-/// Checks a server against a pinned key, or learns the key if none is pinned.
-#[derive(Debug)]
+/// Checks a server's certificate by name first; failing that, against a
+/// pinned key, or learns the key if none is pinned.
 pub struct PinVerifier {
     expected: Option<Pin>,
     /// The key the server showed, whether or not it was accepted.
     seen: Mutex<Option<Pin>>,
+    /// Checks a certificate for the dialed name against trusted authorities.
+    named: Option<Arc<dyn ServerCertVerifier>>,
+    /// The certificate passed that check: nothing to pin.
+    by_name: AtomicBool,
     algorithms: WebPkiSupportedAlgorithms,
+}
+
+impl fmt::Debug for PinVerifier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PinVerifier")
+            .field("expected", &self.expected)
+            .field("seen", &self.seen)
+            .field("by_name", &self.by_name)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PinVerifier {
     pub fn seen(&self) -> Option<Pin> {
         *self.seen.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether the board's certificate checked out for its name, so it is
+    /// trusted the usual way and is not to be pinned.
+    pub fn by_name(&self) -> bool {
+        self.by_name.load(Ordering::Relaxed)
     }
 }
 
@@ -160,13 +183,22 @@ impl ServerCertVerifier for PinVerifier {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
-        _ocsp: &[u8],
-        _now: UnixTime,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp: &[u8],
+        now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         let pin = Pin::of(end_entity).map_err(|e| rustls::Error::General(e.to_string()))?;
         *self.seen.lock().unwrap_or_else(|e| e.into_inner()) = Some(pin);
+        // A certificate valid for the name it was dialed by: trusted the
+        // usual way, whatever key a renewal gave it.
+        if let Some(v) = &self.named
+            && v.verify_server_cert(end_entity, intermediates, server_name, ocsp, now)
+                .is_ok()
+        {
+            self.by_name.store(true, Ordering::Relaxed);
+            return Ok(ServerCertVerified::assertion());
+        }
         match self.expected {
             Some(p) if p != pin => Err(rustls::Error::General(KEY_CHANGED.into())),
             _ => Ok(ServerCertVerified::assertion()),
@@ -202,13 +234,31 @@ impl ServerCertVerifier for PinVerifier {
 /// The error text when a pinned key does not match.
 pub const KEY_CHANGED: &str = "the board's key has changed";
 
-/// A client configuration that pins `expected`, or learns the key when it
-/// is `None`. Read the key that was shown from the verifier afterwards.
+/// A client configuration that checks a certificate by name against the
+/// authorities this computer trusts, and otherwise pins `expected`, or
+/// learns the key when it is `None`. Read the key that was shown, and
+/// whether it was checked by name, from the verifier afterwards.
 pub fn client_config(expected: Option<Pin>) -> Result<(Arc<ClientConfig>, Arc<PinVerifier>), NetError> {
+    // Without the computer's list of authorities, every board is pinned,
+    // as before: safe, only noisier when a named board renews.
+    let named = rustls_platform_verifier::Verifier::new(provider())
+        .ok()
+        .map(|v| Arc::new(v) as Arc<dyn ServerCertVerifier>);
+    client_config_with(expected, named)
+}
+
+/// [`client_config`] with the name check given (tests use their own
+/// authority).
+pub fn client_config_with(
+    expected: Option<Pin>,
+    named: Option<Arc<dyn ServerCertVerifier>>,
+) -> Result<(Arc<ClientConfig>, Arc<PinVerifier>), NetError> {
     let provider = provider();
     let verifier = Arc::new(PinVerifier {
         expected,
         seen: Mutex::new(None),
+        named,
+        by_name: AtomicBool::new(false),
         algorithms: provider.signature_verification_algorithms,
     });
     let config = ClientConfig::builder_with_provider(provider)

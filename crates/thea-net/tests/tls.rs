@@ -115,3 +115,79 @@ async fn the_key_exchange_is_post_quantum() {
     assert_eq!(group, Some(rustls::NamedGroup::X25519MLKEM768));
     assert_eq!(accepted.await.expect("server"), group);
 }
+
+/// A certificate authority of the test's own, and a server certificate for
+/// "localhost" it signed: (authority's certificate, server config).
+fn named_board() -> (
+    rustls::pki_types::CertificateDer<'static>,
+    Arc<rustls::ServerConfig>,
+) {
+    let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).expect("ca params");
+    ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+    ca.key_usages = vec![
+        rcgen::KeyUsagePurpose::KeyCertSign,
+        rcgen::KeyUsagePurpose::DigitalSignature,
+    ];
+    let ca =
+        rcgen::CertifiedIssuer::self_signed(ca, rcgen::KeyPair::generate().expect("ca key")).expect("ca");
+    let key = rcgen::KeyPair::generate().expect("key");
+    let leaf = rcgen::CertificateParams::new(vec!["localhost".to_string()])
+        .expect("params")
+        .signed_by(&key, &ca)
+        .expect("leaf");
+    let chain = format!("{}{}", leaf.pem(), ca.pem());
+    let config = tls::server_config(chain.as_bytes(), key.serialize_pem().as_bytes()).expect("server");
+    (ca.der().clone(), config)
+}
+
+/// A name check that trusts only `root`.
+fn trusting(
+    root: rustls::pki_types::CertificateDer<'static>,
+) -> Arc<dyn rustls::client::danger::ServerCertVerifier> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(root).expect("root");
+    rustls::client::WebPkiServerVerifier::builder_with_provider(
+        Arc::new(roots),
+        Arc::new(rustls::crypto::aws_lc_rs::default_provider()),
+    )
+    .build()
+    .expect("verifier")
+}
+
+/// #20: a board whose certificate is valid for its name is trusted the
+/// usual way, so a renewal with a new key never warns, and nothing is
+/// pinned; a board without one is still pinned.
+#[tokio::test]
+async fn a_certificate_valid_for_the_name_is_not_pinned() {
+    let (root, config) = named_board();
+    let port = echo_server(config).await;
+    let made = tls::client_config_with(Some(Pin([7; 32])), Some(trusting(root.clone()))).expect("client");
+    let d = thea_net::connect_with("localhost", port, made)
+        .await
+        .map_err(|e| e.0)
+        .expect("trusted by name, whatever was pinned");
+    assert!(d.by_name);
+
+    // Dialed by another name than the certificate's: pinned as before.
+    let made = tls::client_config_with(Some(Pin([7; 32])), Some(trusting(root.clone()))).expect("client");
+    let (err, _) = thea_net::connect_with("127.0.0.1", port, made)
+        .await
+        .expect_err("not valid for that name");
+    assert!(err.to_string().contains(KEY_CHANGED), "{err}");
+
+    // A self-signed board: learned and pinned, not trusted by name.
+    let dir = tempfile::tempdir().expect("dir");
+    let own = tls::load_or_make(
+        &dir.path().join("c.pem"),
+        &dir.path().join("k.pem"),
+        &["localhost".to_string()],
+    )
+    .expect("make");
+    let port = echo_server(own).await;
+    let made = tls::client_config_with(None, Some(trusting(root))).expect("client");
+    let d = thea_net::connect_with("localhost", port, made)
+        .await
+        .map_err(|e| e.0)
+        .expect("learned");
+    assert!(!d.by_name);
+}

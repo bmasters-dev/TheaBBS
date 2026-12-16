@@ -375,10 +375,11 @@ impl App {
             Err(why) => return self.notice(format!("{}: {why}", e.name), true),
         };
         let pin = e.pin.as_deref().and_then(Pin::parse);
+        let named = e.by_name;
         let token = e.token.clone().filter(|_| remembered);
         let hello = self.hello(token, None, (1920, 1080));
         let name = e.name.clone();
-        let link = dial(host, port, pin, hello, self.wake.clone());
+        let link = dial(host, port, pin, named, hello, self.wake.clone());
         self.list.notice = None;
         self.view.borrow_mut().clear(Some(format!("Calling {name}…")));
         self.online = Some(Online {
@@ -422,11 +423,12 @@ impl App {
             return;
         };
         let pin = e.pin.as_deref().and_then(Pin::parse);
+        let named = e.by_name;
         // The remembered-computer token too: if the board no longer has
         // the session, it signs in afresh without asking.
         let token = e.token.clone().filter(|_| o.remembered);
         let hello = self.hello(token, o.resume.clone(), o.size.0);
-        let link = dial(host, port, pin, hello, self.wake.clone());
+        let link = dial(host, port, pin, named, hello, self.wake.clone());
         if let Some(o) = &mut self.online {
             o.link = link;
             o.lost = None;
@@ -450,14 +452,22 @@ impl App {
             let Some(o) = &self.online else { return };
             let Ok(m) = o.link.rx.try_recv() else { return };
             match m {
-                FromNet::Dialed(pin) => {
+                FromNet::Dialed(pin, by_name) => {
                     let i = o.board;
                     let key = pin.to_string();
-                    if let Some(e) = self.boards.list.get_mut(i)
-                        && e.pin.is_none()
-                    {
-                        e.pin = Some(pin.to_string());
-                        let _ = self.boards.save();
+                    if let Some(e) = self.boards.list.get_mut(i) {
+                        // A certificate for the board's name is checked the
+                        // usual way each visit, so nothing is pinned (#20).
+                        let (want_pin, want_named) = if by_name {
+                            (None, true)
+                        } else {
+                            (e.pin.clone().or(Some(key.clone())), false)
+                        };
+                        if e.pin != want_pin || e.by_name != want_named {
+                            e.pin = want_pin;
+                            e.by_name = want_named;
+                            let _ = self.boards.save();
+                        }
                     }
                     if let Some(o) = &mut self.online {
                         o.status = "Connected".into();
@@ -1033,6 +1043,7 @@ impl App {
                 {
                     // Another machine: its key and token are not this one's.
                     entry.pin = None;
+                    entry.by_name = false;
                     entry.token = None;
                 }
                 if let Some(slot) = self.boards.list.get_mut(i) {

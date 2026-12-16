@@ -24,6 +24,9 @@ pub struct Dialed {
     pub connection: Connection<TlsStream<TcpStream>>,
     /// The key the board showed.
     pub pin: Pin,
+    /// Its certificate checked out for the name dialed (D-08): trusted the
+    /// usual way, not pinned.
+    pub by_name: bool,
 }
 
 /// Dials `host:port` and makes a TLS connection, pinning `expected` or
@@ -36,7 +39,19 @@ pub async fn connect(
     port: u16,
     expected: Option<Pin>,
 ) -> Result<Dialed, (NetError, Option<Pin>)> {
-    let (config, verifier) = tls::client_config(expected).map_err(|e| (e, None))?;
+    let made = tls::client_config(expected).map_err(|e| (e, None))?;
+    connect_with(host, port, made).await
+}
+
+/// [`connect`] with a client configuration from [`tls::client_config_with`].
+pub async fn connect_with(
+    host: &str,
+    port: u16,
+    (config, verifier): (
+        std::sync::Arc<rustls::ClientConfig>,
+        std::sync::Arc<tls::PinVerifier>,
+    ),
+) -> Result<Dialed, (NetError, Option<Pin>)> {
     let name = rustls::pki_types::ServerName::try_from(host.to_string())
         .map_err(|e| (NetError::Tls(format!("{host:?}: {e}")), None))?;
     let tcp = tokio::time::timeout(Duration::from_secs(15), TcpStream::connect((host, port)))
@@ -57,6 +72,7 @@ pub async fn connect(
     Ok(Dialed {
         connection: Connection::new(tls),
         pin,
+        by_name: verifier.by_name(),
     })
 }
 

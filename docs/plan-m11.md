@@ -72,6 +72,13 @@ checked against the GTK4 terminal, as most were found before it.
   boards with their own key (D-08).
 - #22: screens cached across visits, so a terminal does not fetch a screen it already holds.
 
+*#20 done 2026-12-15:* the terminal checks a certificate by name first, against the computer's
+own authorities (`rustls-platform-verifier`; no second crypto library), and pins only when that
+fails. A board once checked by name must stay so: one that later can't show a valid certificate
+is refused before anything is sent, not learned afresh. The board list says "checked by name";
+the terminal package recommends `ca-certificates`. Test
+`a_certificate_valid_for_the_name_is_not_pinned`, with an authority of the test's own.
+
 ## 11.5 Sounds on screens (#121)
 
 The terminal plays a screen's `Sound` items (with `repeat`) through GStreamer, like the video

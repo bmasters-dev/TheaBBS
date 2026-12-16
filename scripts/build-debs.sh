@@ -224,7 +224,7 @@ mkdir -p "$root/usr/share/doc/theabbs-terminal/guides"
 cp guides/terminal.md "$root/usr/share/doc/theabbs-terminal/guides/"
 deps=$(shlibs "$root/usr/bin/thea-term" "$root/usr/bin/thea-view")
 finish theabbs-terminal "$ARCH" "$deps" \
-    "gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav" \
+    "ca-certificates, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav" \
     "graphical bulletin board system: the terminal" \
     "TheaBBS is a bulletin board system for today, drawn in its own terminal: forums, end-to-end encrypted mail and private chat, chat rooms, file libraries and screens each board designs.
 
