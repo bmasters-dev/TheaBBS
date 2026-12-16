@@ -45,6 +45,11 @@ How people join and connect, the time, and the settings file.
   can't use yet), **Two-step sign-in** (up to each member, admins, or
   everyone), **Who may connect** (this computer and the local network, or the
   internet too), **Reserved usernames**.
+- **Uploads**: **Keep the camera's notes**. Off (the usual), members'
+  terminals leave out of uploads the notes a camera or phone writes into a
+  photo, such as where and when it was taken, unless a member chooses to
+  keep them. On, uploads keep them, and members are warned before sending
+  a photo that has them.
 - **Invitations**, for the invite way of joining: **Make an invitation**
   for so many joins and so many days (0: no end date) and **Make one**.
   The new code is shown at the top, with its number, until you leave the
@@ -111,15 +116,20 @@ Three tabs at the top.
   - **Gives**: its **Flags**, its **Starting credits**, and whether
     **Screens may apply it** (for `ApplyTemplate`, as in a `Purchase`).
   - **Allowances**: minutes online, download size, files downloaded,
-    streamed size and files viewed, per visit, day, week, month and ever.
+    streamed size (videos), music streamed and files viewed, per visit, day, week, month and ever.
     Type amounts as you'd say them (`30 min`, `5 MB`, `10`); empty is
     unlimited.
   - **Ratios**: download ratio by size and by files (`3:1`), and the free
     start before each counts.
-  A change reaches every member on the template.
+  A change reaches every member on the template. **Remove…** takes a
+  template away: its members lose its flags and allowances and keep their
+  own. It says first who is on it. The templates for joining, approval and
+  guests, and the one ended accounts move to, can't be removed.
 - **Flags**: the **Defined flags**, each with **Change…**, and **Define a
   flag, or change one**: its name, **What it means**, and **Who has it**
-  (**everyone has it**; **screens may set it**).
+  (**everyone has it**; **screens may set it**). **Remove…** takes a flag
+  away from its definition and from every member and template that has
+  it, after saying who does; the `admin` flag stays.
 - **Permissions**: who may do what on the whole board. **Admin powers**
   (`admin.users`, `admin.files`, `admin.forums`, `admin.screens`,
   `admin.settings`, `admin.chat`, `admin.monitor`) and **Files and
@@ -136,7 +146,9 @@ rooms**.
   a short name (what screens use, such as `games`) and a title (what
   members see). Choose one for its **Title**, **Description**, **Order**,
   its libraries, and **Who may, in this forum** (read, write, start
-  topics, delete).
+  topics, delete). **Remove…** deletes the forum with its topics and
+  messages, after asking; a forum that still has libraries can't go, so
+  move or remove them first.
 - **Libraries**: make one (name, title, forum, **members may
   upload**); its folder is `files/<name>` in the board folder, to change
   on the library's page. Choose one for its title and description, **Members**
@@ -155,7 +167,8 @@ rooms**.
 - **Chat rooms**: make one, and set each room's **Topic**, **Who may come
   in** (a condition, or empty for every member) and **Keep a log**
   (turning it off deletes what was kept). A new room
-  needs a button on a screen before members can reach it.
+  needs a button on a screen before members can reach it. **Remove…**
+  puts out anyone in the room and deletes it with its log.
 
 ## 6. Messages
 
