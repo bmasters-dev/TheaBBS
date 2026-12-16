@@ -97,4 +97,11 @@ pub enum TransferNews {
         #[serde(with = "serde_bytes")]
         hash: Vec<u8>,
     },
+    /// Protocol 1.2: the admin approved (or took away) an upload of this
+    /// visit that was waiting for them, named as in `Uploaded` (#73).
+    UploadDecided {
+        name: String,
+        library: String,
+        approved: bool,
+    },
 }

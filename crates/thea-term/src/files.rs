@@ -403,6 +403,19 @@ impl FilesWin {
         }
     }
 
+    /// The board counted a download of `file`: show the new count where
+    /// the file is on show (#73).
+    pub fn counted(&mut self, file: i64) {
+        if self.details.as_ref().is_some_and(|d| d.file.id == file) {
+            self.outbox.push(FileAsk::Details { file });
+        }
+        if let Showing::Library(library) = self.showing
+            && self.files.iter().any(|f| f.id == file)
+        {
+            self.outbox.push(FileAsk::Library { library });
+        }
+    }
+
     fn start_upload(&mut self, library: i64) {
         let l = self.libraries.iter().find(|l| l.id == library);
         let library_title = l.map_or_else(|| "the library".to_string(), |l| l.title.clone());

@@ -321,9 +321,12 @@ impl Session {
         if !forums::may(&store, &who, forum.id).await.read {
             return Err(GONE);
         }
-        let mut news = forums::opening(&store, &who, forum.id).await;
+        // The topic first, so it is read before the forum list counts what
+        // is new (#73); the list still goes first.
         let mut out = forums::Outcome::default();
-        news.extend(forums::answer(&store, &who, ForumAsk::Topic { topic: topic.id }, &mut out).await);
+        let shown = forums::answer(&store, &who, ForumAsk::Topic { topic: topic.id }, &mut out).await;
+        let mut news = forums::opening(&store, &who, forum.id).await;
+        news.extend(shown);
         for n in &mut news {
             if let ForumNews::Topic { at, .. } = n {
                 *at = Some(id);

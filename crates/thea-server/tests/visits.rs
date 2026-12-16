@@ -4017,6 +4017,8 @@ impl Term {
     }
 
     async fn files(&mut self, channel: u32, ask: FileAsk) -> FileNews {
+        // A library's counts changing sends the list again unasked (#73).
+        let want_list = matches!(ask, FileAsk::Libraries);
         self.conn
             .send(channel, &ToServer::Files(ask), true)
             .await
@@ -4024,6 +4026,7 @@ impl Term {
         self.until(|m| match m {
             // Follows every `Libraries`: see `new_total`.
             ToTerminal::Files(FileNews::NewTotal(_)) => None,
+            ToTerminal::Files(FileNews::Libraries(_)) if !want_list => None,
             ToTerminal::Files(n) => Some(n.clone()),
             _ => None,
         })
@@ -5527,7 +5530,9 @@ async fn search_finds_what_the_visitor_may_see_and_opens_it() {
             _ => {}
         }
     }
-    assert_eq!(seen, ["libraries", "main", "drivers.zip"]);
+    // Opening Main sees its new files, so the list comes again with the
+    // new counts (#73).
+    assert_eq!(seen, ["libraries", "main", "libraries", "drivers.zip"]);
 }
 
 #[tokio::test]

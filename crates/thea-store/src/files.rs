@@ -210,6 +210,8 @@ impl Store {
             sqlx::Error::Database(d) if d.is_foreign_key_violation() => refused("there is no such forum"),
             other => StoreError::Db(other),
         })?;
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
         self.library_by_name(name)
             .await?
             .ok_or_else(|| refused("the library vanished"))
@@ -269,6 +271,8 @@ impl Store {
         if done.rows_affected() == 0 {
             return Err(refused("there is no such library"));
         }
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
         Ok(())
     }
 
@@ -279,6 +283,8 @@ impl Store {
             .bind(id)
             .execute(&self.pool)
             .await?;
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
         Ok(())
     }
 
@@ -292,6 +298,8 @@ impl Store {
         if done.rows_affected() == 0 {
             return Err(refused("there is no such library"));
         }
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
         Ok(())
     }
 
@@ -308,6 +316,8 @@ impl Store {
         if done.rows_affected() == 0 {
             return Err(refused("there is no such library"));
         }
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
         Ok(())
     }
 
@@ -360,6 +370,8 @@ impl Store {
             return Err(refused("there is no such library"));
         }
         tx.commit().await?;
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
         Ok(())
     }
 

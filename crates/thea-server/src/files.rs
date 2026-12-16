@@ -432,6 +432,10 @@ pub async fn file_count(store: &Store, table: &Table, user: i64, guest: bool) ->
 /// New approved files since the member's last look, in every library they
 /// may see (`user.new.files`).
 pub async fn new_files(store: &Store, table: &Table, user: i64, guest: bool) -> i64 {
+    // Guests share one account and are shown no files as new (#75).
+    if guest {
+        return 0;
+    }
     let who = Who { user, guest, table };
     let mut n = 0;
     for l in store.libraries(None).await.unwrap_or_default() {

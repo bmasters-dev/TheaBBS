@@ -1380,6 +1380,13 @@ impl App {
                     }
                 }
             }
+            for file in t.counted.drain(..) {
+                for w in o.slots.values_mut() {
+                    if let Some(f) = &mut w.files {
+                        f.counted(file);
+                    }
+                }
+            }
             t.poll();
             for (channel, m) in t.outbox.drain(..) {
                 match (channel, &m) {

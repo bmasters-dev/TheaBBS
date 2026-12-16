@@ -140,6 +140,18 @@ impl ForumWin {
                 pictures,
                 at,
             } => {
+                // Opening a topic reads it: its new messages leave the
+                // topic's and its forum's counts (#73).
+                let read = self
+                    .topics
+                    .iter_mut()
+                    .find(|t| t.id == topic.id)
+                    .map_or(topic.unread, |t| std::mem::take(&mut t.unread));
+                for f in self.forums.iter_mut().chain(self.forum.as_mut()) {
+                    if f.id == topic.forum {
+                        f.unread = f.unread.saturating_sub(read);
+                    }
+                }
                 let map: BTreeMap<String, AssetHash> = pictures.iter().cloned().collect();
                 let depths = depths(&messages);
                 let messages = messages

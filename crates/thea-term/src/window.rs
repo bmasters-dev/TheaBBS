@@ -503,7 +503,11 @@ impl BoardList {
                     self.notice.remove_css_class("error");
                 }
             }
-            None => self.notice.set_visible(false),
+            // Kept in place, empty, so the list below never moves (#74).
+            None => {
+                self.notice.set_text(" ");
+                self.notice.set_visible(true);
+            }
         }
         self.none.set_visible(app.boards.list.is_empty());
         self.add.set_visible(app.list.editing.is_none());

@@ -135,6 +135,8 @@ pub struct Transfers {
     sending: Option<(u64, std::fs::File)>,
     /// Libraries an upload just landed in, for Files windows to show it.
     pub landed: Vec<i64>,
+    /// Files whose download the board just counted, for Files windows.
+    pub counted: Vec<i64>,
     queue_file: PathBuf,
     /// Where downloads land.
     pub folder: PathBuf,
@@ -258,6 +260,7 @@ impl Transfers {
             hashing: Vec::new(),
             sending: None,
             landed: Vec::new(),
+            counted: Vec::new(),
             queue_file,
             folder,
             channel: None,
@@ -484,6 +487,25 @@ impl Transfers {
     }
 
     fn upload_news(&mut self, n: TransferNews) {
+        // The admin decided on an upload that waited for them (#73).
+        if let TransferNews::UploadDecided {
+            name,
+            library,
+            approved,
+        } = &n
+        {
+            if let Some(u) = self.uploads.iter_mut().find(|u| {
+                matches!(u.state, UpState::Done(true)) && u.name == *name && u.library_title == *library
+            }) {
+                u.state = if *approved {
+                    UpState::Done(false)
+                } else {
+                    UpState::Failed("The admin didn't take it.".into())
+                };
+                self.save_uploads();
+            }
+            return;
+        }
         let Some(i) = self
             .uploads
             .iter()
@@ -738,12 +760,13 @@ impl Transfers {
                     self.send(TransferAsk::Confirm { file, offset: have });
                 }
             }
-            TransferNews::Done { .. } => {}
+            TransferNews::Done { file } => self.counted.push(file),
             n @ (TransferNews::UploadFrom { .. }
             | TransferNews::Received { .. }
             | TransferNews::Uploaded { .. }
             | TransferNews::Attached { .. }
-            | TransferNews::UploadRefused { .. }) => self.upload_news(n),
+            | TransferNews::UploadRefused { .. }
+            | TransferNews::UploadDecided { .. }) => self.upload_news(n),
             TransferNews::Refused { file, why } => {
                 self.fail(file, why);
                 self.pump();

@@ -10,7 +10,7 @@ use thea_screen::resolve::{AssetHash, ResolvedScreen};
 use thiserror::Error;
 
 /// This build's protocol version, `(major, minor)`.
-pub const PROTOCOL: (u16, u16) = (1, 1);
+pub const PROTOCOL: (u16, u16) = (1, 2);
 
 /// Session control.
 pub const CONTROL: u32 = 0;

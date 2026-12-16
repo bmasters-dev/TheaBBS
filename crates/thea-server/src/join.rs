@@ -167,7 +167,9 @@ pub async fn hide_locked(store: &Store) -> bool {
 pub async fn set_hide_locked(store: &Store, hide: bool) -> Result<(), thea_store::StoreError> {
     store
         .set_setting(HIDE_LOCKED, if hide { "true" } else { "false" })
-        .await
+        .await?;
+    // Open screens test `bbs.hide_locked`: draw them again (#73).
+    store.bump_accounts_version().await
 }
 
 pub async fn set_guests(store: &Store, on: bool) -> Result<(), thea_store::StoreError> {

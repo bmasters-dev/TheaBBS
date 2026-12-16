@@ -33,6 +33,10 @@ pub struct ChatLine {
     pub text: String,
 }
 
+/// How the board ends a line it refused for coming too fast: the terminal
+/// then puts the line back in the box (#75).
+pub const NOT_SENT: &str = "That line was not sent.";
+
 /// What a Chat window hears.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChatNews {

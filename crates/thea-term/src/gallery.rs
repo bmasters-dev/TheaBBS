@@ -759,7 +759,15 @@ impl GalleryView {
                         pictures.borrow().borrow_mut().forget(&picture);
                         picture.set_visible(false);
                         word.set_visible(true);
-                        // A plain tile: what kind of file, in words.
+                        // A plain tile: what kind of file, in words; a
+                        // video's word sits below its play badge (#74).
+                        let video = matches!(f.media, Some(MediaKind::Video));
+                        word.set_valign(if video {
+                            gtk::Align::End
+                        } else {
+                            gtk::Align::Center
+                        });
+                        word.set_margin_bottom(if video { 10 } else { 0 });
                         word.set_text(&match f.media {
                             Some(MediaKind::Video) => "VIDEO".to_string(),
                             _ => f

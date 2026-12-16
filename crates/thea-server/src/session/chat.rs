@@ -194,8 +194,10 @@ impl Session {
                 if !self.flood_ok() {
                     let c = &self.board.config.chat;
                     let why = format!(
-                        "Slow down: at most {} lines in {} seconds. That line was not sent.",
-                        c.flood_lines, c.flood_seconds
+                        "Slow down: at most {} lines in {} seconds. {}",
+                        c.flood_lines,
+                        c.flood_seconds,
+                        thea_proto::chat::NOT_SENT
                     );
                     let news = ChatNews::Line(ChatLine {
                         at: thea_store::now(),

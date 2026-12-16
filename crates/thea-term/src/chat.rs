@@ -37,6 +37,8 @@ pub struct ChatWin {
     stick: bool,
     /// What the window asks the board, sent after drawing.
     pub outbox: Vec<ChatAsk>,
+    /// The line last sent, to put back if the board refuses it.
+    sent: Option<String>,
 }
 
 /// A line that looks like a command but is not one ("/me" alone,
@@ -89,6 +91,15 @@ impl ChatWin {
                 }
             }
             ChatNews::Line(l) => {
+                // Refused for coming too fast: the line goes back in the
+                // box, unless something new is typed there (#75).
+                if l.kind == LineKind::Board
+                    && l.text.ends_with(thea_proto::chat::NOT_SENT)
+                    && let Some(line) = self.sent.take()
+                    && self.input.text.is_empty()
+                {
+                    self.input.text = line;
+                }
                 self.lines.push(l);
                 if self.lines.len() > KEEP {
                     self.lines.drain(..self.lines.len() - KEEP);
@@ -108,8 +119,9 @@ impl ChatWin {
             self.lines.push(own_note(why));
             self.stick = true;
         } else {
-            self.outbox
-                .push(ChatAsk::Say(std::mem::take(&mut self.input.text)));
+            let line = std::mem::take(&mut self.input.text);
+            self.sent = Some(line.clone());
+            self.outbox.push(ChatAsk::Say(line));
             crate::gtk_ui::act_later(|a| a.spell.checker.forget_ignored());
         }
     }

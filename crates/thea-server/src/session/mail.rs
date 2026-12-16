@@ -155,10 +155,17 @@ impl Session {
         self.out.push((CONTROL, ToTerminal::UnreadMail(n)));
     }
 
+    /// The unread count changed while a screen is up: send it, and show
+    /// the screen again if it says "N new letters" (#73).
+    pub(super) async fn unread_changed(&mut self) {
+        self.send_unread().await;
+        self.reshow_if_changed().await;
+    }
+
     /// Live events that need the store: a letter arrived.
     pub async fn after_deliver(&mut self) {
         if std::mem::take(&mut self.mail_news) {
-            self.send_unread().await;
+            self.unread_changed().await;
         }
         self.send_starts().await;
         self.addon_news().await;
@@ -320,21 +327,21 @@ impl Session {
             }
             MailAsk::Read { copy } => {
                 if let Ok(true) = store.mark_mail_read(me, copy).await {
-                    self.send_unread().await;
+                    self.unread_changed().await;
                 }
             }
             MailAsk::Move { copy, to } => {
                 if let Err(e) = store.move_mail(me, copy, folder(to)).await {
                     self.refuse_mail(channel, &format!("That could not be moved: {e}."));
                 }
-                self.send_unread().await;
+                self.unread_changed().await;
             }
             MailAsk::Delete { copy } => {
                 match store.delete_mail(me, copy).await {
                     Ok(unused) => self.drop_attachments(unused).await,
                     Err(e) => self.refuse_mail(channel, &format!("That could not be deleted: {e}.")),
                 }
-                self.send_unread().await;
+                self.unread_changed().await;
             }
         }
     }

@@ -110,6 +110,16 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- **Lines and counts that kept old values** (#73): an upload's Transfers line changes when the
+  admin approves or takes it away (protocol 1.2); a file's download count after downloading it;
+  a forum's and a topic's "new" after reading through Search or opening the topic; the Mail
+  screen's "N new letters" when mail comes or is read; a Files window hears of libraries made,
+  changed or removed; Who's online says "moving files" only while a file moves; `locked gray`
+  and `hide` redraw open screens at once.
+- **Smaller points** (#74, #75): the board list no longer moves when a notice appears; a video
+  tile's word sits below its play badge; a seek while paused shows the new picture at once; the
+  sound level stays from one video to the next; a chat line refused for coming too fast goes back
+  in the box; guests see no new-file count and gray Mail and Chat tiles ("for members").
 - Questions such as "Not sent yet" open over the window they are about (Mail, when Mail asks),
   which stays in front, instead of over the main window (#72). A transition carries on when the
   window changes size while it plays (#7).

@@ -65,6 +65,12 @@ and Import… on the board list; the key-change warning was already modal, and C
 a dropped line was tried in the window). Two leftover "call"s became "visit". #73 to #75 are being
 checked against the GTK4 terminal, as most were found before it.
 
+*#73 to #75 done 2026-12-15.* A helper checked all 19 points against the GTK4 terminal: 5 were
+fixed already (74a, b, d, e, and two of 74f's three), and the other 14 are fixed now. Protocol
+**1.2** begins here (`TransferNews::UploadDecided`, sent only to 1.2 terminals); #121 and #22
+add theirs to the same minor version. Library changes in the store bump the accounts version,
+so open Files windows get the list again when it changed.
+
 ## 11.4 The network
 
 - #20: a board with a certificate valid for its name (Let's Encrypt and the like) is checked

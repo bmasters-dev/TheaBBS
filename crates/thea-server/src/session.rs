@@ -196,6 +196,9 @@ struct Slot {
     /// An add-on window's add-on, and what it shows.
     addon: Option<String>,
     drawn: Option<Arc<addon::Drawn>>,
+    /// A Files window's library list as last sent, so a change is sent
+    /// once and nothing else is (#73).
+    libraries: Option<Vec<thea_proto::files::LibraryInfo>>,
 }
 
 #[derive(Debug)]
@@ -239,10 +242,13 @@ pub struct Session {
     download: Option<transfer::Outgoing>,
     /// The upload under way, if any.
     upload: Option<upload::Incoming>,
+    /// A file is on its way, as who's-online last heard (#73).
+    moving: bool,
     /// Time on the board (M6 step 6.2).
     clock: clock::Clock,
     /// This call's uploads waiting for the admin, to say when approved.
-    waiting_uploads: Vec<i64>,
+    /// Uploads waiting for the admin: (file, name, library title).
+    waiting_uploads: Vec<(i64, String, String)>,
     /// This admin was told a newer version is installed (M9 step 9.2).
     told_update: bool,
     previous_visit: Option<i64>,
@@ -320,6 +326,7 @@ impl Session {
             visit_started: thea_store::now(),
             download: None,
             upload: None,
+            moving: false,
             waiting_uploads: Vec::new(),
             told_update: false,
             previous_visit: None,
@@ -1066,6 +1073,36 @@ impl Session {
         self.notice_approval().await;
         self.notice_uploads().await;
         self.deliver_mail().await;
+        // Libraries made, changed or removed: open Files windows hear (#73).
+        let files: Vec<u32> = self
+            .slots
+            .iter()
+            .filter(|(_, s)| s.kind == SlotKind::Libraries)
+            .map(|(c, _)| *c)
+            .collect();
+        if !files.is_empty()
+            && let Some(u) = self.user().cloned()
+        {
+            let table = self.table().await;
+            let who = crate::files::Who {
+                user: u.id,
+                guest: self.guest,
+                table: &table,
+            };
+            for channel in files {
+                let Some(forum) = self.slots.get(&channel).map(|s| s.forum) else {
+                    continue;
+                };
+                let list = crate::files::libraries(&self.board.store, &who, forum).await;
+                if let Some(slot) = self.slots.get_mut(&channel)
+                    && slot.libraries.as_ref() != Some(&list)
+                {
+                    slot.libraries = Some(list.clone());
+                    self.out
+                        .push((channel, ToTerminal::Files(FileNews::Libraries(list))));
+                }
+            }
+        }
         self.reshow_if_changed().await;
     }
 
@@ -1236,6 +1273,7 @@ impl Session {
                 searched: None,
                 addon: None,
                 drawn: None,
+                libraries: None,
             },
         );
         self.out.push((
@@ -1360,10 +1398,27 @@ impl Session {
         self.admin_who_changed();
     }
 
+    /// After each message: tells who's-online when a file starts or stops
+    /// moving.
+    pub fn check_moving(&mut self) {
+        let now = self.download.is_some() || self.upload.is_some();
+        if now != self.moving {
+            self.moving = now;
+            self.tell_who();
+        }
+    }
+
     /// Tells the who's-online list what kinds of window this member has open.
     fn tell_who(&self) {
         if let Some(o) = &self.online {
-            let mut kinds: Vec<SlotKind> = self.slots.values().map(|s| s.kind).collect();
+            // An open Transfers window is "moving files" only while one
+            // is on its way (#73).
+            let mut kinds: Vec<SlotKind> = self
+                .slots
+                .values()
+                .map(|s| s.kind)
+                .filter(|k| *k != SlotKind::Transfers || self.moving)
+                .collect();
             kinds.sort();
             kinds.dedup();
             kinds.insert(0, SlotKind::Screen);
@@ -2561,6 +2616,11 @@ impl Session {
             *looks_like = crate::files::looks_like(&self.board.store, &self.board.config, &f).await;
         }
         self.note_thumbnails(&news);
+        if let FileNews::Libraries(list) = &news
+            && let Some(slot) = self.slots.get_mut(&channel)
+        {
+            slot.libraries = Some(list.clone());
+        }
         self.out.push((channel, ToTerminal::Files(news)));
         if listed {
             let n = crate::files::new_files(&self.board.store, who.table, who.user, who.guest).await;

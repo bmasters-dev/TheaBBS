@@ -192,6 +192,16 @@ impl Store {
             .unwrap_or(0))
     }
 
+    /// Puts the accounts version up by hand, for a board setting that
+    /// changes what screens show (`locked gray` / `hide`), so open screens
+    /// are drawn again (#73).
+    pub async fn bump_accounts_version(&self) -> Result<(), StoreError> {
+        let mut tx = self.pool.begin().await?;
+        bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// A user's effective flags: their own, their template's, and those
     /// granted to all. Lower case, sorted.
     pub async fn flags_of(&self, user_id: i64) -> Result<Vec<String>, StoreError> {

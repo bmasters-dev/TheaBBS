@@ -40,16 +40,16 @@ flags   bit 0 = the message is zstd-compressed (set on every frame of that messa
 - Messages are Rust enums serialized with **CBOR** (`ciborium`) (**D-10**). New optional fields are ignored by older peers.
 - Names travel on the wire, so a renamed message or field keeps its old wire name (`#[serde(rename = "…")]`). The D-83 renames in 0.7 (`SignedIn`, `ChatRequest`, `username`, `connection`, `forum` and the rest) still travel as `LoggedIn`, `Page`, `handle`, `node`, `conference` and so on, so 0.6 terminals and servers understand 0.7 ones.
 - `Hello` and `Welcome` carry the protocol version `(major, minor)`. A difference in **major** version ends the session with an explanation. Within a major version, each side sends only messages and variants that exist in the **lower** of the two minor versions. New message kinds are added only in a new minor version.
-- **Minor versions so far**: 1.0; **1.1** (M7) adds `AddOn` windows (section 6). A board never opens one for a 1.0 terminal: the member is told to update it.
+- **Minor versions so far**: 1.0; **1.1** (M7) adds `AddOn` windows (section 6). A board never opens one for a 1.0 terminal: the member is told to update it. **1.2** (M11) adds `TransferNews::UploadDecided { name, library, approved }` on channel 0, telling the Transfers window when the admin approves or takes away an upload of this visit that waited for them; a board sends it only to 1.2 terminals.
 - An unknown message on channel 0 ends the session (a broken or hostile peer). An unknown message on another channel is logged and ignored.
 - Checked with a prototype (`prototypes/protocol-messages/`): with CBOR, a newer peer's extra fields are ignored by an older one and missing fields take their defaults; an unknown message kind fails to decode with a clear error, which the receiver treats as "unknown".
 
 ## 5. Session start and sign-in
 
 ```
-terminal → Hello     { protocol: (1, 1), terminal: "thea-term 0.3.1", os, languages, window: (w, h), scale,
+terminal → Hello     { protocol: (1, 2), terminal: "thea-term 0.3.1", os, languages, window: (w, h), scale,
                        token: Option<token> }                 (the stored "remember me" token for this board)
-server   → Welcome   { protocol: (1, 1), board: "Castle BBS", min_terminal: "0.3.0", update_hint }
+server   → Welcome   { protocol: (1, 2), board: "Castle BBS", min_terminal: "0.3.0", update_hint }
 ```
 
 Then one of:

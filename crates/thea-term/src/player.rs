@@ -19,9 +19,12 @@ use gstreamer_video::prelude::*;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use thea_proto::files::FileAsk;
+
+/// The sound level last chosen, kept for the next video (#75); full at first.
+static LAST_VOLUME: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000);
 
 /// How far past what the player took the terminal lets the board send.
 const READ_AHEAD: u64 = 8 << 20;
@@ -187,12 +190,24 @@ impl Player {
             )
             .build();
         let frame2 = frame.clone();
+        let frame3 = frame.clone();
         sink.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |sink| {
                     let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                     if let Some(picture) = rgba(&sample)
                         && let Ok(mut f) = frame2.lock()
+                    {
+                        *f = Some(picture);
+                    }
+                    Ok(gst::FlowSuccess::Ok)
+                })
+                // Paused, a seek's picture comes as a preroll: show it at
+                // once rather than on Play (#75).
+                .new_preroll(move |sink| {
+                    let sample = sink.pull_preroll().map_err(|_| gst::FlowError::Eos)?;
+                    if let Some(picture) = rgba(&sample)
+                        && let Ok(mut f) = frame3.lock()
                     {
                         *f = Some(picture);
                     }
@@ -251,8 +266,9 @@ impl Player {
             outbox: Vec::new(),
             problem: None,
             playing: true,
-            volume: 1.0,
+            volume: f64::from_bits(LAST_VOLUME.load(Ordering::Relaxed)),
         };
+        p.pipeline.set_property("volume", p.volume);
         p.want_from(0);
         p.pipeline
             .set_state(gst::State::Playing)
@@ -415,6 +431,7 @@ impl Player {
     pub fn set_volume(&mut self, volume: f64) {
         self.volume = volume.clamp(0.0, 1.0);
         self.pipeline.set_property("volume", self.volume);
+        LAST_VOLUME.store(self.volume.to_bits(), Ordering::Relaxed);
     }
 }
 

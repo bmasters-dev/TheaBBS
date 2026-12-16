@@ -49,7 +49,7 @@ Screen(
             Text(rect: (560, 300, 400, 60), text: "Files", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "silver", align: Center),
             Text(rect: (560, 370, 400, 40), text: "after approval", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center),
         ]) ]),
-        If(when: "user.approved", then: [
+        If(when: "user.approved and not session.guest", then: [
             Rect(rect: (1000, 200, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("silver")),
             Line(points: [(1001, 498), (1001, 201), (1398, 201)], pen: Pen(color: "white", width: 3)),
             Line(points: [(1001, 498), (1398, 498), (1398, 201)], pen: Pen(color: "gray", width: 3)),
@@ -59,9 +59,9 @@ Screen(
         ], else: [ If(when: "not bbs.hide_locked", then: [
             Rect(rect: (1000, 200, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("gray")),
             Text(rect: (1000, 300, 400, 60), text: "Mail", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "silver", align: Center),
-            Text(rect: (1000, 370, 400, 40), text: "after approval", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center),
+            If(when: "session.guest", then: [ Text(rect: (1000, 370, 400, 40), text: "for members", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center) ], else: [ Text(rect: (1000, 370, 400, 40), text: "after approval", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center) ]),
         ]) ]),
-        If(when: "user.approved", then: [
+        If(when: "user.approved and not session.guest", then: [
             Rect(rect: (1440, 200, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("silver")),
             Line(points: [(1441, 498), (1441, 201), (1838, 201)], pen: Pen(color: "white", width: 3)),
             Line(points: [(1441, 498), (1838, 498), (1838, 201)], pen: Pen(color: "gray", width: 3)),
@@ -71,7 +71,7 @@ Screen(
         ], else: [ If(when: "not bbs.hide_locked", then: [
             Rect(rect: (1440, 200, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("gray")),
             Text(rect: (1440, 300, 400, 60), text: "Chat", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "silver", align: Center),
-            Text(rect: (1440, 370, 400, 40), text: "after approval", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center),
+            If(when: "session.guest", then: [ Text(rect: (1440, 370, 400, 40), text: "for members", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center) ], else: [ Text(rect: (1440, 370, 400, 40), text: "after approval", font: Font(face: "sans", size: (0, 28), style: [Italic]), color: "silver", align: Center) ]),
         ]) ]),
         Rect(rect: (120, 560, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("silver")),
         Line(points: [(121, 858), (121, 561), (518, 561)], pen: Pen(color: "white", width: 3)),

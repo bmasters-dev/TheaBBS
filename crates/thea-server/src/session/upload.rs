@@ -7,7 +7,7 @@ use crate::activity::Kind;
 use crate::files::{self, Who};
 use std::path::PathBuf;
 use thea_proto::live::NoticeKind;
-use thea_proto::msg::ToTerminal;
+use thea_proto::msg::{CONTROL, ToTerminal};
 use thea_proto::transfer::TransferNews;
 use thea_store::files::{FileStatus, Library, MAX_FILE_NAME, NewFile, file_name_problem};
 use thea_store::forums::MAX_TITLE;
@@ -328,7 +328,8 @@ impl Session {
                     warn!("counting an upload: {e}");
                 }
                 if !manage {
-                    self.waiting_uploads.push(f.id);
+                    self.waiting_uploads
+                        .push((f.id, f.name.clone(), library.title.clone()));
                 }
                 self.out.push((
                     u.channel,
@@ -473,20 +474,40 @@ impl Session {
             return;
         };
         let mut still = Vec::new();
-        for id in std::mem::take(&mut self.waiting_uploads) {
-            match self.board.store.file(id).await {
+        for (id, name, library) in std::mem::take(&mut self.waiting_uploads) {
+            let approved = match self.board.store.file(id).await {
                 // A file turned down is deleted, and its number can be
                 // given to someone else's next upload: only this member's
                 // own file is theirs to hear about (the guide test's A27).
                 Ok(Some(f)) if f.uploaded_by == Some(me) => match f.status {
-                    FileStatus::Approved => self.notify(
-                        NoticeKind::Board,
-                        format!("Your upload {} was approved: others can see it now.", f.name),
-                    ),
-                    FileStatus::Pending => still.push(id),
+                    FileStatus::Approved => {
+                        self.notify(
+                            NoticeKind::Board,
+                            format!("Your upload {} was approved: others can see it now.", f.name),
+                        );
+                        true
+                    }
+                    FileStatus::Pending => {
+                        still.push((id, name, library));
+                        continue;
+                    }
                 },
-                Ok(_) => {}
-                Err(_) => still.push(id),
+                Ok(_) => false,
+                Err(_) => {
+                    still.push((id, name, library));
+                    continue;
+                }
+            };
+            // The Transfers line says so too (#73), to terminals that know how.
+            if self.visitor.minor >= 2 {
+                self.out.push((
+                    CONTROL,
+                    ToTerminal::Transfer(TransferNews::UploadDecided {
+                        name,
+                        library,
+                        approved,
+                    }),
+                ));
             }
         }
         self.waiting_uploads = still;

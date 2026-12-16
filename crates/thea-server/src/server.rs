@@ -193,6 +193,7 @@ where
                 Ok(Some((channel, bytes))) => {
                     heard = Instant::now();
                     session.input(channel, &bytes).await;
+                    session.check_moving();
                 }
                 Ok(None) => return lost(&board, session),
                 Err(e) => {
