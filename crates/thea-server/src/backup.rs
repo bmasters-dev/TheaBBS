@@ -30,6 +30,9 @@ const MANIFEST: &str = "backup.json";
 const DATABASE: &str = "database.db";
 const BOARD: &str = "board/";
 const FORMAT: u32 = 1;
+/// The folder libraries are kept in, unless one names another.
+const LIBRARIES_DIR: &str = "files";
+
 /// What a restore moves the board's old files to, then a time.
 pub const ASIDE_PREFIX: &str = "before-restore-";
 const STAGING_PREFIX: &str = ".restoring-";
@@ -310,20 +313,45 @@ async fn make(
     let to = to.map_or_else(|| board_dir.join(BACKUPS_DIR), Path::to_path_buf);
     private_dir(&to).map_err(|e| format!("{}: {e}", to.display()))?;
     let when = stamp("%Y-%m-%d-%H%M%S");
-    let mut file = to.join(format!("{prefix}{when}.zip"));
-    let mut n = 2;
-    while file.exists() {
-        file = to.join(format!("{prefix}{when}-{n}.zip"));
+    // The name is claimed by making its `.part` file, so two backups
+    // started in the same second each get their own (the guide test's A9).
+    let mut n = 1;
+    let (file, part) = loop {
+        let file = if n == 1 {
+            to.join(format!("{prefix}{when}.zip"))
+        } else {
+            to.join(format!("{prefix}{when}-{n}.zip"))
+        };
         n += 1;
-    }
-    let part = file.with_extension("zip.part");
-    let snapshot = to.join(format!(".snapshot-{when}.db"));
+        let part = file.with_extension("zip.part");
+        if file.exists() {
+            continue;
+        }
+        match private_new_file(&part) {
+            Ok(_) => break (file, part),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 1000 => {}
+            Err(e) => return Err(format!("{}: {e}", part.display())),
+        }
+    };
+    let stem = file
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let snapshot = to.join(format!(".snapshot-{stem}.db"));
     let _ = fs::remove_file(&snapshot);
-    store
-        .snapshot(&snapshot)
-        .await
-        .map_err(|e| format!("copying the database: {e}"))?;
-    let libraries = store.libraries(None).await.map_err(|e| e.to_string())?;
+    if let Err(e) = store.snapshot(&snapshot).await {
+        let _ = fs::remove_file(&part);
+        let _ = fs::remove_file(&snapshot);
+        return Err(format!("copying the database: {e}"));
+    }
+    let libraries = match store.libraries(None).await {
+        Ok(l) => l,
+        Err(e) => {
+            let _ = fs::remove_file(&part);
+            let _ = fs::remove_file(&snapshot);
+            return Err(e.to_string());
+        }
+    };
     let library_dirs: Vec<(String, PathBuf)> = libraries
         .iter()
         .map(|l| (l.name.clone(), crate::files::folder(config, l)))
@@ -384,7 +412,12 @@ fn write_zip(
     board: String,
 ) -> Result<Manifest, String> {
     let io = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let out = private_new_file(part).map_err(|e| io(part, &e))?;
+    // Made, empty, when its name was claimed.
+    let out = fs::OpenOptions::new()
+        .write(true)
+        .truncate(true)
+        .open(part)
+        .map_err(|e| io(part, &e))?;
     let mut zip = zip::ZipWriter::new(io::BufWriter::new(out));
     let mut left_out = Vec::new();
     let mut kept = Vec::new();
@@ -604,6 +637,7 @@ pub fn restore(file: &Path, board_dir: &Path) -> Result<Restored, String> {
             &new_db,
             &board_dir.join(format!("{ASIDE_PREFIX}{when}")),
             &manifest.kept,
+            manifest.library_files,
         )
     });
     let _ = fs::remove_dir_all(&staging);
@@ -688,6 +722,7 @@ fn put_in_place(
     new_db: &Path,
     aside: &Path,
     kept: &[String],
+    library_files: bool,
 ) -> Result<PathBuf, String> {
     let text = fs::read_to_string(staging.join(SETTINGS_FILE))
         .map_err(|e| format!("{SETTINGS_FILE} in the backup: {e}"))?;
@@ -722,6 +757,17 @@ fn put_in_place(
                 shift(&back, &aside.join(Path::new("from-backup").join(rel)))?;
             }
             shift(&was, &back)?;
+        }
+    }
+    // A backup without library files holds none of the folders in
+    // `files/`: one made after it (a library new since) comes back too,
+    // rather than going aside with the rest (the security test's S17).
+    if !library_files && let Ok(old) = fs::read_dir(aside.join(LIBRARIES_DIR)) {
+        for e in old.flatten() {
+            let back = board_dir.join(LIBRARIES_DIR).join(e.file_name());
+            if fs::symlink_metadata(&back).is_err() {
+                shift(&e.path(), &back)?;
+            }
         }
     }
     // The database last: whatever stands at its place, and the old

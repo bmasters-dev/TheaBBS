@@ -91,6 +91,20 @@ pub fn new_folder(config: &Config, libraries: &[Library], id: i64, path: &str) -
     Ok(wanted)
 }
 
+/// What to ask before a library's folder goes outside the board folder
+/// (the guide test's A22): `None` inside it.
+pub fn outside_question(config: &Config, path: &str) -> Option<String> {
+    let wanted = plain(&config.path(Path::new(path.trim())));
+    let board = plain(&config.dir);
+    (!wanted.starts_with(&board)).then(|| {
+        format!(
+            "The folder {} is outside the board folder {}: members may download whatever is put in it, a backup never takes its files, and a scan reads all of it.",
+            wanted.display(),
+            board.display()
+        )
+    })
+}
+
 /// The folder a new library gets when the admin names none.
 pub fn default_path(name: &str) -> String {
     format!("files/{}", name.to_lowercase())

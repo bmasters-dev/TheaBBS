@@ -278,7 +278,18 @@ fn control_for(state: &Shared, e: &thea_conf::settings::Entry) -> gtk::Widget {
                     format!("changed {section}.{key} in the settings file"),
                 );
             }
-            let said = r.map(|()| format!("Saved {section}.{key}. The board uses it from its next start."));
+            let mut said =
+                r.map(|()| format!("Saved {section}.{key}. The board uses it from its next start."));
+            // A home screen that isn't there is said at once (the guide test's A5).
+            if ok
+                && (section.as_str(), key.as_str()) == ("server", "home")
+                && let Ok(config) = b.settings.config()
+                && let Some(p) = thea_server::screen_check::setup_problems(&config)
+                    .into_iter()
+                    .next()
+            {
+                said = Err(format!("Saved {section}.{key}, but {p}."));
+            }
             s.say(said);
             ok
         }
@@ -295,24 +306,34 @@ fn control_for(state: &Shared, e: &thea_conf::settings::Entry) -> gtk::Widget {
             s.upcast()
         }
         Kind::Number(n) => {
-            let spin = gtk::SpinButton::with_range(0.0, 1_000_000.0, 1.0);
-            #[expect(clippy::cast_precision_loss, reason = "settings are small numbers")]
-            spin.set_value(*n as f64);
+            // A box of its own, not a spin button: that turned "abc" and -7
+            // into 0 and a huge number into its top, each "Saved" (the
+            // guide test's A21). What is typed is checked as the board
+            // checks the file.
+            let entry = ui::entry(&n.to_string(), "", 10);
             let last = std::rc::Rc::new(std::cell::Cell::new(*n));
-            spin.connect_value_changed(move |s| {
-                #[expect(clippy::cast_possible_truncation, reason = "a whole number in range")]
-                let v = s.value() as i64;
-                if v == last.get() {
-                    return;
-                }
-                if save(Kind::Number(v)) {
-                    last.set(v);
-                } else {
-                    #[expect(clippy::cast_precision_loss, reason = "settings are small numbers")]
-                    s.set_value(last.get() as f64);
+            let (state, key) = (state.clone(), e.key.clone());
+            ui::on_commit(&entry, move |en| {
+                let text = en.text();
+                match text.trim().parse::<i64>() {
+                    Ok(v) if v == last.get() => {}
+                    Ok(v) => {
+                        if save(Kind::Number(v)) {
+                            last.set(v);
+                        } else {
+                            en.set_text(&last.get().to_string());
+                        }
+                    }
+                    Err(_) => {
+                        state.borrow().say(Err(format!(
+                            "not saved: {key} is a whole number, such as {}",
+                            last.get()
+                        )));
+                        en.set_text(&last.get().to_string());
+                    }
                 }
             });
-            spin.upcast()
+            entry.upcast()
         }
         Kind::Text(t) => {
             let entry = ui::entry(t, "", 26);

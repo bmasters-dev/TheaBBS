@@ -621,6 +621,23 @@ fn libraries_and_scans() {
     assert!(!ok && out.contains("forum permission"), "{out}");
     let (ok, out) = admin(&["--config", b, "file", "pending"], "");
     assert!(ok && out.contains("No files are waiting"), "{out}");
+    // A folder outside the board is asked about (A22).
+    let outside = d.path().join("outside");
+    let o = outside.to_str().expect("utf-8");
+    let (ok, out) = admin(
+        &["--config", b, "library", "create", "far", "Far", "--folder", o],
+        "",
+    );
+    assert!(!ok && out.contains("outside the board folder"), "{out}");
+    assert!(!outside.exists(), "nothing made");
+    let (ok, out) = admin(
+        &[
+            "--config", b, "library", "create", "far", "Far", "--folder", o, "--yes",
+        ],
+        "",
+    );
+    assert!(ok && outside.is_dir(), "{out}");
+
     // Moving a library to another forum (the guide test's A1).
     assert!(admin(&["--config", b, "forum", "create", "puzzles", "Puzzles"], "").0);
     let (ok, out) = admin(

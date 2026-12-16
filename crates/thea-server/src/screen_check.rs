@@ -192,6 +192,39 @@ pub fn check_draft(folder: &Folder, name: &str, pkg: &Package, known: Option<&Kn
     found.into_iter().map(|p| p.to_string()).collect()
 }
 
+/// What is wrong with the board's screens as a whole, before any one
+/// screen: the screens folder missing, or the welcome or home screen not
+/// in it (the guide test's A5). The board warns of these at start, and
+/// `screen check` lists them.
+pub fn setup_problems(config: &Config) -> Vec<String> {
+    let dir = config.path(&config.paths.screens);
+    if !dir.is_dir() {
+        return vec![format!(
+            "the screens folder {} is not there ([paths] screens in thea-server.toml): members will find no screens",
+            dir.display()
+        )];
+    }
+    let folder = Folder::new(&dir);
+    let have = folder.screens();
+    let mut out = Vec::new();
+    let home = config.server.home.trim();
+    for (name, what) in [
+        ("welcome", "the welcome screen, which members see first"),
+        (
+            home,
+            "the home screen ([server] home in thea-server.toml), where members go after signing in",
+        ),
+    ] {
+        if !have.iter().any(|s| s == thea_screen::names::modern_screen(name)) {
+            out.push(format!(
+                "there is no screen \"{name}\" in {}: it is {what}",
+                dir.display()
+            ));
+        }
+    }
+    out
+}
+
 /// Every screen in `folder`, checked against the board; without `known`,
 /// only what a screen shows alone.
 pub fn check_all(folder: &Folder, known: Option<&Known>) -> Vec<Checked> {
@@ -200,4 +233,29 @@ pub fn check_all(folder: &Folder, known: Option<&Known>) -> Vec<Checked> {
         .into_iter()
         .map(|name| check_one(folder, &name, known))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_folder_or_home_screen_is_said() {
+        let d = tempfile::tempdir().expect("dir");
+        let p = d.path().join("thea-server.toml");
+        std::fs::write(&p, crate::config::template("Castle BBS")).expect("write");
+        let config = Config::load(&p).expect("config");
+        let problems = setup_problems(&config);
+        assert!(
+            problems.len() == 1 && problems[0].contains("screens folder"),
+            "{problems:?}"
+        );
+        let screens = config.path(&config.paths.screens);
+        std::fs::create_dir_all(&screens).expect("folder");
+        let problems = setup_problems(&config);
+        assert!(
+            problems.len() == 2 && problems[0].contains("\"welcome\"") && problems[1].contains("\"main\""),
+            "{problems:?}"
+        );
+    }
 }

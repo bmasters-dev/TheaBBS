@@ -50,19 +50,54 @@ pub struct Running {
     pub addresses: Vec<SocketAddr>,
 }
 
+/// The board makes its own certificate and key when both are missing. With
+/// one of the two gone it can't tell whether the other is its own or one
+/// from an authority, so it says which file is missing and what to do
+/// (the security test's S7).
+fn certificate_pair(cert: &std::path::Path, key: &std::path::Path) -> Result<(), String> {
+    match (cert.exists(), key.exists()) {
+        (true, false) => Err(format!(
+            "the certificate's key {} is missing (the certificate {} is there). If the board made its own certificate, delete {} as well and start the board again: it makes a new pair, and members see the \"key has changed\" warning once. If the certificate is from an authority, put its key back.",
+            key.display(),
+            cert.display(),
+            cert.display()
+        )),
+        (false, true) => Err(format!(
+            "the certificate {} is missing (its key {} is there). If the board made its own, delete {} as well and start the board again: it makes a new pair, and members see the \"key has changed\" warning once. If it is from an authority, put the certificate back.",
+            cert.display(),
+            key.display(),
+            key.display()
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Opens the database (making it if needed), loads or makes the certificate,
 /// and starts listening on every configured address. `listen` overrides the
 /// file's addresses (tests use port 0).
 pub async fn start(config: Config, listen: Option<Vec<SocketAddr>>) -> Result<Running, String> {
-    let store = thea_store::Store::open(&config.path(&config.paths.database))
+    let database = config.path(&config.paths.database);
+    if !database.exists() {
+        // A typo in [paths] database would otherwise start an empty board
+        // without a word (the guide test's A21).
+        tracing::warn!(
+            "there was no database at {}: starting a new, empty board there. If this board had members, stop it and check [paths] database in thea-server.toml.",
+            database.display()
+        );
+    }
+    let store = thea_store::Store::open(&database)
         .await
         .map_err(|e| format!("database: {e}"))?;
-    let tls = thea_net::tls::load_or_make(
-        &config.path(&config.paths.certificate),
-        &config.path(&config.paths.key),
-        &config.server.names,
-    )
-    .map_err(|e| format!("certificate: {e}"))?;
+    let (cert, key) = (
+        config.path(&config.paths.certificate),
+        config.path(&config.paths.key),
+    );
+    certificate_pair(&cert, &key)?;
+    let tls = thea_net::tls::load_or_make(&cert, &key, &config.server.names)
+        .map_err(|e| format!("certificate ({} and {}): {e}", cert.display(), key.display()))?;
+    for p in screen_check::setup_problems(&config) {
+        tracing::warn!("{p}");
+    }
     let secret_key = twostep::SecretKey::load_or_create(&config.path(&config.paths.secret_key))
         .map_err(|e| format!("two-step key: {e}"))?;
     let addresses = listen.unwrap_or_else(|| config.server.listen.clone());
@@ -87,4 +122,26 @@ pub async fn start(config: Config, listen: Option<Vec<SocketAddr>>) -> Result<Ru
         board,
         addresses: bound,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn half_a_certificate_pair_names_the_missing_file() {
+        let d = tempfile::tempdir().expect("dir");
+        let (cert, key) = (d.path().join("cert.pem"), d.path().join("key.pem"));
+        assert_eq!(
+            super::certificate_pair(&cert, &key),
+            Ok(()),
+            "both missing: made anew"
+        );
+        std::fs::write(&cert, "x").expect("cert");
+        let e = super::certificate_pair(&cert, &key).expect_err("key missing");
+        assert!(e.contains("key.pem is missing"), "{e}");
+        std::fs::write(&key, "x").expect("key");
+        assert_eq!(super::certificate_pair(&cert, &key), Ok(()));
+        std::fs::remove_file(&cert).expect("rm");
+        let e = super::certificate_pair(&cert, &key).expect_err("cert missing");
+        assert!(e.contains("cert.pem is missing"), "{e}");
+    }
 }

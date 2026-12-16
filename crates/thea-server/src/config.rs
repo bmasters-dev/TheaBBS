@@ -264,7 +264,18 @@ impl Config {
     /// The settings in `text`, with the checks the board makes at start;
     /// `dir` is the folder relative paths are under.
     pub fn parse(text: &str, dir: &Path) -> Result<Config, String> {
-        let mut c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        let mut c: Config = toml::from_str(text).map_err(|e| {
+            let e = e.to_string();
+            if e.contains("invalid socket address syntax") {
+                // Said plainly (the guide test's A21).
+                format!(
+                    "server.listen takes addresses with a port, such as \"0.0.0.0:28800\" or \"[::]:28800\" ({})",
+                    e.lines().next().unwrap_or_default()
+                )
+            } else {
+                e
+            }
+        })?;
         c.dir = dir.to_path_buf();
         if c.board.name.trim().is_empty() {
             return Err("board.name is empty".into());
@@ -283,6 +294,7 @@ impl Config {
         };
         percent("files.credit_share_percent", self.files.credit_share_percent)?;
         percent("files.carry_over_percent", self.files.carry_over_percent)?;
+        percent("files.upload_credit", self.files.upload_credit)?;
         let at_least_one = |name: &str, v: u32| {
             if v == 0 {
                 Err(format!("{name} is at least 1"))
@@ -436,6 +448,13 @@ mod tests {
                 .contains("at least 1")
         );
         assert!(with("[server]\nlisten = []\n").is_err());
+        assert!(
+            with("[files]\nupload_credit = 5000\n")
+                .unwrap_err()
+                .contains("0 to 100")
+        );
+        let e = with("[server]\nlisten = [\"nonsense\"]\n").unwrap_err();
+        assert!(e.contains("such as \"0.0.0.0:28800\""), "{e}");
     }
 
     #[test]

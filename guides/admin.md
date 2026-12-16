@@ -751,7 +751,9 @@ thea-admin camera-notes [keep | leave-out]
 
 - A **library** is a folder: `files/<name>` in the board folder unless
   `--folder` says otherwise (a relative path is under the board
-  folder). The starter board has **Main** (`main`, with
+  folder). A folder outside the board folder is asked about first
+  (`--yes` in a script): members may download whatever is put there,
+  and backups never take its files. The starter board has **Main** (`main`, with
   a welcome note and a picture) and **Uploads** (`uploads`, which members
   may upload to).
 - Libraries belong to a **forum** (`main` unless
@@ -1070,7 +1072,8 @@ thea-admin backup folder <folder>|default
   `--library-files` it also takes the files of libraries inside the board
   folder (they can be big; a library folder kept elsewhere is never
   taken). Backups go to `backups/` in the board folder unless `--folder`
-  names another, and only you can read them.
+  names another, and only you can read them. Two started at the same
+  moment each get a file of their own.
 - **`keys/secret.key` is never in a backup.** It unlocks the members'
   two-step secrets, so a stolen backup mustn't carry both. Keep a copy of
   it somewhere apart, once.
@@ -1079,8 +1082,10 @@ thea-admin backup folder <folder>|default
   what it replaces goes to a `before-restore-<time>` folder in the board
   folder. A backup made with library files replaces the board's
   `files` folder as a whole, so a library folder made after the backup
-  moves to `before-restore-<time>` with the rest. Library folders
-  outside the board folder, and the two-step key, stay as they are.
+  moves to `before-restore-<time>` with the rest. A backup made without
+  them leaves every library folder where it is, one made after the
+  backup too (the restored board just doesn't know that library). Library
+  folders outside the board folder, and the two-step key, stay as they are.
 - **The board backs itself up every night** at 04:00 (the job
   `backup`, section 17). `backup schedule` says when it runs next, what
   it keeps and how the last run went.
@@ -1100,10 +1105,18 @@ thea-admin backup folder <folder>|default
 
 Three things matter most:
 
-- `tls/key.pem` is the board's identity. If it's lost, the board makes
-  a new one when it starts, saying only "board key:" with the new key in
-  its log, and every member sees the red "key has changed" warning. The
-  key is printed at each start, so you can always find it there.
+- `tls/key.pem` is the board's identity, and **it is in every
+  backup** (with `tls/cert.pem`): whoever has a backup can pass for the
+  board to every terminal that remembered its key. Keep backups as
+  private as the board itself. If both files are lost, the board makes
+  a new pair when it starts, saying only "board key:" with the new key in
+  its log, and every member sees the red "key has changed" warning once.
+  If only one of the two is lost, the board doesn't start: its log names
+  the missing file. Put it back from a backup, or, for the board's own
+  certificate, delete the other one too so the board makes a new pair.
+  (A certificate from an authority, section 3, is never replaced by the
+  board: put its key back.) The key is printed at each start, so you
+  can always find it there.
 - `keys/secret.key` protects members' two-step secrets. If it's lost,
   the board quietly makes a new one, and members with two-step get "The
   board could not check that code… ask the admin". Turn two-step off for each of

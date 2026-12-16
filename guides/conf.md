@@ -58,7 +58,7 @@ How people join and connect, the time, and the settings file.
   a photo that has them.
 - **Invitations**, for the invite way of joining: **Make an invitation**
   for so many joins and so many days (0: no end date) and **Make one**.
-  The new code is shown at the top, with its number, until you leave the
+  The new code is shown under **Make one**, with its number, until you leave the
   page: give it to whoever you invite. The codes still good are listed
   by number, each with **Revoke**.
 - **Time**: the board's **Time zone** (a name such as
@@ -68,7 +68,11 @@ How people join and connect, the time, and the settings file.
 - **The settings file**: every setting of `thea-server.toml`, section by
   section (`[board]`, `[server]`, `[files]`, `[time]` and so on). A change
   is checked the way the board checks the file and saved with your
-  comments kept. These are used the **next time the board starts**:
+  comments kept: numbers must be whole numbers, percents 0 to 100, and a
+  **home** screen that isn't in the screens folder is saved but said in
+  red at once (the board warns of it at each start too, and `thea-admin
+  screen check` lists it). The `[paths]` section is shown, not changed:
+  edit those by hand with the board stopped. These are used the **next time the board starts**:
   restart it from the launcher (**5) Restart the board**).
 
 ## 3. Members

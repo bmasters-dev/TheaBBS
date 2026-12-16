@@ -167,15 +167,17 @@ usage:
   thea-admin [--config <file or board folder>] library [list]
   thea-admin [--config <file or board folder>] library create <name> <title> [--forum <name>]
       [--folder <path>] [--description <text>] [--writable yes|no] [--moderated yes|no]
-      [--view details|thumbnails]
+      [--view details|thumbnails] [--yes]
   thea-admin [--config <file or board folder>] library show <name>
   thea-admin [--config <file or board folder>] library set <name> [--title <text>] [--description <text>]
       [--folder <path>] [--forum <name>] [--writable yes|no] [--moderated yes|no] [--view details|thumbnails]
+      [--yes]
   thea-admin [--config <file or board folder>] library remove <name> [--yes]
   thea-admin [--config <file or board folder>] library scan [<name> ...]
       File libraries. Each is a folder: files/<name> in the board folder
       unless --folder says otherwise (a relative path is under the board
-      folder). The forum is \"main\" unless --forum says
+      folder; one outside it is asked about first, or needs --yes in a
+      script). The forum is \"main\" unless --forum says
       otherwise; --writable yes lets members upload; --moderated no lets
       their uploads in without a moderator's approval (libraries start
       moderated; members with the flag trusted_uploader skip it
@@ -950,13 +952,11 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             store.set_expires(u.id, at).await.map_err(words_of)?;
             let what = at.map_or("never expires".to_string(), |_| format!("works through {when}"));
             println!("{} {what}.", u.username);
-            note(
-                &store,
-                Kind::Setting,
-                Some(u.id),
-                format!("{}: {what}", u.username),
-            )
-            .await;
+            if let Some(n) = thea_server::expiry::last_day_note(&store, u.id, at).await {
+                println!("Note: {n}");
+            }
+            // Filed under the member, who is named there already (A27).
+            note(&store, Kind::Setting, Some(u.id), format!("last day: {what}")).await;
             Ok(())
         }
         ["user", "wait", username] => {
@@ -1442,6 +1442,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let path = folder
                 .clone()
                 .unwrap_or_else(|| thea_server::files::default_path(name));
+            sure(thea_server::files::outside_question(&cfg, &path), name, yes)?;
             let l = store
                 .create_library(c.id, name, title, &path, writable.unwrap_or(false))
                 .await
@@ -1553,6 +1554,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 None => None,
             };
             if let Some(f) = folder.as_deref() {
+                sure(thea_server::files::outside_question(&cfg, f), &l.name, yes)?;
                 let all = store.libraries(None).await.map_err(words_of)?;
                 thea_server::files::new_folder(&cfg, &all, l.id, f)?;
             }
@@ -2190,7 +2192,27 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 )],
                 _ => thea_server::screen_check::check_all(&folder, known.as_ref()),
             };
+            // The folder, the welcome and the home screen first (A5).
+            let setup = if rest.is_empty() {
+                thea_server::screen_check::setup_problems(&board)
+            } else {
+                Vec::new()
+            };
+            for p in &setup {
+                println!("{p}");
+            }
             let bad = checked.iter().filter(|c| !c.problems.is_empty()).count();
+            if bad == 0 && !setup.is_empty() {
+                return Err(format!(
+                    "{} checked, but the board is missing {}.",
+                    screens_word(checked.len()),
+                    if setup.len() == 1 {
+                        "what is above"
+                    } else {
+                        "the things above"
+                    }
+                ));
+            }
             for c in &checked {
                 for p in &c.problems {
                     println!("{}: {p}", c.name);

@@ -27,6 +27,7 @@ async fn backs_up_and_restores_a_board() {
     write(&d.join("screens/welcome.txt"), "hello");
     write(&d.join("keys/secret.key"), "secret");
     write(&d.join("files/main/game.zip"), "a big file");
+    write(&d.join("files/.media/thumb.png"), "a thumbnail");
     write(&d.join("before-restore-old/stale.txt"), "left from before");
     let config = Config::load(&d.join("thea-server.toml")).expect("config");
     let store = Store::open(&config.path(&config.paths.database))
@@ -91,6 +92,7 @@ async fn backs_up_and_restores_a_board() {
     write(&d.join("screens/welcome.txt"), "changed");
     write(&d.join("screens/new.txt"), "new");
     write(&d.join("keys/secret.key"), "the key now");
+    write(&d.join("files/newlib/song.ogg"), "a library made since");
 
     // Not while the board runs.
     let running = lock::hold(d).expect("lock");
@@ -112,11 +114,17 @@ async fn backs_up_and_restores_a_board() {
         "the key now"
     );
     assert!(made.manifest.left_out.iter().any(|l| l.contains("two-step key")));
-    // Library files were not in the backup, and are not touched.
+    // Library files were not in the backup, and are not touched, nor is
+    // a library folder made since (the security test's S17).
     assert_eq!(
         fs::read_to_string(d.join("files/main/game.zip")).expect("read"),
         "a big file"
     );
+    assert_eq!(
+        fs::read_to_string(d.join("files/newlib/song.ogg")).expect("read"),
+        "a library made since"
+    );
+    assert!(d.join("files/.media/thumb.png").exists());
     // What was replaced is set aside, not deleted.
     let aside = &restored.aside;
     assert_eq!(
@@ -283,4 +291,30 @@ async fn the_scheduled_backup_keeps_the_newest_and_never_a_hand_made_one() {
     let job = store.job("backup").await.expect("job").expect("a row");
     assert!(job.last_ok);
     assert!(job.last_text.starts_with("Made "), "{}", job.last_text);
+}
+
+#[tokio::test]
+async fn two_backups_at_once_each_get_a_file() {
+    let dir = tempfile::tempdir().expect("dir");
+    let d = dir.path();
+    write(&d.join("thea-server.toml"), "[board]\nname = \"Test Board\"\n");
+    let config = Config::load(&d.join("thea-server.toml")).expect("config");
+    let store = Store::open(&config.path(&config.paths.database))
+        .await
+        .expect("open");
+    // The guide test's A9: the second failed with a raw database error.
+    let (a, b) = tokio::join!(
+        backup::back_up(&store, &config, None, false),
+        backup::back_up(&store, &config, None, false)
+    );
+    let (a, b) = (a.expect("first"), b.expect("second"));
+    assert_ne!(a.file, b.file);
+    assert_eq!(backup::list(&d.join(BACKUPS_DIR)).len(), 2);
+    let left: Vec<String> = fs::read_dir(d.join(BACKUPS_DIR))
+        .expect("dir")
+        .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+        .filter(|n| !n.ends_with(".zip"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    store.close().await;
 }

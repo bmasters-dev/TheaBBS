@@ -251,8 +251,13 @@ pub fn set_last_day(board: &Board, id: i64, text: &str) -> Result<String, String
         None => "never expires".to_string(),
         Some(_) => format!("works through {}", text.trim()),
     };
-    note(board, Kind::Setting, Some(id), format!("{}: {what}", u.username));
-    Ok(format!("{} {what}.", u.username))
+    // Filed under the member, who is named there already (A27).
+    note(board, Kind::Setting, Some(id), format!("last day: {what}"));
+    let warn = board.run(thea_server::expiry::last_day_note(&board.store, id, at));
+    Ok(match warn {
+        Some(n) => format!("{} {what}. {n}", u.username),
+        None => format!("{} {what}.", u.username),
+    })
 }
 
 /// Sets the flags the member holds themselves (`vip, beta`; empty for

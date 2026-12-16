@@ -207,7 +207,10 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
             board
                 .run(s.set_library(id, None, None, Some(f.trim()), None))
                 .map_err(words)?;
-            format!("{}'s folder is {}.", l.name, dir.display())
+            match thea_server::files::outside_question(&config, f) {
+                Some(q) => format!("{}'s folder is {}. {q}", l.name, dir.display()),
+                None => format!("{}'s folder is {}.", l.name, dir.display()),
+            }
         }
         LibraryChange::Uploads(on) => {
             board
