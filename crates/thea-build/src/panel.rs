@@ -41,6 +41,8 @@ struct State {
     /// Which items (or the screen) the fields are for: another choice
     /// starts the panel at its top.
     whose: String,
+    /// The numbers are being set to follow a drag, not by the admin.
+    following: bool,
 }
 
 impl Panel {
@@ -159,6 +161,7 @@ fn on_screen(app: &Shared) -> bool {
 /// Builds the fields for what is selected now (unless they show it already).
 pub fn show(app: &Shared, ui: &Ui) {
     if app.borrow().drag.is_some() {
+        follow_drag(app, ui);
         return;
     }
     let chosen = selected(app);
@@ -322,7 +325,33 @@ fn problem(app: &Shared, key: &str, value: &str) -> Option<String> {
 
 /// Sets `key` to `value` on every selected item, as one undo step (a run of
 /// changes to the same field joins it).
+/// During a drag, Left, Top, Width and Height follow the one item
+/// dragged (the fields are built again when it ends).
+fn follow_drag(app: &Shared, ui: &Ui) {
+    let chosen = selected(app);
+    let [(_, item)] = chosen.as_slice() else {
+        return;
+    };
+    let controls = ui.panel.state.borrow().controls.clone();
+    ui.panel.state.borrow_mut().following = true;
+    for key in ["x", "y", "w", "h"] {
+        if let (Some(spin), Some(v)) = (
+            controls
+                .get(key)
+                .and_then(|w| w.downcast_ref::<gtk::SpinButton>()),
+            props::get(item, key).and_then(|v| v.parse::<f64>().ok()),
+        ) && spin.value() != v
+        {
+            spin.set_value(v);
+        }
+    }
+    ui.panel.state.borrow_mut().following = false;
+}
+
 fn apply(app: &Shared, ui: &Ui, prop: &Prop, value: &str) {
+    if ui.panel.state.borrow().following {
+        return;
+    }
     if let Some(e) = problem(app, prop.key, value) {
         say(ui, Err(format!("{}: {e}", prop.label)));
         return;
