@@ -15,6 +15,12 @@ end, so not even the admin can read them.
 
 <p align="center"><img src="docs/images/main-menu.png" width="800" alt="The main menu of a TheaBBS board in the terminal: eight big buttons for forums, files, mail, chat, who's online, house rules, announcements and sign out"></p>
 
+<p align="center"><img src="screenshots/08-files-library.jpg" width="800" alt="The Cloud Nine demo board in the terminal: glossy icons on torn paper over a turquoise lake, with a picture library window open showing thumbnails of skies, flowers and water"></p>
+
+<p align="center"><i>The same program, two boards: the plain starter board every new board begins with, and
+the <a href="demo/cloud-nine/">Cloud Nine demo</a>, restyled by its admin. More in the
+<a href="screenshots/">screenshot gallery</a>.</i></p>
+
 The guides and specifications are also on the [wiki](https://github.com/bmasters-dev/TheaBBS/wiki).
 Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcome in
 [Discussions](https://github.com/bmasters-dev/TheaBBS/discussions), bugs in issues; see

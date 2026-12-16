@@ -2,6 +2,7 @@
 
 TheaBBS running the Cloud Nine BBS demo board (`demo/cloud-nine/`). Every
 member, post, song and picture on it is made up. All captures are 1920×1080.
+Every shot is of a maximized terminal.
 
 ## Board screens
 
@@ -18,8 +19,8 @@ The Cloud Nine screens, drawn by the board and shown in the terminal.
 | ![](07-files.jpg) | **Files**: ways into the pictures, songs, videos and documents. |
 | ![](08-files-library.jpg) | **Files, a library open**: Cloud pictures over the files screen. |
 | ![](09-chat.jpg) | **Chat**: Lobby, Cloud Nine Café, Music Lounge and the Games room. |
-| ![](10-mail.jpg) | **Mail**: the mailbox, sealed with keys only your terminal holds. |
-| ![](11-whos-online.jpg) | **Who's online**: two people on at once. |
+| ![](10-mail.jpg) | **Mail**: the mailbox, with four new letters, sealed with keys only your terminal holds. |
+| ![](11-whos-online.jpg) | **Who's online**: two people on at once (seen by Nimbus). |
 | ![](12-games.jpg) | **Games corner**: trivia and the board's poll. |
 | ![](13-settings.jpg) | **Settings**: games, two-step sign-in, about you and the password. |
 | ![](14-password.jpg) | **Your password**: changing it from Settings. |
@@ -38,14 +39,14 @@ The terminal's own windows, filled with the demo's content.
 | | |
 |---|---|
 | ![](22-forum-topics.jpg) | **Forum topics**: General chat's topic list, with a thread open. |
-| ![](23-forum-thread.jpg) | **A long thread**: replies quoting earlier messages. |
+| ![](23-forum-thread.jpg) | **A long thread**: the forum window maximized, a reply quoting an earlier message. |
 | ![](24-picture-gallery.jpg) | **Picture gallery**: Cloud pictures as thumbnails. |
 | ![](25-picture-viewer.jpg) | **Picture viewer**: one picture big, with its rating. |
 | ![](26-file-details.jpg) | **File details**: the list view and a file's star rating. |
 | ![](27-music-player.jpg) | **Music**: the Songs library with the player and its queue open. |
-| ![](28-video.jpg) | **Video**: drifting clouds, playing. |
-| ![](29-chat-cafe.jpg) | **Cloud Nine Café**: a chat room with its history and who is here. |
-| ![](30-whos-online-list.jpg) | **Who's online, the list**: three members and what they are doing. |
+| ![](28-video.jpg) | **Video**: a dolphin at sunset, paused mid-leap. |
+| ![](29-chat-cafe.jpg) | **Cloud Nine Café**: a chat room with its history and who is here (Nimbus and Visitor). |
+| ![](30-whos-online-list.jpg) | **Who's online, the list**: Visitor, Nimbus and Skywatcher, and what they are doing. |
 | ![](31-search.jpg) | **Search**: files and forum messages about clouds. |
 | ![](32-member-profile.jpg) | **A member's profile**: picture, home town and profile fields, from Search. |
 | ![](33-mail.jpg) | **Mail**: the welcome letters, end-to-end encrypted. |
