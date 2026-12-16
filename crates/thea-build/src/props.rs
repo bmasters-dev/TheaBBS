@@ -795,8 +795,39 @@ pub fn parse_actions(s: &str) -> Result<Vec<Action>, String> {
     s.lines()
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
-        .map(|(n, l)| ron_value::<Action>(l).map_err(|e| format!("line {}: {e}", n + 1)))
+        .map(|(n, l)| {
+            ron_value::<Action>(l).map_err(|e| match needs_parts(l.trim()) {
+                Some(hint) => format!("line {}: {hint}", n + 1),
+                None => format!("line {}: {e}", n + 1),
+            })
+        })
         .collect()
+}
+
+/// For a step written bare that takes parts (`OpenForums`), what it
+/// needs, with an example.
+fn needs_parts(line: &str) -> Option<String> {
+    let example = match line {
+        "OpenForums" => r#"OpenForums(forum: "main", title: "Forums")"#,
+        "OpenLibraries" => r#"OpenLibraries(forum: "main", title: "Files")"#,
+        "Document" => r#"Document(name: "rules", title: "House rules")"#,
+        "Goto" => r#"Goto("games")"#,
+        "Chat" => r#"Chat("lobby")"#,
+        "Upload" => r#"Upload("uploads")"#,
+        "WriteMail" => r#"WriteMail("{bbs.admin}")"#,
+        "Message" => r#"Message("Hello")"#,
+        "SetFlag" | "ClearFlag" | "ToggleFlag" => {
+            return Some(format!(
+                r#"{line} needs the flag's name in brackets, such as {line}("vip"). Add a step… asks for it."#
+            ));
+        }
+        "Plugin" => r#"Plugin(name: "trivia")"#,
+        "PlaySound" => r#"PlaySound("snd/bell.ogg")"#,
+        _ => return None,
+    };
+    Some(format!(
+        "{line} needs its parts in brackets, such as {example}. Add a step… asks for each."
+    ))
 }
 
 /// Sets field `key` to `value` (as [`get`] gives it).
@@ -1212,5 +1243,13 @@ mod tests {
         for c in CONDITION_EXAMPLES {
             assert_eq!(check_condition(c), Ok(()), "{c}");
         }
+    }
+
+    #[test]
+    fn a_bare_step_that_needs_parts_says_which() {
+        let e = parse_actions("Back\nOpenForums").unwrap_err();
+        assert!(e.starts_with("line 2: OpenForums needs its parts"), "{e}");
+        assert!(e.contains(r#"title: "Forums""#), "{e}");
+        assert!(parse_actions(r#"OpenForums(forum: "main", title: "Forums")"#).is_ok());
     }
 }
