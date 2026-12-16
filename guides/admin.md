@@ -1,7 +1,7 @@
 # Running a TheaBBS board: the admin guide
 
 This guide is for the **admin**, the person who runs a board. It covers
-TheaBBS as of milestone M10: forums, file libraries, search, mail
+TheaBBS as of milestone M11: forums, file libraries, search, mail
 with attachments, chat rooms, private chat, chat requests, documents, time
 limits, credits, members' profiles, add-ons, the screen builder, and the
 admin's own tools.
@@ -188,7 +188,8 @@ terminal guide, section 1). In the `TheaBBS` folder:
 cargo build --release
 ```
 
-The five programs end up in `target/release/`. The examples in this guide
+The six programs (`thea-server`, `thea-admin`, `thea-conf`, `thea-term`,
+`thea-view` and `thea-build`) end up in `target/release/`. The examples in this guide
 call them by name alone: either copy them to a folder on your `PATH`
 (such as `~/.local/bin`), or type the whole path
 (`~/TheaBBS/target/release/thea-admin`). Section 2 sets up a board in a
@@ -244,7 +245,10 @@ Every `thea-admin` command finds the board with
 `./thea-server.toml`, then `/etc/theabbs/thea-server.toml`. The examples below
 leave `--config` out. `thea-admin help` (or `--help`) lists every
 command; a word it doesn't understand after a command, such as
-`user bogus`, shows the usage of that command only.
+`user bogus`, shows the usage of that command only. A name or an
+amount with a space in it (the template `new member`, `10 MB`) needs no
+quotes when it is the last thing on the line; anywhere else, put it in
+quotes.
 
 Most settings changed with `thea-admin` reach a running board within
 a second. Changes to `thea-server.toml` itself need `thea-server` restarted.
@@ -353,6 +357,7 @@ switched off.
 ```
 thea-admin access [local | internet]
 thea-admin join [open | approval | invite | closed]
+thea-admin join template [<template>]
 thea-admin guests [on | off]
 thea-admin walled-garden [on | off]
 thea-admin two-step [none | admins | everyone]
@@ -363,7 +368,7 @@ thea-admin usernames [reserve | allow <username>]
 Each command with no value after it shows the current setting.
 
 - **access**: `internet` (the default on a new board) lets anyone who can
-  reach the server connect. `local` allows only this machine and private
+  reach the server connect. `local` allows only this computer and private
   addresses: 127.x.x.x, 10.x.x.x, 172.16–31.x.x, 192.168.x.x, 169.254.x.x,
   and for IPv6 `::1`, `fc00::/7` and `fe80::/10`. Carrier-grade addresses,
   100.64.x.x to 100.127.x.x (what some providers and Tailscale hand out),
@@ -381,7 +386,9 @@ Each command with no value after it shows the current setting.
   a message instead. `open` approves
   at once; `invite` needs an invitation code; `closed` takes no one new.
 - **Approving**: `user pending` lists the accounts waiting.
-  `user approve <username>` puts one on the `new member` template, at once,
+  `user approve <username>` puts one on the `new member` template
+  (`join template <template>` chooses another; it also goes to those who
+  join in `open` and `invite` mode), at once,
   even if they are online: they get a notice saying so, and the board's
   log notes "approved while on". (The launcher, `TheaBBS.sh` in the
   TheaBBS folder, has this in its menu as **Approve a new member**.)
@@ -450,7 +457,9 @@ thea-admin user remove <username> [--erase] [--yes]
 - **show** prints the account: the real name they gave when joining,
   whether they are approved, template, flags (all, and their own), calls,
   two-step, credits, what they wrote about themselves, their last day,
-  and each allowance with what is used and left.
+  and each allowance with what is used and left (a per-visit allowance
+  shows only its amount: what a visit used is counted while it lasts,
+  in **Who's online (admin)**).
 - **flag** gives (+) or takes away (−) a member's own flags. Flags that
   come from their template stay.
 - **template** puts a member on a template. Without `--minimum`, their
@@ -526,7 +535,7 @@ no longer fit it, and says how many.
 
 ```
 thea-admin profile-field list
-thea-admin profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|admins]
+thea-admin profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|admin]
 thea-admin profile-field set <key> name|kind|help|choices|shown-to <value>
 thea-admin profile-field up|down <key>
 thea-admin profile-field remove <key> [--yes]
@@ -604,7 +613,8 @@ The starter board has these templates:
 
 (30 minutes a visit is the only time limit on the starter board.)
 
-It also has these flags: `admin` (every admin power) and `games` (an
+It also has these flags: `admin` (every admin power), `trusted_uploader`
+(their uploads skip approval, section 8) and `games` (an
 example that members turn on and off themselves in Settings).
 
 ```
@@ -616,7 +626,7 @@ thea-admin template balance <name> <credits>
 thea-admin template screens <name> on|off
 thea-admin template remove <name> [--yes]
 thea-admin flag list
-thea-admin flag define <name> [--description <text>] [--screen-settable] [--everyone]
+thea-admin flag define <name> [--description <text>] [--screen-settable [yes|no]] [--everyone [yes|no]]
 thea-admin flag remove <name> [--yes]
 ```
 
@@ -648,7 +658,9 @@ thea-admin flag remove <name> [--yes]
   unless `[time] stop_for_uploads` is false). They are told at 5 minutes
   and at 1 minute left. At zero they get `[time] finish_minutes` (2) to
   finish, then the **out_of_time** screen (with Sign out and Ask the
-  admin to chat) that they can't leave; their other windows close. Two minutes
+  admin to chat) that they can't leave; their other windows close. If you
+  give them more time meanwhile (their template's minutes, say), the next
+  board minute tells them so and takes them back to the home screen. Two minutes
   later they are signed out, or a minute after a private chat with you
   ends, if you took their chat request. The activity log gets one "ran out of
   time" entry when the screen appears; the sign-out that follows is a
@@ -666,10 +678,12 @@ thea-admin flag remove <name> [--yes]
   (section 15).
 - Guests only ever see file lists: no pictures, videos or downloads,
   whatever the permissions say. New boards give the `guest` template 0 of
-  all four file allowances to show it.
+  all five file allowances to show it.
 - `--screen-settable` lets screens set and clear the flag (`SetFlag`).
   Only such flags can be changed by members. `--everyone` gives a flag to
-  every account.
+  every account. `flag define` on a flag that exists changes it: what you
+  leave out stays as it was, and `--screen-settable no` or `--everyone
+  no` turns a switch off.
 - `template screens <name> on` lets screens put a member on that template
   (`ApplyTemplate`). Leave it off for any template that carries power.
 
@@ -677,8 +691,8 @@ thea-admin flag remove <name> [--yes]
 
 ```
 thea-admin permission [list]
-thea-admin permission set <permission> <expression> [--forum <name>]
-thea-admin permission clear <permission> [--forum <name>]
+thea-admin permission set <permission> <expression> [--forum <name> | --library <name>]
+thea-admin permission clear <permission> [--forum <name> | --library <name>]
 thea-admin forum [list]
 thea-admin forum create <name> <title> [--description <text>]
 thea-admin forum rename <name> <title> [--description <text>]
@@ -1050,8 +1064,11 @@ thea-admin time-zone [<zone> | server]
 ```
 
 Screens show times in the board's time zone, which is the server's own
-until you set it (an IANA name such as `America/Chicago`). The board's
-log (what `thea-server` prints) always uses UTC, ending in `Z`.
+until you set it (an IANA name such as `America/Chicago`). So do
+`thea-admin`, `thea-conf`, and backups' names and times. The terminal's
+own windows (chat rooms, **Admin → Activity log**) show times in the
+member's computer's zone. The board's log (what `thea-server` prints)
+always uses UTC, ending in `Z`.
 
 ## 14. Backups
 
@@ -1096,7 +1113,9 @@ thea-admin backup folder <folder>|default
   - `backup library-files on` makes it take library files too (off at
     first).
   - `backup folder` sends them elsewhere: a folder on another disk is
-    best. `backup list` shows that folder too.
+    best. `backup list` shows that folder too. Scheduled backups already
+    in the old folder stay there, and are no longer counted or deleted:
+    move or delete them yourself.
   - `job at backup weekly on Sunday at 04:00` makes it weekly; `job off
     backup` stops it.
 - `thea-conf`'s **Backups** page does the same with buttons.
@@ -1171,7 +1190,7 @@ thea-admin file uploader <library> <name> <username | nobody>
 
 ## 16. The Admin menu in the terminal
 
-When you call your board, the terminal's menu bar has a **Admin** menu.
+When you call your board, the terminal's menu bar has an **Admin** menu.
 Each item is a window of its own, and shown only to members holding its
 power (section 7), so you can give a helper just one:
 
@@ -1217,8 +1236,11 @@ thea-admin activity days <n>
 ```
 
 - `activity` shows the last day, oldest first (`--days` for more, `--top`
-  for more than 50). Changes made with `thea-admin` or `thea-conf` end
-  "(by the admin, with thea-admin)".
+  for more than 50, `--top 0` for all). `--kind` takes a kind as
+  `activity kinds` lists it, or as the windows show it (`"chat
+  request"`). Changes made with `thea-admin` or `thea-conf` end
+  "(by the admin, with thea-admin)"; what you did to one member is filed
+  under them, so `activity user <username>` finds it.
 - `activity keep` chooses which kinds are written; `activity days` how
   long entries are kept (90 days at first). Sign-in records, which hold
   addresses, go after the same number of days.

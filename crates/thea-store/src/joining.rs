@@ -116,7 +116,9 @@ impl Store {
             ));
         }
         if days.is_some_and(|d| !(1..=3650).contains(&d)) {
-            return Err(StoreError::Refused("an invitation lasts 1 to 3650 days".into()));
+            return Err(StoreError::Refused(
+                "an invitation lasts 1 to 3650 days (or 0 for no end date)".into(),
+            ));
         }
         // 16 random bits per letter keeps the modulo bias negligible.
         let bytes = random::<24>()?;

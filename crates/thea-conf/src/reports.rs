@@ -31,7 +31,11 @@ pub fn set_limit(board: &Board, n: i64) -> Result<String, String> {
     Ok(if n == 0 {
         "Reports no longer hide a profile by themselves.".into()
     } else {
-        format!("{n} reports now hide a profile until you look.")
+        format!(
+            "{} now {} a profile until you look.",
+            thea_server::words::count(n, "report", "reports"),
+            if n == 1 { "hides" } else { "hide" }
+        )
     })
 }
 

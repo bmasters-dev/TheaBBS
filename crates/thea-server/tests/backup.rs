@@ -155,7 +155,11 @@ fn refuses_what_is_not_a_backup() {
     let dir = tempfile::tempdir().expect("dir");
     let file = dir.path().join("x.zip");
     fs::write(&file, "not a zip").expect("write");
-    assert!(backup::check(&file).expect_err("no").contains("not a zip"));
+    assert!(
+        backup::check(&file)
+            .expect_err("no")
+            .contains("not even a zip file")
+    );
     let f = fs::File::create(&file).expect("create");
     let mut zip = zip::ZipWriter::new(f);
     zip.start_file("../evil.txt", zip::write::SimpleFileOptions::default())

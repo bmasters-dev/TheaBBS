@@ -234,10 +234,28 @@ pub struct Restored {
 }
 
 fn stamp(format: &str) -> String {
+    stamp_in(&jiff::tz::TimeZone::system(), format)
+}
+
+fn stamp_in(tz: &jiff::tz::TimeZone, format: &str) -> String {
     jiff::Timestamp::now()
-        .to_zoned_datetime(jiff::tz::TimeZone::system())
+        .to_zoned_datetime(tz.clone())
         .strftime(format)
         .to_string()
+}
+
+/// The board's time zone, as screens and `backup schedule` use it: backup
+/// names and times are in it too (the guide test's A23).
+async fn board_zone(store: &Store) -> jiff::tz::TimeZone {
+    let name = crate::facts::json_string(
+        store
+            .setting(crate::facts::TIME_ZONE)
+            .await
+            .ok()
+            .flatten()
+            .as_deref(),
+    );
+    crate::facts::time_zone(None, name.as_deref())
 }
 
 /// Whether `path` is `dir` or inside it, comparing the folders as written
@@ -312,7 +330,9 @@ async fn make(
     };
     let to = to.map_or_else(|| board_dir.join(BACKUPS_DIR), Path::to_path_buf);
     private_dir(&to).map_err(|e| format!("{}: {e}", to.display()))?;
-    let when = stamp("%Y-%m-%d-%H%M%S");
+    let tz = board_zone(store).await;
+    let when = stamp_in(&tz, "%Y-%m-%d-%H%M%S");
+    let made_at = stamp_in(&tz, "%Y-%m-%d %H:%M:%S %Z");
     // The name is claimed by making its `.part` file, so two backups
     // started in the same second each get their own (the guide test's A9).
     let mut n = 1;
@@ -376,6 +396,7 @@ async fn make(
             &library_dirs,
             library_files,
             board,
+            made_at,
         );
         let _ = fs::remove_file(&snap2);
         match r {
@@ -410,6 +431,7 @@ fn write_zip(
     library_dirs: &[(String, PathBuf)],
     library_files: bool,
     board: String,
+    made: String,
 ) -> Result<Manifest, String> {
     let io = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
     // Made, empty, when its name was claimed.
@@ -526,7 +548,7 @@ fn write_zip(
     let manifest = Manifest {
         format: FORMAT,
         board,
-        made: stamp("%Y-%m-%d %H:%M:%S %:z"),
+        made,
         library_files,
         left_out,
         kept,
@@ -544,9 +566,17 @@ fn write_zip(
 }
 
 fn open_archive(file: &Path) -> Result<zip::ZipArchive<io::BufReader<File>>, String> {
-    let f = File::open(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    zip::ZipArchive::new(io::BufReader::new(f))
-        .map_err(|e| format!("{}: not a zip file: {e}", file.display()))
+    // Said plainly (the guide test's A25).
+    let f = File::open(file).map_err(|e| match e.kind() {
+        io::ErrorKind::NotFound => format!("there is no file {}", file.display()),
+        _ => format!("{}: {e}", file.display()),
+    })?;
+    zip::ZipArchive::new(io::BufReader::new(f)).map_err(|_| {
+        format!(
+            "{} is not a TheaBBS backup: it is not even a zip file",
+            file.display()
+        )
+    })
 }
 
 fn manifest_of(archive: &mut zip::ZipArchive<io::BufReader<File>>) -> Result<Manifest, String> {

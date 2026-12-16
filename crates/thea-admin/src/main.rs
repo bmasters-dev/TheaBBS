@@ -110,6 +110,9 @@ usage:
   thea-admin [--config <file or board folder>] join [open | approval | invite | closed]
       Shows or sets how people join: at once, after your approval (the
       default), with an invitation code, or not at all.
+  thea-admin [--config <file or board folder>] join template [<template>]
+      Shows or sets the template members get when they join or are
+      approved (new member at first).
   thea-admin [--config <file or board folder>] user pending
   thea-admin [--config <file or board folder>] user approve <username>
       Lists the accounts waiting for approval, or approves one: it gets
@@ -328,12 +331,12 @@ usage:
       Shows the usernames nobody may join with, or adds or removes one.
       `allow` also lets go of a removed member's username before its 90 days.
   thea-admin [--config <file or board folder>] access [local | internet]
-      Shows or sets who may connect: only the local network (this machine and
+      Shows or sets who may connect: only the local network (this computer and
       private addresses such as 192.168.x.x), or the internet too. A
       running server picks the change up within a second.
   thea-admin [--config <file or board folder>] time-zone [<zone> | server]
       Shows or sets the board's time zone, an IANA name such as
-      Europe/London. `server` goes back to the server's own zone.
+      America/Chicago. `server` goes back to the server's own zone.
   thea-admin [--config <file or board folder>] room [list]
   thea-admin [--config <file or board folder>] room create <name> <title> [--topic <text>]
   thea-admin [--config <file or board folder>] room topic <name> <text>
@@ -502,7 +505,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
     let shown_to = option(&mut args, "--shown-to")?;
     let kind = option(&mut args, "--kind")?
         .map(|k| {
-            Kind::from_name(&k)
+            // "chat request", as the windows show it, works too (A26).
+            Kind::from_name(&k.trim().to_lowercase().replace([' ', '-'], "_"))
                 .ok_or_else(|| format!("--kind {k:?} is not a kind of entry (`activity kinds` lists them)"))
         })
         .transpose()?;
@@ -598,7 +602,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .user_by_username(username)
                 .await
                 .map_err(words_of)?
-                .ok_or_else(|| format!("no user called {username:?}"))?;
+                .ok_or_else(|| format!("no member called {username:?}"))?;
             let password = ask_twice(&format!("Temporary password for {}", u.username))?;
             store
                 .set_password(u.id, &password, true)
@@ -760,7 +764,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["user", "template", username, template] => {
+        ["user", "template", username, template @ ..] if !template.is_empty() => {
+            // The rest is one name, so `new member` works unquoted (A11).
+            let template = &template.join(" ");
             let store = open(config.as_deref()).await?;
             let u = find_user(&store, username).await?;
             let t = find_template(&store, template).await?;
@@ -790,7 +796,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             Ok(())
         }
-        ["template", "show", name] => {
+        ["template", "show", name @ ..] if !name.is_empty() => {
+            let name = &name.join(" ");
             let store = open(config.as_deref()).await?;
             let t = find_template(&store, name).await?;
             println!("{}: {}", t.name, t.description);
@@ -885,7 +892,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             .await;
             Ok(())
         }
-        ["template", "allow", name, resource, period, amount] => {
+        ["template", "allow", name, resource, period, amount @ ..] if !amount.is_empty() => {
+            // `10 MB` works unquoted, as the guide writes it (A11).
+            let amount = &amount.join(" ");
             let store = open(config.as_deref()).await?;
             let t = find_template(&store, name).await?;
             let amount = thea_server::amounts::parse(resource, amount)?;
@@ -973,6 +982,43 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             walled_note(&store).await;
             Ok(())
         }
+        ["join", "template", name @ ..] => {
+            // Which template members get on joining or approval (A13).
+            use thea_server::session::{DEFAULT_NEW_MEMBER_TEMPLATE, NEW_MEMBER_TEMPLATE};
+            let store = open(config.as_deref()).await?;
+            if name.is_empty() {
+                let now = json_string(
+                    store
+                        .setting(NEW_MEMBER_TEMPLATE)
+                        .await
+                        .map_err(words_of)?
+                        .as_deref(),
+                )
+                .unwrap_or_else(|| DEFAULT_NEW_MEMBER_TEMPLATE.to_string());
+                println!("New members get the template {now} when they join or are approved.");
+                return Ok(());
+            }
+            let t = find_template(&store, &name.join(" ")).await?;
+            if t.name.contains(['"', '\\']) {
+                return Err(format!("{:?}: pick a template name without quotes", t.name));
+            }
+            store
+                .set_setting(NEW_MEMBER_TEMPLATE, &format!("\"{}\"", t.name))
+                .await
+                .map_err(words_of)?;
+            println!(
+                "New members get the template {} when they join or are approved. Members already on the board keep theirs.",
+                t.name
+            );
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("new members get the template {}", t.name),
+            )
+            .await;
+            Ok(())
+        }
         ["join", mode] => {
             let m = JoinMode::parse(mode)
                 .ok_or_else(|| format!("{mode:?} is not a join mode: open, approval, invite or closed"))?;
@@ -1028,7 +1074,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("{}", expired_line(v.as_deref()));
             Ok(())
         }
-        ["expired", what] => {
+        ["expired", what @ ..] if !what.is_empty() => {
+            let joined = what.join(" ");
+            let what = &joined.as_str();
             let store = open(config.as_deref()).await?;
             let value = match *what {
                 "keep" => "null".to_string(),
@@ -1072,10 +1120,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 });
                 let waiting = if m.approved { "" } else { ", waiting for approval" };
                 println!(
-                    "  {:<20} {:<12} {:>5} visits, {last}{waiting}",
+                    "  {:<20} {:<12} {:>11}, {last}{waiting}",
                     m.username,
                     m.template.as_deref().unwrap_or("-"),
-                    m.visits
+                    count(m.visits, "visit", "visits")
                 );
             }
             Ok(())
@@ -1187,7 +1235,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .user_by_username(username)
                 .await
                 .map_err(words_of)?
-                .ok_or_else(|| format!("no user called {username:?}"))?;
+                .ok_or_else(|| format!("no member called {username:?}"))?;
             let how = if erase { How::Erase } else { How::Remove };
             // Refused before asking when it can't be done (the only admin).
             removal::check(&store, u.id).await?;
@@ -1316,6 +1364,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             )
             .await;
             println!("{p}: {}", expression.trim());
+            // A flag nobody defined is likely a typo (the guide test's A29).
+            for f in flags_named(expression) {
+                if store.flag_definition(&f).await.map_err(words_of)?.is_none() {
+                    println!(
+                        "Note: no flag \"{f}\" is defined (`flag list` shows them). It works once someone holds it."
+                    );
+                }
+            }
             Ok(())
         }
         ["permission", "clear", p] => {
@@ -1411,7 +1467,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note(&store, Kind::Setting, None, done.log).await;
             Ok(())
         }
-        ["template", "remove", name] => {
+        ["template", "remove", name @ ..] if !name.is_empty() => {
+            let name = &name.join(" ");
             let store = open(config.as_deref()).await?;
             let t = find_template(&store, name).await?;
             let question = remove_areas::template_question(&store, t.id).await?;
@@ -1460,10 +1517,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     .map_or("?", |c| c.name.as_str());
                 let files = store.files(l.id, true, None).await.map_err(words_of)?.len();
                 println!(
-                    "{:<16} {:<24} {:>5} files  in {conf}{}",
+                    "{:<16} {:<24} {:>11}  in {conf}{}",
                     l.name,
                     l.title,
-                    files,
+                    count(files as i64, "file", "files"),
                     match (l.writable, l.moderated) {
                         (false, _) => "",
                         (true, true) => ", uploads allowed",
@@ -1751,7 +1808,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     .map_or_else(|| ("?".to_string(), 0), |l| (l.name, l.price));
                 println!("{lib:<16} {}", file_line(&f, price));
                 for other in thea_server::files::looks_like(&store, &cfg, &f).await {
-                    println!("{:<16}   looks like {other}", "");
+                    // The list may end "and 3 more" (T21).
+                    if other.starts_with("and ") {
+                        println!("{:<16}   {other}", "");
+                    } else {
+                        println!("{:<16}   looks like {other}", "");
+                    }
                 }
             }
             Ok(())
@@ -2012,7 +2074,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 return Ok(());
             }
             let said = thea_server::files::approve(&store, &cfg, &f, bonus.unwrap_or(0)).await?;
-            println!("{said} {} hears by mail at their next visit.", uploader(&f));
+            println!(
+                "{said} {} gets a letter from the board: at once if they are on, else at their next visit.",
+                uploader(&f)
+            );
             note_about(
                 &store,
                 Kind::FileApproved,
@@ -2039,7 +2104,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             let said =
                 thea_server::files::reject(&store, &cfg, &l, &f, reason.as_deref().unwrap_or("")).await?;
-            println!("{said} {} hears by mail at their next visit.", uploader(&f));
+            println!(
+                "{said} {} gets a letter from the board: at once if they are on, else at their next visit.",
+                uploader(&f)
+            );
             let why = reason.as_deref().map_or(String::new(), |r| format!(": {r}"));
             note_about(
                 &store,
@@ -2493,7 +2561,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["time-zone", zone] => {
             if !known_time_zone(zone) || zone.contains(['"', '\\']) {
                 return Err(format!(
-                    "{zone:?} is not a time zone this machine knows: use a name such as Europe/London"
+                    "{zone:?} is not a time zone this computer knows: use a name such as America/Chicago"
                 ));
             }
             let store = open(config.as_deref()).await?;
@@ -2588,7 +2656,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 None => ("everyone who's online".to_string(), None),
                 Some(h) => match store.user_by_username(h).await.map_err(words_of)? {
                     Some(u) => (u.username.clone(), Some(u.id)),
-                    None => return Err(format!("there is no user called {h}")),
+                    None => return Err(format!("there is no member called {h}")),
                 },
             };
             store.broadcast(text, user).await.map_err(words_of)?;
@@ -2904,7 +2972,16 @@ async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
         }
         ["fine", username] => {
             let u = find_user(&store, username).await?;
+            let hidden = store.is_hidden(What::Profile, u.id).await.map_err(words_of)?;
             let n = store.clear_reports(What::Profile, u.id).await.map_err(words_of)?;
+            if n == 0 && !hidden {
+                // Nothing to say fine to (the guide test's A25).
+                println!(
+                    "Nobody has reported {}'s profile, and it is not hidden.",
+                    u.username
+                );
+                return Ok(());
+            }
             note(
                 &store,
                 Kind::Report,
@@ -2941,7 +3018,11 @@ async fn report(config: Option<&str>, words: &[&str]) -> Result<(), String> {
             if n == 0 {
                 println!("Reports never hide a profile by themselves.");
             } else {
-                println!("{n} members' reports hide a profile until you look at it.");
+                println!(
+                    "{} {} a profile until you look at it.",
+                    count(n, "member's report", "members' reports"),
+                    if n == 1 { "hides" } else { "hide" }
+                );
             }
             Ok(())
         }
@@ -3548,6 +3629,28 @@ async fn activity(
 
 /// A command that matched nothing: what was typed, and the usage lines
 /// for that command only, not all hundred of them (#54).
+/// The flags a condition names as `flag.<name>`, each once.
+fn flags_named(expression: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = expression;
+    while let Some(i) = rest.find("flag.") {
+        let before = rest[..i].chars().next_back();
+        let after = &rest[i + 5..];
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+            && !name.is_empty()
+            && !out.contains(&name.to_ascii_lowercase())
+        {
+            out.push(name.to_ascii_lowercase());
+        }
+        rest = after;
+    }
+    out
+}
+
 fn not_understood(words: &[&str], first: &str) -> String {
     let mut lines = Vec::new();
     let mut taking = false;
@@ -3573,7 +3676,8 @@ fn not_understood(words: &[&str], first: &str) -> String {
         format!("there is no command \"{first}\". `thea-admin --help` lists them all.")
     } else {
         format!(
-            "\"{typed}\" is not a command this tool knows. For {first}:\n{}",
+            "\"{typed}\" is not a command this tool knows. For {first}:\n{}\n\
+             (A name or an amount with a space in it goes in quotes: \"new member\", \"10 MB\".)",
             lines.join("\n")
         )
     }
@@ -3650,7 +3754,7 @@ async fn find_user(store: &Store, username: &str) -> Result<thea_store::User, St
         .user_by_username(username)
         .await
         .map_err(words_of)?
-        .ok_or_else(|| format!("no user called {username:?}"))
+        .ok_or_else(|| format!("no member called {username:?}"))
 }
 
 async fn find_template(store: &Store, name: &str) -> Result<thea_store::Template, String> {

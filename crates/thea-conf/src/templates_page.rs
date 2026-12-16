@@ -367,7 +367,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
     }
     let (scroll, content) = ui::page(
         "Flags",
-        "Flags are words members hold, which conditions test (user.flags has \"vip\"). A flag works without a definition; defining one describes it, gives it to everyone, or lets screens set it.",
+        "Flags are words members hold, which conditions test (flag.vip, or \"vip\" in user.flags). A flag works without a definition; defining one describes it, gives it to everyone, or lets screens set it.",
     );
     scroll.set_vexpand(true);
     holder.append(&scroll);

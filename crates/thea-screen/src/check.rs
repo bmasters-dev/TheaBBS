@@ -54,7 +54,7 @@ impl Named {
             Named::Room => "chat room",
             Named::Document => "document",
             Named::Library => "library",
-            Named::Forum => "conference",
+            Named::Forum => "forum",
             Named::Field => "profile field",
             Named::AddOn => "add-on",
             Named::Flag | Named::ScreenFlag => "flag",

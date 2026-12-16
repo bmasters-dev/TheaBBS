@@ -131,6 +131,10 @@ impl Session {
         // A footer's time left follows the board's minute, not the clock's.
         self.tick_screen().await;
         if self.clock.out || self.clock.finish.is_some() {
+            // The admin gave them more time meanwhile (the guide test's A17).
+            if self.minutes_left().await.is_none_or(|l| l > 0) {
+                self.more_time().await;
+            }
             return;
         }
         let Some(left) = self.minutes_left().await else {
@@ -184,6 +188,27 @@ impl Session {
             self.close_slot(channel);
         }
         self.goto(OUT_OF_TIME).await;
+    }
+
+    /// Time again after it ran out: the minutes to finish, or the
+    /// `out_of_time` screen, end, and the visit goes on from home.
+    async fn more_time(&mut self) {
+        let was_out = self.clock.out;
+        self.clock.out = false;
+        self.clock.finish = None;
+        self.clock.end = None;
+        self.clock.warned = None;
+        if let Some(u) = self.user() {
+            info!(user = %u.username, "more time after running out");
+        }
+        self.notify(
+            NoticeKind::Board,
+            "You have more time on the board now: carry on.",
+        );
+        if was_out {
+            let home = self.board.config.server.home.clone();
+            self.goto(&home).await;
+        }
     }
 
     /// Tells the admin's who's-online list the minutes left.

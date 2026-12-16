@@ -57,6 +57,7 @@ fn builtin_help(section: &str, key: &str) -> &'static str {
             "Sent to members who are not using the TheaBBS terminal; then the line drops."
         }
         ("server", "home") => "The first screen after signing in, and where Home goes.",
+        ("mail", "attachment_mib") => "The size of one letter's files together, in MiB.",
         ("server", "min_terminal") => "Terminals older than this version are asked to update.",
         ("paths", _) => {
             "A folder or file of the board, relative to the board folder. Edit the settings file by hand, with the board stopped, to move it."
@@ -151,13 +152,31 @@ impl Settings {
             }
         };
         let text = doc.to_string();
-        Config::parse(&text, &self.dir()).map_err(|e| format!("not saved: {e}"))?;
+        Config::parse(&text, &self.dir())
+            .map_err(|e| format!("not saved: {}", plain_error(section, key, &e)))?;
         let tmp = self.path.with_extension("toml.saving");
         std::fs::write(&tmp, &text).map_err(|e| format!("{}: {e}", tmp.display()))?;
         std::fs::rename(&tmp, &self.path).map_err(|e| format!("{}: {e}", self.path.display()))?;
         self.doc = doc;
         Ok(())
     }
+}
+
+/// The board's word for a refused value, in one line for the status bar:
+/// a TOML error's own line, not the file around it (the guide test's A21).
+fn plain_error(section: &str, key: &str, e: &str) -> String {
+    if !e.starts_with("TOML parse error") {
+        return e.to_string();
+    }
+    let last = e.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(e).trim();
+    if last.contains("integer `-") && last.contains("expected u") {
+        return format!("{section}.{key} can't be below 0");
+    }
+    if last.contains("out of range") || last.contains("too large") || last.contains("invalid value: integer")
+    {
+        return format!("{section}.{key} is too big");
+    }
+    format!("{section}.{key}: {last}")
 }
 
 /// `# A comment\n# more` as `A comment more`.
@@ -230,7 +249,11 @@ mod tests {
         let e = s
             .set("forums", "edit_minutes", &Kind::Number(-1))
             .expect_err("negative");
-        assert!(e.starts_with("not saved"), "{e}");
+        assert_eq!(e, "not saved: forums.edit_minutes can't be below 0");
+        let e = s
+            .set("forums", "edit_minutes", &Kind::Number(99_999_999_999))
+            .expect_err("huge");
+        assert_eq!(e, "not saved: forums.edit_minutes is too big");
         let e = s
             .set("files", "credit_share_percent", &Kind::Number(150))
             .expect_err("over 100");

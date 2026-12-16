@@ -720,6 +720,26 @@ async fn time_runs_out_with_two_warnings_then_sign_out() {
     term.screen().await;
     term.sign_in("Night Owl", "correct horse battery", false).await;
     assert_eq!(term.screen().await, "Out of time");
+
+    // More time while they are there: the visit goes on (the guide
+    // test's A17).
+    store
+        .set_template_allowance(t.id, "minutes", "day", None)
+        .await
+        .expect("allowance");
+    store
+        .set_template_allowance(t.id, "minutes", "call", None)
+        .await
+        .expect("allowance");
+    let told = loop {
+        match term.next().await {
+            ToTerminal::Notify(n) => break n.text.clone(),
+            ToTerminal::Bye { reason } => panic!("signed out: {reason}"),
+            _ => {}
+        }
+    };
+    assert_eq!(told, "You have more time on the board now: carry on.");
+    assert_ne!(term.screen().await, "Out of time");
 }
 
 #[tokio::test]

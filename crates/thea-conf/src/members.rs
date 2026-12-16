@@ -298,6 +298,10 @@ pub fn set_own_flags(board: &Board, id: i64, text: &str) -> Result<String, Strin
         }
     );
     said += &crate::templates::undefined_note(board, &want);
+    if !text.contains(',') && text.split_whitespace().count() > 1 {
+        // "NoSuch Flag" is two flags (the guide test's A28).
+        said += " (A space separates flags, as a comma does.)";
+    }
     Ok(said)
 }
 
@@ -311,6 +315,12 @@ pub fn templates(board: &Board) -> Vec<String> {
 
 /// Removes a member (#62, accounts.md §8): `erase` also deletes what they
 /// wrote, for a request to erase their data. What it did, in words.
+/// Whether the member can be removed at all: an error for the board's
+/// only admin, said before asking how.
+pub fn removable(board: &Board, id: i64) -> Result<(), String> {
+    board.run(thea_server::removal::check(&board.store, id))
+}
+
 pub fn remove(board: &Board, id: i64, erase: bool) -> Result<String, String> {
     use thea_server::removal::{self, How};
     let config = board.config()?;

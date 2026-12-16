@@ -265,7 +265,13 @@ pub fn make_invite(board: &Board, uses: i64, days: Option<i64>) -> Result<String
     let code = board
         .run(board.store.create_invite(uses, days, None))
         .map_err(words)?;
-    note(board, format!("made an invitation for {uses} join(s)"));
+    note(
+        board,
+        format!(
+            "made an invitation for {}",
+            thea_server::words::count(uses, "join", "joins")
+        ),
+    );
     Ok(code)
 }
 

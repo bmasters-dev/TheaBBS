@@ -104,7 +104,7 @@ fn init_then_users() {
     );
     assert!(ok && out.contains("must choose a new password"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "password", "Bob"], "");
-    assert!(!ok && out.contains("no user"), "{out}");
+    assert!(!ok && out.contains("no member"), "{out}");
     let (ok, out) = admin(&["--config", b, "access"], "");
     assert!(
         ok && out.contains("Open to the internet"),
@@ -443,6 +443,24 @@ fn forums_and_their_permissions() {
         "",
     );
     assert!(!ok && out.contains("no forum"), "{out}");
+    // A flag nobody defined gets a note (A29).
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "permission",
+            "set",
+            "read",
+            "flag.nosuch or flag.games",
+            "--forum",
+            "staff",
+        ],
+        "",
+    );
+    assert!(
+        ok && out.contains("no flag \"nosuch\"") && !out.contains("\"games\""),
+        "{out}"
+    );
 }
 
 #[test]
@@ -464,7 +482,7 @@ fn broadcasts_paging_hours_and_admin_messages() {
     let (ok, out) = admin(&["--config", b, "broadcast", "Back in ten minutes"], "");
     assert!(ok && out.contains("everyone who's online"), "{out}");
     let (ok, out) = admin(&["--config", b, "broadcast", "Hi", "--to", "Nobody"], "");
-    assert!(!ok && out.contains("no user called Nobody"), "{out}");
+    assert!(!ok && out.contains("no member called Nobody"), "{out}");
     let (ok, out) = admin(&["--config", b, "broadcast", "  "], "");
     assert!(!ok && out.contains("1 to 500"), "{out}");
 
@@ -962,20 +980,31 @@ fn credits_prices_and_starting_balances() {
     assert!(admin(&["--config", b, "join", "approval"], "").0);
     assert!(admin(&["--config", b, "user", "create", "Cal"], pw).0);
     assert!(admin(&["--config", b, "user", "wait", "cal"], "").0);
-    let new_member = "\"Rich\"";
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .expect("runtime")
-        .block_on(async {
-            let store = thea_store::Store::open(&board.join("board.db"))
-                .await
-                .expect("open");
-            store
-                .set_setting(thea_server::session::NEW_MEMBER_TEMPLATE, new_member)
-                .await
-                .expect("setting");
-        });
+    // The joining template, chosen with a command (A13).
+    let (ok, out) = admin(&["--config", b, "join", "template"], "");
+    assert!(ok && out.contains("template new member"), "{out}");
+    let (ok, out) = admin(&["--config", b, "join", "template", "rich"], "");
+    assert!(ok && out.contains("template Rich"), "{out}");
+    // Names and amounts with spaces need no quotes at the end (A11).
+    let (ok, out) = admin(&["--config", b, "template", "show", "new", "member"], "");
+    assert!(ok && out.starts_with("new member"), "{out}");
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "template",
+            "allow",
+            "rich",
+            "ratio_free_bytes",
+            "ever",
+            "10",
+            "MB",
+        ],
+        "",
+    );
+    assert!(ok && out.contains("10.0 MB"), "{out}");
+    let (ok, out) = admin(&["--config", b, "template", "remove", "rich", "--yes"], "");
+    assert!(!ok && out.contains("join template"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "approve", "cal"], "");
     assert!(ok && out.contains("They start with 100 credits"), "{out}");
 
@@ -1035,7 +1064,7 @@ fn removing_a_member() {
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--yes"], "");
     assert!(ok && out.starts_with("Removed Ann."), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--yes"], "");
-    assert!(!ok && out.contains("no user called"), "{out}");
+    assert!(!ok && out.contains("no member called"), "{out}");
     let (_, out) = admin(&["--config", b, "handles"], "");
     assert!(out.contains("Held after removals: ann (until "), "{out}");
     let (ok, out) = admin(&["--config", b, "handles", "allow", "Ann"], "");

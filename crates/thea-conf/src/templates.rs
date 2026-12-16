@@ -242,7 +242,7 @@ pub fn permission_help(p: &str) -> &'static str {
         "admin.forums" => "Moderate topics and messages; manage forums.",
         "admin.screens" => "Reload screens, see screen errors, preview as another member.",
         "admin.settings" => "Board settings, add-on settings, scheduled jobs.",
-        "admin.chat" => "Moderate chat rooms, page and break into chat.",
+        "admin.chat" => "Moderate chat rooms and answer members' chat requests.",
         "admin.monitor" => "See who's online and the activity log; disconnect members.",
         "view" => "See a library's file list.",
         "download" => "Download (and so see the list).",

@@ -174,7 +174,7 @@ pub async fn template_needed(store: &Store, name: &str) -> Option<String> {
         .unwrap_or_else(|| DEFAULT_NEW_MEMBER_TEMPLATE.to_string());
     if joining.eq_ignore_ascii_case(name) {
         return Some(format!(
-            "the template {name} is the one people get when they join: choose another for that first"
+            "the template {name} is the one people get when they join: choose another for that first (thea-admin join template <name>)"
         ));
     }
     if name.eq_ignore_ascii_case(crate::starter::RESTRICTED) {

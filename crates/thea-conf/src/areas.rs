@@ -493,7 +493,9 @@ pub fn approve(board: &Board, id: i64, bonus_mib: u32) -> Result<String, String>
         let what = format!("a bonus of {bonus_mib} MB to {to}, for {}", f.name);
         board.note_about(Kind::Credit, None, Some(id), what);
     }
-    Ok(format!("{said} The uploader hears by mail at their next visit."))
+    Ok(format!(
+        "{said} The uploader gets a letter from the board: at once if they are on, else at their next visit."
+    ))
 }
 
 /// Turns an upload down: it is deleted and the uploader told why.
@@ -516,7 +518,9 @@ pub fn reject(board: &Board, id: i64, reason: &str) -> Result<String, String> {
         Some(id),
         format!("{} rejected{why}", f.name),
     );
-    Ok(format!("{said} The uploader hears by mail at their next visit."))
+    Ok(format!(
+        "{said} The uploader gets a letter from the board: at once if they are on, else at their next visit."
+    ))
 }
 
 /// Removes a file from its library and deletes it from the folder.

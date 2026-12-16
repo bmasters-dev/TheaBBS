@@ -233,7 +233,10 @@ impl Session {
                         thea_store::activity::Entry::new(
                             LogKind::Report,
                             Some(target.id),
-                            format!("profile hidden after {count} reports, until the admin looks at it"),
+                            format!(
+                                "profile hidden after {}, until the admin looks at it",
+                                crate::words::count(count, "report", "reports")
+                            ),
                         ),
                     )
                     .await;

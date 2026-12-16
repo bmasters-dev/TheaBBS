@@ -198,7 +198,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         },
     );
     fact(&facts, "Visits", &u.visits.to_string());
-    fact(&facts, "Last call", d.last_visit.as_deref().unwrap_or("never"));
+    fact(&facts, "Last visit", d.last_visit.as_deref().unwrap_or("never"));
     fact(&facts, "Credits", &d.credits.to_string());
     fact(&facts, "Two-step sign-in", if u.two_step { "on" } else { "off" });
     fact(
@@ -527,6 +527,12 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
 }
 
 fn ask_remove(state: &Shared, pane: &gtk::ScrolledWindow, refill: &Refill, id: i64, username: &str) {
+    // The only admin is refused before the question (the guide test's A25).
+    let check = state.borrow().board.as_ref().map(|b| members::removable(b, id));
+    if let Some(Err(e)) = check {
+        state.borrow().say(Err(e));
+        return;
+    }
     let files = ui::read(state, |b| Ok(members::upload_names(b, id))).unwrap_or_default();
     let files = if files.is_empty() {
         "They uploaded no files.".to_string()

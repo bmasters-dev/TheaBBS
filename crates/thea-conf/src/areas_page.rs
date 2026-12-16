@@ -14,7 +14,8 @@ use thea_store::permissions::Scope;
 pub fn build(state: &Shared) -> gtk::Widget {
     let views = gtk::Stack::new();
     views.set_vexpand(true);
-    views.add_titled(&forums_view(state), Some("forums"), "Forums");
+    let forums = forums_view(state);
+    views.add_titled(&forums.body, Some("forums"), "Forums");
     let libraries = libraries_view(state);
     views.add_titled(&libraries.body, Some("libraries"), "Libraries");
     let waiting = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -26,6 +27,16 @@ pub fn build(state: &Shared) -> gtk::Widget {
         let state = state.clone();
         views.connect_visible_child_name_notify(move |v| match v.visible_child_name().as_deref() {
             Some("waiting") => fill_waiting(&state, &waiting),
+            Some("forums") => {
+                // Its libraries as the Libraries tab left them (the guide
+                // test's A28).
+                let keep = forums.selected();
+                if !forums.fill(forum_items(&state), keep, false) && keep.is_some() {
+                    forums
+                        .detail
+                        .set_child(Some(&ui::placeholder("Forums", "Choose one on the left.")));
+                }
+            }
             Some("libraries") => {
                 // The one shown is shown again, or the welcome if it is gone.
                 let keep = libraries.selected();
@@ -134,7 +145,7 @@ fn forum_items(state: &Shared) -> Vec<Item> {
         .collect()
 }
 
-fn forums_view(state: &Shared) -> gtk::Widget {
+fn forums_view(state: &Shared) -> Split {
     let split = Split::new(
         250,
         "Forums",
@@ -167,7 +178,7 @@ fn forums_view(state: &Shared) -> gtk::Widget {
             }
         });
     }
-    split.body.clone().upcast()
+    split
 }
 
 fn show_forum(state: &Shared, split: &Split, id: i64) {
@@ -449,7 +460,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         forum.set_selected(n as u32);
     }
     {
-        let (state, relabel) = (state.clone(), relabel.clone());
+        let (state, split) = (state.clone(), split.clone());
         let ids: Vec<i64> = forums.iter().map(|c| c.id).collect();
         let now = std::cell::Cell::new(l.forum_id);
         forum.connect_selected_notify(move |d| {
@@ -458,7 +469,12 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
             };
             if f != now.get() && ui::change(&state, |b| areas::set_library(b, id, LibraryChange::Forum(f))) {
                 now.set(f);
-                relabel();
+                // The page again, saying where it is now; after the
+                // dropdown is done with this change.
+                let (state, split) = (state.clone(), split.clone());
+                gtk::glib::idle_add_local_once(move || {
+                    split.fill(library_items(&state), Some(id), false);
+                });
             }
         });
     }
@@ -856,7 +872,7 @@ fn approve_rows(state: &Shared, rows: &gtk::Box, id: i64, name: &str, then: impl
         });
     }
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    line.append(&gtk::Label::new(Some("bonus MB")));
+    line.append(&gtk::Label::new(Some("bonus MiB")));
     line.append(&bonus);
     line.append(&approve);
     ui::row(

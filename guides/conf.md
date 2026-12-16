@@ -2,7 +2,10 @@
 
 This guide is for the **admin**. It covers `thea-conf`, the
 configuration app, as of milestone M11: one window where you
-set up the whole board without typing a command. The admin guide
+set up nearly the whole board without typing a command. A few things are
+still only in `thea-admin`: making an account (`user create`, for a
+walled garden), choosing the template new members get (`join template`),
+and the profile pictures you give members. The admin guide
 (`admin.md`) explains what each thing does and gives the `thea-admin`
 command for it. This guide says where to find it in the window.
 
@@ -191,8 +194,8 @@ rooms**.
 - **Broadcast**: a **Message** (up to 500 characters) **To** one member
   or, left empty, everyone who's online now; **Send**. Members who come
   later don't see it.
-- **Left for you**: what members left when nobody answered "Page the
-  admin", newest first, each with **Delete…**.
+- **Left for you**: what members left when nobody answered "Ask the
+  admin to chat", newest first, each with **Delete…**.
 
 ## 7. Documents and screens
 
