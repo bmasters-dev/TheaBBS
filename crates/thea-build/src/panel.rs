@@ -819,16 +819,24 @@ fn choice(
     now: &str,
     mixed: bool,
 ) -> gtk::Widget {
-    let shown: Vec<String> = words.iter().map(|w| props::choice_words(prop.key, w)).collect();
+    let mut shown: Vec<String> = words.iter().map(|w| props::choice_words(prop.key, w)).collect();
+    // Items that differ say so first, as the boxes do; choosing it changes
+    // nothing.
+    let skip = usize::from(mixed);
+    if mixed {
+        shown.insert(0, "(they differ)".into());
+    }
     let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
     let drop = super::short_drop(&shown, 30);
     match words.iter().position(|w| w == now) {
-        Some(i) if !mixed => drop.set_selected(i as u32),
-        _ => drop.set_selected(gtk::INVALID_LIST_POSITION),
+        _ if mixed => drop.set_selected(0),
+        Some(i) => drop.set_selected(i as u32),
+        None => drop.set_selected(gtk::INVALID_LIST_POSITION),
     }
     let (app, ui) = (app.clone(), ui.clone());
     drop.connect_selected_notify(move |d| {
-        if let Some(w) = words.get(d.selected() as usize) {
+        let i = d.selected() as usize;
+        if let Some(w) = i.checked_sub(skip).and_then(|i| words.get(i)) {
             apply(&app, &ui, prop, w);
         }
     });
