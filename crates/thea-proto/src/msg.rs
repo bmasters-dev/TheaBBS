@@ -279,6 +279,11 @@ pub enum ToServer {
     /// A Admin window's request, on its channel.
     #[serde(rename = "Sysop")]
     Admin(crate::admin::AdminAsk),
+    /// Protocol 1.2: `ShowCached` named a screen this terminal no longer
+    /// has; the board sends it whole (#22).
+    GetScreen {
+        hash: ScreenHash,
+    },
 }
 
 fn one() -> f32 {

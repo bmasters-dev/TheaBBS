@@ -249,6 +249,8 @@ struct Online {
     /// The remembered sign-in was offered: a call again after a dropped
     /// line offers it again (never on a call as someone else).
     remembered: bool,
+    /// The protocol minor version both sides speak (from `Welcome`).
+    minor: u16,
 }
 
 /// A way of leaving that would throw away a letter or message.
@@ -410,6 +412,7 @@ impl App {
             board_key: None,
             powers: Vec::new(),
             remembered,
+            minor: 0,
         });
     }
 
@@ -512,8 +515,9 @@ impl App {
             o.forget_session();
         }
         match m {
-            ToTerminal::Welcome { board, .. } => {
+            ToTerminal::Welcome { board, protocol, .. } => {
                 o.board_name = board;
+                o.minor = thea_proto::msg::agreed_minor(protocol);
                 o.status = "Connected".into();
             }
             ToTerminal::SignedIn { user, token, resume } => {
@@ -581,6 +585,9 @@ impl App {
                 }
                 if o.screens.contains_key(&hash) {
                     self.show(hash);
+                } else if o.minor >= 2 {
+                    // Sent on an earlier visit and lost since: ask again (#22).
+                    o.link.send(SCREEN, ToServer::GetScreen { hash });
                 } else {
                     self.view.borrow_mut().clear(Some(
                         "The board showed a screen this terminal does not have.".into(),

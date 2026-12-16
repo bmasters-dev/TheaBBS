@@ -38,6 +38,7 @@ pub fn open_when_out(m: &ToServer) -> bool {
             | ToServer::Navigate(_)
             | ToServer::Resize { .. }
             | ToServer::GetAsset { .. }
+            | ToServer::GetScreen { .. }
             | ToServer::Answer { .. }
             | ToServer::Reply { .. }
             | ToServer::ChatAnswer { .. }

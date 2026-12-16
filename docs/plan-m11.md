@@ -85,6 +85,12 @@ is refused before anything is sent, not learned afresh. The board list says "che
 the terminal package recommends `ca-certificates`. Test
 `a_certificate_valid_for_the_name_is_not_pinned`, with an authority of the test's own.
 
+*#22 done 2026-12-15:* not the terminal listing what it holds (its cache is shared by every
+board, so that would tell one board about others), but the board remembering, while open, the
+`Persistent` screens each member was sent (512 each) and naming them with `ShowCached`; a
+terminal that lost one asks `GetScreen` (protocol 1.2). Test
+`persistent_screens_come_from_the_cache_on_a_later_visit`.
+
 ## 11.5 Sounds on screens (#121)
 
 The terminal plays a screen's `Sound` items (with `repeat`) through GStreamer, like the video

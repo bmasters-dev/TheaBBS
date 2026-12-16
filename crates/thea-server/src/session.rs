@@ -552,6 +552,7 @@ impl Session {
             ToServer::Pong => {}
             ToServer::Bye { .. } => self.end("Goodbye."),
             ToServer::Hello { .. } => self.end("Hello was sent twice."),
+            ToServer::GetScreen { hash } => self.send_screen_again(hash),
             ToServer::Pressed { hash, control } if self.is_addon(channel) => {
                 self.addon_pressed(channel, hash, control).await;
             }
@@ -2196,6 +2197,12 @@ impl Session {
             self.board
                 .online(&user.username, user.id, self.guest, &self.visitor.address),
         );
+        // Screens sent on earlier visits are in the terminal's cache: show
+        // them from there (#22), to terminals that can ask again for one
+        // they lost.
+        if !self.guest && self.visitor.minor >= 2 {
+            self.sent.extend(self.board.screens_sent(user.id));
+        }
         self.stage = Stage::In(user);
         self.send_powers().await;
         let from = format!("from {}", self.visitor.address);
@@ -2263,6 +2270,19 @@ impl Session {
     }
 
     /// Resolves the screen on display again (files changed, or a form came back).
+    /// `GetScreen`: the terminal lost a cached screen; the one on show is
+    /// sent whole. Any other hash is not on show any more, and is ignored.
+    fn send_screen_again(&mut self, hash: ScreenHash) {
+        if let Some(id) = self.user().filter(|_| !self.guest).map(|u| u.id) {
+            self.board.screen_sent(id, hash, false);
+        }
+        let Some(s) = self.shown.as_ref().filter(|s| s.hash == hash) else {
+            return;
+        };
+        let screen = Box::new(s.res.screen.clone());
+        self.out.push((SCREEN, ToTerminal::ShowScreen { hash, screen }));
+    }
+
     pub async fn reshow(&mut self) {
         if let Some(name) = self.history.get(self.pos).cloned() {
             self.show(&name).await;
@@ -2790,6 +2810,12 @@ impl Session {
                 },
             ));
             self.sent.insert(hash);
+            if res.screen.cache == Cache::Persistent
+                && !self.guest
+                && let Some(id) = self.user().map(|u| u.id)
+            {
+                self.board.screen_sent(id, hash, true);
+            }
         }
         let keep_secrets = std::mem::take(&mut self.keep_secrets);
         let mut patches: Vec<Patch> = keep

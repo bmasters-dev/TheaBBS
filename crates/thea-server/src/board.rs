@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use thea_proto::live::{ChatAnswer, Notice};
+use thea_proto::msg::ScreenHash;
 use thea_proto::msg::{OnlineVisitor, SlotKind};
 use thea_screen::Folder;
 use thea_store::Store;
@@ -31,6 +32,10 @@ pub struct Board {
     /// Seals two-step secrets (data-model.md §3.2).
     pub secret_key: crate::twostep::SecretKey,
     limiter: Mutex<Limiter>,
+    /// The `Persistent` screens each member's terminal was sent, newest
+    /// last, so a later visit sends `ShowCached` for them (#22). Kept
+    /// while the board is open.
+    screens_sent: Mutex<HashMap<i64, VecDeque<ScreenHash>>>,
     online: Arc<Who>,
     /// Only members on the local network may connect (D-40).
     local_only: AtomicBool,
@@ -293,6 +298,7 @@ impl Board {
             tls,
             secret_key,
             limiter: Mutex::new(Limiter::new(Limits::default())),
+            screens_sent: Mutex::default(),
             online: Arc::new(Who::default()),
             local_only: AtomicBool::new(false),
             parked: Mutex::new(HashMap::new()),
@@ -401,6 +407,30 @@ impl Board {
             m.post(local_only_kick());
         }
         boxes.len()
+    }
+
+    /// The screens a member's terminal was sent on earlier visits.
+    pub fn screens_sent(&self, user: i64) -> Vec<ScreenHash> {
+        let sent = self.screens_sent.lock().unwrap_or_else(|e| e.into_inner());
+        sent.get(&user)
+            .map(|q| q.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    /// Notes a `Persistent` screen sent to a member (or, `keep` false,
+    /// one their terminal turned out not to have).
+    pub fn screen_sent(&self, user: i64, hash: ScreenHash, keep: bool) {
+        /// The most remembered per member.
+        const MAX: usize = 512;
+        let mut sent = self.screens_sent.lock().unwrap_or_else(|e| e.into_inner());
+        let q = sent.entry(user).or_default();
+        q.retain(|h| *h != hash);
+        if keep {
+            q.push_back(hash);
+            while q.len() > MAX {
+                q.pop_front();
+            }
+        }
     }
 
     pub fn limiter(&self) -> MutexGuard<'_, Limiter> {

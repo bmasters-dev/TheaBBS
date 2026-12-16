@@ -7690,3 +7690,51 @@ async fn local_only_ends_connections_from_outside() {
     board.refresh_access().await;
     assert!(!kicked(&local.mailbox.take()));
 }
+
+/// #22: a `Persistent` screen sent on one visit is shown from the
+/// terminal's cache on the next; a terminal that lost it asks again.
+#[tokio::test]
+async fn persistent_screens_come_from_the_cache_on_a_later_visit() {
+    let b = board().await;
+    member(&b, "Pat").await;
+    let main = b._dir.path().join("screens/main.screen/screen.ron");
+    let text = std::fs::read_to_string(&main).expect("read");
+    let text = text.replacen("    format: 1,\n", "    format: 1,\n    cache: Persistent,\n", 1);
+    std::fs::write(&main, text).expect("write");
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.sign_in_to_main("Pat", "correct horse battery").await;
+    let main_hash = t.hash.expect("main");
+    let kept = t.screens.clone();
+    drop(t);
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screens = kept; // as the terminal's disk cache would have it
+    t.screen().await;
+    t.sign_in("Pat", "correct horse battery", false).await;
+    let ToTerminal::SignedIn { .. } = t.next_main().await else {
+        panic!("expected SignedIn")
+    };
+    assert_eq!(t.screen().await, "Welcome");
+    let control = t.button("F2");
+    let hash = t.hash.expect("welcome");
+    t.send(ToServer::Pressed { hash, control }).await;
+    let got = t
+        .until(|m| match m {
+            ToTerminal::ShowCached { hash } => Some((*hash, true)),
+            ToTerminal::ShowScreen { hash, .. } => Some((*hash, false)),
+            _ => None,
+        })
+        .await;
+    assert_eq!(got, (main_hash, true), "from the cache, not sent again");
+
+    // Lost from the cache since: the board sends it whole.
+    t.send(ToServer::GetScreen { hash: main_hash }).await;
+    let again = t
+        .until(|m| match m {
+            ToTerminal::ShowScreen { hash, .. } => Some(*hash),
+            _ => None,
+        })
+        .await;
+    assert_eq!(again, main_hash);
+}
