@@ -20,7 +20,11 @@ pub fn build(state: &Shared) -> gtk::Widget {
     which.set_sensitive(false);
     let since =
         gtk::DropDown::from_strings(&["ever", "the last 7 days", "the last 30 days", "the last 365 days"]);
-    let show = gtk::Button::with_label("Show");
+    let show = thea_icons::tool(
+        "view-refresh-symbolic",
+        "Show",
+        "Show what is chosen, as it is now (Enter in the box does it too)",
+    );
     show.add_css_class("suggested-action");
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     controls.append(&gtk::Label::new(Some("About")));

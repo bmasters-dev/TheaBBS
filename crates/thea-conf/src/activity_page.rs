@@ -28,7 +28,11 @@ pub fn build(state: &Shared) -> gtk::Widget {
         "the last 90 days",
         "the last year",
     ]);
-    let show = gtk::Button::with_label("Show");
+    let show = thea_icons::tool(
+        "view-refresh-symbolic",
+        "Show",
+        "Show what is chosen, as it is now (Enter in the box does it too)",
+    );
     show.add_css_class("suggested-action");
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     for w in [

@@ -360,7 +360,11 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<(i64, String)>) 
     make.append(&uses);
     make.append(&gtk::Label::new(Some("days")));
     make.append(&days);
-    let button = gtk::Button::with_label("Make one");
+    let button = thea_icons::tool(
+        "contact-new-symbolic",
+        "Make one",
+        "A new invitation code, good for this many joins and days",
+    );
     make.append(&button);
     {
         let (st, h) = (state.clone(), holder.clone());
@@ -396,7 +400,11 @@ fn fill_invites(state: &Shared, holder: &gtk::Box, code: Option<(i64, String)>) 
         );
     }
     for i in &list {
-        let revoke = gtk::Button::with_label("Revoke");
+        let revoke = thea_icons::tool(
+            "action-unavailable-symbolic",
+            "Revoke",
+            "Its code stops working at once. Asks first.",
+        );
         let (st, h, id, code) = (state.clone(), holder.clone(), i.id, code.clone());
         revoke.connect_clicked(move |_| {
             let (st2, h, code) = (st.clone(), h.clone(), code.clone());

@@ -41,6 +41,8 @@ impl Split {
         under.set_margin_bottom(12);
         let left = gtk::Box::new(gtk::Orientation::Vertical, 0);
         left.set_width_request(width);
+        // Its form's boxes stretch to its width, not the list into the pane.
+        left.set_hexpand(false);
         left.append(&scroll);
         left.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         left.append(&under);

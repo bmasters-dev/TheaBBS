@@ -95,7 +95,11 @@ fn job_section(state: &Shared, content: &gtk::Box, j: Listed) -> Rc<dyn Fn()> {
     ui::row(&rows, "Next run", "", &next);
     ui::row(&rows, "Last run", "", &last);
 
-    let go = gtk::Button::with_label("Run now");
+    let go = thea_icons::tool(
+        "media-playback-start-symbolic",
+        "Run now",
+        "Run the job once now, whether it is on or off",
+    );
     {
         let (state, refresh) = (state.clone(), refresh.clone());
         let ask = "Asking the board…";

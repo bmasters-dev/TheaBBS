@@ -88,12 +88,12 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
             controls.append(&p);
         }
         // `ask`: what can't be undone asks first (the guide test's A7).
-        let act = |text: &str,
+        let act = |icon: &str,
+                   text: &str,
                    tip: &str,
                    ask: Option<String>,
                    f: fn(&thea_conf::board::Board, i64) -> Result<String, String>| {
-            let b = gtk::Button::with_label(text);
-            b.set_tooltip_text(Some(tip));
+            let b = thea_icons::tool(icon, text, tip);
             b.set_valign(gtk::Align::Center);
             let (state, redraw, yes) = (state.clone(), redraw.clone(), text.to_string());
             b.connect_clicked(move |_| {
@@ -116,6 +116,7 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
             b
         };
         act(
+            "object-select-symbolic",
             "Looks fine",
             "Clears the reports and shows the profile again",
             None,
@@ -125,6 +126,7 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
         // Every button is always there, grayed when it does not apply,
         // so none moves into another's place (the guide test's C3).
         act(
+            "thea-hide-symbolic",
             "Hide",
             "Hidden from members until you say it looks fine",
             None,
@@ -132,15 +134,17 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow) {
         )
         .set_sensitive(r.hidden.is_none());
         act(
+            "thea-remove-picture-symbolic",
             "Remove picture",
-            "",
+            "Asks first.",
             Some(format!("Remove {}'s picture?", r.name)),
             reports::remove_picture,
         )
         .set_sensitive(pic.is_some());
         act(
+            "edit-clear-symbolic",
             "Clear words",
-            "Clears where they are, their line and their fields",
+            "Clears where they are, their line and their fields. Asks first.",
             Some(format!(
                 "Clear what {} wrote about themselves: where they are, their line and every field?",
                 r.name

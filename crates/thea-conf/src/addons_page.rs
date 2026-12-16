@@ -17,8 +17,16 @@ pub fn build(state: &Shared) -> gtk::Widget {
 
     let rows = ui::section(&content, "Install an add-on");
     let typed = ui::entry("", "an add-on's folder, or a .theaaddon file", 40);
-    let choose = gtk::Button::with_label("Choose a file…");
-    let install = gtk::Button::with_label("Install");
+    let choose = thea_icons::tool(
+        "document-open-symbolic",
+        "Choose a file…",
+        "Choose a .theaaddon file to install",
+    );
+    let install = thea_icons::tool(
+        "thea-install-symbolic",
+        "Install",
+        "Install the add-on from the folder or file typed",
+    );
     install.add_css_class("suggested-action");
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     line.append(&typed);
@@ -191,7 +199,11 @@ fn row(state: &Shared, a: &addons::Listed) -> gtk::Box {
 
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_margin_top(4);
-    let grant = gtk::Button::with_label("Grant what it asks");
+    let grant = thea_icons::tool(
+        "thea-grant-symbolic",
+        "Grant what it asks",
+        "Let it do what it asks to. Asks first.",
+    );
     grant.set_sensitive(!a.granted);
     {
         let (state, n, asks) = (state.clone(), a.name.clone(), a.asks.clone());
@@ -213,7 +225,11 @@ fn row(state: &Shared, a: &addons::Listed) -> gtk::Box {
         });
     }
     buttons.append(&grant);
-    let remove = gtk::Button::with_label("Remove…");
+    let remove = thea_icons::tool(
+        "edit-delete-symbolic",
+        "Remove…",
+        "Remove the add-on, its settings and what it noted. Asks first.",
+    );
     {
         let (state, n) = (state.clone(), a.name.clone());
         remove.connect_clicked(move |_| {

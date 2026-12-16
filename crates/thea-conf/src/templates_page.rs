@@ -42,15 +42,18 @@ fn templates_view(state: &Shared) -> gtk::Widget {
 
     let name = ui::entry("", "new template's name", 18);
     let about = ui::entry("", "what it is for (optional)", 18);
-    let make = gtk::Button::with_label("Make the template");
+    let make = thea_icons::tool(
+        "list-add-symbolic",
+        "Make the template",
+        "A new template with this name (Enter in the second box does it too)",
+    );
     let new = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    for m in [
-        name.upcast_ref::<gtk::Widget>(),
-        about.upcast_ref(),
-        make.upcast_ref(),
-    ] {
-        new.append(m);
-    }
+    new.append(&name);
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    about.set_hexpand(true);
+    line.append(&about);
+    line.append(&make);
+    new.append(&line);
     new.set_margin_start(12);
     new.set_margin_end(12);
     new.set_margin_top(10);
@@ -58,6 +61,8 @@ fn templates_view(state: &Shared) -> gtk::Widget {
 
     let left = gtk::Box::new(gtk::Orientation::Vertical, 0);
     left.set_width_request(250);
+    // The form's boxes stretch to its width, not the list into the pane.
+    left.set_hexpand(false);
     left.append(&scroll);
     left.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     left.append(&new);
@@ -391,7 +396,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
             (false, false) => format!("{} · {}", d.description, notes.join(" · ")),
         };
         let shown = d.name.clone();
-        let edit = gtk::Button::with_label("Change…");
+        let edit = thea_icons::tool("document-edit-symbolic", "Change…", "Change it in the form below");
         {
             let (name, about, everyone, settable) =
                 (name.clone(), about.clone(), everyone.clone(), settable.clone());
@@ -419,7 +424,7 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
                 },
             )
         };
-        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         buttons.append(&edit);
         buttons.append(&remove);
         ui::row(&defined, &shown, &help, &buttons);
@@ -433,16 +438,21 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
         &name,
     );
     ui::row(&form, "What it means", "", &about);
+    let define = thea_icons::tool(
+        "document-save-symbolic",
+        "Define",
+        "Define the flag, or keep the changes to it",
+    );
     let checks = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     checks.append(&everyone);
     checks.append(&settable);
+    checks.append(&define);
     ui::row(
         &form,
         "Who has it",
         "Screens may set only flags marked so. The admin flag can never be everyone's or set by screens.",
         &checks,
     );
-    let define = gtk::Button::with_label("Define");
     {
         let (state, holder) = (state.clone(), holder.clone());
         define.connect_clicked(move |_| {
@@ -458,7 +468,6 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
             }
         });
     }
-    ui::row(&form, "", "", &define);
 }
 
 fn permissions_view(state: &Shared) -> gtk::Widget {

@@ -66,13 +66,22 @@ fn make(state: &Shared, f: impl FnOnce(&Board) -> Result<(i64, String), String>)
     }
 }
 
-/// The "make one" form under a list: its boxes, then the button.
-fn form(split: &Split, boxes: &[&gtk::Widget], button: &str) -> gtk::Button {
-    for b in boxes {
+/// The "make one" form under a list: its boxes, the button (named
+/// `button`) on the last box's line.
+fn form(split: &Split, boxes: &[&gtk::Widget], button: &str, tip: &str) -> gtk::Button {
+    let make = thea_icons::tool("list-add-symbolic", button, tip);
+    let Some((last, rest)) = boxes.split_last() else {
+        split.under.append(&make);
+        return make;
+    };
+    for b in rest {
         split.under.append(*b);
     }
-    let make = gtk::Button::with_label(button);
-    split.under.append(&make);
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    last.set_hexpand(true);
+    line.append(*last);
+    line.append(&make);
+    split.under.append(&line);
     make
 }
 
@@ -138,7 +147,12 @@ fn forums_view(state: &Shared) -> gtk::Widget {
     }
     let name = ui::entry("", "short name, such as games", 18);
     let title = ui::entry("", "title, such as Games", 18);
-    let make_it = form(&split, &[name.upcast_ref(), title.upcast_ref()], "Make the forum");
+    let make_it = form(
+        &split,
+        &[name.upcast_ref(), title.upcast_ref()],
+        "Make the forum",
+        "A new forum with this short name and title",
+    );
     {
         let (state, split) = (state.clone(), split.clone());
         make_it.connect_clicked(move |_| {
@@ -200,9 +214,22 @@ fn show_forum(state: &Shared, split: &Split, id: i64) {
         move |b| areas::forum(b, id).ok().map(|c| c.description),
     );
     ui::row(&about, "Description", "A line under the title.", &description);
-    let order = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    for (label, up) in [("Move up", true), ("Move down", false)] {
-        let button = gtk::Button::with_label(label);
+    let order = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    for (icon, label, tip, up) in [
+        (
+            "go-up-symbolic",
+            "Move up",
+            "Earlier in the list members see",
+            true,
+        ),
+        (
+            "go-down-symbolic",
+            "Move down",
+            "Later in the list members see",
+            false,
+        ),
+    ] {
+        let button = thea_icons::tool(icon, label, tip);
         let (state, relabel) = (state.clone(), relabel.clone());
         button.connect_clicked(move |_| {
             if ui::change(&state, |b| areas::move_forum(b, id, up)) {
@@ -324,6 +351,7 @@ fn libraries_view(state: &Shared) -> Split {
             uploads.upcast_ref(),
         ],
         "Make the library",
+        "A new library with this short name and title, in the forum chosen",
     );
     {
         let (state, split) = (state.clone(), split.clone());
@@ -476,7 +504,11 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
     );
 
     let acts = ui::section(&content, "Folder and library");
-    let scan = gtk::Button::with_label("Scan");
+    let scan = thea_icons::tool(
+        "thea-scan-symbolic",
+        "Scan",
+        "Read new and changed files in the folder, and note missing ones",
+    );
     {
         let (state, split) = (state.clone(), split.clone());
         scan.connect_clicked(move |button| scan_in_background(&state, &split, id, button));
@@ -487,7 +519,11 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         "Reads new and changed files, and notes missing ones. A big folder takes a while; the window stays usable.",
         &scan,
     );
-    let remove = gtk::Button::with_label("Remove…");
+    let remove = thea_icons::tool(
+        "edit-delete-symbolic",
+        "Remove…",
+        "Remove the library. The folder stays. Asks first.",
+    );
     remove.add_css_class("destructive-action");
     {
         let (state, split) = (state.clone(), split.clone());
@@ -536,7 +572,11 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         );
     }
     for f in files {
-        let open = gtk::Button::with_label("Open…");
+        let open = thea_icons::tool(
+            "go-next-symbolic",
+            "Open…",
+            "Its title, description, price and uploader",
+        );
         {
             let (state, split) = (state.clone(), split.clone());
             open.connect_clicked(move |_| show_file(&state, &split, f.id, id));
@@ -606,7 +646,24 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
         return;
     };
     let (_, content) = ui::page(&f.name, &areas::file_line(&f));
-    let back = gtk::Button::with_label("← Back to the library");
+    let back = thea_icons::tool(
+        "go-previous-symbolic",
+        "Back to the library",
+        "The library's page again (Alt+Left)",
+    );
+    {
+        let keys = gtk::ShortcutController::new();
+        keys.set_scope(gtk::ShortcutScope::Managed);
+        let back = back.clone();
+        keys.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("<Alt>Left"),
+            Some(gtk::CallbackAction::new(move |_, _| {
+                back.emit_clicked();
+                gtk::glib::Propagation::Stop
+            })),
+        ));
+        content.add_controller(keys);
+    }
     back.set_halign(gtk::Align::Start);
     {
         let (state, split) = (state.clone(), split.clone());
@@ -659,7 +716,12 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
         .child(&view)
         .build();
     frame.add_css_class("frame");
-    let save = gtk::Button::with_label("Save the description");
+    let save = thea_icons::tool(
+        "document-save-symbolic",
+        "Save the description",
+        "Keep the description as written here",
+    );
+    save.set_halign(gtk::Align::Start);
     {
         let state = state.clone();
         save.connect_clicked(move |_| {
@@ -724,7 +786,11 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
     if f.status == FileStatus::Pending {
         approve_rows(state, &acts, id, &f.name, back_to_library.clone());
     }
-    let remove = gtk::Button::with_label("Remove…");
+    let remove = thea_icons::tool(
+        "edit-delete-symbolic",
+        "Remove…",
+        "Delete the file from the folder too. Asks first.",
+    );
     remove.add_css_class("destructive-action");
     {
         let state = state.clone();
@@ -757,7 +823,11 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
 fn approve_rows(state: &Shared, rows: &gtk::Box, id: i64, name: &str, then: impl Fn() + Clone + 'static) {
     let bonus = gtk::SpinButton::with_range(0.0, 10_000.0, 1.0);
     bonus.set_tooltip_text(Some("A bonus of download MB for the uploader"));
-    let approve = gtk::Button::with_label("Approve");
+    let approve = thea_icons::tool(
+        "object-select-symbolic",
+        "Approve",
+        "Members can see it; the uploader hears by mail, with the bonus",
+    );
     approve.add_css_class("suggested-action");
     {
         let (state, bonus, then) = (state.clone(), bonus.clone(), then.clone());
@@ -781,7 +851,11 @@ fn approve_rows(state: &Shared, rows: &gtk::Box, id: i64, name: &str, then: impl
     );
 
     let reason = ui::entry("", "why (they are told)", 22);
-    let reject = gtk::Button::with_label("Reject…");
+    let reject = thea_icons::tool(
+        "action-unavailable-symbolic",
+        "Reject…",
+        "Delete it and tell the uploader why. Asks first.",
+    );
     reject.add_css_class("destructive-action");
     {
         let (state, reason) = (state.clone(), reason.clone());
@@ -883,7 +957,12 @@ fn rooms_view(state: &Shared) -> gtk::Widget {
     }
     let name = ui::entry("", "short name, such as lobby", 18);
     let title = ui::entry("", "title, such as The Lobby", 18);
-    let make_it = form(&split, &[name.upcast_ref(), title.upcast_ref()], "Make the room");
+    let make_it = form(
+        &split,
+        &[name.upcast_ref(), title.upcast_ref()],
+        "Make the room",
+        "A new chat room with this short name and title",
+    );
     {
         let (state, split) = (state.clone(), split.clone());
         make_it.connect_clicked(move |_| {

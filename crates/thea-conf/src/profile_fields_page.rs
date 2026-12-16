@@ -41,18 +41,21 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow, editing: Option<ProfileF
     let last = fields.len().saturating_sub(1);
     for (i, f) in fields.iter().enumerate() {
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        let mk = |text: &str, tip: &str| {
-            let b = gtk::Button::with_label(text);
-            b.set_tooltip_text(Some(tip));
+        let mk = |icon: &str, text: &str, tip: &str| {
+            let b = thea_icons::tool(icon, text, tip);
             buttons.append(&b);
             b
         };
-        let up = mk("↑", "Earlier in the list");
+        let up = mk("go-up-symbolic", "Move up", "Earlier in the list");
         up.set_sensitive(i > 0);
-        let down = mk("↓", "Later in the list");
+        let down = mk("go-down-symbolic", "Move down", "Later in the list");
         down.set_sensitive(i < last);
-        let edit = mk("Change", "Change it in the form below");
-        let remove = mk("Remove…", "Remove it, and every member's answer");
+        let edit = mk("document-edit-symbolic", "Change", "Change it in the form below");
+        let remove = mk(
+            "edit-delete-symbolic",
+            "Remove…",
+            "Remove it, and every member's answer. Asks first.",
+        );
         for (b, way) in [(&up, true), (&down, false)] {
             let (state, key, redraw) = (state.clone(), f.key.clone(), redraw.clone());
             b.connect_clicked(move |_| {
@@ -173,11 +176,15 @@ fn form(
     kind.connect_selected_notify(move |_| show_choices());
 
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let go = gtk::Button::with_label(if new { "Add" } else { "Save" });
+    let go = if new {
+        thea_icons::tool("list-add-symbolic", "Add", "Add the field as filled in above")
+    } else {
+        thea_icons::tool("document-save-symbolic", "Save", "Keep the changes to the field")
+    };
     go.add_css_class("suggested-action");
     line.append(&go);
     if !new {
-        let cancel = gtk::Button::with_label("Cancel");
+        let cancel = thea_icons::tool("process-stop-symbolic", "Cancel", "Leave the field as it was");
         let redraw = redraw.clone();
         cancel.connect_clicked(move |_| redraw(None));
         line.append(&cancel);

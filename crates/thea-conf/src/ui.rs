@@ -3,7 +3,7 @@
 use crate::Shared;
 use gtk::prelude::*;
 use gtk4 as gtk;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use thea_conf::board::Board;
 
@@ -209,7 +209,7 @@ pub fn check_as_typed(e: &gtk::Entry) {
 }
 
 /// Asks which of `buttons` (the first is Cancel); `then` hears the index
-/// picked, 0 for Cancel or a closed dialog.
+/// picked, 0 for Cancel, Escape or a closed box.
 pub fn choose(
     state: &Shared,
     message: &str,
@@ -217,18 +217,158 @@ pub fn choose(
     buttons: &[&str],
     then: impl FnOnce(usize) + 'static,
 ) {
-    let window = state.borrow().window.clone();
-    let dialog = gtk::AlertDialog::builder()
-        .message(message)
-        .detail(detail)
-        .buttons(buttons)
-        .cancel_button(0)
-        .default_button(0)
+    let parent = state.borrow().window.clone();
+    ask(&parent, message, detail, buttons, then);
+}
+
+/// How a question box's button looks (D-106): its icon, left of the word,
+/// and whether it is the one that destroys something (drawn red).
+fn look(word: &str) -> (&'static str, bool) {
+    match word {
+        "Cancel" => ("process-stop-symbolic", false),
+        "Remove" | "Delete" | "Remove and erase" => ("edit-delete-symbolic", true),
+        "Reject" | "Revoke" => ("action-unavailable-symbolic", true),
+        "Restore" => ("document-revert-symbolic", true),
+        "Turn it off" => ("system-shutdown-symbolic", true),
+        "Remove picture" => ("thea-remove-picture-symbolic", true),
+        "Clear words" => ("edit-clear-symbolic", true),
+        "Save and clear" => ("document-save-symbolic", true),
+        "Install anyway" => ("thea-install-symbolic", false),
+        "Grant" => ("thea-grant-symbolic", false),
+        _ => ("object-select-symbolic", false),
+    }
+}
+
+/// The words with a mnemonic each (`_Cancel`, `_Remove`, `Remove _and
+/// erase`): a word's first letter, or another start of a word, or any
+/// letter, not taken by an earlier button.
+fn mnemonics(words: &[&str]) -> Vec<String> {
+    let mut used: Vec<char> = Vec::new();
+    words
+        .iter()
+        .map(|w| {
+            let chars: Vec<char> = w.chars().collect();
+            let free = |i: &usize| {
+                let c = chars[*i];
+                c.is_alphanumeric() && !used.contains(&c.to_lowercase().next().unwrap_or(c))
+            };
+            let starts = (0..chars.len()).filter(|&i| i == 0 || chars[i - 1] == ' ');
+            let pick = starts.clone().find(free).or_else(|| (0..chars.len()).find(free));
+            if let Some(i) = pick {
+                let c = chars[i];
+                used.push(c.to_lowercase().next().unwrap_or(c));
+            }
+            let mut out = String::new();
+            for (i, c) in chars.iter().enumerate() {
+                if Some(i) == pick {
+                    out.push('_');
+                }
+                if *c == '_' {
+                    out.push('_');
+                }
+                out.push(*c);
+            }
+            out
+        })
+        .collect()
+}
+
+/// What a question box calls once, with the index of the button picked.
+type Answer = Rc<RefCell<Option<Box<dyn FnOnce(usize)>>>>;
+
+/// A small modal question box over `parent`, in place of an alert dialog
+/// (whose buttons can only be words): each button has its icon left of
+/// its word. The first button is Cancel, which is the default, and what
+/// Escape and closing the box mean; `then` hears the index picked.
+fn ask(
+    parent: &gtk::ApplicationWindow,
+    message: &str,
+    detail: &str,
+    buttons: &[&str],
+    then: impl FnOnce(usize) + 'static,
+) {
+    let win = gtk::Window::builder()
+        .transient_for(parent)
         .modal(true)
+        .resizable(false)
+        .title(parent.title().unwrap_or_default())
+        .accessible_role(gtk::AccessibleRole::AlertDialog)
         .build();
-    dialog.choose(Some(&window), None::<&gtk::gio::Cancellable>, move |r| {
-        then(r.ok().and_then(|i| usize::try_from(i).ok()).unwrap_or(0));
-    });
+    let all = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    all.set_margin_start(24);
+    all.set_margin_end(24);
+    all.set_margin_top(24);
+    all.set_margin_bottom(24);
+    let heading = gtk::Label::new(Some(message));
+    heading.add_css_class("title-3");
+    heading.set_wrap(true);
+    heading.set_max_width_chars(46);
+    heading.set_justify(gtk::Justification::Center);
+    all.append(&heading);
+    if !detail.is_empty() {
+        let body = gtk::Label::new(Some(detail));
+        body.set_wrap(true);
+        body.set_max_width_chars(52);
+        body.set_justify(gtk::Justification::Center);
+        all.append(&body);
+    }
+    win.update_property(&[
+        gtk::accessible::Property::Label(message),
+        gtk::accessible::Property::Description(detail),
+    ]);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    row.set_homogeneous(true);
+    row.set_margin_top(12);
+    all.append(&row);
+    win.set_child(Some(&all));
+
+    let then: Answer = Rc::new(RefCell::new(Some(Box::new(then))));
+    let words = mnemonics(buttons);
+    let mut cancel = None;
+    for (i, (word, shown)) in buttons.iter().zip(&words).enumerate() {
+        let (icon, destructive) = look(word);
+        let b = thea_icons::worded(icon, shown);
+        if destructive && i > 0 {
+            b.add_css_class("destructive-action");
+        }
+        let (win, then) = (win.clone(), then.clone());
+        b.connect_clicked(move |_| {
+            let answer = then.borrow_mut().take();
+            win.destroy();
+            if let Some(answer) = answer {
+                answer(i);
+            }
+        });
+        row.append(&b);
+        if i == 0 {
+            cancel = Some(b);
+        }
+    }
+    {
+        let then = then.clone();
+        win.connect_close_request(move |_| {
+            if let Some(answer) = then.borrow_mut().take() {
+                answer(0);
+            }
+            gtk::glib::Propagation::Proceed
+        });
+    }
+    let keys = gtk::ShortcutController::new();
+    keys.add_shortcut(gtk::Shortcut::new(
+        gtk::ShortcutTrigger::parse_string("Escape"),
+        Some(gtk::CallbackAction::new(|w, _| {
+            if let Some(w) = w.downcast_ref::<gtk::Window>() {
+                w.close();
+            }
+            gtk::glib::Propagation::Stop
+        })),
+    ));
+    win.add_controller(keys);
+    win.set_default_widget(cancel.as_ref());
+    win.present();
+    if let Some(c) = cancel {
+        c.grab_focus();
+    }
 }
 
 /// Takes no clicks for a moment: after an action that changes a list
@@ -254,7 +394,11 @@ pub fn remove_button(
     remove: impl Fn(&Board) -> Result<String, String> + 'static,
     then: impl Fn() + 'static,
 ) -> gtk::Button {
-    let button = gtk::Button::with_label("Remove…");
+    let button = thea_icons::tool(
+        "edit-delete-symbolic",
+        "Remove…",
+        &format!("Remove {what}. Asks first."),
+    );
     button.add_css_class("destructive-action");
     let (remove, then) = (Rc::new(remove), Rc::new(then));
     let (state2, what) = (state.clone(), what.to_string());
@@ -283,18 +427,11 @@ pub fn remove_button(
 }
 
 /// Asks before something hard to undo; `then` hears whether to go ahead.
+/// The box's buttons are Cancel (the default) and `yes`, each with its
+/// icon.
 pub fn confirm(state: &Shared, message: &str, detail: &str, yes: &str, then: impl FnOnce(bool) + 'static) {
-    let window = state.borrow().window.clone();
-    let dialog = gtk::AlertDialog::builder()
-        .message(message)
-        .detail(detail)
-        .buttons(["Cancel", yes])
-        .cancel_button(0)
-        .default_button(0)
-        .modal(true)
-        .build();
-    dialog.choose(Some(&window), None::<&gtk::gio::Cancellable>, move |r| {
-        then(r == Ok(1));
+    choose(state, message, detail, &["Cancel", yes], move |picked| {
+        then(picked == 1)
     });
 }
 
@@ -343,4 +480,36 @@ pub fn saving_switch(
         }
     });
     switch
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn question_buttons_get_different_mnemonics() {
+        assert_eq!(
+            mnemonics(&["Cancel", "Remove", "Remove and erase"]),
+            ["_Cancel", "_Remove", "Remove _and erase"]
+        );
+        assert_eq!(mnemonics(&["Cancel", "Clear words"]), ["_Cancel", "Clear _words"]);
+        assert_eq!(mnemonics(&["Cancel", "Ca_n"]), ["_Cancel", "C_a__n"]);
+    }
+
+    #[test]
+    fn question_buttons_have_symbolic_icons_and_only_cancel_is_safe_by_default() {
+        for w in [
+            "Cancel",
+            "Remove",
+            "Reject",
+            "Restore",
+            "Turn it off",
+            "Grant",
+            "Anything",
+        ] {
+            assert!(look(w).0.ends_with("-symbolic"), "{w}");
+        }
+        assert!(!look("Cancel").1);
+        assert!(look("Remove").1 && look("Remove and erase").1 && look("Delete").1);
+    }
 }

@@ -40,13 +40,11 @@ fn fill(state: &Shared, holder: &gtk::Box) {
         &text,
     );
     let to = ui::entry("", "everyone who's online", 18);
-    ui::row(
-        &send,
-        "To",
-        "A member's username, or empty for everyone who's online. Members who come later do not see it.",
-        &to,
+    let button = thea_icons::tool(
+        "mail-send-symbolic",
+        "Send",
+        "Send the message (Enter in the message box does it too)",
     );
-    let button = gtk::Button::with_label("Send");
     button.add_css_class("suggested-action");
     {
         let (state, typed, to) = (state.clone(), text.clone(), to.clone());
@@ -63,7 +61,16 @@ fn fill(state: &Shared, holder: &gtk::Box) {
         }
         text.connect_activate(move |_| go());
     }
-    ui::row(&send, "", "", &button);
+    // Send on the To line: the form's last box, then its button.
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    line.append(&to);
+    line.append(&button);
+    ui::row(
+        &send,
+        "To",
+        "A member's username, or empty for everyone who's online. Members who come later do not see it.",
+        &line,
+    );
 
     let list = ui::read(state, messages::left).unwrap_or_default();
     let rows = ui::section(
@@ -81,7 +88,11 @@ fn fill(state: &Shared, holder: &gtk::Box) {
         ui::row(&rows, "Nothing yet", "", &gtk::Label::new(None));
     }
     for m in list {
-        let delete = gtk::Button::with_label("Delete…");
+        let delete = thea_icons::tool(
+            "edit-delete-symbolic",
+            "Delete…",
+            "Delete this message. Asks first.",
+        );
         {
             let (state, holder) = (state.clone(), holder.clone());
             let (id, from) = (m.id, m.from.clone());

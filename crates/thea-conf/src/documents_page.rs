@@ -60,7 +60,11 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     // ----- screens -----
     let screens_dir = ui::read(state, docs::screens_dir);
     let rows = ui::section(&content, "Screens");
-    let open = gtk::Button::with_label("Open thea-view");
+    let open = thea_icons::tool(
+        "thea-view-symbolic",
+        "Open thea-view",
+        "Look through the screens as members see them",
+    );
     {
         let (state, dir) = (state.clone(), screens_dir.clone());
         open.connect_clicked(move |_| {
@@ -77,16 +81,17 @@ fn fill(state: &Shared, holder: &gtk::Box) {
             state.borrow().say(r);
         });
     }
-    let build = gtk::Button::with_label("Screen builder");
-    build.add_css_class("suggested-action");
-    build.set_tooltip_text(Some(
+    let build = thea_icons::tool(
+        "applications-graphics-symbolic",
+        "Screen builder",
         "Make and change screens in a window, as members will see them",
-    ));
+    );
+    build.add_css_class("suggested-action");
     {
         let state = state.clone();
         build.connect_clicked(move |_| open_builder(&state, None));
     }
-    let both = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let both = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     both.append(&build);
     both.append(&open);
     ui::row(
@@ -104,19 +109,20 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     for s in &screens {
         let right = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         right.append(&verdict(s.problems.len()));
-        let (label, tip) = if s.packed {
+        let (icon, label, tip) = if s.packed {
             (
+                "folder-symbolic",
                 "Make a folder",
                 "Unpack it into a folder, to edit screen.ron and its pictures by hand",
             )
         } else {
             (
+                "package-x-generic-symbolic",
                 "Make one file",
                 "Pack it into one file, as the screen builder keeps screens",
             )
         };
-        let button = gtk::Button::with_label(label);
-        button.set_tooltip_text(Some(tip));
+        let button = thea_icons::tool(icon, label, tip);
         {
             let (state, holder, name, packed) = (state.clone(), holder.clone(), s.name.clone(), s.packed);
             button.connect_clicked(move |_| {
@@ -128,14 +134,15 @@ fn fill(state: &Shared, holder: &gtk::Box) {
                 state.borrow().say(r);
             });
         }
-        right.append(&button);
-        let edit = gtk::Button::with_label("Edit");
-        edit.set_tooltip_text(Some("Open it in the screen builder"));
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        buttons.append(&button);
+        let edit = thea_icons::tool("document-edit-symbolic", "Edit", "Open it in the screen builder");
         {
             let (state, name) = (state.clone(), s.name.clone());
             edit.connect_clicked(move |_| open_builder(&state, Some(&name)));
         }
-        right.append(&edit);
+        buttons.append(&edit);
+        right.append(&buttons);
         ui::row(&rows, &s.name, &problems_text(&s.problems), &right);
     }
 
@@ -172,7 +179,11 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     // ----- import -----
     let rows = ui::section(&content, "Import a document from Markdown");
     let file = ui::entry("", "/path/to/file.md", 30);
-    let choose = gtk::Button::with_label("Choose…");
+    let choose = thea_icons::tool(
+        "document-open-symbolic",
+        "Choose…",
+        "Choose a Markdown file to import",
+    );
     let name = ui::entry("", "such as rules or news/today", 20);
     {
         // The name follows the file's, unless another one was typed.
@@ -222,14 +233,12 @@ fn fill(state: &Shared, holder: &gtk::Box) {
         "Headings, **bold**, lists, links, and pictures from the documents folder's pictures.",
         &line,
     );
-    ui::row(
-        &rows,
-        "Document name",
-        "What screens open it by. Letters, digits, _ and -, with / for a folder.",
-        &name,
-    );
     let replace = gtk::CheckButton::with_label("write over one already there");
-    let import = gtk::Button::with_label("Import");
+    let import = thea_icons::tool(
+        "thea-import-symbolic",
+        "Import",
+        "Make the document from the Markdown file, under the name given",
+    );
     import.add_css_class("suggested-action");
     {
         let (state, holder) = (state.clone(), holder.clone());
@@ -256,10 +265,17 @@ fn fill(state: &Shared, holder: &gtk::Box) {
             }
         });
     }
+    // The name, then the form's own choice and its button, on one line.
     let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    line.append(&name);
     line.append(&replace);
     line.append(&import);
-    ui::row(&rows, "", "", &line);
+    ui::row(
+        &rows,
+        "Document name",
+        "What screens open it by. Letters, digits, _ and -, with / for a folder.",
+        &line,
+    );
 }
 
 /// Opens the screen builder on this board, at `screen` if one is named.

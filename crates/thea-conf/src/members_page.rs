@@ -27,24 +27,21 @@ pub fn build(state: &Shared) -> gtk::Widget {
     left.set_width_request(280);
     left.append(&search);
     left.append(&list_scroll);
-    let fields = gtk::Button::with_label("Profile fields…");
-    fields.set_tooltip_text(Some("What members fill in about themselves, and who sees it"));
-    fields.set_margin_start(12);
-    fields.set_margin_end(12);
-    fields.set_margin_top(6);
-    fields.set_margin_bottom(12);
-    let reported = gtk::Button::with_label("Reports…");
-    reported.set_tooltip_text(Some("Profiles members reported to you"));
+    let fields = thea_icons::tool(
+        "thea-profile-fields-symbolic",
+        "Profile fields…",
+        "What members fill in about themselves, and who sees it",
+    );
+    let reported = thea_icons::tool(
+        "thea-report-symbolic",
+        "Reports…",
+        "Profiles members reported to you",
+    );
     let under = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    under.set_homogeneous(true);
     under.set_margin_start(12);
     under.set_margin_end(12);
     under.set_margin_top(6);
     under.set_margin_bottom(12);
-    fields.set_margin_start(0);
-    fields.set_margin_end(0);
-    fields.set_margin_top(0);
-    fields.set_margin_bottom(0);
     under.append(&fields);
     under.append(&reported);
     left.append(&under);
@@ -219,7 +216,11 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         {
             let r = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             r.append(&p);
-            let remove = gtk::Button::with_label("Remove");
+            let remove = thea_icons::tool(
+                "thea-remove-picture-symbolic",
+                "Remove",
+                "Remove their picture. Asks first.",
+            );
             remove.set_valign(gtk::Align::Center);
             let (state, pane, refill) = (state.clone(), pane.clone(), refill.clone());
             remove.connect_clicked(move |_| {
@@ -240,7 +241,11 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             ui::row(&about, "Picture", "", &r);
         }
         if thea_conf::reports::is_hidden(b, id).unwrap_or(false) {
-            let fine = gtk::Button::with_label("Looks fine");
+            let fine = thea_icons::tool(
+                "object-select-symbolic",
+                "Looks fine",
+                "Show their picture and what they wrote to members again",
+            );
             let (state, pane, refill) = (state.clone(), pane.clone(), refill.clone());
             fine.connect_clicked(move |_| {
                 if ui::change(&state, |b| thea_conf::reports::fine(b, id)) {
@@ -304,8 +309,8 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
             }
         })
     };
-    let act = |label: &str, help: &str, f: fn(&Board, i64) -> Result<String, String>| {
-        let button = gtk::Button::with_label(label);
+    let act = |icon: &str, label: &str, help: &str, f: fn(&Board, i64) -> Result<String, String>| {
+        let button = thea_icons::tool(icon, label, help);
         let (state, redo) = (state.clone(), redo.clone());
         button.connect_clicked(move |_| {
             let r = state.borrow().board.as_ref().map(|b| f(b, id));
@@ -317,12 +322,14 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     };
     if u.approved {
         act(
+            "edit-undo-symbolic",
             "Back to the waiting room",
             "Until you approve them again.",
             members::wait,
         );
     } else {
         act(
+            "object-select-symbolic",
             "Approve",
             "Puts them on the board's new-member template.",
             members::approve,
@@ -330,6 +337,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     }
     if u.two_step {
         act(
+            "thea-two-step-off-symbolic",
             "Turn two-step sign-in off",
             "For a member who lost their authenticator: the password alone logs them in.",
             members::two_step_off,
@@ -372,7 +380,11 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         pick.set_selected(n as u32);
     }
     let minimum = gtk::CheckButton::with_label("only what is better");
-    let apply = gtk::Button::with_label("Apply");
+    let apply = thea_icons::tool(
+        "object-select-symbolic",
+        "Apply",
+        "Put them on the template chosen",
+    );
     {
         let (state, redo, pick, minimum) = (state.clone(), redo.clone(), pick.clone(), minimum.clone());
         apply.connect_clicked(move |_| {
@@ -433,8 +445,16 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
 
     let amount = gtk::SpinButton::with_range(1.0, 1_000_000.0, 1.0);
     let reason = ui::entry("", "why (optional)", 16);
-    let give = gtk::Button::with_label("Give");
-    let take = gtk::Button::with_label("Take");
+    let give = thea_icons::tool(
+        "thea-credits-give-symbolic",
+        "Give",
+        "Give them this many credits",
+    );
+    let take = thea_icons::tool(
+        "thea-credits-take-symbolic",
+        "Take",
+        "Take this many credits from them, never below 0",
+    );
     for (button, sign) in [(&give, 1), (&take, -1)] {
         let (state, redo, amount, reason) = (state.clone(), redo.clone(), amount.clone(), reason.clone());
         button.connect_clicked(move |_| {
@@ -485,7 +505,11 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
         &last,
     );
     let gone = ui::section(&content, "Remove");
-    let remove = gtk::Button::with_label("Remove…");
+    let remove = thea_icons::tool(
+        "edit-delete-symbolic",
+        "Remove…",
+        "Close the account, keeping or erasing what they wrote. Asks first.",
+    );
     remove.add_css_class("destructive-action");
     {
         let (state, pane, refill, username) =

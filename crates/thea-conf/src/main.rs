@@ -116,11 +116,17 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
     titles.append(&title);
     titles.append(&subtitle);
     header.set_title_widget(Some(&titles));
-    let open = gtk::Button::with_label("Open board…");
-    open.set_tooltip_text(Some("Open a board folder: the one holding thea-server.toml"));
+    let open = thea_icons::tool(
+        "document-open-symbolic",
+        "Open board…",
+        "Open a board folder: the one holding thea-server.toml (Ctrl+O)",
+    );
     header.pack_start(&open);
-    let news = gtk::Button::with_label("What's new");
-    news.set_tooltip_text(Some("What changed in this version of TheaBBS"));
+    let news = thea_icons::tool(
+        "thea-whats-new-symbolic",
+        "What's new",
+        "What changed in this version of TheaBBS",
+    );
     header.pack_end(&news);
     window.set_titlebar(Some(&header));
 
@@ -172,6 +178,20 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
     {
         let state = state.clone();
         open.connect_clicked(move |_| choose_board(&state));
+    }
+    {
+        // Ctrl+O, as the button's tooltip says.
+        let keys = gtk::ShortcutController::new();
+        keys.set_scope(gtk::ShortcutScope::Global);
+        let open = open.clone();
+        keys.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("<Control>o"),
+            Some(gtk::CallbackAction::new(move |_, _| {
+                open.emit_clicked();
+                glib::Propagation::Stop
+            })),
+        ));
+        window.add_controller(keys);
     }
     {
         let window = window.clone();
@@ -238,7 +258,7 @@ fn show_news(parent: &gtk::ApplicationWindow, title: &str, sections: &[whats_new
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true)
         .build();
-    let close = gtk::Button::with_label("Close");
+    let close = thea_icons::tool("window-close-symbolic", "Close", "Close this window (Escape)");
     close.set_halign(gtk::Align::End);
     close.set_margin_end(12);
     close.set_margin_top(6);
@@ -257,6 +277,19 @@ fn show_news(parent: &gtk::ApplicationWindow, title: &str, sections: &[whats_new
     {
         let win = win.clone();
         close.connect_clicked(move |_| win.close());
+    }
+    {
+        let keys = gtk::ShortcutController::new();
+        keys.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string("Escape"),
+            Some(gtk::CallbackAction::new(|w, _| {
+                if let Some(w) = w.downcast_ref::<gtk::Window>() {
+                    w.close();
+                }
+                glib::Propagation::Stop
+            })),
+        ));
+        win.add_controller(keys);
     }
     // Focus on Close, not the text, which would show it all selected.
     win.set_default_widget(Some(&close));

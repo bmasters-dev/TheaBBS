@@ -20,7 +20,7 @@ pub fn build(state: &Shared) -> gtk::Widget {
 
     let rows = ui::section(&content, "Back up now");
     let typed = ui::entry(&start.display().to_string(), "the board's backups folder", 40);
-    let choose = gtk::Button::with_label("Choose…");
+    let choose = thea_icons::tool("folder-open-symbolic", "Choose…", "Choose the backups folder");
     let where_ = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     where_.append(&typed);
     where_.append(&choose);
@@ -37,10 +37,18 @@ pub fn build(state: &Shared) -> gtk::Widget {
         "The files in libraries inside the board folder. They can make a backup large; libraries elsewhere are never included.",
         &with_files,
     );
-    let go = gtk::Button::with_label("Back up now");
+    let go = thea_icons::tool(
+        "thea-backup-symbolic",
+        "Back up now",
+        "Make a backup of the whole board in the folder above",
+    );
     go.add_css_class("suggested-action");
-    go.set_halign(gtk::Align::Start);
-    content.append(&go);
+    ui::row(
+        &rows,
+        "Back up now",
+        "Makes a backup in the folder above, now. It works while the board runs.",
+        &go,
+    );
 
     let Some(sched) = ui::read(state, backups::scheduled) else {
         return scroll.upcast();
@@ -267,12 +275,17 @@ fn fill_one(state: &Shared, list: &gtk::ListBox, dir: &std::path::Path, running:
         words.append(&name);
         words.append(&about);
         row.append(&words);
-        let restore = gtk::Button::with_label("Restore…");
+        let restore = thea_icons::tool(
+            "document-revert-symbolic",
+            "Restore…",
+            if running {
+                "Stop the board first."
+            } else {
+                "Put the board back as it was in this backup. Asks first."
+            },
+        );
         restore.set_valign(gtk::Align::Center);
         restore.set_sensitive(b.restorable && !running);
-        if running {
-            restore.set_tooltip_text(Some("Stop the board first."));
-        }
         {
             let (state, file, made) = (state.clone(), b.file.clone(), b.about.clone());
             restore.connect_clicked(move |_| ask_restore(&state, file.clone(), &made));
