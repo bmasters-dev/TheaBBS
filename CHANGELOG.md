@@ -183,6 +183,30 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Fixed
 
+- **What the end-of-M11 test found** (#129–#145; report in `docs/tests/m11-guide-test.md`):
+  - *Builder*: publishing at a set time runs the same checks as **Publish** (a screen with
+    problems stays a draft); **See it as** and **Try it** treat `session.` facts, overlapping
+    buttons and placeholders as the terminal does; the Files tab is in undo; locked items stay
+    out of Select all and Delete; snap boxes keep their cells when resized; a kept screen with
+    the clock is kept once, not every minute; the Selected panel fits its dock.
+  - *Members*: names that pass for the board's own voice ("Board", "The admin"…) can't be
+    joined with; direction marks and invisible characters are taken out of what members write;
+    the music allowance stops a song that doesn't fit before it starts, and every play counts,
+    with music in the statistics; rating stars stay put; H.264 videos play without blocks; music
+    paused for a video plays on; clearer connection errors; the Admin menu goes with the
+    session; F3 Mail is gray for guests.
+  - *Running a board*: `thea-admin library set <name> --forum <forum>` (and in thea-conf)
+    moves a library; every removal on the command line asks first (or `--yes`); removed
+    members' uploads say "a former member" (migration 0036); erasing a member no longer
+    rewrites other words in the log; the board warns at start about a missing home screen or
+    screens folder and a certificate about to run out; the only admin can't be locked out by
+    a last day; a missing `tls/key.pem` is named; every template change is in the activity log,
+    filed under the member; two backups in one second no longer clash; backups use the
+    board's time zone; `join template`.
+  - *Add-ons*: one from another author starts afresh, switched off and with nothing of the
+    old one's; a page drops a removed add-on's values at once; titles may not pass for the
+    board.
+  - Guide errors throughout. Leftovers are in #146.
 - The builder's small things from the end-of-M10 test (#117): problems name the item in words
   ("the button "Play", step 2 of what it does"); RON errors and choice lists use plain words;
   Publish and its menu are grayed when there is nothing to publish; a run of nudges is one undo

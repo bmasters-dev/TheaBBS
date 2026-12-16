@@ -754,12 +754,22 @@ mod starter {
         for name in names.iter().filter(|n| !n.starts_with("parts/")) {
             let v = Viewer::new(Folder::new(&root), name);
             let shown = v.shown.as_ref().unwrap_or_else(|(_, e)| panic!("{name}: {e}"));
-            assert!(shown.problems.is_empty(), "{name}: {:#?}", shown.problems);
+            // thea-view loads no add-ons, so a condition on an add-on's value
+            // (the games corner's `trivia.playing`) is unknown here; the
+            // board, which has the sample add-ons, checks it for real.
+            let problems: Vec<_> = shown
+                .problems
+                .iter()
+                .filter(|p| !p.to_string().contains("add-on values come with add-ons"))
+                .collect();
+            assert!(problems.is_empty(), "{name}: {problems:#?}");
             let other: Vec<_> = shown
                 .resolution
                 .warnings
                 .iter()
-                .filter(|w| !w.starts_with("unknown placeholder"))
+                .filter(|w| {
+                    !w.starts_with("unknown placeholder") && !w.contains("add-on values come with add-ons")
+                })
                 .collect();
             assert!(other.is_empty(), "{name}: {other:#?}");
             for (link, exists) in &shown.links {
