@@ -904,7 +904,7 @@ fn cell(f: &FileInfo, sort: Sort) -> String {
         Sort::Date => day(f.uploaded_at),
         Sort::Downloads => f.downloads.to_string(),
         Sort::Library => f.library_title.clone(),
-        Sort::By => f.uploader.clone().unwrap_or_else(|| "the admin".into()),
+        Sort::By => uploader(f).into(),
         Sort::About => f.summary.clone(),
         Sort::Rating => crate::stars::rating_words(f),
     }
@@ -1638,11 +1638,10 @@ impl View {
             ),
             (
                 "Added",
-                format!(
-                    "{} by {}",
-                    day(d.file.uploaded_at),
-                    d.file.uploader.as_deref().unwrap_or("the admin")
-                ),
+                match d.file.uploader {
+                    Some(_) => format!("{} by {}", day(d.file.uploaded_at), uploader(&d.file)),
+                    None => day(d.file.uploaded_at),
+                },
             ),
             ("File date", day(d.file.file_date)),
             ("Downloads", d.file.downloads.to_string()),
@@ -2205,10 +2204,8 @@ pub fn arrange<'a>(files: &'a [FileInfo], sort: Sort, ascending: bool, filter: &
                 .library_title
                 .to_lowercase()
                 .cmp(&b.library_title.to_lowercase()),
-            // The admin's own files are shown as "the admin", as the
-            // details and thea-admin say.
             Sort::By => {
-                let by = |f: &FileInfo| f.uploader.as_deref().unwrap_or("the admin").to_lowercase();
+                let by = |f: &FileInfo| uploader(f).to_lowercase();
                 by(a).cmp(&by(b))
             }
             Sort::About => a.summary.to_lowercase().cmp(&b.summary.to_lowercase()),
@@ -2218,6 +2215,12 @@ pub fn arrange<'a>(files: &'a [FileInfo], sort: Sort, ascending: bool, filter: &
         if ascending { o } else { o.reverse() }
     });
     out
+}
+
+/// Who uploaded a file, as the board names them ("a former member" for a
+/// removed one); "nobody" for files put on the board by hand (A3).
+fn uploader(f: &FileInfo) -> &str {
+    f.uploader.as_deref().unwrap_or("nobody")
 }
 
 /// What is special about a file, in words.
@@ -2351,13 +2354,13 @@ mod tests {
             names(&arrange(&files, Sort::Downloads, true, "")),
             ["Alpha.txt", "beta.zip", "gamma.png"]
         );
-        // Words sort too; the admin's files go under "the admin".
+        // Words sort too; files nobody uploaded go under "nobody".
         let mut by = files.clone();
         by[0].uploader = Some("Zed".into());
         by[2].uploader = Some("ann".into());
         assert_eq!(
             names(&arrange(&by, Sort::By, true, "")),
-            ["gamma.png", "beta.zip", "Alpha.txt"]
+            ["gamma.png", "Alpha.txt", "beta.zip"]
         );
         assert_eq!(names(&arrange(&files, Sort::Name, true, "GAME")), ["beta.zip"]);
         assert_eq!(names(&arrange(&files, Sort::Name, true, " sun ")), ["gamma.png"]);

@@ -306,7 +306,18 @@ impl MailWin {
     /// The board's answer about handles: either a sender to check, or the
     /// people a letter is about to be sealed to.
     fn recipients(&mut self, found: Vec<(String, Option<String>, Recipient)>, keys: Option<&mut Keys>) {
-        let Some(keys) = keys else { return };
+        let Some(keys) = keys else {
+            // No keys to check with: nothing stays "Checking" (A19).
+            self.checking.clear();
+            for e in &mut self.entries {
+                if let Some(Ok(o)) = &mut e.opened
+                    && o.trust == Trust::Checking
+                {
+                    o.trust = Trust::Unknown;
+                }
+            }
+            return;
+        };
         // Remember (and check) every key the board handed out.
         let wire: Vec<(String, Option<WireKeys>)> = found
             .iter()
@@ -316,11 +327,17 @@ impl MailWin {
             })
             .collect();
         keys.keys(wire);
-        let checked: Vec<String> = found
+        let mut checked: Vec<String> = found
             .iter()
             .filter(|(asked, _, _)| self.checking.iter().any(|c| c.eq_ignore_ascii_case(asked)))
             .map(|(asked, _, _)| asked.clone())
             .collect();
+        // Not an answer for a letter being sent: it answers the senders
+        // asked about, even those the board no longer knows and left out
+        // (a removed member's letter, A19).
+        if !self.compose.as_ref().is_some_and(|c| c.sending) {
+            checked.extend(self.checking.iter().cloned());
+        }
         if !checked.is_empty() {
             self.checking
                 .retain(|c| !checked.iter().any(|x| x.eq_ignore_ascii_case(c)));

@@ -185,7 +185,7 @@ the admin to turn it off for you: you can't turn it off yourself.
   admin, the time left) pop up in the top corner of every window, so you
   see them while you write in one, and stay in the status bar. Click
   one to put it away.
-- Members the admin has given admin powers also have a **Admin** menu
+- Members the admin has given admin powers also have an **Admin** menu
   at the top; the admin guide describes it.
 - **Add-ons** are extras a board adds: games, polls, forms, and things
   shown on its screens. They run on the board, never on your computer.
