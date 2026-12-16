@@ -9,3 +9,4 @@ private/
 .env
 *token*.txt
 /starter/addons/
+/.claude/worktrees/
