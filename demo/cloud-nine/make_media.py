@@ -1481,14 +1481,18 @@ def make_song(n):
 # Videos
 # --------------------------------------------------------------------------------------------
 
+# Named for what comfy_wan.py films in each slot (raw/video-N.mp4); without those, the drawn
+# stand-ins fill the same slots. "bounce" plays a raw clip forward then backward, for the
+# calm ones (a leaping dolphin can't go backward).
 VIDEOS = [
     (1, "drifting-clouds.mp4", "Drifting clouds", 20, "clouds"),
-    (2, "rising-bubbles.webm", "Rising bubbles", 15, "bubbles"),
-    (3, "slow-zoom-over-the-aurora.mp4", "Slow zoom over the aurora", 18, "kenburns"),
-    (4, "sunrise-sweep.webm", "Sunrise sweep", 16, "sunrise"),
-    (5, "swaying-grass.mp4", "Swaying grass", 15, "grass"),
-    (6, "water-ripples.webm", "Water ripples", 15, "ripples"),
+    (2, "bubbles-over-the-meadow.webm", "Bubbles over the meadow", 15, "bubbles"),
+    (3, "dolphin-at-sunset.mp4", "Dolphin at sunset", 18, "kenburns"),
+    (4, "balloon-above-the-clouds.webm", "Balloon above the clouds", 16, "sunrise"),
+    (5, "rainforest-waterfall.mp4", "Rainforest waterfall", 15, "grass"),
+    (6, "lily-pond.webm", "Lily pond", 15, "ripples"),
 ]
+BOUNCE = {1, 2, 4, 5, 6}
 VW, VH, FPS = 1280, 720, 25
 
 
@@ -1561,7 +1565,16 @@ def make_video(n):
     fade = f"fade=in:0:{FPS},fade=out:st={dur - 1}:d=1"
     if raw.exists():
         src = "raw"
-        vf = ["-vf", f"scale={VW}:{VH}:force_original_aspect_ratio=increase,crop={VW}:{VH},fps={FPS}"]
+        fit = f"scale={VW}:{VH}:force_original_aspect_ratio=increase,crop={VW}:{VH},fps={FPS}"
+        if n in BOUNCE:
+            bounced = work / "bounced.mp4"
+            run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-filter_complex",
+                 f"[0:v]{fit},split[a][b];[b]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[r];"
+                 "[a][r]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "12",
+                 "-preset", "fast", "-pix_fmt", "yuv420p", bounced])
+            raw = bounced
+            fit = "null"
+        vf = ["-vf", fit]
         has_audio = run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                          "-of", "csv=p=0", raw]).strip()
         if has_audio:
