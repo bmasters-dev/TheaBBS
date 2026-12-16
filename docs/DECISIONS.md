@@ -19,7 +19,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-82 | **Packages: `.deb` only** on Linux, for the board and the terminal, from a signed package source, and the one channel updates come through; Debian is the system TheaBBS is written and tested for. No Flatpak or AppImage. Windows, unscheduled, gets its own installer when its support comes | 2026-12-14 |
 | D-83 | **Modern words**: sysop → admin, handle → username, caller → member (visitor where guests count), call → visit, log in/off → sign in/out, page → chat request, who is on → who's online, bulletins → announcements, conference → forum, node → connection, new user → new member ("broadcast" stays). Everything people see or type, the wiki, and the code; history left as written; the old names stay as aliases | 2026-12-14 |
 | D-84 | **Walled garden**: one board switch, off by default. While on, only the admin makes accounts (joining closed, no guests, no invitations) and the board never connects out to anything, updates included; every feature that would reach out checks it. Built after D-83, before 0.7.0 | 2026-12-14 |
-| D-85 | **Legal and money tools are add-ons only**: payments and verified age (one add-on per provider), and one **Legal Tools** add-on with the minimum age at join, DMCA, members' data download and the child-abuse material procedure; the admin installs each on purpose; the board builds in only the plumbing they connect to (capabilities, hooks and the records it keeps). The duties stay with the admin either way | 2026-12-14 |
+| D-85 | *(Narrowed by D-102: we write none of the add-ons, and build five general capabilities.)* **Legal and money tools are add-ons only**: payments and verified age (one add-on per provider), and one **Legal Tools** add-on with the minimum age at join, DMCA, members' data download and the child-abuse material procedure; the admin installs each on purpose; the board builds in only the plumbing they connect to (capabilities, hooks and the records it keeps). The duties stay with the admin either way | 2026-12-14 |
 | D-86 | **M8, ready to live with**: the package source on GitHub Pages; a release key whose main key stays offline, with a signing subkey on the build machine; three packages (`theabbs`, `theabbs-terminal`, `theabbs-common`) for amd64 and arm64; install, then `sudo theabbs-setup`; a `theabbs` group for `thea-conf`; `--from` moves an existing board; no firewall rule; tried on a VirtualBox VM (the three packages became two, D-87) | 2026-12-14 |
 | D-87 | **M9 question 1, the install command**: both a one-line `install.sh` for admins (adds the signed source, installs `theabbs`, runs setup) and `.deb`s that add the package source themselves, so a double-clicked terminal keeps itself up to date. To make that work, `theabbs-common` folds into `theabbs-terminal` (fonts, icons, key and source) and `theabbs` depends on it: two packages, not three | 2026-12-15 |
 | D-88 | **The screen builder is M10**, right after M9; the web terminal moves to M11 | 2026-12-15 |
@@ -36,6 +36,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-99 | **The web terminal goes on the back burner** (the admin, 2026-12-15): no longer a milestone; it may come back later. D-81's design, D-98 and the open questions are kept for then | 2026-12-15 |
 | D-100 | **M11 is loose ends** (the admin's choice, 2026-12-15): the old GitHub milestones' issues fixed, written into the specs or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` | 2026-12-15 |
 | D-101 | **No AI sysbot** (the admin, 2026-12-15): rejected, not postponed. With it goes the builder's first draft from a description (D-97), which was to use its model | 2026-12-15 |
+| D-102 | **#110 narrowed** (the admin, 2026-12-15): TheaBBS writes no payment, age or legal add-ons; it builds five general capabilities (outgoing http, opening a link, secret settings, a joining hook, a template until a date) and a real SDK (typed crate, a pretend board for tests, `addon new` and `addon check`, teaching samples); milestone **M12**, after M11. Changes D-85 | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -888,6 +889,28 @@ The first of the roadmap's M9 questions, asked one at a time.
 - **Decision**: **later, with the AI sysbot**, which sets up the link to the admin's own local
   model (llama.cpp's server). M10 stays on the designer itself. *Dropped on 2026-12-15 with the
   sysbot itself (D-101).*
+
+### D-102 #110 narrowed: plumbing and an SDK, add-ons by others (decided 2026-12-15)
+
+The admin: "for issue #110 i want to significantly reduce that. we're just going to wire the
+plumbing to include such support but only 3rd party addon programmers will write the addons to do
+the functionality. we won't write the addons. so we need a good SDK." Then three questions, one
+at a time, each answered with the recommendation:
+
+1. **The plumbing**: five general capabilities: outgoing `http` to the hosts the manifest lists
+   (never in the walled garden); opening a link in the member's browser after the terminal asks;
+   secret settings that can't be read back; a joining hook that adds fields and may refuse; a
+   template until a date. Add-ons keep their own records (storage, activity log). Dropped from
+   D-85: recording a verified age and a date of birth, report categories, hiding, preserving and
+   restoring with telling the author, assembling a member's export, and the board's own ledgers
+   of payments, age results, notices and preserved items.
+2. **The SDK**: all four parts: the typed Rust crate covering every capability; a pretend board
+   for `cargo test`; `thea-admin addon new` and `addon check`; teaching samples against a
+   pretend provider, plainly not real payment or legal add-ons.
+3. **When**: **M12**, after M11; the admin's hands-on testing follows M12.
+
+D-85's "Legal Tools" add-on, and the payment and age add-ons, are no longer ours to write. The
+guides still say plainly that the legal duties stay with the admin.
 
 ### D-98 M11 question 1: private mail and private chat on the web (decided 2026-12-15)
 
