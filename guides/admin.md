@@ -323,8 +323,13 @@ stop_for_uploads = true     # the clock stops while a member uploads
   `certificate` at the full chain (`fullchain.pem`) and `key` at its key
   (`privkey.pem`). Terminals that dial that name then check it the usual
   way instead of remembering a key, so a renewed certificate never
-  warns them. The board reads the files when it opens: after a renewal,
-  close the board and open it again.
+  warns them. Members who visited before the switch remembered the old
+  key, so they see the red **"this board's key has changed"** warning
+  once: tell them beforehand, with the new key (the board's window
+  shows it as **board key:** when it opens), so they can choose **Trust
+  the new key**. The board reads
+  the files when it opens: after a renewal, close the board and open it
+  again.
 
 ## 4. Who may connect and join
 

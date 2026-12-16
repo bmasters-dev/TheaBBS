@@ -190,8 +190,19 @@ impl ServerCertVerifier for PinVerifier {
     ) -> Result<ServerCertVerified, rustls::Error> {
         let pin = Pin::of(end_entity).map_err(|e| rustls::Error::General(e.to_string()))?;
         *self.seen.lock().unwrap_or_else(|e| e.into_inner()) = Some(pin);
+        // A remembered key that doesn't match is always the red warning,
+        // even when the new certificate is valid for the name: a lapsed or
+        // taken-over name gets a valid certificate easily, and the member
+        // would hand over their sign-in without a word (the end-of-M11
+        // test's S1, #126). Trusting the new key moves the board to being
+        // checked by name, with the member's say-so.
+        if let Some(p) = self.expected
+            && p != pin
+        {
+            return Err(rustls::Error::General(KEY_CHANGED.into()));
+        }
         // A certificate valid for the name it was dialed by: trusted the
-        // usual way, whatever key a renewal gave it.
+        // usual way, whatever key a renewal gives it later.
         if let Some(v) = &self.named
             && v.verify_server_cert(end_entity, intermediates, server_name, ocsp, now)
                 .is_ok()
@@ -199,10 +210,7 @@ impl ServerCertVerifier for PinVerifier {
             self.by_name.store(true, Ordering::Relaxed);
             return Ok(ServerCertVerified::assertion());
         }
-        match self.expected {
-            Some(p) if p != pin => Err(rustls::Error::General(KEY_CHANGED.into())),
-            _ => Ok(ServerCertVerified::assertion()),
-        }
+        Ok(ServerCertVerified::assertion())
     }
 
     fn verify_tls12_signature(

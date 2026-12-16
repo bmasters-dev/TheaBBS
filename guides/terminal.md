@@ -77,10 +77,13 @@ The terminal opens on your **board list**.
   such a board ever can't show a valid one, the terminal doesn't
   connect, and says why.
 - If a board ever shows a different key, you get a red warning,
-  **"this board's key has changed"**. Someone may be pretending to be
-  the board. Choose **Don't connect**, unless the admin told you the key
-  changed and the new key matches the one they gave you. In that case,
-  choose **Trust the new key**.
+  **"this board's key has changed"**, even when the new key comes with a
+  certificate for the board's name. Someone may be pretending to be
+  the board, and nothing is sent until you choose. Choose **Don't
+  connect**, unless the admin told you the key changed and the new key
+  matches the one they gave you. In that case, choose **Trust the new
+  key**; a board that moved to a certificate for its name is checked by
+  name from then on.
 
 If the line drops during a visit, the terminal offers **Connect again**, or
 **Back to the board list**. A visit that comes back within about a minute

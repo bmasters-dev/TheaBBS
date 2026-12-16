@@ -156,16 +156,35 @@ fn trusting(
 
 /// #20: a board whose certificate is valid for its name is trusted the
 /// usual way, so a renewal with a new key never warns, and nothing is
-/// pinned; a board without one is still pinned.
+/// pinned; a board without one is still pinned. #126: but a key already
+/// remembered is never replaced by a valid certificate without the red
+/// warning; once the member trusts the new key, the board is checked by
+/// name.
 #[tokio::test]
 async fn a_certificate_valid_for_the_name_is_not_pinned() {
     let (root, config) = named_board();
     let port = echo_server(config).await;
     let made = tls::client_config_with(Some(Pin([7; 32])), Some(trusting(root.clone()))).expect("client");
+    let (err, shown) = thea_net::connect_with("localhost", port, made)
+        .await
+        .expect_err("a remembered key that differs is the warning, valid name or not");
+    assert!(err.to_string().contains(KEY_CHANGED), "{err}");
+    let shown = shown.expect("the key it showed");
+
+    // The member trusts the new key: it matches, and is checked by name.
+    let made = tls::client_config_with(Some(shown), Some(trusting(root.clone()))).expect("client");
     let d = thea_net::connect_with("localhost", port, made)
         .await
         .map_err(|e| e.0)
-        .expect("trusted by name, whatever was pinned");
+        .expect("the trusted key");
+    assert!(d.by_name);
+
+    // Checked by name from then on: nothing pinned, a renewal never warns.
+    let made = tls::client_config_with(None, Some(trusting(root.clone()))).expect("client");
+    let d = thea_net::connect_with("localhost", port, made)
+        .await
+        .map_err(|e| e.0)
+        .expect("trusted by name");
     assert!(d.by_name);
 
     // Dialed by another name than the certificate's: pinned as before.
