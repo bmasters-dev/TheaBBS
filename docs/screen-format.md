@@ -136,7 +136,7 @@ Text(
 
 - **Size** is `(width, height)` in canvas units; a width of 0 means "natural for this height".
 - **Style**: any of `Bold`, `Italic`, `Underline`, `Strike`.
-- **`&` hot keys**: in a button caption, `&` before a letter underlines it and makes it the key (`&&` is a literal `&`). In other text `&` is literal.
+- **`&` hot keys**: in a button caption, `&` before a letter underlines it and makes it the key (`&&` is a literal `&`); on a screen with a field to type in, the key is Alt+letter there, so letters typed outside a field press nothing. In other text `&` is literal.
 - **Faces** are logical names that TheaBBS maps to bundled fonts, so every member sees the same thing: `serif`, `sans`, `mono`, `symbol`, `dingbats`, `script`, `logotype`, plus any font the admin installs in `assets/fonts/`. The bundled fonts (`assets/fonts/README.md`): Liberation Serif, Sans and Mono; Noto Sans Math for `symbol`; Noto Sans Symbols 2 for `dingbats`; Great Vibes for `script`; Cinzel for `logotype`.
 - **Placeholders** in `{...}` are filled in on the server before sending (section 10). `{{` and `}}` are literal braces.
 - **Languages**: `text` is the system default; `lang` gives translations by language tag. The member sees their own language when there is one.

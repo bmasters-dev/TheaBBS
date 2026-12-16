@@ -527,6 +527,16 @@ impl App {
         }
         match m {
             ToTerminal::Welcome { board, protocol, .. } => {
+                // A board added by its address (on the command line) takes
+                // the name it gives (T15).
+                if let Some(e) = self.boards.list.get_mut(o.board)
+                    && e.name == e.address
+                    && !board.trim().is_empty()
+                {
+                    e.name = board.trim().to_string();
+                    // Not saved is not lost: it is named again next time.
+                    let _ = self.boards.save();
+                }
                 o.board_name = board;
                 o.minor = thea_proto::msg::agreed_minor(protocol);
                 o.status = "Connected".into();

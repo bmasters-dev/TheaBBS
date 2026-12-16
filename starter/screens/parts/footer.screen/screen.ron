@@ -18,8 +18,9 @@ Screen(
         ]),
         Button(rect: (780, 1012, 260, 56), style: Raised(caption: "F4 Who's online"), key: Some(Key("F4")), actions: [Goto("whos_online")]),
         Button(rect: (1060, 1012, 260, 56), style: Raised(caption: "F5 Chat with admin"), key: Some(Key("F5")), tip: "Ask {bbs.admin} to chat", actions: [ChatWithAdmin]),
-        Text(rect: (1340, 1008, 340, 32), text: "{user.username} · on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 22), style: []), color: "black", align: Right),
-        Text(rect: (1340, 1040, 340, 32), text: "{session.time_left}", font: Font(face: "sans", size: (0, 22), style: []), color: "black", align: Right),
+        // The username alone on its line, so a long one (24 letters) has room.
+        Text(rect: (1330, 1008, 360, 32), text: "{user.username}", font: Font(face: "sans", size: (0, 22), style: [Bold]), color: "black", align: Right),
+        Text(rect: (1330, 1040, 360, 32), text: "on for {session.minutes_on} min · {session.time_left}", font: Font(face: "sans", size: (0, 20), style: []), color: "black", align: Right),
         Button(rect: (1700, 1012, 200, 56), style: Raised(caption: "F10 Sign out"), key: Some(Key("F10")), actions: [Goto("sign_out")]),
     ],
 )

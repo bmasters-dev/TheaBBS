@@ -250,6 +250,24 @@ impl ScreenView {
         })
     }
 
+    /// The screen has a field to type in (not just tick boxes or choices).
+    fn has_typing_fields(&self) -> bool {
+        self.screen.as_ref().is_some_and(|s| {
+            s.items.iter().any(|i| {
+                matches!(
+                    i,
+                    RItem::Field {
+                        kind: FieldKind::Text { .. }
+                            | FieldKind::MultiLine { .. }
+                            | FieldKind::Password
+                            | FieldKind::Number { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    }
+
     /// The button a key presses, and whether it is the `AnyKey` one.
     pub fn key_target(&self, key: &str) -> Option<(u32, bool)> {
         let mut any = None;
@@ -433,6 +451,10 @@ impl ScreenView {
     pub fn key_events(&mut self, events: &[KeyEvent]) -> Vec<Input> {
         let mut out = Vec::new();
         let focused_field = self.state.focus.filter(|c| self.field_kind(*c).is_some());
+        // On a screen with boxes to type in, a letter missed by the box
+        // must not press a button (T15): there a caption's letter is
+        // Alt+letter, as in a dialog.
+        let typing_screen = self.has_typing_fields();
         for e in events {
             let KeyEvent::Press {
                 key,
@@ -443,7 +465,20 @@ impl ScreenView {
             else {
                 continue;
             };
-            if *alt || *command {
+            let letter = key.chars().count() == 1;
+            if *command {
+                continue;
+            }
+            if *alt {
+                if typing_screen
+                    && letter
+                    && let Some((c, false)) = self.key_target(key)
+                {
+                    out.extend(self.click(c));
+                }
+                continue;
+            }
+            if typing_screen && letter && focused_field.is_none() {
                 continue;
             }
             match key.as_str() {
@@ -709,6 +744,39 @@ mod tests {
         assert_eq!(seen, [2, 0, 1, 2]);
         v.next_control(true);
         assert_eq!(v.state.focus, Some(1));
+    }
+
+    #[test]
+    fn a_letter_missed_by_the_field_presses_no_button() {
+        let mut v = view_with_a_field();
+        let mut screen = v.screen.clone().unwrap();
+        screen.items.push(RItem::Button {
+            control: 1,
+            rect: (0, 100, 200, 30),
+            look: thea_screen::resolve::RButtonLook::Flat(thea_screen::placeholder::Caption {
+                text: "New member".into(),
+                underline: Some(0),
+            }),
+            key: Some(thea_screen::resolve::RKey::Key("N".into())),
+            tip: String::new(),
+            label: String::new(),
+            tab: None,
+            icon: None,
+            on_hover: None,
+            on_press: None,
+            submit: false,
+            leaves: false,
+        });
+        v.set(screen, BTreeMap::new(), true);
+        v.state.focus = None;
+        assert!(v.key_events(&[key("n", false)]).is_empty());
+        let alt = KeyEvent::Press {
+            key: "n".into(),
+            shift: false,
+            alt: true,
+            command: false,
+        };
+        assert!(matches!(v.key_events(&[alt])[..], [Input::Press(1)]));
     }
 
     #[test]

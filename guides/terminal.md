@@ -156,6 +156,9 @@ the admin to turn it off for you: you can't turn it off yourself.
   **W** Who's online, **R** House rules, **N** News (the admin's
   announcements) and **S** Sign out.
   Forums and Files say how many messages and files are new for you.
+- On other screens a button's underlined letter is its key. Where a
+  screen has boxes to type in (sign-in, Settings), it is **Alt** and the
+  letter, so typing that misses a box presses nothing.
 - The bar along the bottom: **Back** (Backspace), **F2 Main menu**,
   **F3 Mail**, **F4 Who's online**, **F5 Chat with admin** and **F10 Sign out**.
 - The menu bar at the top:

@@ -182,6 +182,12 @@ pub fn parse_address(address: &str) -> Result<(String, u16), String> {
     if a.is_empty() {
         return Err("the address is empty".into());
     }
+    // A web address pasted whole (T15): say what to type instead.
+    if let Some((scheme, _)) = a.split_once("://") {
+        return Err(format!(
+            "type the board's address without \"{scheme}://\", such as bbs.example.org or bbs.example.org:28800"
+        ));
+    }
     let (host, port) = if let Some(rest) = a.strip_prefix('[') {
         let (h, after) = rest.split_once(']').ok_or("a [ without its ]")?;
         match after.strip_prefix(':') {
@@ -230,6 +236,8 @@ mod tests {
         for bad in ["", "host:0", "host:99999", "::1:5", "a b", "host:x", "[::1"] {
             assert!(parse_address(bad).is_err(), "{bad}");
         }
+        let url = parse_address("https://bbs.example.org:2900/").unwrap_err();
+        assert!(url.contains("without \"https://\""), "{url}");
     }
 
     #[test]

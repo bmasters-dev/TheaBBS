@@ -110,7 +110,7 @@ pub fn check(res: &Resolution, fields: &[(u32, FieldValue)]) -> Result<Form, Ref
                 let len = text.chars().count();
                 let blank = text.trim().is_empty();
                 if *required && blank {
-                    return Err(Refusal::Field(format!("Please fill in \u{201c}{name}\u{201d}.")));
+                    return Err(Refusal::Field(fill_in(name)));
                 }
                 match kind {
                     FieldKind::Text { max } | FieldKind::MultiLine { max } if len > *max as usize => {
@@ -165,6 +165,18 @@ fn whole_match(pattern: &str, text: &str) -> bool {
     regex::Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|r| r.is_match(text))
 }
 
+/// "Please fill in …" for a field named `name`. A name such as "Your
+/// username" (a placeholder, as on the sign-in screen) reads as words of
+/// the sentence (T15); any other is quoted.
+fn fill_in(name: &str) -> String {
+    match name.strip_prefix("Your ").or_else(|| name.strip_prefix("your ")) {
+        Some(rest) if !rest.trim().is_empty() => {
+            format!("Please fill in your {}.", rest.trim_end_matches('.'))
+        }
+        _ => format!("Please fill in \u{201c}{name}\u{201d}."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -188,6 +200,12 @@ mod tests {
 
     fn t(s: &str) -> FieldValue {
         FieldValue::Text(s.into())
+    }
+
+    #[test]
+    fn fill_in_reads_as_a_sentence() {
+        assert_eq!(fill_in("Your username"), "Please fill in your username.");
+        assert_eq!(fill_in("Username"), "Please fill in \u{201c}Username\u{201d}.");
     }
 
     #[test]
