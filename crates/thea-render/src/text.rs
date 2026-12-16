@@ -23,6 +23,8 @@ pub struct Laid {
     /// Horizontal stretch to apply (1.0 = none).
     pub stretch: f32,
     pub height: f32,
+    /// The widest line, before the stretch.
+    pub width: f32,
 }
 
 /// Lays out `text`. `width` is the box width (for wrapping and alignment);
@@ -72,8 +74,10 @@ pub fn layout(
     let mut pb = PathBuilder::new();
     let mut bars = Vec::new();
     let mut height: f32 = 0.0;
+    let mut widest: f32 = 0.0;
     for run in buf.layout_runs() {
         height = height.max(run.line_top + run.line_height);
+        widest = widest.max(run.line_w);
         let mut left = f32::MAX;
         let mut right = f32::MIN;
         for g in run.glyphs {
@@ -117,5 +121,97 @@ pub fn layout(
         bars,
         stretch,
         height,
+        width: widest,
+    }
+}
+
+/// `text` cut short with "…" so it fits one line of `width` (#138 T5): its
+/// start kept, or its end when `tail` (a field being typed in shows where
+/// the typing is).
+pub fn fit_line(
+    fonts: &mut Fonts,
+    cache: &mut SwashCache,
+    text: &str,
+    font: &Font,
+    width: f32,
+    tail: bool,
+) -> String {
+    let wide = |fonts: &mut Fonts, cache: &mut SwashCache, t: &str| {
+        let l = layout(fonts, cache, t, font, Align::Left, false, f32::MAX / 4.0, None);
+        l.width * l.stretch
+    };
+    if wide(fonts, cache, text) <= width {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let cut = |n: usize| -> String {
+        if tail {
+            std::iter::once('\u{2026}')
+                .chain(chars[chars.len() - n..].iter().copied())
+                .collect()
+        } else {
+            chars[..n]
+                .iter()
+                .copied()
+                .chain(std::iter::once('\u{2026}'))
+                .collect()
+        }
+    };
+    // The most characters that fit, found by halving.
+    let (mut lo, mut hi) = (0, chars.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if wide(fonts, cache, &cut(mid)) <= width {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    cut(lo)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn a_long_line_is_cut_to_fit_its_box() {
+        let mut fonts = Fonts::bundled().unwrap();
+        let mut cache = SwashCache::new();
+        let font = Font {
+            face: "sans".into(),
+            size: (0, 25),
+            style: Vec::new(),
+        };
+        assert_eq!(
+            fit_line(&mut fonts, &mut cache, "short", &font, 600.0, false),
+            "short"
+        );
+        let long = "I like long walks by the harbor, old radios, ".repeat(4);
+        let head = fit_line(&mut fonts, &mut cache, &long, &font, 600.0, false);
+        assert!(
+            head.starts_with("I like long") && head.ends_with('\u{2026}'),
+            "{head}"
+        );
+        let tail = fit_line(&mut fonts, &mut cache, &long, &font, 600.0, true);
+        assert!(
+            tail.starts_with('\u{2026}') && tail.ends_with("radios, "),
+            "{tail}"
+        );
+        for t in [&head, &tail] {
+            let l = layout(
+                &mut fonts,
+                &mut cache,
+                t,
+                &font,
+                Align::Left,
+                false,
+                10_000.0,
+                None,
+            );
+            assert!(l.width * l.stretch <= 600.0, "{t}");
+            assert!(t.chars().count() > 20, "it uses the room it has: {t}");
+        }
     }
 }

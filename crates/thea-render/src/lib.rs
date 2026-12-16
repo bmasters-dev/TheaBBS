@@ -850,6 +850,13 @@ impl Renderer {
                         SELECTED,
                     );
                 }
+                // One line stays inside its box (#138 T5).
+                let txt = if multi {
+                    txt
+                } else {
+                    let typing = c.ui.focus == Some(control);
+                    text::fit_line(&mut self.fonts, &mut self.swash, &txt, &font, tw, typing)
+                };
                 let base = c.t.pre_translate(x + pad, ty);
                 self.text(
                     c,
