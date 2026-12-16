@@ -771,9 +771,10 @@ thea-admin camera-notes [keep | leave-out]
 - **Search** finds files, forum messages, documents and members, each
   only for members who may see it. Documents have no permissions of their
   own, so every document in the documents folder can be found, except
-  those listed in `[search] hide_documents`. List there any document
-  meant for only some members (`"admin"`, or a folder such as
-  `"staff/"`); screens can still open them.
+  the admin notes (`admin`), which Search never shows, and those listed
+  in `[search] hide_documents`. List there any other document meant for
+  only some members (a name, or a folder such as `"staff/"`); screens
+  can still open them.
 - The starter board's main menu shows "N new" on the Files tile
   (`{user.new.files}`). A library counts as seen when the member opens it.
 

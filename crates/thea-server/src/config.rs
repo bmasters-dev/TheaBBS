@@ -153,12 +153,18 @@ pub struct SearchSection {
     pub hide_documents: Vec<String>,
 }
 
+/// The starter board's admin notes: Search never shows them, whatever
+/// `hide_documents` says, since boards made before this rule list nothing
+/// there (the end-of-M11 test's T1, #127).
+pub const ADMIN_NOTES: &str = "admin";
+
 impl SearchSection {
     pub fn hides(&self, document: &str) -> bool {
-        self.hide_documents.iter().any(|h| {
-            let h = h.trim_matches('/');
-            document == h || document.strip_prefix(h).is_some_and(|rest| rest.starts_with('/'))
-        })
+        document == ADMIN_NOTES
+            || self.hide_documents.iter().any(|h| {
+                let h = h.trim_matches('/');
+                document == h || document.strip_prefix(h).is_some_and(|rest| rest.starts_with('/'))
+            })
     }
 }
 
@@ -375,7 +381,8 @@ credit_share_percent = 0
 [search]
 # Documents Search never shows, though screens may still open them: names
 # as Document(...) takes them, or folders. Every other document in the
-# documents folder can be found.
+# documents folder can be found, except the admin notes (`admin`),
+# which Search never shows.
 hide_documents = []
 
 [time]
@@ -441,5 +448,12 @@ mod tests {
         assert!(!s.hides("sysops"));
         assert!(!s.hides("staffing"));
         assert!(!s.hides("rules"));
+    }
+
+    #[test]
+    fn the_admin_notes_are_never_found() {
+        let none = SearchSection::default();
+        assert!(none.hides("admin"), "even with nothing listed (#127)");
+        assert!(!none.hides("admins") && !none.hides("rules"));
     }
 }
