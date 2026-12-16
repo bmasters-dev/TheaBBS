@@ -17,6 +17,7 @@ TheaBBS is for **small hobby boards** run on the admin's own computer, not for c
 | M8 | **Ready to live with** | install from a `.deb`, back up and restore, run the starter board | packaging as `.deb` only (D-82), from a signed package source, systemd hardening, `thea-admin`, starter board; Debian only (Windows: whenever, below) |
 | M9 | **Easy to install, easy to keep up to date** | install a board with one command; install the terminal with a double click; get new versions with the system's own updates, be told by the open board when one is waiting, see what changed, and undo one that can't open the board | `install.sh`, `.deb`s that add the package source, update notices, what's new, undoing an update, for Debian (`plan-m9.md`, D-87, D-90) |
 | M10 | **The screen builder** (D-22, D-88) | make and change the board's screens in a window, see them as members will, and publish them, without writing RON by hand | the designer, with labels for screen readers, drafts and history, previews as a member, a visitor or the admin; the questions are below, settled one at a time |
+| M11 | **Loose ends** (D-100) | use a board whose old known faults are fixed, hear a screen's sounds, and read specs that say what the program does | the old milestones' issues fixed, written down or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` |
 
 From the end of M4, each milestone ends with its two guides (terminal and admin) brought up to date and a test session by the most capable model working from them (**D-46**).
 

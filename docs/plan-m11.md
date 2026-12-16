@@ -1,0 +1,73 @@
+# TheaBBS M11 work plan: loose ends
+
+Status: **agreed** 2026-12-15 (D-100). The web terminal, first planned as M11, went on the back
+burner the same day (D-99); the admin chose a milestone of loose ends in its place, so the
+program is tidy before their own testing begins.
+
+**M11 is done when** the old GitHub milestones (M1, M2, M4, M5, M6, M7, M8) are closed, each of
+their issues either fixed, written into the specs, or closed with the reason it won't be done;
+the terminal plays a screen's sounds (#121); the M10 builder's small things (#117) are
+fixed; and a test session from the guides finds nothing new of medium priority or worse.
+
+Not in M11: the web terminal (D-99); light and dark mode (#106); other languages (#105); a
+screen's own fonts (#122, which waits on #5); the wishes (#108, #119); the control panel from
+another computer (#109); the add-on plumbing (#110); social features (#82). They stay open
+without a milestone.
+
+## 11.1 Triage
+
+Many of the old issues are older than M6, and later milestones may have fixed some along the
+way. Each is checked against today's code:
+
+- already done → closed, saying where;
+- still true → kept for the step below that takes it;
+- not worth doing → closed with the reason (proposed: #9, a GTK test driver, since the Xvfb
+  runs cover the windows; #19, sqlx's `query!` macros, since every query has a test and the
+  macros would make every build need a prepared database).
+
+## 11.2 The specs say it
+
+Gaps that need words more than code:
+
+- #1 where a field's label goes (decide in `screen-format.md` §7.3; the builder and the
+  accessibility labels of M10 bear on it);
+- #6 where board-wide `shared:` assets live (`screen-format.md` §3, the admin guide);
+- #8 hot keys while a field has focus (`terminal.md` §1);
+- #27 local-only mode's two limits (the admin guide; ending outside connections when it
+  goes on, if a broadcast can say why).
+
+## 11.3 The terminal's windows
+
+The M4 and M5 test findings still open: #72 (questions shown in the main window rather than the
+one in use), #73 (lines and counts that go stale), #74 (things that move or hide under the
+pointer), #75 (the player, chat and the guest menu), #7 (a transition skipped on resize), and
+what is left of #26 (the board list's export and import, a modal key-change warning).
+
+## 11.4 The network
+
+- #20: a board with a certificate valid for its name (Let's Encrypt and the like) is checked
+  the usual way, so a renewed certificate with a new key does not warn; pinning stays for
+  boards with their own key (D-08).
+- #22: screens cached across visits, so a terminal does not fetch a screen it already holds.
+
+## 11.5 Sounds on screens (#121)
+
+The terminal plays a screen's `Sound` items (with `repeat`) through GStreamer, like the video
+player; `PlaySound` reaches the terminal and plays; a setting turns sounds off; the builder's
+Files tab looks at a sound when it is added. `screen-format.md` §6.7, Try it and the guides
+stop saying sounds aren't played.
+
+## 11.6 Smaller things
+
+- #2 named fill patterns: a bitmap of our own for each name.
+- #5 the unmaintained `ttf-parser`: check whether cosmic-text has moved on; if not, say why the
+  warning stays (board fonts are refused, #122).
+- #62 commands an admin will look for: whatever `thea-conf` and `thea-admin` still lack after
+  M6 to M10.
+- #76 a photo's camera data: offer to strip it when uploading.
+- #117 the builder's small things from the M10 test.
+
+## 11.7 The guides and the test session
+
+Both guides brought up to date, then a test session by the most capable model working from
+them (D-46); its findings filed as grouped issues and fixed before M11 closes.

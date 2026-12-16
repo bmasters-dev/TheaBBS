@@ -34,6 +34,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-97 | **M10 question 7, a first draft from a description**: not in M10; it comes with the AI sysbot, which links the board to the admin's own local model | 2026-12-15 |
 | D-98 | **Web question 1, private mail and chat**: off on the web; keys never enter a browser; the web says letters are waiting and points to the terminal | 2026-12-15 |
 | D-99 | **The web terminal goes on the back burner** (the admin, 2026-12-15): no longer a milestone; it may come back later. D-81's design, D-98 and the open questions are kept for then | 2026-12-15 |
+| D-100 | **M11 is loose ends** (the admin's choice, 2026-12-15): the old GitHub milestones' issues fixed, written into the specs or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -908,3 +909,12 @@ The first of the roadmap's M9 questions, asked one at a time.
   open (certificates, what the web windows are built with, which browsers) wait in the
   roadmap until then. Nothing built so far depends on it; the dedicated terminal stays the
   one way in.
+
+### D-100 M11: loose ends (decided 2026-12-15)
+
+- **Asked**: with the web terminal shelved (D-99), what comes next: a milestone of loose ends,
+  the admin's own testing, light and dark mode (#106), or the Windows terminal.
+- **Decision**: **a milestone of loose ends**, as recommended. The issues still open in the
+  old GitHub milestones (M1, M2, M4, M5, M6) are fixed, written into the specs or closed with
+  the reason; the terminal plays screens' sounds (#121); the builder's small things (#117)
+  are fixed. The plan is `plan-m11.md`. The admin's own testing follows it.
