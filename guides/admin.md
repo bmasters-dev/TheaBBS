@@ -1582,7 +1582,13 @@ the builder offers its last version published, as a draft.
   (in this computer's time), as the draft is then: you can go on
   working on it till then. The board does it within about 15 seconds
   of that minute, and only while it's open; if it's closed then, it
-  publishes the screen when it next opens. The
+  publishes the screen when it next opens. It checks the draft then as
+  **Publish** does, but nobody is there to say **Publish anyway**: a
+  draft with something a screen reader can't speak, or with any problem
+  the board finds, isn't published; it stays a draft, the set time goes,
+  and the activity log and the builder say why. Setting the time lists
+  the problems the board finds now, and saving a draft with a time set
+  warns while any are left. The
   title under the window's name shows the time set; **Cancel the set
   time** keeps it a draft.
 - **Throw the draft away…** goes back to the published screen (a
@@ -1610,7 +1616,11 @@ the builder offers its last version published, as a draft.
   menu's **Show what they don't see, faded** leaves it out instead).
 - **Try it** shows the screen as that person sees it, with none of
   the builder's own marks (grid, snap boxes, guides, rulers, the
-  faded items and the ones you hid), and makes the buttons work as
+  faded items and the ones you hid), with its placeholders filled in:
+  the person's username and details, the board's name, and believable
+  samples for the rest (the date, the minutes on, the number of
+  members). While you build, placeholders show as written, such as
+  `{user.username}`. Try it makes the buttons work as
   they would for them:
   they go to other screens (the builder opens them, your drafts
   included), go back, and set flags, which change what shows.
@@ -1618,6 +1628,13 @@ the builder offers its last version published, as a draft.
   again, is described at
   the bottom of the window. Esc, or Try it again, goes back to
   building.
+- **Where buttons overlap**, the one **earlier** in the Items list
+  (drawn under the other) takes the click, on the board and in Try it,
+  even where the later one covers it. So a hotspot laid over a button
+  or picture button takes the click only once it is under it in the
+  list: select it and **Send to back** (Ctrl+Shift+[), or drag its
+  row up in **Items**. A hotspot dropped into a snap box cell that
+  already holds a button needs the same.
 
 ### For screen readers and the keyboard
 
@@ -1627,7 +1644,8 @@ the builder offers its last version published, as a draft.
   readers** filled in (a tip isn't enough); so does a field. Every
   picture needs **Said by screen readers** saying what it shows, or
   the tick **Only decoration** if it shows nothing a member needs.
-  The builder won't publish a screen until it has them: **Screen
+  The builder won't publish a screen until it has them, and the board
+  won't at a set time either: **Screen
   reader check…** (in the menu beside Publish) lists what's missing,
   **Select** picks each one so you can fill it in, a picture has
   **Only decoration**, and a button with a tip has **Use its tip**.

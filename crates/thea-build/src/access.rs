@@ -43,6 +43,10 @@ pub fn missing(screen: &Screen) -> Vec<Need> {
         let Some(item) = tree::item(screen, &path) else {
             continue;
         };
+        // The board's rule (it publishes at a set time by it too).
+        if !thea_screen::spoken::needs_words(item) {
+            continue;
+        }
         let name = tree::title(item);
         let (what, picture, suggest) = match item {
             Item::Button {

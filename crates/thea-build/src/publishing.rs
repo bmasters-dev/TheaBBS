@@ -102,6 +102,19 @@ fn problems(app: &Shared, name: &str, pkg: &Package) -> Vec<String> {
     check_draft(&a.folder, name, pkg, known.as_ref())
 }
 
+/// What the board would say is wrong with the open screen.
+pub(super) fn open_problems(app: &Shared) -> Vec<String> {
+    let (name, pkg) = {
+        let a = app.borrow();
+        let Some(doc) = a.doc.as_ref() else {
+            return Vec::new();
+        };
+        let Ok(pkg) = doc.package() else { return Vec::new() };
+        (doc.name.clone(), pkg)
+    };
+    problems(app, &name, &pkg)
+}
+
 /// The open screen's name, saved first if it changed; or a word on why not.
 fn saved_name(app: &Shared, ui: &Ui) -> Option<String> {
     let Some(name) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
@@ -289,6 +302,45 @@ fn ask_time(app: &Shared, ui: &Ui) {
     if !readers_ok(app, ui, &name) {
         return;
     }
+    // The board checks again at the time, and with nobody there to say
+    // "publish anyway" it publishes only a screen without problems.
+    let pkg = match app.borrow().doc.as_ref().map(Document::package) {
+        Some(Ok(p)) => p,
+        Some(Err(e)) => return say(ui, Err(format!("Publishing {name}: {e}"))),
+        None => return,
+    };
+    let found = problems(app, &name, &pkg);
+    if found.is_empty() {
+        return choose_time(app, ui, name);
+    }
+    let list = found
+        .iter()
+        .map(|p| format!("• {p}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    confirm(
+        ui,
+        "Set a time with problems?",
+        &format!(
+            "The board found {} in {name}:\n\n{list}\n\nAt a set time nobody is there to say \u{201c}publish anyway\u{201d}, so the board publishes it then only if {} fixed by then; if not, it stays a draft and the activity log says why.",
+            if found.len() == 1 {
+                "a problem".to_string()
+            } else {
+                format!("{} problems", found.len())
+            },
+            if found.len() == 1 { "it is" } else { "they are" },
+        ),
+        ("alarm-symbolic", "Choose a time anyway"),
+        false,
+        {
+            let (app, ui) = (app.clone(), ui.clone());
+            move || choose_time(&app, &ui, name.clone())
+        },
+    );
+}
+
+/// The dialog that sets when the draft of `name` is published.
+fn choose_time(app: &Shared, ui: &Ui, name: String) {
     // The next whole hour, or the time already set.
     let start = app.borrow().set_for.unwrap_or_else(|| (now() / 3600 + 1) * 3600);
     let start = glib::DateTime::from_unix_local(start).ok();

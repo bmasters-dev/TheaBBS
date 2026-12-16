@@ -20,6 +20,7 @@ pub mod placeholder;
 pub mod resolve;
 pub mod samples;
 pub mod shared;
+pub mod spoken;
 pub mod types;
 pub mod uses;
 pub mod write;

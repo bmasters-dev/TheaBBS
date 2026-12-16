@@ -1112,12 +1112,33 @@ fn save_draft(app: &Shared, ui: &Ui, quietly: bool) {
     let set_for = app.borrow().set_for;
     let missing = checking::needs(app).len();
     if let Some(at) = set_for
+        && missing == 0
+    {
+        let found = publishing::open_problems(app);
+        if !found.is_empty() {
+            say(
+                ui,
+                Err(format!(
+                    "This draft is set to be published on {}, but the board found {} in it: it stays a draft then unless {} fixed (Publish lists {}).",
+                    publishing::when(at),
+                    if found.len() == 1 {
+                        "a problem".to_string()
+                    } else {
+                        format!("{} problems", found.len())
+                    },
+                    if found.len() == 1 { "it is" } else { "they are" },
+                    if found.len() == 1 { "it" } else { "them" },
+                )),
+            );
+        }
+    }
+    if let Some(at) = set_for
         && missing > 0
     {
         say(
             ui,
             Err(format!(
-                "This draft is set to be published on {}, but {} for screen readers (Screen reader check…).",
+                "This draft is set to be published on {}, but {} for screen readers (Screen reader check…): the board won't publish it then until they have words.",
                 publishing::when(at),
                 if missing == 1 {
                     "1 thing needs words".to_string()

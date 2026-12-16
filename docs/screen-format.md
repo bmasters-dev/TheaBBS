@@ -221,9 +221,9 @@ Button(rect: (300, 940, 140, 120), style: Flat(caption: "Chat"),
 Button(rect: (460, 960, 64, 64), style: Raised(caption: ""), tip: "Mail",
        icon: Some(Icon(src: "img/icons/mail.png", size: 32)), actions: [Mail]),
 ```
-- **Label** (optional, D-95): what a screen reader says for the button. Left out, a captioned button is read by its caption; a `Hotspot` or `ImageButton` has nothing to read, so give it one. The screen builder won't publish a screen with a button or field it can't read out.
+- **Label** (optional, D-95): what a screen reader says for the button. Left out, a captioned button is read by its caption; a `Hotspot` or `ImageButton` has nothing to read, so give it one. The screen builder won't publish a screen with a button or field it can't read out, and neither does the board when a draft's set time comes.
 - **Tab order** (optional, D-95): `tab: Some(n)` gives the button its place when Tab moves between buttons and fields, lowest first; those without one come after, in list order. Fields take `tab` too.
-- **Overlap**: where buttons overlap, the one **earlier** in the list wins.
+- **Overlap**: where buttons overlap, the one **earlier** in the list wins, even where a later one is drawn over it (the builder's Try it does the same).
 - **Actions** run in order when the button is pressed. They may contain `If` groups, which the server checks at the moment of the press.
 - A button may be inside an `If`. Then it exists only for members for whom the condition holds.
 

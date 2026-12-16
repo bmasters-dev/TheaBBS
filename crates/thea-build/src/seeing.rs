@@ -34,6 +34,7 @@ pub fn load_board(app: &Shared) {
             .collect(),
         powers: b.run(b.store.admin_powers()).unwrap_or_default(),
         templates: b.run(b.store.templates()).unwrap_or_default(),
+        name: b.settings.config().map(|c| c.board.name).unwrap_or_default(),
     };
     app.borrow_mut().board = board;
 }
@@ -243,6 +244,8 @@ fn trying(app: &Shared, ui: &Ui, on: bool) {
         if app.borrow_mut().trying.take().is_some() {
             {
                 let mut a = app.borrow_mut();
+                // Back to placeholders as written, to build with.
+                a.samples.show = false;
                 a.picture = None;
                 a.generation += 1;
             }
@@ -260,6 +263,9 @@ fn trying(app: &Shared, ui: &Ui, on: bool) {
     {
         let mut a = app.borrow_mut();
         a.trying = Some(vec![name]);
+        // Placeholders show the viewer's values (samples for the rest), as
+        // the board fills them in.
+        a.samples.show = true;
         // Drawn again without what the viewer doesn't see.
         a.picture = None;
         a.generation += 1;
@@ -312,7 +318,10 @@ pub fn connect(app: &Shared, ui: &Ui) {
 
 fn press(app: &Shared, ui: &Ui, x: f64, y: f64) {
     // The screen as drawn: buttons from included screens and add-ons too.
-    let actions: Option<Vec<Action>> = {
+    // Where buttons overlap, the one earlier in the list takes the click,
+    // as in the terminal (screen-format.md 7.1), even when a later one is
+    // drawn over it.
+    let found: Option<(String, Vec<Action>)> = {
         let a = app.borrow();
         let Some(doc) = &a.doc else { return };
         let at = super::canvas::to_canvas(&a, ui, x, y);
@@ -320,23 +329,43 @@ fn press(app: &Shared, ui: &Ui, x: f64, y: f64) {
         r.screen
             .items
             .iter()
-            .rev()
             .find_map(|it| match it {
-                RItem::Button { control, rect, .. } if geom::contains(*rect, at) => Some(*control),
+                RItem::Button {
+                    control,
+                    rect,
+                    label,
+                    tip,
+                    ..
+                } if geom::contains(*rect, at) => Some((*control, button_words(label, tip))),
                 _ => None,
             })
-            .and_then(|c| match r.controls.get(c as usize) {
-                Some(Control::Button { actions }) => Some(actions.clone()),
+            .and_then(|(c, words)| match r.controls.get(c as usize) {
+                Some(Control::Button { actions }) => Some((words, actions.clone())),
                 _ => None,
             })
     };
-    let Some(actions) = actions else {
+    let Some((words, actions)) = found else {
         return say(ui, Ok("That's not a button. (Esc goes back to building.)".into()));
     };
     if actions.is_empty() {
-        return say(ui, Ok("Nothing happens: the button has no actions.".into()));
+        return say(ui, Ok(format!("Nothing happens: {words} has no actions.")));
     }
     run(app, ui, &actions);
+}
+
+/// A button as Try it names it: "the button "Flat one"", or "a button
+/// with no words" (a hotspot, say).
+fn button_words(label: &str, tip: &str) -> String {
+    let words = if label.trim().is_empty() {
+        tip.trim()
+    } else {
+        label.trim()
+    };
+    if words.is_empty() {
+        "the button there (it has no words)".to_string()
+    } else {
+        format!("the button \u{201c}{words}\u{201d}")
+    }
 }
 
 /// Runs `actions` and shows what they did.

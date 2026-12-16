@@ -171,6 +171,21 @@ fn tick(app: &Shared, ui: &Ui) {
                 );
             }
         }
+    } else if old.set_for.is_some_and(|t| t <= unix_now())
+        && now.set_for.is_none()
+        && now.draft
+        && !live_changed
+        && app.borrow().set_for.is_some()
+    {
+        // Its time came, but the board found it not ready (D-95, or problems).
+        app.borrow_mut().set_for = None;
+        refresh(app, ui);
+        say(
+            ui,
+            Err(format!(
+                "The board didn't publish {name} at its set time: something on it needs words for screen readers, or the board found a problem (the activity log says which). It stays a draft."
+            )),
+        );
     } else if now.live.is_none() && old.live.is_some() && !now.draft && !dirty {
         app.borrow_mut().set_for = None;
         refresh(app, ui);
@@ -219,4 +234,8 @@ fn published_under(app: &Shared, ui: &Ui, name: &str) {
             "The board published {name} at its set time, as the draft was then. Your changes since stay a draft."
         )),
     );
+}
+
+fn unix_now() -> i64 {
+    glib::DateTime::now_utc().map_or(0, |d| d.to_unix())
 }

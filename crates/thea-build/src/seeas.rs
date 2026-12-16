@@ -35,6 +35,8 @@ pub struct Board {
     /// defaults.
     pub powers: Vec<(String, String)>,
     pub templates: Vec<Template>,
+    /// The board's name, for `{bbs.name}`.
+    pub name: String,
 }
 
 fn lower(flags: impl IntoIterator<Item = String>) -> Vec<String> {
@@ -74,7 +76,7 @@ impl Viewer {
             label: format!("a member ({})", t.name),
             short: t.name.clone(),
             flags: lower(t.flags.iter().chain(&board.for_all).cloned()),
-            ticks: vec![("user.approved".into(), true)],
+            ticks: vec![("user.approved".into(), true), ("session.guest".into(), false)],
             text: vec![
                 ("user.template".into(), t.name.clone()),
                 ("user.username".into(), "Ann".into()),
@@ -105,6 +107,7 @@ impl Viewer {
             ticks: vec![
                 ("user.approved".into(), u.approved),
                 ("user.two_step".into(), u.two_step),
+                ("session.guest".into(), false),
             ],
             text,
         }
@@ -124,7 +127,7 @@ impl Viewer {
             label: "the admin".into(),
             short: "admin".into(),
             flags: lower(flags),
-            ticks: vec![("user.approved".into(), true)],
+            ticks: vec![("user.approved".into(), true), ("session.guest".into(), false)],
             text: vec![
                 (
                     "user.template".into(),
@@ -148,6 +151,9 @@ impl Viewer {
         }
         for (k, v) in &self.text {
             s.text.insert(k.clone(), v.clone());
+        }
+        if !board.name.is_empty() {
+            s.text.insert("bbs.name".into(), board.name.clone());
         }
         // The powers last: their expressions may test anything above. A
         // visitor has none, as on the board.
@@ -273,12 +279,14 @@ mod tests {
                 template("member", &["games"]),
                 template("librarian", &["librarian"]),
             ],
+            name: "Castle".into(),
         };
         let mut s = Samples::default();
         let holds = |s: &Samples, when: &str| decide(when, s).0;
 
         Viewer::template(&board.templates[0], &board).apply(&mut s, &board);
         assert!(holds(&s, "games and news"));
+        assert_eq!(s.text.get("bbs.name").map(String::as_str), Some("Castle"));
         assert!(holds(&s, "user.template == \"member\""));
         assert!(!holds(&s, "admin or user.may.admin.files"));
 
@@ -292,6 +300,10 @@ mod tests {
 
         Viewer::admin(&board).apply(&mut s, &board);
         assert!(holds(&s, "admin and user.may.admin.users and news"));
+        assert!(
+            holds(&s, "user.approved and not session.guest"),
+            "the starter's main menu shows Mail and Chat to the admin"
+        );
 
         Viewer::visitor().apply(&mut s, &board);
         assert!(holds(&s, "session.guest and not user.approved"));
@@ -299,6 +311,7 @@ mod tests {
 
         Viewer::nobody().apply(&mut s, &board);
         assert!(!holds(&s, "session.guest or news"));
+        assert!(holds(&s, "not session.guest"), "unticked is false, not blank");
     }
 
     #[test]

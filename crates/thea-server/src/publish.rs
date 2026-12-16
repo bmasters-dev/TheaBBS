@@ -277,6 +277,31 @@ pub fn needed(home: &str) -> Vec<String> {
     v
 }
 
+/// Whether `pkg` may go live as `name` with nobody there to say "publish
+/// anyway": as the builder's Publish, nothing a screen reader can't say
+/// (D-95), and no problem the board finds; or why not.
+pub fn ready(
+    folder: &thea_screen::Folder,
+    name: &str,
+    pkg: &Package,
+    known: Option<&crate::screen_check::Known>,
+) -> Result<(), String> {
+    match thea_screen::spoken::unspoken(&pkg.screen) {
+        0 => {}
+        1 => return Err("1 thing on it needs words for screen readers".into()),
+        n => return Err(format!("{n} things on it need words for screen readers")),
+    }
+    let found = crate::screen_check::check_draft(folder, name, pkg, known);
+    match found.len() {
+        0 => Ok(()),
+        1 => Err(format!("the board found a problem in it: {}", found[0])),
+        n => Err(format!(
+            "the board found {n} problems in it: {}",
+            found.join("; ")
+        )),
+    }
+}
+
 /// A scheduler tick more than this late means the board was closed.
 const LATE: i64 = 120;
 
@@ -293,21 +318,26 @@ pub async fn publish_due(store: &Store, config: &Config, now: i64) -> Vec<String
         return Vec::new();
     }
     let tz = crate::scheduler::board_time_zone(store).await;
+    let known = crate::screen_check::Known::read(store, config).await;
+    let folder = thea_screen::Folder::new(&places.screens);
     let mut said = Vec::new();
     for (name, at) in due {
         let text = match Package::load(&places.draft(&name))
             .map_err(|e| e.to_string())
-            .and_then(|pkg| places.publish(&name, &pkg, now))
-        {
+            .and_then(|pkg| {
+                ready(&folder, &name, &pkg, known.as_ref())?;
+                places.publish(&name, &pkg, now)
+            }) {
             Ok(()) if now - at > LATE => format!(
                 "published the screen {name}, set for {} while the board was closed",
                 crate::scheduler::when(at, &tz)
             ),
             Ok(()) => format!("published the screen {name} at its set time"),
             Err(e) => {
-                // Not tried again every tick: the set time is dropped.
+                // Not tried again every tick: the set time is dropped, the
+                // draft stays.
                 let _ = places.schedule(&name, None);
-                format!("could not publish the screen {name} at its set time: {e}")
+                format!("did not publish the screen {name} at its set time: {e}. It stays a draft")
             }
         };
         let _ = store
@@ -466,5 +496,47 @@ mod tests {
                 .any(|t| t.contains("late, set for") && t.contains("while the board was closed")),
             "{texts:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn the_set_time_publishes_only_what_publish_would() {
+        let tmp = tempfile::tempdir().unwrap();
+        let config = Config::parse("[board]\nname = \"T\"\n", tmp.path()).unwrap();
+        let store = Store::open(&tmp.path().join("board.db")).await.unwrap();
+        let p = Places::of(&config);
+        std::fs::create_dir_all(&p.drafts).unwrap();
+        let with = |items: &str| {
+            Package::from_source(
+                Path::new("t"),
+                &format!(r##"(format: 1, title: "Lab", background: Solid("#000000"), items: [{items}])"##),
+            )
+            .unwrap()
+        };
+        // A hotspot with no words: a screen reader can say nothing for it.
+        with(r#"Button(rect: (0, 0, 9, 9), style: Hotspot, actions: [])"#)
+            .write_packed(&p.draft("mute"))
+            .unwrap();
+        p.schedule("mute", Some(100)).unwrap();
+        // A button to a screen that isn't there.
+        with(r#"Button(rect: (0, 0, 9, 9), style: Raised(caption: "Go"), actions: [Goto("nowhere")])"#)
+            .write_packed(&p.draft("lost"))
+            .unwrap();
+        p.schedule("lost", Some(100)).unwrap();
+
+        let said = publish_due(&store, &config, 130).await;
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert!(
+            said[0].contains("lost") && said[0].contains("problem"),
+            "{said:?}"
+        );
+        assert!(
+            said[1].contains("mute") && said[1].contains("screen readers"),
+            "{said:?}"
+        );
+        for name in ["mute", "lost"] {
+            assert!(!p.published(name).exists(), "{name} is not live");
+            assert!(p.draft(name).exists(), "{name} stays a draft");
+            assert_eq!(p.scheduled(name), None, "and isn't tried every tick");
+        }
     }
 }

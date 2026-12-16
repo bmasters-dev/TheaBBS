@@ -160,7 +160,12 @@ impl Values for Samples {
         if let Some(on) = self.ticks.get(name) {
             return Some(if *on { "yes" } else { "no" }.into());
         }
-        let raw = self.text.get(name)?.trim().to_string();
+        // A name nobody typed a value for shows a believable one.
+        let raw = match self.text.get(name) {
+            Some(t) => t.trim().to_string(),
+            None if !default_text(name).is_empty() => default_text(name).to_string(),
+            None => return None,
+        };
         if name == "date.weekday" {
             return Some(WEEKDAYS.iter().find(|w| w.0 == raw).map_or(raw, |w| w.1.into()));
         }
@@ -193,6 +198,9 @@ impl Env for Samples {
     fn value(&self, name: &str) -> Value {
         match self.ticks.get(name) {
             Some(on) => Value::Bool(*on),
+            // A true-or-false value not ticked is false, as a flag is: not
+            // blank, which `not` can't turn true (`not session.guest`).
+            None if builtin(name) == Some(Type::Bool) => Value::Bool(false),
             None => self.typed(name),
         }
     }
@@ -231,6 +239,11 @@ mod tests {
         assert_eq!(Env::value(&s, "user.visits"), Value::Int(17));
         assert_eq!(Env::value(&s, "form.error"), Value::Blank);
         assert_eq!(
+            Env::value(&s, "session.guest"),
+            Value::Bool(false),
+            "a true-or-false value nobody ticked is false"
+        );
+        assert_eq!(
             Env::value(&s, "user.last_visit_at"),
             Value::Time(parse_time("2027-01-18 21:05").unwrap_or(0))
         );
@@ -250,8 +263,19 @@ mod tests {
         );
         assert_eq!(Values::value(&s, "nobody.knows", None), None);
         assert_eq!(
+            Values::value(&s, "bbs.name", None).as_deref(),
+            Some("Castle BBS"),
+            "a name not asked for before shows its sample"
+        );
+        assert_eq!(
             s.take_asked(),
-            ["user.visits", "bbs.users", "user.last_visit_at", "nobody.knows"]
+            [
+                "user.visits",
+                "bbs.users",
+                "user.last_visit_at",
+                "nobody.knows",
+                "bbs.name"
+            ]
         );
     }
 
