@@ -89,6 +89,10 @@ pub struct LibraryInfo {
     /// The member's own uploads here still waiting for approval.
     #[serde(default)]
     pub yours_waiting: u32,
+    /// The admin keeps the camera's notes in uploaded photos (#76): the
+    /// terminal doesn't offer to leave them out, and says so instead.
+    #[serde(default)]
+    pub keeps_camera_notes: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

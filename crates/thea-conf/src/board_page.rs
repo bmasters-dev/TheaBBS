@@ -111,6 +111,16 @@ pub fn build(state: &Shared) -> gtk::Widget {
     content.append(&invitations);
     fill_invites(state, &invitations, None);
 
+    let uploads = ui::section(&content, "Uploads");
+    switch_row(
+        state,
+        &uploads,
+        "Keep the camera's notes",
+        "Off (usual): members' terminals leave the notes a camera or phone writes into a photo, such as where it was taken, out of uploads, unless a member keeps them. On: uploads keep them, and members are warned before sending a photo that has them.",
+        cur.keep_camera_notes,
+        bs::set_keep_camera_notes,
+    );
+
     let time = ui::section(&content, "Time");
     let zone = ui::entry(cur.time_zone.as_deref().unwrap_or(""), "the server's", 22);
     {

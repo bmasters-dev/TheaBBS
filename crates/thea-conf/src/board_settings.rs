@@ -29,6 +29,8 @@ pub struct Current {
     pub hide_locked: bool,
     pub two_step: Required,
     pub local_only: bool,
+    /// Uploads keep the camera's notes (#76).
+    pub keep_camera_notes: bool,
     /// `None`: the server's time zone.
     pub time_zone: Option<String>,
     pub chat_hours: ChatHours,
@@ -68,6 +70,7 @@ pub fn current(board: &Board) -> Current {
                 .flatten()
                 .as_deref(),
         ),
+        keep_camera_notes: board.run(thea_server::files::keep_camera_notes(s)),
         time_zone: text_setting(board, TIME_ZONE),
         chat_hours: text_setting(board, CHAT_HOURS)
             .and_then(|p| ChatHours::parse(&p))
@@ -127,6 +130,20 @@ pub fn set_two_step(board: &Board, r: Required) -> Result<String, String> {
     note(board, format!("two-step rule set to {}", r.word()));
     let e = r.explain();
     Ok(format!("{}{}.", e[..1].to_uppercase(), &e[1..]))
+}
+
+pub fn set_keep_camera_notes(board: &Board, keep: bool) -> Result<String, String> {
+    board
+        .run(thea_server::files::set_keep_camera_notes(&board.store, keep))
+        .map_err(words)?;
+    note(
+        board,
+        format!(
+            "camera notes in uploads {}",
+            if keep { "kept" } else { "left out" }
+        ),
+    );
+    Ok(thea_server::files::camera_notes_line(keep).into())
 }
 
 pub fn set_local_only(board: &Board, local: bool) -> Result<String, String> {

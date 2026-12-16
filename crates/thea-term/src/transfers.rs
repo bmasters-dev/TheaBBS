@@ -74,6 +74,15 @@ pub struct Upload {
 /// A file's size and hash, worked out on a thread.
 type Hashed = std::io::Result<(u64, [u8; 32])>;
 
+/// A folder name of its own for one copy, so the file inside keeps its
+/// name.
+fn copy_name(id: u64) -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    format!("{}-{id}-{nanos}", std::process::id())
+}
+
 /// What the uploads file keeps.
 #[derive(Debug, Serialize, Deserialize)]
 struct SavedUp {
@@ -100,6 +109,8 @@ pub struct UploadRequest {
     pub description: Vec<u8>,
     /// A sealed mail attachment (the library and words are left out).
     pub attachment: bool,
+    /// Send a copy without the camera's notes (#76).
+    pub strip: bool,
 }
 
 /// What the queue file keeps of an item: those not done yet.
@@ -320,6 +331,28 @@ impl Transfers {
             }
             let _ = std::fs::write(self.queue_file.with_extension("uploads"), bytes);
         }
+        self.prune_copies();
+    }
+
+    /// Where copies without the camera's notes wait to be sent.
+    fn copies_dir(&self) -> PathBuf {
+        self.queue_file.with_extension("clean")
+    }
+
+    /// Deletes the copies no upload still needs.
+    fn prune_copies(&self) {
+        let dir = self.copies_dir();
+        let Ok(list) = std::fs::read_dir(&dir) else { return };
+        for e in list.flatten() {
+            let p = e.path();
+            let needed = self
+                .uploads
+                .iter()
+                .any(|u| !matches!(u.state, UpState::Done(_)) && u.path.starts_with(&p));
+            if !needed {
+                let _ = std::fs::remove_dir_all(&p);
+            }
+        }
     }
 
     /// Queues a file to send: its hash is worked out first, away from the
@@ -332,9 +365,31 @@ impl Transfers {
         let id = self.next_upload;
         self.next_upload += 1;
         let (tx, rx) = std::sync::mpsc::channel();
-        let path = r.path.clone();
+        // Without the camera's notes (#76): a copy is made and sent, kept
+        // under the queue's own folder until the upload is done.
+        let copy_from = r.strip.then(|| r.path.clone());
+        let path = match &copy_from {
+            Some(_) => self.copies_dir().join(copy_name(id)).join(&name),
+            None => r.path.clone(),
+        };
+        let r = UploadRequest {
+            path: path.clone(),
+            ..r
+        };
         std::thread::spawn(move || {
             let hashed = (|| {
+                if let Some(from) = &copy_from {
+                    let bytes = std::fs::read(from)?;
+                    let clean = crate::camera::strip(&bytes).ok_or_else(|| {
+                        std::io::Error::other(
+                            "the terminal could not leave out the camera's notes, so it was not sent",
+                        )
+                    })?;
+                    if let Some(dir) = path.parent() {
+                        std::fs::create_dir_all(dir)?;
+                    }
+                    std::fs::write(&path, clean)?;
+                }
                 let mut f = std::fs::File::open(&path)?;
                 let mut h = blake3::Hasher::new();
                 let mut buf = vec![0u8; 256 * 1024];
@@ -1389,6 +1444,57 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_goes_up_as_a_copy_without_its_camera_notes() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("lake.jpg");
+        // A JPEG with an EXIF block that has a GPS pointer, and a comment.
+        let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x25\x88\x04\0\x01\0\0\0\x64\0\0\0\0\0\0\0".to_vec();
+        let mut photo = vec![0xff, 0xd8, 0xff, 0xe1];
+        photo.extend_from_slice(&u16::try_from(exif.len() + 2).unwrap().to_be_bytes());
+        photo.append(&mut exif);
+        photo.extend_from_slice(b"\xff\xfe\0\x08by me\0");
+        photo.extend_from_slice(b"\xff\xda\0\x02picture\xff\xd9");
+        std::fs::write(&src, &photo).unwrap();
+        assert!(crate::camera::look(&photo).location);
+        let mut t = Transfers::start(d.path(), "key", "Pat", d.path().join("dl"));
+        t.add_upload(UploadRequest {
+            library: 4,
+            library_title: "Uploads".into(),
+            path: src.clone(),
+            title: String::new(),
+            description: Vec::new(),
+            attachment: false,
+            strip: true,
+        });
+        while t.poll() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let u = &t.uploads[0];
+        assert_eq!(u.name, "lake.jpg");
+        assert!(
+            u.path.starts_with(t.copies_dir()) && u.path.ends_with("lake.jpg"),
+            "{:?}",
+            u.path
+        );
+        let sent = std::fs::read(&u.path).unwrap();
+        assert_eq!(
+            sent,
+            b"\xff\xd8\xff\xda\0\x02picture\xff\xd9".to_vec(),
+            "notes and comment gone"
+        );
+        assert_eq!(u.hash, blake3::hash(&sent).as_bytes().to_vec());
+        assert_eq!(
+            std::fs::read(&src).unwrap(),
+            photo,
+            "the member's own file is untouched"
+        );
+        // Once it is in the library, the copy goes.
+        t.uploads[0].state = UpState::Done(false);
+        t.save_uploads();
+        assert!(!t.uploads[0].path.exists());
+    }
+
+    #[test]
     fn uploads_hash_then_go_up_in_a_window_and_resume() {
         let d = tempfile::tempdir().unwrap();
         let src = d.path().join("game.zip");
@@ -1402,6 +1508,7 @@ mod tests {
             title: "A game".into(),
             description: Vec::new(),
             attachment: false,
+            strip: false,
         });
         while t.poll() {
             std::thread::sleep(std::time::Duration::from_millis(5));

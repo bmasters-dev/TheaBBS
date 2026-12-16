@@ -687,6 +687,7 @@ impl MailWin {
                                 title: String::new(),
                                 description: Vec::new(),
                                 attachment: true,
+                                strip: false,
                             }));
                         }
                         Stage::Uploading(folder, ready)

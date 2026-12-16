@@ -89,7 +89,7 @@ impl Page {
 pub fn page_for(command: &[&str]) -> Option<Page> {
     Some(match *command.first()? {
         "init" | "access" | "expired" | "guests" | "usernames" | "invite" | "join" | "locked"
-        | "chat-hours" | "time-zone" | "two-step" | "walled-garden" => Page::Board,
+        | "camera-notes" | "chat-hours" | "time-zone" | "two-step" | "walled-garden" => Page::Board,
         "user" | "credits" | "profile-field" | "report" => Page::Members,
         "template" | "flag" | "permission" => Page::Templates,
         "forum" | "library" | "file" | "room" => Page::Areas,

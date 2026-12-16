@@ -119,6 +119,10 @@ step would play: sound in the builder would need GStreamer there.
   libraries, which would cascade), a chat room, a template (the board's own four stay) and a
   flag (from everyone; never `admin`) added to both tools, sharing `thea_server::remove_areas`.
 - #76 a photo's camera data: offer to strip it when uploading.
+  *Done:* `thea-term/src/camera.rs` takes EXIF, XMP, IPTC and comments out of JPEG, PNG and WebP
+  without encoding again (a JPEG keeps its orientation); the terminal sends a copy kept beside
+  its queue. The admin asked for a board-wide switch to keep them, with members warned
+  (`files.keep_camera_notes`, `LibraryInfo.keeps_camera_notes`).
 - #117 the builder's small things from the M10 test.
 
 ## 11.7 The guides and the test session

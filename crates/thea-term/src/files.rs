@@ -64,9 +64,33 @@ struct UploadForm {
     path: String,
     title: String,
     editor: RichEditor,
+    /// The board keeps the camera's notes in photos (#76).
+    keeps_notes: bool,
+    /// The file last looked at, and its notes.
+    looked: Option<(String, crate::camera::Found)>,
+    /// The member leaves the notes out (when the board lets them).
+    leave_out: bool,
 }
 
+/// Photos bigger than this aren't looked at for camera notes.
+const MAX_LOOK: u64 = 256 * 1024 * 1024;
+
 impl UploadForm {
+    /// The chosen file's camera notes, looked at once per file.
+    fn notes(&mut self) -> crate::camera::Found {
+        let path = self.path.trim().to_string();
+        if self.looked.as_ref().map(|(p, _)| p) != Some(&path) {
+            let found = std::fs::metadata(&path)
+                .ok()
+                .filter(|m| m.is_file() && m.len() <= MAX_LOOK)
+                .and_then(|_| std::fs::read(&path).ok())
+                .map(|b| crate::camera::look(&b))
+                .unwrap_or_default();
+            self.looked = Some((path, found));
+        }
+        self.looked.as_ref().map(|(_, f)| *f).unwrap_or_default()
+    }
+
     /// The file's size, if `path` names one.
     fn size(&self) -> Option<u64> {
         std::fs::metadata(self.path.trim())
@@ -420,7 +444,11 @@ impl FilesWin {
         let l = self.libraries.iter().find(|l| l.id == library);
         let library_title = l.map_or_else(|| "the library".to_string(), |l| l.title.clone());
         let straight_in = l.is_some_and(|l| l.straight_in);
+        let keeps_notes = l.is_some_and(|l| l.keeps_camera_notes);
         self.upload_form = Some(UploadForm {
+            keeps_notes,
+            looked: None,
+            leave_out: true,
             seq: next_id(),
             library,
             library_title,
@@ -608,7 +636,10 @@ impl FilesWin {
         if self.upload_form.as_ref().and_then(UploadForm::size).is_none() {
             return;
         }
-        let Some(f) = self.upload_form.take() else { return };
+        let Some(mut f) = self.upload_form.take() else {
+            return;
+        };
+        let strip = !f.keeps_notes && f.leave_out && f.notes().notes;
         let doc = f.editor.ed.to_doc();
         let description = if thea_rtext::plain(&doc).trim().is_empty() && doc.pictures().is_empty() {
             Vec::new()
@@ -626,6 +657,7 @@ impl FilesWin {
             title: f.title.trim().to_string(),
             description,
             attachment: false,
+            strip,
         });
         self.notice = Some((format!("{name} is in your transfers."), false));
     }
@@ -646,6 +678,10 @@ struct Upload {
     window: gtk::Window,
     path: gtk::Entry,
     size: gtk::Label,
+    /// Leave out the camera's notes (#76), or the warning that the board
+    /// keeps them.
+    notes: gtk::CheckButton,
+    notes_kept: gtk::Label,
     title: gtk::Entry,
     editor: EditorView,
     send: gtk::Button,
@@ -1454,6 +1490,39 @@ impl View {
             None => gtk_ui::set_label(&w.size, " "),
         }
         w.send.set_sensitive(size.is_some());
+        let found = u.notes();
+        let (offer, warn) = match (found.notes, u.keeps_notes) {
+            (false, _) => (None, None),
+            (true, false) => (
+                Some(if found.location {
+                    "Leave out the camera's notes (this photo says where it was taken)"
+                } else {
+                    "Leave out the camera's notes (such as when it was taken, and with what)"
+                }),
+                None,
+            ),
+            (true, true) => (
+                None,
+                Some(if found.location {
+                    "This board keeps the camera's notes in uploads, and this photo's say where it was taken. Anyone who downloads it can read them."
+                } else {
+                    "This board keeps the camera's notes in uploads (such as when this photo was taken, and with what). Anyone who downloads it can read them."
+                }),
+            ),
+        };
+        w.notes.set_visible(offer.is_some());
+        if let Some(t) = offer
+            && w.notes.label().as_deref() != Some(t)
+        {
+            w.notes.set_label(Some(t));
+        }
+        if w.notes.is_active() != u.leave_out {
+            w.notes.set_active(u.leave_out);
+        }
+        w.notes_kept.set_visible(warn.is_some());
+        if let Some(t) = warn {
+            gtk_ui::set_label(&w.notes_kept, t);
+        }
         w.editor.refresh(&mut u.editor, env);
     }
 }
@@ -1519,6 +1588,25 @@ fn upload_window(here: &Here<FilesWin>, u: &UploadForm, parent: Option<&gtk::Win
     body.append(&file_row);
     let size = line(" ", &["dim-label"]);
     body.append(&size);
+    let notes = gtk::CheckButton::with_label("Leave out the camera's notes");
+    notes.set_active(u.leave_out);
+    notes.set_visible(false);
+    {
+        let here = here.clone();
+        notes.connect_toggled(move |c| {
+            let on = c.is_active();
+            here.run(|f| {
+                if let Some(u) = &mut f.upload_form {
+                    u.leave_out = on;
+                }
+            });
+        });
+    }
+    body.append(&notes);
+    let notes_kept = label(" ", &["warning"]);
+    notes_kept.set_wrap(true);
+    notes_kept.set_visible(false);
+    body.append(&notes_kept);
     let title_row = row(8);
     title_row.append(&line("Title:", &[]));
     let title = gtk::Entry::builder()
@@ -1593,6 +1681,8 @@ fn upload_window(here: &Here<FilesWin>, u: &UploadForm, parent: Option<&gtk::Win
         window,
         path,
         size,
+        notes,
+        notes_kept,
         title,
         editor,
         send,

@@ -278,11 +278,14 @@ the terminal's MB is the settings' MiB.
 
 **Uploads.** **Upload…** in a library (or **Upload a file** on the Files
 screen) opens **Send a file**: choose the file, give it a title and a
-description if you like (both are optional), then **Send**. Pictures you
-download are the files as sent, with anything the camera stored in them
-(such as where a photo was taken); the board's thumbnails and viewing
-copies leave that out, the originals don't. So check your own photos
-before uploading them. On the starter board, the
+description if you like (both are optional), then **Send**. A photo often carries notes from the camera or phone, such as
+when and where it was taken. When the one you chose has some, **Leave out
+the camera's notes** appears, ticked: the terminal sends a copy without
+them (the picture itself is not changed) and your own file stays as it
+is. Untick it to send them. Some boards keep the notes in every upload:
+there the dialog warns you instead, and says so when the notes give a
+place, so you can choose another photo. Pictures you download are the
+files as sent, notes and all, when the uploader kept them. On the starter board, the
 admin or a moderator looks at new files first: until then, only you and
 they see yours. (Some libraries, or some members, the admin lets in
 without a check: the Send a file dialog says so.) You get a letter from the board when it is approved, or

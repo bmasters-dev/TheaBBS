@@ -7,6 +7,7 @@
 mod admin;
 mod boards;
 mod cache;
+mod camera;
 mod chat;
 mod editor;
 mod files;

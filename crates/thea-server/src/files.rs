@@ -16,6 +16,31 @@ use tracing::warn;
 
 /// The flag of members whose uploads skip moderation (D-62).
 pub const TRUSTED: &str = "trusted_uploader";
+/// Setting (#76), JSON `true`/`false`: uploads keep the camera's notes
+/// (where and when a photo was taken). Off, or unset, members' terminals
+/// leave them out unless the member says otherwise.
+pub const KEEP_CAMERA_NOTES: &str = "files.keep_camera_notes";
+
+pub async fn keep_camera_notes(store: &Store) -> bool {
+    store.setting(KEEP_CAMERA_NOTES).await.ok().flatten().as_deref() == Some("true")
+}
+
+pub async fn set_keep_camera_notes(store: &Store, keep: bool) -> Result<(), StoreError> {
+    store
+        .set_setting(KEEP_CAMERA_NOTES, if keep { "true" } else { "false" })
+        .await?;
+    // Open Files windows learn it with their libraries.
+    store.bump_accounts_version().await
+}
+
+/// What the board says about the setting, everywhere.
+pub fn camera_notes_line(keep: bool) -> &'static str {
+    if keep {
+        "Uploads keep the camera's notes, such as where a photo was taken; members are warned before sending one."
+    } else {
+        "Members' terminals leave the camera's notes (such as where a photo was taken) out of uploads, unless a member keeps them."
+    }
+}
 
 /// The folder a library's path names: as given when absolute, else under
 /// the board folder (the starter ones are `files/<name>`).
@@ -560,6 +585,7 @@ async fn library_info(store: &Store, who: &Who<'_>, library: &Library, may: May)
         new: u32::try_from(new).unwrap_or(u32::MAX),
         thumbnails: !who.guest && library.view == thea_store::files::View::Thumbnails,
         straight_in: !who.guest && straight_in(who, library, may),
+        keeps_camera_notes: keep_camera_notes(store).await,
         // So an uploader sees where theirs wait (C25).
         yours_waiting: if who.guest {
             0

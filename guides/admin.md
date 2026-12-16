@@ -666,7 +666,17 @@ thea-admin file pending
 thea-admin file approve <library> <name> [--bonus <MiB>]
 thea-admin file reject <library> <name> [--reason <text>]
 thea-admin file remove <library> <name>
+thea-admin camera-notes [keep | leave-out]
 ```
+
+- **Camera notes.** Phones and cameras write notes into photos, often
+  where the photo was taken. Usually members' terminals leave them out of
+  uploads: **Send a file** has **Leave out the camera's notes** ticked
+  whenever the photo has some, and the member may untick it. With
+  `camera-notes keep` (or **Board → Uploads → Keep the camera's notes**
+  in `thea-conf`) uploads keep them, and the terminal warns the member
+  before they send a photo that has them, saying so when it gives a
+  place. Files already in the libraries aren't changed either way.
 
 - A **library** is a folder: `files/<name>` in the board folder unless
   `--folder` says otherwise (a relative path is under the board

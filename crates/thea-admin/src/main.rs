@@ -295,6 +295,11 @@ usage:
       Shows or sets what members see of things they may not use yet (for
       example Files before you approve them): grayed out, the default, or
       hidden altogether. Screens follow it with bbs.hide_locked.
+  thea-admin [--config <file or board folder>] camera-notes [keep | leave-out]
+      Shows or sets whether uploads keep the notes a camera or phone writes
+      into a photo, such as where it was taken. leave-out, the default:
+      members' terminals take them out unless a member keeps them. keep:
+      uploads keep them, and members are warned before sending one.
   thea-admin [--config <file or board folder>] guests [on | off]
       Shows or sets whether members may visit as a guest.
   thea-admin [--config <file or board folder>] walled-garden [on | off]
@@ -2112,6 +2117,33 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let hide = *word == "hide";
             join::set_hide_locked(&store, hide).await.map_err(words_of)?;
             println!("{}", locked_line(hide));
+            Ok(())
+        }
+        ["camera-notes"] => {
+            let store = open(config.as_deref()).await?;
+            println!(
+                "{}",
+                thea_server::files::camera_notes_line(thea_server::files::keep_camera_notes(&store).await)
+            );
+            Ok(())
+        }
+        ["camera-notes", word @ ("keep" | "leave-out")] => {
+            let store = open(config.as_deref()).await?;
+            let keep = *word == "keep";
+            thea_server::files::set_keep_camera_notes(&store, keep)
+                .await
+                .map_err(words_of)?;
+            println!("{}", thea_server::files::camera_notes_line(keep));
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!(
+                    "camera notes in uploads {}",
+                    if keep { "kept" } else { "left out" }
+                ),
+            )
+            .await;
             Ok(())
         }
         ["guests"] => {
