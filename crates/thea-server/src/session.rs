@@ -2647,6 +2647,8 @@ impl Session {
         self.note_thumbnails(&news);
         if self.visitor.minor < 2 {
             older_media(&mut news);
+        } else if !who.guest {
+            self.own_stars(who.user, &mut news).await;
         }
         if let FileNews::Libraries(list) = &news
             && let Some(slot) = self.slots.get_mut(&channel)
@@ -2990,6 +2992,26 @@ fn sentence(s: &str) -> String {
             out
         }
         None => String::new(),
+    }
+}
+
+impl Session {
+    /// The stars the member gave the files listed (D-105).
+    async fn own_stars(&self, user: i64, news: &mut FileNews) {
+        let files: &mut [thea_proto::files::FileInfo] = match news {
+            FileNews::Files { files, .. } | FileNews::NewFiles(files) | FileNews::Waiting(files) => files,
+            FileNews::Details { file, .. } => std::slice::from_mut(&mut **file),
+            _ => return,
+        };
+        if files.iter().all(|f| f.ratings == 0) {
+            return;
+        }
+        let Ok(mine) = self.board.store.my_ratings(user).await else {
+            return;
+        };
+        for f in files {
+            f.mine = mine.get(&f.id).copied().unwrap_or(0);
+        }
     }
 }
 

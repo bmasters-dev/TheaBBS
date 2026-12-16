@@ -1292,6 +1292,10 @@ mod tests {
             seconds: None,
             summary: String::new(),
             price: 0,
+            rating: 0,
+            ratings: 0,
+            mine: 0,
+            rateable: false,
         }
     }
 

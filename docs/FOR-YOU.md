@@ -319,6 +319,19 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## Choices made for you (check when convenient)
 
+- **How star ratings work (#124, M11).** 1 to 5 whole stars on
+  pictures, videos and music, in every library; each file shows its
+  rating (to one decimal) and how many rated it. Weighted as you asked:
+  each rating counts in proportion to its stars (Σ stars² ÷ Σ stars), so
+  a 1-star weighs a fifth of a 5-star. Ten 5-stars and one 1-star show
+  4.9; ten of each show 4.3; ten 1-stars and one 5-star still show 2.3. Members only (guests
+  see ratings but can't rate); one rating per member per file, which
+  they can change or take back; nobody rates their own upload. Rate from
+  the details, the viewer or the music bar; a **Rating** column sorts by
+  it. You can see and clear a file's ratings with `thea-admin`. Say if
+  you'd like half stars, ratings on every kind of file, or uploaders
+  allowed to rate their own.
+
 - **The music player is a bar in the Files window (#123, M11).** Songs
   stream over the Files window's connection, like videos, so the player
   lives along the bottom of that window rather than in a window of its

@@ -28,6 +28,7 @@ mod search;
 mod slots;
 mod sounds;
 mod spell;
+mod stars;
 mod transfers;
 mod window;
 

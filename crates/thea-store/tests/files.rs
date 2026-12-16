@@ -260,3 +260,42 @@ async fn templates_take_the_new_allowances() {
             .is_err()
     );
 }
+
+#[tokio::test]
+async fn ratings_are_weighted_by_their_stars() {
+    let (_d, s) = fresh().await;
+    let c = s.create_forum("main", "General").await.unwrap();
+    let l = s
+        .create_library(c.id, "music", "Music", "files/music", false)
+        .await
+        .unwrap();
+    let f = s.add_file(&new_file(l.id, "song.ogg", 1)).await.unwrap();
+    assert_eq!((f.rating, f.ratings), (None, 0));
+    let mut fans = Vec::new();
+    for n in 0..11 {
+        fans.push(
+            s.create_user(&format!("Fan{n}"), "a good password", false)
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    // Ten 5-stars and one 1-star: 251 / 51, not the plain 4.6.
+    for (i, u) in fans.iter().enumerate() {
+        let stars = if i == 10 { 1 } else { 5 };
+        s.rate_file(f.id, *u, Some(stars)).await.unwrap();
+    }
+    let rated = s.file(f.id).await.unwrap().unwrap();
+    assert_eq!(rated.ratings, 11);
+    assert!((rated.rating.unwrap() - 251.0 / 51.0).abs() < 1e-9);
+    // Changing a rating replaces it; taking it back removes it.
+    s.rate_file(f.id, fans[10], Some(5)).await.unwrap();
+    assert_eq!(s.file(f.id).await.unwrap().unwrap().rating, Some(5.0));
+    s.rate_file(f.id, fans[10], None).await.unwrap();
+    assert_eq!(s.file(f.id).await.unwrap().unwrap().ratings, 10);
+    assert!(s.rate_file(f.id, fans[0], Some(6)).await.is_err());
+    assert_eq!(s.my_ratings(fans[0]).await.unwrap().get(&f.id), Some(&5));
+    assert_eq!(s.file_ratings(f.id).await.unwrap().len(), 10);
+    assert_eq!(s.clear_ratings(f.id).await.unwrap(), 10);
+    assert_eq!(s.file(f.id).await.unwrap().unwrap().rating, None);
+}

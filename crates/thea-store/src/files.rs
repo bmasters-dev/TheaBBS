@@ -13,7 +13,10 @@ use sqlx::sqlite::SqliteRow;
 macro_rules! file_select {
     ($rest:literal) => {
         concat!(
-            "SELECT f.*, u.username AS uploader FROM files f LEFT JOIN users u ON u.id = f.uploaded_by ",
+            "SELECT f.*, u.username AS uploader, \
+             (SELECT 1.0 * sum(stars * stars) / sum(stars) FROM file_ratings WHERE file_id = f.id) AS rating, \
+             (SELECT count(*) FROM file_ratings WHERE file_id = f.id) AS ratings \
+             FROM files f LEFT JOIN users u ON u.id = f.uploaded_by ",
             $rest
         )
     };
@@ -134,7 +137,16 @@ pub struct FileRow {
     pub look: Option<i64>,
     /// Credits per download; 0 takes the library's price (Q7).
     pub price: i64,
+    /// Its star rating, if anyone rated it (D-105): the average with each
+    /// rating weighted by its own stars, so a 1-star counts a fifth of a
+    /// 5-star and a few 1-star "bandits" can't drag a liked file down.
+    pub rating: Option<f64>,
+    /// How many members rated it.
+    pub ratings: i64,
 }
+
+/// The fewest and most stars a rating gives (D-105).
+pub const STARS: std::ops::RangeInclusive<u8> = 1..=5;
 
 /// A file to record.
 #[derive(Debug, Clone)]
@@ -843,6 +855,77 @@ impl Store {
         Ok(())
     }
 
+    // ----- star ratings (D-105) ---------------------------------------------
+
+    /// Sets a member's stars for a file, or takes their rating back
+    /// (`None`). Who may rate what is the server's business.
+    pub async fn rate_file(&self, file: i64, user: i64, stars: Option<u8>) -> Result<(), StoreError> {
+        match stars {
+            Some(n) if STARS.contains(&n) => {
+                sqlx::query(
+                    "INSERT INTO file_ratings (file_id, user_id, stars, at) VALUES (?, ?, ?, ?)
+                     ON CONFLICT (file_id, user_id) DO UPDATE SET stars = excluded.stars, at = excluded.at",
+                )
+                .bind(file)
+                .bind(user)
+                .bind(i64::from(n))
+                .bind(now())
+                .execute(&self.pool)
+                .await?;
+            }
+            Some(n) => {
+                return Err(StoreError::Refused(format!(
+                    "{n} stars: a rating is 1 to 5 stars"
+                )));
+            }
+            None => {
+                sqlx::query("DELETE FROM file_ratings WHERE file_id = ? AND user_id = ?")
+                    .bind(file)
+                    .bind(user)
+                    .execute(&self.pool)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The stars a member gave each file they rated, by file id.
+    pub async fn my_ratings(&self, user: i64) -> Result<std::collections::HashMap<i64, u8>, StoreError> {
+        let rows: Vec<(i64, i64)> =
+            sqlx::query_as("SELECT file_id, stars FROM file_ratings WHERE user_id = ?")
+                .bind(user)
+                .fetch_all(&self.pool)
+                .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(f, s)| (f, u8::try_from(s).unwrap_or(0)))
+            .collect())
+    }
+
+    /// Who rated a file, how, and when (Unix seconds), newest first.
+    pub async fn file_ratings(&self, file: i64) -> Result<Vec<(String, u8, i64)>, StoreError> {
+        let rows: Vec<(String, i64, i64)> = sqlx::query_as(
+            "SELECT u.username, r.stars, r.at FROM file_ratings r JOIN users u ON u.id = r.user_id
+             WHERE r.file_id = ? ORDER BY r.at DESC",
+        )
+        .bind(file)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(u, s, at)| (u, u8::try_from(s).unwrap_or(0), at))
+            .collect())
+    }
+
+    /// Takes away every rating of a file; says how many went.
+    pub async fn clear_ratings(&self, file: i64) -> Result<u64, StoreError> {
+        Ok(sqlx::query("DELETE FROM file_ratings WHERE file_id = ?")
+            .bind(file)
+            .execute(&self.pool)
+            .await?
+            .rows_affected())
+    }
+
     // ----- downloads -------------------------------------------------------
 
     /// Bytes charged and whole files downloaded by a user since `since`
@@ -1077,5 +1160,7 @@ pub(crate) fn file_row(r: &SqliteRow) -> FileRow {
         duration: r.get("duration"),
         look: r.get("look"),
         price: r.try_get("price").unwrap_or(0),
+        rating: r.try_get("rating").unwrap_or(None),
+        ratings: r.try_get("ratings").unwrap_or(0),
     }
 }

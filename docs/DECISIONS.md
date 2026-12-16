@@ -37,6 +37,7 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-100 | **M11 is loose ends** (the admin's choice, 2026-12-15): the old GitHub milestones' issues fixed, written into the specs or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` | 2026-12-15 |
 | D-101 | **No AI sysbot** (the admin, 2026-12-15): rejected, not postponed. With it goes the builder's first draft from a description (D-97), which was to use its model | 2026-12-15 |
 | D-102 | **#110 narrowed** (the admin, 2026-12-15): TheaBBS writes no payment, age or legal add-ons; it builds five general capabilities (outgoing http, opening a link, secret settings, a joining hook, a template until a date) and a real SDK (typed crate, a pretend board for tests, `addon new` and `addon check`, teaching samples); milestone **M12**, after M11. Changes D-85 | 2026-12-15 |
+| D-105 | **Star ratings** for pictures, videos and music in every library, over every member's rating, **weighted by stars** so 1-star bandits can't drag a file down; priority high (the admin, 2026-12-15, #124) | 2026-12-15 |
 | D-104 | **The Android terminal is for admin work only**, low priority (the admin, 2026-12-15): running the board from a phone, not visiting it (#108) | 2026-12-15 |
 | D-103 | **Music in the libraries** (the admin, 2026-12-15, in M11): a built-in music player with a queue, cover art as thumbnails, and its own stream allowance (`music_bytes`), apart from video's | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
@@ -913,6 +914,27 @@ at a time, each answered with the recommendation:
 
 D-85's "Legal Tools" add-on, and the payment and age add-ons, are no longer ours to write. The
 guides still say plainly that the legal duties stay with the admin.
+
+### D-105 Star ratings for media (decided 2026-12-15)
+
+The admin: "new feature, star ratings for all media types in all libraries. rating compiles all
+users rating combined. high priority". Built in M11 as step 11.6c (#124), with these defaults,
+logged in FOR-YOU for the admin to check:
+
+- **1 to 5 whole stars**, on pictures, videos and music, in every library; a file shows its
+  rating (to one decimal) and how many members rated it.
+- **Weighted** (the admin, the same evening: "make those ratings weighted, to prevent 1 star
+  bandits. a 1 star has much less weight than a 5 star rating, so a 1 star rating can't
+  significantly pull down the average rating"): each rating counts in proportion to its stars,
+  so the rating is Σ stars² ÷ Σ stars. A 1-star weighs a fifth of a 5-star: ten 5-stars and one
+  1-star make 4.9 (a plain average says 4.6); ten 5-stars and ten 1-stars make 4.3. A file most
+  members dislike still shows it: ten 1-stars and one 5-star make 2.3.
+- **Members only**: guests see ratings and can't rate. One rating per member per file, which they
+  can change or take back. Nobody rates their own upload.
+- Rated from the file's details, the viewer and the music bar; a **Rating** column in the list
+  sorts by it; gallery tiles show the stars.
+- The admin sees and clears a file's ratings with `thea-admin`.
+- Protocol 1.2; older terminals are sent nothing new.
 
 ### D-104 The Android terminal: admin work only (decided 2026-12-15)
 

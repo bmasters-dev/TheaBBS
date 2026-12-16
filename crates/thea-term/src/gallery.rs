@@ -102,6 +102,8 @@ pub enum Did {
     Toggle,
     Seek(f64),
     Volume(f64),
+    /// Stars for the file on show; 0 takes the rating back (D-105).
+    Rate(u8),
 }
 
 /// The viewer's page: the picture or video as big as the window allows.
@@ -131,6 +133,7 @@ pub struct ViewerView {
     /// The playing video's pictures, taken as the stage draws.
     frames: Rc<RefCell<Option<crate::player::Frame>>>,
     full: bool,
+    stars: crate::stars::Stars,
 }
 
 impl std::fmt::Debug for ViewerView {
@@ -157,6 +160,11 @@ impl ViewerView {
         let count = label("", &["dim-label"]);
         count.set_hexpand(true);
         top.append(&count);
+        let stars = {
+            let on = on.clone();
+            crate::stars::Stars::new(move |n| on(Did::Rate(n)))
+        };
+        top.append(&stars.widget);
         top.append(&button("Details", "", send(Did::Details)));
         let download = button(
             "Download",
@@ -330,6 +338,7 @@ impl ViewerView {
             showing: None,
             frames,
             full: false,
+            stars,
         }
     }
 
@@ -376,6 +385,7 @@ impl ViewerView {
         }
         self.top.set_visible(!full);
         self.names.set_visible(!full);
+        self.stars.show(file);
         if full {
             self.stage.add_css_class("retro-black");
         } else {
@@ -746,7 +756,12 @@ impl GalleryView {
                 tile.set_widget_name(&f.id.to_string());
                 dress(&tile, size.get(), chosen.get());
                 tile.set_tooltip_text(Some(if f.title.is_empty() { &f.name } else { &f.title }));
-                name.set_text(&f.name);
+                let rating = crate::stars::rating_words(&f);
+                if rating.is_empty() {
+                    name.set_text(&f.name);
+                } else {
+                    name.set_text(&format!("{}  {rating}", f.name));
+                }
                 crate::gtk_ui::set_bold(&name, f.new);
                 play.set_visible(matches!(f.media, Some(MediaKind::Video | MediaKind::Music)));
                 match f.thumbnail {

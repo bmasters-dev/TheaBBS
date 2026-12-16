@@ -270,6 +270,15 @@ for the volume; **Queue** lists what will play (click one to play it,
 **✕** to take it out). Music keeps playing while you use other windows,
 until you close the Files window, and waits while a video plays.
 
+**Ratings.** Pictures, videos and songs can be given 1 to 5 stars: click
+the stars in the file's details, in the viewer's top row or in the music
+bar. Click the same stars again to take your rating back. Each file shows
+its rating and how many members rated it (in the **Rating** column, which
+sorts, and under gallery tiles). Ratings are weighted by their stars, so a
+1-star counts a fifth of a 5-star: a few low ratings can't drag down a
+file most people like. You can't rate your own uploads, and guests see
+ratings without giving them.
+
 **Transfers.** Downloads and uploads go through the **Transfers** window,
 in order, one download and one upload at a time (the two can run
 together); you can keep using the board meanwhile, and keep adding files. Downloads go to your Downloads folder, in a folder named for

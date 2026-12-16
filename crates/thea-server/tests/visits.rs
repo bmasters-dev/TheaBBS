@@ -4400,6 +4400,99 @@ async fn music_has_a_cover_and_its_own_allowance() {
 }
 
 #[tokio::test]
+async fn members_rate_media_and_see_the_weighted_rating() {
+    let b = board().await;
+    starter_files(&b).await;
+    member(&b, "Pat").await;
+    let board = &b.running.board;
+    let store = &board.store;
+    let main = store.library_by_name("main").await.expect("db").expect("main");
+    let dir = thea_server::files::folder(&board.config, &main);
+    std::fs::write(dir.join("tune.ogg"), b"OggS not much of a song").expect("song");
+    std::fs::write(dir.join("notes.txt"), b"plain words").expect("text");
+    thea_server::files::scan(store, &board.config, &main)
+        .await
+        .expect("scan");
+    let tune = store
+        .file_by_name(main.id, "tune.ogg")
+        .await
+        .expect("db")
+        .expect("tune");
+    let notes = store
+        .file_by_name(main.id, "notes.txt")
+        .await
+        .expect("db")
+        .expect("notes");
+    // Someone else's 1-star first: it counts a fifth of Pat's 5.
+    let ann = store
+        .create_user("Ann", "a good password", false)
+        .await
+        .expect("ann");
+    store.rate_file(tune.id, ann.id, Some(1)).await.expect("rate");
+
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
+    let ch = pat.open_files().await;
+    let rated = pat
+        .files(
+            ch,
+            FileAsk::Rate {
+                file: tune.id,
+                stars: 5,
+            },
+        )
+        .await;
+    // (1 + 25) / (1 + 5) = 4.33
+    assert_eq!(
+        rated,
+        FileNews::Rated {
+            file: tune.id,
+            rating: 43,
+            ratings: 2,
+            mine: 5
+        }
+    );
+    let FileNews::Files { files, .. } = pat.files(ch, FileAsk::Library { library: main.id }).await else {
+        panic!("files")
+    };
+    let t = files.iter().find(|f| f.id == tune.id).expect("tune");
+    assert_eq!((t.rating, t.ratings, t.mine, t.rateable), (43, 2, 5, true));
+    let n = files.iter().find(|f| f.id == notes.id).expect("notes");
+    assert!(!n.rateable, "only media is rated");
+    let FileNews::Refused(_) = pat
+        .files(
+            ch,
+            FileAsk::Rate {
+                file: notes.id,
+                stars: 3,
+            },
+        )
+        .await
+    else {
+        panic!("a text file is not rated")
+    };
+    // Taking it back leaves Ann's.
+    let back = pat
+        .files(
+            ch,
+            FileAsk::Rate {
+                file: tune.id,
+                stars: 0,
+            },
+        )
+        .await;
+    assert_eq!(
+        back,
+        FileNews::Rated {
+            file: tune.id,
+            rating: 10,
+            ratings: 1,
+            mine: 0
+        }
+    );
+}
+
+#[tokio::test]
 async fn streams_send_ranges_seek_and_charge_each_byte_once() {
     use thea_proto::transfer::{CHUNK, WINDOW};
     let b = board().await;

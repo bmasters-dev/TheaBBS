@@ -144,6 +144,22 @@ Done 2026-12-15 (#123): the player is a bar in the Files window (see FOR-YOU); c
 lengths are read with `lofty`; checked on a test board with an MP3 that has a cover and an Ogg
 file that has none.
 
+## 11.6c Star ratings (D-105, #124)
+
+Asked for by the admin during M11, priority high.
+
+1. **Store**: migration 0034, `file_ratings(file_id, user_id, stars, at)`, one row per member
+   and file; the average and count read with the file.
+2. **Board**: `FileAsk::Rate { file, stars }` (0 takes a rating back), refused for guests,
+   for the uploader and for files that are not pictures, videos or music; `FileInfo` carries
+   the average, the count and the member's own stars.
+3. **Terminal**: stars in the details, the viewer and the music bar; a **Rating** column; stars
+   on gallery tiles.
+4. **Admin**: `thea-admin file ratings` and `file clear-ratings`; the guides.
+
+Done 2026-12-15 (#124). Weighted by stars at the admin's word the same evening (Σ stars² ÷
+Σ stars). Ratings travel in tenths of a star, so `FileInfo` keeps `Eq`.
+
 ## 11.7 The guides and the test session
 
 Both guides brought up to date, then a test session by the most capable model working from

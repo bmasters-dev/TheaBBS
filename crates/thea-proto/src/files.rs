@@ -61,6 +61,12 @@ pub enum FileAsk {
         file: i64,
         reason: String,
     },
+    /// Gives a picture, video or song 1 to 5 stars; 0 takes the member's
+    /// rating back (D-105, protocol 1.2). Answered with `Rated`.
+    Rate {
+        file: i64,
+        stars: u8,
+    },
 }
 
 /// The largest one-off bonus a moderator can give at approval, in MiB.
@@ -137,6 +143,36 @@ pub struct FileInfo {
     /// charged again.
     #[serde(default)]
     pub price: i64,
+    /// Its star rating in tenths of a star (10 to 50), weighted by stars
+    /// so a few 1-stars can't drag a liked file down (D-105); 0 until
+    /// someone rates it.
+    #[serde(default)]
+    pub rating: u8,
+    /// How many members rated it.
+    #[serde(default)]
+    pub ratings: u32,
+    /// The stars this member gave it (0: none).
+    #[serde(default)]
+    pub mine: u8,
+    /// This member may rate it: a picture, video or song, not their own
+    /// upload, and not as a guest.
+    #[serde(default)]
+    pub rateable: bool,
+}
+
+/// A rating in tenths of a star, as people read it: 43 is "4.3".
+pub fn stars_words(tenths: u8) -> String {
+    format!("{}.{}", tenths / 10, tenths % 10)
+}
+
+/// A rating (1.0 to 5.0) in tenths of a star, rounded; 0 for none.
+pub fn tenths(rating: Option<f64>) -> u8 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to 10..=50 first"
+    )]
+    rating.map_or(0, |r| (r * 10.0).round().clamp(10.0, 50.0) as u8)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,6 +265,14 @@ pub enum FileNews {
     },
     /// Answers `Waiting`.
     Waiting(Vec<FileInfo>),
+    /// Answers `Rate`: the file's rating now, and the member's own stars.
+    Rated {
+        file: i64,
+        /// Tenths of a star; 0 for none.
+        rating: u8,
+        ratings: u32,
+        mine: u8,
+    },
     /// A pending upload was approved or turned down; `text` says which.
     Moderated {
         file: i64,

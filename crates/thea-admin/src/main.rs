@@ -190,6 +190,11 @@ usage:
       file gives uploaders a share of what others pay.
   thea-admin [--config <file or board folder>] file uploader <library> <name> <username | nobody>
       Who a file counts as uploaded by (files found on disk have nobody).
+  thea-admin [--config <file or board folder>] file ratings <library> <name>
+  thea-admin [--config <file or board folder>] file clear-ratings <library> <name>
+      A picture's, video's or song's star rating and who gave which stars;
+      `clear-ratings` takes them all away. Ratings are weighted by their
+      stars, so a 1-star counts a fifth of a 5-star.
   thea-admin [--config <file or board folder>] credits <username>
       A member's credits and their latest ledger entries.
   thea-admin [--config <file or board folder>] credits give|take <username> <credits> [--reason <text>]
@@ -1720,6 +1725,38 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 Kind::Setting,
                 None,
                 format!("file {} price {price}", f.name),
+            )
+            .await;
+            Ok(())
+        }
+        ["file", "ratings", lib, name] => {
+            let store = open(config.as_deref()).await?;
+            let (_, f) = find_file(&store, lib, name).await?;
+            let list = store.file_ratings(f.id).await.map_err(words_of)?;
+            match f.rating {
+                None => println!("{} has no ratings.", f.name),
+                Some(r) => println!(
+                    "{}: {} stars, from {}.",
+                    f.name,
+                    thea_proto::files::stars_words(thea_proto::files::tenths(Some(r))),
+                    count(list.len(), "rating", "ratings")
+                ),
+            }
+            for (who, stars, _) in list {
+                println!("  {stars}  {who}");
+            }
+            Ok(())
+        }
+        ["file", "clear-ratings", lib, name] => {
+            let store = open(config.as_deref()).await?;
+            let (_, f) = find_file(&store, lib, name).await?;
+            let gone = store.clear_ratings(f.id).await.map_err(words_of)?;
+            println!("{}: {} taken away.", f.name, count(gone, "rating", "ratings"));
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("file {} ratings cleared ({gone})", f.name),
             )
             .await;
             Ok(())

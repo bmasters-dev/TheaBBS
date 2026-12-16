@@ -702,6 +702,11 @@ thea-admin camera-notes [keep | leave-out]
   installed; `[files] video_frames = false` keeps ffmpeg away from
   uploaded files. Videos are streamed as they are: the member's computer
   must be able to play them.
+- **Ratings** (D-105): members give pictures, videos and songs 1 to 5
+  stars, never their own uploads. A file's rating is weighted by stars
+  (Σ stars² ÷ Σ stars), so a 1-star counts a fifth of a 5-star and a few
+  "1-star bandits" can't sink a well-liked file. `file ratings <library>
+  <name>` shows who gave what; `file clear-ratings` takes them all away.
 - **Music** (mp3, ogg, opus, flac, wav, m4a, aac) plays in the terminal's
   music player, with **Play all** for a library's songs and a queue. A
   song's length and its cover picture (from the file's own tags) are read

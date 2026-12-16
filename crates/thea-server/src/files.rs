@@ -522,6 +522,52 @@ fn file_info(f: &FileRow, l: (&str, i64), seen_until: i64, who: Option<&Who<'_>>
             .duration
             .map(|d| d.round().clamp(0.0, f64::from(u32::MAX)) as u32),
         summary: summary(f),
+        rating: thea_proto::files::tenths(f.rating),
+        ratings: u32::try_from(f.ratings).unwrap_or(u32::MAX),
+        // The session fills in the member's own stars.
+        mine: 0,
+        rateable: rateable(f, who),
+    }
+}
+
+/// May this member rate this file (D-105)? A picture, video or song that
+/// is approved, not their own upload, and never for guests.
+fn rateable(f: &FileRow, who: Option<&Who<'_>>) -> bool {
+    who.is_some_and(|w| !w.guest && f.uploaded_by != Some(w.user))
+        && f.media.is_some()
+        && f.status == FileStatus::Approved
+}
+
+/// Rates a file (D-105): 1 to 5 stars, or 0 to take the rating back.
+async fn rate(store: &Store, who: &Who<'_>, file: i64, stars: u8) -> FileNews {
+    let Ok(Some(f)) = store.file(file).await else {
+        return FileNews::Refused(NO_FILE.into());
+    };
+    let Ok(Some(l)) = store.library(f.library_id).await else {
+        return FileNews::Refused(NO_FILE.into());
+    };
+    if !may(store, who, &l).await.view {
+        return FileNews::Refused(NO_FILE.into());
+    }
+    if who.guest {
+        return FileNews::Refused("Guests see ratings but don't rate. Join the board to rate files.".into());
+    }
+    if f.uploaded_by == Some(who.user) {
+        return FileNews::Refused("You can't rate your own upload.".into());
+    }
+    if !rateable(&f, Some(who)) {
+        return FileNews::Refused("Only pictures, videos and music are rated.".into());
+    }
+    let stars = (stars > 0).then_some(stars);
+    if let Err(e) = store.rate_file(f.id, who.user, stars).await {
+        return FileNews::Refused(e.to_string());
+    }
+    let now = store.file(file).await.ok().flatten().unwrap_or(f);
+    FileNews::Rated {
+        file,
+        rating: thea_proto::files::tenths(now.rating),
+        ratings: u32::try_from(now.ratings).unwrap_or(u32::MAX),
+        mine: stars.unwrap_or(0),
     }
 }
 
@@ -708,6 +754,7 @@ pub async fn answer(store: &Store, who: &Who<'_>, forum: i64, ask: FileAsk) -> F
             }
         }
         FileAsk::Waiting => FileNews::Waiting(waiting(store, who).await),
+        FileAsk::Rate { file, stars } => rate(store, who, file, stars).await,
         // The session answers these: it knows the board's settings.
         FileAsk::Approve { .. } | FileAsk::Reject { .. } => FileNews::Refused(NO_FILE.into()),
         FileAsk::NewFiles => {

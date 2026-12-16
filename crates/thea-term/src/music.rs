@@ -210,6 +210,8 @@ pub enum Do {
     Play(usize),
     Remove(usize),
     Stop,
+    /// Stars for the song playing; 0 takes the rating back (D-105).
+    Rate(u8),
 }
 
 /// The bar along the bottom of the Files window.
@@ -226,6 +228,7 @@ pub struct MusicView {
     held: Rc<Cell<Option<std::time::Instant>>>,
     volume: gtk::Scale,
     problem: gtk::Label,
+    stars: crate::stars::Stars,
     queue: gtk::ListBox,
     queue_button: gtk::MenuButton,
     queue_drawn: Option<u64>,
@@ -333,6 +336,11 @@ impl MusicView {
         middle.append(&problem);
         widget.append(&middle);
 
+        let stars = {
+            let on = on.clone();
+            crate::stars::Stars::new(move |n| on(Do::Rate(n)))
+        };
+        widget.append(&stars.widget);
         widget.append(&line("Sound", &["dim-label"]));
         let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.05);
         volume.set_draw_value(false);
@@ -405,6 +413,7 @@ impl MusicView {
             held,
             volume,
             problem,
+            stars,
             queue,
             queue_button,
             queue_drawn: None,
@@ -426,6 +435,7 @@ impl MusicView {
         gtk_ui::set_label(&self.title, &title);
         gtk_ui::set_label(&self.by, &by);
         self.by.set_visible(!by.is_empty());
+        self.stars.show(Some(now));
         if now.thumbnail != self.shown_cover {
             self.shown_cover = now.thumbnail;
             match now.thumbnail {
@@ -537,6 +547,10 @@ mod tests {
             seconds: Some(60),
             summary: String::new(),
             price: 0,
+            rating: 0,
+            ratings: 0,
+            mine: 0,
+            rateable: true,
         }
     }
 

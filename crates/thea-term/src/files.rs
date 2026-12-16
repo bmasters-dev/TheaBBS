@@ -32,14 +32,16 @@ pub enum Sort {
     Library,
     By,
     About,
+    Rating,
 }
 
 /// The list's columns: how each sorts, its heading and width.
-const COLUMNS: [(Sort, &str, i32); 7] = [
+const COLUMNS: [(Sort, &str, i32); 8] = [
     (Sort::Name, "Name", 220),
     (Sort::Size, "Size", 90),
     (Sort::Date, "Date", 100),
     (Sort::Downloads, "Downloads", 100),
+    (Sort::Rating, "Rating", 110),
     (Sort::Library, "Library", 150),
     (Sort::By, "By", 110),
     (Sort::About, "About", 320),
@@ -434,6 +436,12 @@ impl FilesWin {
                 }
             }
             FileNews::UploadHere { library } => self.start_upload(library),
+            FileNews::Rated {
+                file,
+                rating,
+                ratings,
+                mine,
+            } => self.rated(file, rating, ratings, mine),
         }
         Vec::new()
     }
@@ -627,6 +635,30 @@ impl FilesWin {
         }
     }
 
+    /// Stars for the file in the details.
+    fn rate_details(&mut self, stars: u8) {
+        if let Some(id) = self.details.as_ref().map(|d| d.file.id) {
+            self.ask(FileAsk::Rate { file: id, stars });
+        }
+    }
+
+    /// The board took a rating: every copy of the file shows it.
+    fn rated(&mut self, file: i64, rating: u8, ratings: u32, mine: u8) {
+        let set = |f: &mut FileInfo| {
+            if f.id == file {
+                f.rating = rating;
+                f.ratings = ratings;
+                f.mine = mine;
+            }
+        };
+        self.files.iter_mut().for_each(set);
+        self.music.queue.iter_mut().for_each(set);
+        if let Some(d) = &mut self.details {
+            set(&mut d.file);
+        }
+        self.touch();
+    }
+
     /// **Add to queue**, for the song in the details.
     fn queue_details(&mut self) {
         if let Some(f) = self.details.as_ref().map(|d| d.file.clone())
@@ -649,6 +681,11 @@ impl FilesWin {
             Do::Play(i) => m.start(i),
             Do::Remove(i) => m.remove(i),
             Do::Stop => m.stop(),
+            Do::Rate(stars) => {
+                if let Some(id) = m.now().map(|f| f.id) {
+                    self.outbox.push(FileAsk::Rate { file: id, stars });
+                }
+            }
         }
         self.outbox.append(&mut self.music.outbox);
     }
@@ -673,6 +710,11 @@ impl FilesWin {
                 }
             }
             Did::FullScreen => v.full_screen = !v.full_screen,
+            Did::Rate(stars) => {
+                if let Some(f) = &file {
+                    self.ask(FileAsk::Rate { file: f.id, stars });
+                }
+            }
             Did::Toggle => {
                 if let Some(p) = &mut v.player {
                     p.toggle();
@@ -800,6 +842,7 @@ pub struct View {
     pane: gtk::Box,
     d_name: gtk::Label,
     d_view: gtk::Button,
+    d_stars: crate::stars::Stars,
     d_queue: gtk::Button,
     d_download: gtk::Button,
     d_body: gtk::Box,
@@ -829,6 +872,7 @@ fn cell(f: &FileInfo, sort: Sort) -> String {
         Sort::Library => f.library_title.clone(),
         Sort::By => f.uploader.clone().unwrap_or_else(|| "admin".into()),
         Sort::About => f.summary.clone(),
+        Sort::Rating => crate::stars::rating_words(f),
     }
 }
 
@@ -841,6 +885,7 @@ fn sort_id(sort: Sort) -> &'static str {
         Sort::Library => "library",
         Sort::By => "by",
         Sort::About => "about",
+        Sort::Rating => "rating",
     }
 }
 
@@ -1086,6 +1131,10 @@ impl View {
             let here = here.clone();
             button("View", "", move || here.run(FilesWin::view_details))
         };
+        let d_stars = {
+            let here = here.clone();
+            crate::stars::Stars::new(move |n| here.run(|f| f.rate_details(n)))
+        };
         head.append(&d_view);
         let d_queue = {
             let here = here.clone();
@@ -1108,6 +1157,7 @@ impl View {
             button("Close", "", move || here.run(FilesWin::close_details))
         });
         pane.append(&head);
+        pane.append(&d_stars.widget);
         let d_body = column(6);
         let d_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
@@ -1188,6 +1238,7 @@ impl View {
                 pane,
                 d_name,
                 d_view,
+                d_stars,
                 d_queue,
                 d_download,
                 d_body,
@@ -1467,6 +1518,7 @@ impl View {
             None => None,
         };
         let song = d.file.media == Some(MediaKind::Music);
+        self.d_stars.show(Some(&d.file));
         let listed = f.files.iter().any(|x| x.id == d.file.id);
         match play {
             Some(word) if d.rights.view && !d.file.missing && listed => {
@@ -2073,6 +2125,7 @@ pub fn arrange<'a>(files: &'a [FileInfo], sort: Sort, ascending: bool, filter: &
                 by(a).cmp(&by(b))
             }
             Sort::About => a.summary.to_lowercase().cmp(&b.summary.to_lowercase()),
+            Sort::Rating => a.rating.cmp(&b.rating).then(a.ratings.cmp(&b.ratings)),
         };
         let o = o.then_with(|| by_name(a, b));
         if ascending { o } else { o.reverse() }
@@ -2172,6 +2225,10 @@ mod tests {
             seconds: None,
             summary: String::new(),
             price: 0,
+            rating: 0,
+            ratings: 0,
+            mine: 0,
+            rateable: false,
         }
     }
 
