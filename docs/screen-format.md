@@ -62,7 +62,7 @@ There are three kinds of screen:
 | `Session` | Sent once per session, then reused |
 | `Persistent` | Kept on the member's machine between sessions and reused until it changes |
 
-There is no screen ID or revision number to keep up: TheaBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the member can be cached. Conditions are resolved per member, so the server caches each distinct result, not the source.
+There is no screen ID or revision number to keep up: TheaBBS uses a content hash, computed by the server, so nobody has to bump numbers. Only the parts that do not depend on the member can be cached. Conditions are resolved per member, so the server caches each distinct result, not the source. Text with a placeholder that changes by the minute (`time.*`, `date.*`, `session.minutes_on`, `session.time_left`) is the exception: in a `Session` or `Persistent` screen it is sent with those placeholders left empty, and the board fills it in right after the screen shows (and each minute after), so a footer with the clock does not make a new copy every minute. Other placeholders (`{user.username}`) are filled in before the hash, so such a screen is kept once per member.
 
 ### 4.2 Transitions
 

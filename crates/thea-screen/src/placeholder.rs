@@ -94,6 +94,22 @@ pub fn fill(s: &str, values: &dyn Values, unknown: &mut Vec<String>) -> String {
     out
 }
 
+/// [`fill`], but with the placeholders that [`ticks`] left empty: the
+/// text as it is whatever the minute, so a screen kept by the member's
+/// terminal is the same screen a minute later (the board patches the
+/// ticking text in right after).
+pub fn fill_steady(s: &str, values: &dyn Values, unknown: &mut Vec<String>) -> String {
+    let mut out = String::new();
+    for t in tokens(s) {
+        match t {
+            Token::Text(t) => out.push_str(&t),
+            Token::Var { name, .. } if ticks(&name) => {}
+            Token::Var { name, format } => out.push_str(&fill_one(&name, format.as_deref(), values, unknown)),
+        }
+    }
+    out
+}
+
 /// One placeholder's text: its value, or the placeholder as written if unknown.
 fn fill_one(name: &str, format: Option<&str>, values: &dyn Values, unknown: &mut Vec<String>) -> String {
     values.value(name, format).unwrap_or_else(|| {
@@ -184,6 +200,20 @@ mod tests {
         );
         assert_eq!(s, "Hi R&D {x}, 1,234 users {literal} {nope}");
         assert_eq!(unknown, ["nope"]);
+    }
+
+    #[test]
+    fn steady_text_leaves_the_minute_out() {
+        let mut unknown = Vec::new();
+        assert_eq!(
+            fill_steady(
+                "{user.username} · on for {session.minutes_on} min",
+                &V,
+                &mut unknown
+            ),
+            "R&D {x} · on for  min"
+        );
+        assert!(unknown.is_empty(), "a ticking name isn't unknown");
     }
 
     #[test]

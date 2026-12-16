@@ -1426,6 +1426,41 @@ async fn flags_change_what_an_online_visitor_sees() {
     assert!(t.texts().contains(&"a vip".to_string()), "{:?}", t.texts());
 }
 
+/// A screen the terminal keeps holds no minute: its ticking text comes
+/// steady, then patched, so the same screen is kept once (#143).
+#[tokio::test]
+async fn a_kept_screen_is_the_same_whatever_the_minute() {
+    let b = board().await;
+    put_screen(
+        &b,
+        "welcome",
+        r#"Screen(format: 1, title: "Kept", background: Solid("navy"), cache: Persistent, items: [
+            Text(rect: (0, 0, 600, 40), text: "{user.username} · on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 20)), color: "white"),
+        ])"#,
+    )
+    .await;
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
+    t.next_main().await;
+    assert_eq!(t.screen().await, "Kept");
+    assert!(
+        t.texts().contains(&"Night Owl · on for  min".to_string()),
+        "{:?}",
+        t.texts()
+    );
+    let patched = loop {
+        if let ToTerminal::PatchScreen { patches, .. } = t.next().await {
+            break patches;
+        }
+    };
+    assert!(
+        patched.iter().any(|p| matches!(p, Patch::SetText { text, .. }
+            if text.starts_with("Night Owl · on for ") && text != "Night Owl · on for  min")),
+        "{patched:?}"
+    );
+}
+
 /// Joins as `username` on a fresh connection; returns the terminal and
 /// whatever came after the form was sent (the first main message).
 /// Writes a board screen and waits until the board has read it: the

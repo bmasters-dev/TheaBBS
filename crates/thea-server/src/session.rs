@@ -2351,7 +2351,12 @@ impl Session {
             return;
         };
         let screen = Box::new(s.res.screen.clone());
+        let ticking = !s.res.ticking.is_empty();
         self.out.push((SCREEN, ToTerminal::ShowScreen { hash, screen }));
+        // Its clock and minutes on, filled in again at once.
+        if ticking {
+            self.tick = Some(Instant::now());
+        }
     }
 
     pub async fn reshow(&mut self) {
@@ -2857,10 +2862,28 @@ impl Session {
             }
         };
         self.addon_facts(&mut table, &package.screen).await;
-        let res = resolve(&name, &package, &table, &self.board.screens);
+        let mut res = resolve(&name, &package, &table, &self.board.screens);
         for w in &res.warnings {
             if !w.starts_with("unknown placeholder") {
                 warn!(screen = %name, "{w}");
+            }
+        }
+        // A screen the terminal keeps is sent with its ticking text (the
+        // clock, minutes on) left steady, and that text patched in at once:
+        // so it is the same screen, kept once, whatever the minute (#143).
+        let mut ticking_now: Vec<Patch> = Vec::new();
+        if res.screen.cache != Cache::None {
+            let mut unknown = Vec::new();
+            for (item, text) in &res.ticking {
+                if let Some(RItem::Text { text: shown, .. }) = res.screen.items.get_mut(*item)
+                    && let Ok(i) = u32::try_from(*item)
+                {
+                    let steady = thea_screen::placeholder::fill_steady(text, &table, &mut unknown);
+                    ticking_now.push(Patch::SetText {
+                        item: i,
+                        text: std::mem::replace(shown, steady),
+                    });
+                }
             }
         }
         let hash = match msg::screen_hash(&res.screen) {
@@ -2894,19 +2917,17 @@ impl Session {
             }
         }
         let keep_secrets = std::mem::take(&mut self.keep_secrets);
-        let mut patches: Vec<Patch> = keep
-            .into_iter()
-            .filter_map(|(id, value)| {
-                let i = *res.ids.get(&id)?;
-                match res.screen.items.get(i)? {
-                    RItem::Field { control, .. } => Some(Patch::Value {
-                        control: *control,
-                        value,
-                    }),
-                    _ => None,
-                }
-            })
-            .collect();
+        let mut patches: Vec<Patch> = ticking_now;
+        patches.extend(keep.into_iter().filter_map(|(id, value)| {
+            let i = *res.ids.get(&id)?;
+            match res.screen.items.get(i)? {
+                RItem::Field { control, .. } => Some(Patch::Value {
+                    control: *control,
+                    value,
+                }),
+                _ => None,
+            }
+        }));
         if keep_secrets {
             patches.push(Patch::KeepSecrets);
         }

@@ -125,7 +125,7 @@ pub const ALL: &[Prop] = &[
         "cache",
         "Kept by members",
         Kind::Choice(CACHE),
-        "None: sent each time. Session: once a visit. Persistent: kept between visits until it changes",
+        "None: sent each time. Session: once a visit. Persistent: kept between visits until it changes. A member's own details in it (their username) make a copy for each member; the clock and minutes on don't: they are filled in as it shows",
     ),
     p(
         "transition",
