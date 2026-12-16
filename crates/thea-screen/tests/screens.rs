@@ -201,7 +201,10 @@ fn appendix_a_loads_and_checks_clean() {
 fn appendix_a_without_its_picture_is_reported() {
     let board = TestBoard::with(&["main", "new_member", "admin/console"]);
     let problems = messages(appendix_a(), &[], &board);
-    assert_eq!(problems, ["background: \"img/castle.jpg\" is not in the package"]);
+    assert_eq!(
+        problems,
+        ["background: \"img/castle.jpg\" isn't one of the screen's files"]
+    );
 }
 
 const KITCHEN_SINK: &str = r##"
@@ -350,7 +353,7 @@ fn broken_screens_give_the_right_problems() {
         "items[3]: a Password field cannot have a pattern",
         "items[3].pattern: not a valid pattern",
         "items[4]: \"pictures/x.png\" must be inside img/, snd/ or fonts/",
-        "items[4]: \"pictures/x.png\" is not in the package",
+        "items[4]: \"pictures/x.png\" isn't one of the screen's files",
         "items[5]: \"11H\" is not a card name",
         "items[6].when: condition is empty",
         "items[7]: a Polygon needs at least three points",

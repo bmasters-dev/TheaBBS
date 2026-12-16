@@ -415,7 +415,7 @@ pub(crate) fn plain(e: &str) -> String {
     if let Some(c) = first.strip_prefix("Unexpected char ") {
         return format!("{c} doesn't belong here: something before it is missing or mistyped");
     }
-    if first.contains("zip") || first.contains("Zip") {
+    if first.contains("zip") || first.contains("Zip") || first.contains("is damaged") {
         return "that isn't a screen file the board can read: it is damaged or another kind of file".into();
     }
     let said = match first {
@@ -475,6 +475,10 @@ pub fn choice_words(key: &str, word: &str) -> String {
             "NW" => "up and left",
             "Horizontal" => "across",
             "Vertical" => "down",
+            "Up" => "up",
+            "Down" => "down",
+            "Left" => "left",
+            "Right" => "right",
             other => other,
         }
     }
@@ -567,8 +571,14 @@ pub(crate) fn int(s: &str, min: i64, max: i64) -> Result<i64, String> {
 pub(crate) fn color(s: &str) -> Result<String, String> {
     let s = s.trim();
     if thea_screen::color::parse_color(s).is_none() {
+        let bare = s.trim_matches('"');
+        if thea_screen::patterns::bits(&bare.to_lowercase()).is_some() {
+            return Err(format!(
+                "\u{201c}{bare}\u{201d} is a pattern, not a color: a fill takes Pattern(\"{bare}\", \"black\", \"white\"), with its two colors"
+            ));
+        }
         return Err(format!(
-            "{s:?} is not a color: #rrggbb, #rrggbbaa or a name such as navy"
+            "\u{201c}{s}\u{201d} isn't a color: #rrggbb, #rrggbbaa or a name such as navy"
         ));
     }
     Ok(s.to_string())
@@ -1251,5 +1261,11 @@ mod tests {
         assert!(e.starts_with("line 2: OpenForums needs its parts"), "{e}");
         assert!(e.contains(r#"title: "Forums""#), "{e}");
         assert!(parse_actions(r#"OpenForums(forum: "main", title: "Forums")"#).is_ok());
+    }
+
+    #[test]
+    fn wipes_are_named_alike() {
+        assert_eq!(choice_words("transition", "Scroll(Up)"), "Scroll, up");
+        assert_eq!(choice_words("transition", "Uncover(N)"), "Uncover, up");
     }
 }

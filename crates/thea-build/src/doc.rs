@@ -185,6 +185,22 @@ pub struct Document {
     redo: Vec<Step>,
     /// What the last step was made by, when more of the same may join it.
     joining: Option<String>,
+    /// The screen as last saved (or opened), so undoing back to it is
+    /// unchanged again.
+    clean: Option<Box<Clean>>,
+}
+
+/// A document as saved: its screen, the builder's settings and its files
+/// (by name and size: their bytes only change with a name or a step).
+#[derive(Debug, PartialEq)]
+struct Clean {
+    screen: Screen,
+    extras: Extras,
+    files: Vec<(String, usize)>,
+}
+
+fn files_of(assets: &BTreeMap<String, Vec<u8>>) -> Vec<(String, usize)> {
+    assets.iter().map(|(n, b)| (n.clone(), b.len())).collect()
 }
 
 impl Document {
@@ -256,6 +272,7 @@ impl Document {
             undo: Vec::new(),
             redo: Vec::new(),
             joining: None,
+            clean: None,
         }
     }
 
@@ -281,7 +298,7 @@ impl Document {
             .as_deref()
             .and_then(|b| ron::from_str(b).ok())
             .unwrap_or_default();
-        Document {
+        let mut d = Document {
             name: name.to_string(),
             had_comments: thea_screen::write::has_comments(&pkg.source),
             screen: pkg.screen,
@@ -292,7 +309,27 @@ impl Document {
             undo: Vec::new(),
             redo: Vec::new(),
             joining: None,
-        }
+            clean: None,
+        };
+        d.keep_clean();
+        d
+    }
+
+    /// Notes the screen as it is now as the one saved.
+    fn keep_clean(&mut self) {
+        self.clean = Some(Box::new(Clean {
+            screen: self.screen.clone(),
+            extras: self.extras.clone(),
+            files: files_of(&self.assets),
+        }));
+    }
+
+    /// Unchanged again if an undo or redo brought it back to as saved.
+    fn settle(&mut self) {
+        let same = self.clean.as_deref().is_some_and(|c| {
+            c.screen == self.screen && c.extras == self.extras && c.files == files_of(&self.assets)
+        });
+        self.dirty = !same;
     }
 
     /// The screen as a package, as it would be saved.
@@ -350,6 +387,7 @@ impl Document {
         self.package()?.write_packed(&part).map_err(|e| e.to_string())?;
         std::fs::rename(&part, &path).map_err(|e| format!("{}: {e}", path.display()))?;
         self.dirty = false;
+        self.keep_clean();
         self.draft = true;
         // A save ends the run of nudges: Undo stops at what was saved.
         self.joining = None;
@@ -497,6 +535,7 @@ impl Document {
     pub fn mark_published(&mut self) {
         self.draft = false;
         self.dirty = false;
+        self.keep_clean();
         self.joining = None;
     }
 
@@ -507,7 +546,7 @@ impl Document {
         let now = self.swap(step);
         let what = now.what.clone();
         self.redo.push(now);
-        self.dirty = true;
+        self.settle();
         Some(what)
     }
 
@@ -517,7 +556,7 @@ impl Document {
         let now = self.swap(step);
         let what = now.what.clone();
         self.undo.push(now);
-        self.dirty = true;
+        self.settle();
         Some(what)
     }
 
@@ -628,6 +667,18 @@ mod tests {
         d.forward(3);
         assert_eq!(d.assets.get("img/a.jpg"), Some(&vec![2]));
         assert!(!d.change_files("Nothing", |_, _| {}), "no change, no step");
+    }
+
+    #[test]
+    fn undoing_every_change_leaves_it_unchanged() {
+        let mut d = Document::from_package("x", Document::blank("x").package().unwrap(), false);
+        assert!(!d.dirty);
+        d.change("Title", |s| s.title = "T".into());
+        assert!(d.dirty);
+        d.undo();
+        assert!(!d.dirty, "back to as opened");
+        d.redo();
+        assert!(d.dirty);
     }
 
     #[test]

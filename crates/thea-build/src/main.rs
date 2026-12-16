@@ -930,7 +930,19 @@ fn ask_layout(app: &Shared, ui: &Ui) {
             };
             match r {
                 Some(Ok(path)) => {
-                    say(&ui, Ok(format!("Saved the layout {name} ({}).", path.display())));
+                    let typed = entry.text().trim().to_string();
+                    let renamed = if typed == name {
+                        String::new()
+                    } else {
+                        format!(" (a layout name has no spaces: {typed:?} is kept as {name})")
+                    };
+                    say(
+                        &ui,
+                        Ok(format!(
+                            "Saved the layout {name}{renamed}, in {}.",
+                            path.display()
+                        )),
+                    );
                     dialog.close();
                 }
                 Some(Err(e)) => {
@@ -963,6 +975,55 @@ fn ask_new(app: &Shared, ui: &Ui) {
     );
     let names: Vec<&str> = starts.iter().map(|(n, _)| n.as_str()).collect();
     let from = gtk::DropDown::from_strings(&names);
+    // A long name is cut short with …, so choosing one doesn't widen the
+    // dialog (and move its buttons); the list shows them whole.
+    {
+        let shown = gtk::SignalListItemFactory::new();
+        shown.connect_setup(|_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            let l = gtk::Label::new(None);
+            l.set_xalign(0.0);
+            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            l.set_max_width_chars(40);
+            l.set_width_chars(40);
+            item.set_child(Some(&l));
+        });
+        shown.connect_bind(|_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            if let (Some(l), Some(s)) = (
+                item.child().and_downcast::<gtk::Label>(),
+                item.item().and_downcast::<gtk::StringObject>(),
+            ) {
+                l.set_text(&s.string());
+            }
+        });
+        let whole = gtk::SignalListItemFactory::new();
+        whole.connect_setup(|_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            let l = gtk::Label::new(None);
+            l.set_xalign(0.0);
+            item.set_child(Some(&l));
+        });
+        whole.connect_bind(|_, item| {
+            let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                return;
+            };
+            if let (Some(l), Some(s)) = (
+                item.child().and_downcast::<gtk::Label>(),
+                item.item().and_downcast::<gtk::StringObject>(),
+            ) {
+                l.set_text(&s.string());
+            }
+        });
+        from.set_factory(Some(&shown));
+        from.set_list_factory(Some(&whole));
+    }
     let note = gtk::Label::new(Some(
         "Lower-case letters, digits, _ and -, with / for a folder. It's a draft until you publish it.",
     ));
@@ -1101,10 +1162,21 @@ fn save_draft(app: &Shared, ui: &Ui, quietly: bool) {
     };
     match r {
         Ok(_) if quietly => {}
-        Ok(_) => say(
-            ui,
-            Ok("Saved as a draft. Members still see the published screen.".into()),
-        ),
+        Ok(_) => {
+            let published = app
+                .borrow()
+                .doc
+                .as_ref()
+                .is_some_and(|d| dirs.places().published(&d.name).exists());
+            say(
+                ui,
+                Ok(if published {
+                    "Saved as a draft. Members still see the published screen.".into()
+                } else {
+                    "Saved as a draft. Members see it once you publish it.".into()
+                }),
+            )
+        }
         Err(e) => say(ui, Err(format!("Saving the draft: {e}"))),
     }
     // A draft set to be published goes as it is then: say so if a screen
@@ -1218,7 +1290,10 @@ fn set_subtitle(app: &Shared, ui: &Ui) {
             ui.subtitle.set_text(&format!("{}{mark}{status}", d.name));
             ui.window.set_title(Some(&format!("{} — {TITLE}", d.name)));
         }
-        None => ui.subtitle.set_text("No screen open"),
+        None => {
+            ui.subtitle.set_text("No screen open");
+            ui.window.set_title(Some(TITLE));
+        }
     }
 }
 

@@ -19,7 +19,7 @@ pub fn describe(a: &Action) -> String {
         Action::Upload(to) => format!("would upload to {to}"),
         Action::Plugin { name, args } if args.is_empty() => format!("would start the add-on {name}"),
         Action::Plugin { name, args } => format!("would start the add-on {name} ({args})"),
-        Action::Purchase { item, price, .. } => format!("would offer {item} for {price} points"),
+        Action::Purchase { item, price, .. } => format!("would offer {item} for {price} credits"),
         Action::ApplyTemplate { id, .. } => format!("would apply the template {id}"),
         Action::PlaySound(s) => format!("would play the sound {s}"),
         Action::Submit { to } => format!("would send the form to {to}"),

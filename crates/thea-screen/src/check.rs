@@ -249,10 +249,12 @@ pub fn item_words(item: &Item) -> String {
             } else {
                 caption
             };
+            // Without the & that marks its key: as it shows.
+            let words = crate::placeholder::caption_text(words);
             if words.trim().is_empty() {
                 named("button")
             } else {
-                format!("the button {:?}", short(words))
+                format!("the button {:?}", short(&words))
             }
         }
         Item::Text { text, .. } => format!("the text {:?}", short(text)),
@@ -418,7 +420,7 @@ impl Checker<'_> {
                     self.problem(at, format!("{path:?} should be in {f}/"));
                 }
                 match self.pkg.assets.get(path) {
-                    None => self.problem(at, format!("{path:?} is not in the package")),
+                    None => self.problem(at, format!("{path:?} isn't one of the screen's files")),
                     Some(data) if folder == Some("snd") && !is_sound(data) => self.problem(
                         at,
                         format!("{path:?} isn't a sound the terminal can play (Ogg, WAV, MP3, FLAC)"),

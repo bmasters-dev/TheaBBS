@@ -294,7 +294,7 @@ fn apply(app: &Shared, ui: &Ui, prop: &Prop, value: &str) {
         let sel = arrange::top_level(&a.selection);
         let Some(doc) = a.doc.as_mut() else { return };
         let by = format!("{}{sel:?}", prop.key);
-        let what = format!("Change {}", prop.label.to_lowercase());
+        let what = format!("Change \u{201c}{}\u{201d}", prop.label);
         let changed = doc.change_joining(&what, &by, |s| {
             if screen {
                 let _ = settings::set(s, prop.key, value);
@@ -351,7 +351,7 @@ fn apply_whole(app: &Shared, ui: &Ui, text: &str) {
         let [path] = a.selection.as_slice() else { return };
         let path = path.clone();
         let Some(doc) = a.doc.as_mut() else { return };
-        let changed = doc.change("Change as screen format", |s| {
+        let changed = doc.change("Edit as screen format", |s| {
             if let Some(it) = tree::item_mut(s, &path) {
                 *it = item;
             }

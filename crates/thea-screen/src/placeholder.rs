@@ -138,6 +138,18 @@ impl Caption {
     }
 }
 
+/// A caption's words as it shows them, without the `&` that marks its
+/// key (`&&` is one `&`); placeholders stay as written.
+pub fn caption_text(s: &str) -> String {
+    struct Written;
+    impl Values for Written {
+        fn value(&self, _: &str, _: Option<&str>) -> Option<String> {
+            None
+        }
+    }
+    caption(s, &Written, &mut Vec::new()).text
+}
+
 /// Builds a caption: `&` marks the next letter (only the first counts),
 /// `&&` is a literal `&`, and placeholders are filled in afterwards.
 pub fn caption(s: &str, values: &dyn Values, unknown: &mut Vec<String>) -> Caption {
@@ -233,6 +245,7 @@ mod tests {
     #[test]
     fn caption_marks_key_and_values_cannot() {
         let mut unknown = Vec::new();
+        assert_eq!(caption_text("&Lab && more"), "Lab & more");
         let c = caption("&Files && more", &V, &mut unknown);
         assert_eq!(c.text, "Files & more");
         assert_eq!(c.key(), Some('F'));

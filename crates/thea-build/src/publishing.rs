@@ -74,6 +74,14 @@ pub fn when(t: i64) -> String {
         .map_or_else(|| t.to_string(), |s| s.to_string())
 }
 
+/// The same to the second: "Dec 16, 2026, 20:00:07".
+fn when_exact(t: i64) -> String {
+    glib::DateTime::from_unix_local(t)
+        .ok()
+        .and_then(|d| d.format("%b %-d, %Y, %H:%M:%S").ok())
+        .map_or_else(|| t.to_string(), |s| s.to_string())
+}
+
 fn now() -> i64 {
     glib::DateTime::now_utc().map_or(0, |d| d.to_unix())
 }
@@ -99,7 +107,32 @@ fn problems(app: &Shared, name: &str, pkg: &Package) -> Vec<String> {
         let config = b.settings.config().ok()?;
         b.run(Known::read(&b.store, &config))
     });
+    let places = a.dirs.places();
     check_draft(&a.folder, name, pkg, known.as_ref())
+        .into_iter()
+        .map(|p| draft_words(p, &|n| places.draft(n).is_file()))
+        .collect()
+}
+
+/// A problem about a screen that is only a draft so far says so: the
+/// board doesn't have it until it is published.
+fn draft_words(problem: String, is_draft: &dyn Fn(&str) -> bool) -> String {
+    let Some(i) = problem.find("screen \"") else {
+        return problem;
+    };
+    let rest = &problem[i + 8..];
+    let Some(end) = rest.find("\" does not exist") else {
+        return problem;
+    };
+    if is_draft(&rest[..end]) {
+        let name = &rest[..end];
+        format!(
+            "{}screen {name:?} is only a draft so far: publish it too",
+            &problem[..i]
+        )
+    } else {
+        problem
+    }
 }
 
 /// What the board would say is wrong with the open screen.
@@ -193,7 +226,7 @@ fn readers_ok(app: &Shared, ui: &Ui, name: &str) -> bool {
     say(
         ui,
         Err(format!(
-            "{name} isn't published yet: {} for screen readers first (listed in the window).",
+            "This draft of {name} isn't published: {} for screen readers first (listed in the window).",
             if n == 1 {
                 "one thing needs words".to_string()
             } else {
@@ -242,7 +275,7 @@ pub(super) fn offer_last_good(app: &Shared, ui: &Ui, name: &str, why: &str) {
         .into_iter()
         .find_map(|v| Some((v.at, Package::load(&v.path).ok()?)));
     // The packing library's words, put plainly.
-    let why = if why.contains("zip") || why.contains("Zip") {
+    let why = if why.contains("zip") || why.contains("Zip") || why.contains("is damaged") {
         format!("{name}.screen is damaged: it isn't a screen file the board can read any more.")
     } else {
         why.to_string()
@@ -665,10 +698,20 @@ fn versions(app: &Shared, ui: &Ui) {
             Some((_, older)) => changes::summary(older, pkg),
             None => "the oldest kept".into(),
         };
-        let top = gtk::Label::new(Some(&if i == 0 {
-            format!("{}  ·  {live}", when(*at))
+        // Two in the same minute are told apart by the second.
+        let same_minute = |j: Option<usize>| {
+            j.and_then(|j| list.get(j))
+                .is_some_and(|(t, _)| when(*t) == when(*at))
+        };
+        let stamp = if same_minute(i.checked_sub(1)) || same_minute(Some(i + 1)) {
+            when_exact(*at)
         } else {
             when(*at)
+        };
+        let top = gtk::Label::new(Some(&if i == 0 {
+            format!("{stamp}  ·  {live}")
+        } else {
+            stamp
         }));
         top.set_xalign(0.0);
         let below = gtk::Label::new(Some(&what));
@@ -904,5 +947,24 @@ pub fn status(draft: bool, set_for: Option<i64>) -> String {
         (_, Some(at)) => format!(" · draft, to be published on {}", when(at)),
         (true, None) => " · draft".into(),
         (false, None) => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_draft_is_named_as_one() {
+        let said = draft_words(
+            "the button \"Lab\", step 1: screen \"lab\" does not exist".into(),
+            &|n| n == "lab",
+        );
+        assert_eq!(
+            said,
+            "the button \"Lab\", step 1: screen \"lab\" is only a draft so far: publish it too"
+        );
+        let other = "screen \"gone\" does not exist".to_string();
+        assert_eq!(draft_words(other.clone(), &|n| n == "lab"), other);
     }
 }

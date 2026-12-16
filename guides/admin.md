@@ -1489,7 +1489,7 @@ current value beside the icon. Boxes that ask first keep their words.
   **Choose…** beside it. It lists the steps the button takes, in
   plain words ("Opens the screen games"); **Add a step…** shows
   every kind of step under headings (going places, telling and
-  asking, flags, the board's windows, files, and points, add-ons and
+  asking, flags, the board's windows, files, credits, add-ons and
   forms), and once you choose one it asks only for what that step
   needs, with the board's own screens, flags, forums, chat rooms,
   libraries, documents, add-ons, sounds and templates in a list

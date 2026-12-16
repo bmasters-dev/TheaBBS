@@ -474,7 +474,16 @@ pub fn history_button(app: &Shared, ui: &Ui, button: &gtk::MenuButton) {
     );
     {
         let (app, list) = (app.clone(), list.clone());
-        pop.connect_show(move |_| fill_history(&app, &list));
+        pop.connect_show(move |_| {
+            let now = fill_history(&app, &list);
+            // Opened at "← now", not at the oldest step.
+            let list = list.clone();
+            glib::idle_add_local_once(move || {
+                if let Some(r) = list.row_at_index(now) {
+                    r.grab_focus();
+                }
+            });
+        });
     }
     {
         let (app, ui, pop) = (app.clone(), ui.clone(), pop.clone());
@@ -486,12 +495,13 @@ pub fn history_button(app: &Shared, ui: &Ui, button: &gtk::MenuButton) {
     }
 }
 
-fn fill_history(app: &Shared, list: &gtk::ListBox) {
+/// Lists the steps; gives the row that is now.
+fn fill_history(app: &Shared, list: &gtk::ListBox) -> i32 {
     while let Some(c) = list.first_child() {
         list.remove(&c);
     }
     let a = app.borrow();
-    let Some(doc) = &a.doc else { return };
+    let Some(doc) = &a.doc else { return 0 };
     let past = doc.history();
     let row = |text: &str, name: String, now: bool, later: bool| {
         let l = gtk::Label::new(Some(text));
@@ -515,6 +525,7 @@ fn fill_history(app: &Shared, list: &gtk::ListBox) {
     for (i, what) in doc.future().iter().enumerate() {
         row(what, format!("forward:{}", i + 1), false, true);
     }
+    i32::try_from(past.len()).unwrap_or(0)
 }
 
 fn jump(app: &Shared, ui: &Ui, to: &str) {

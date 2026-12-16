@@ -148,7 +148,7 @@ pub const FACTS: &[(&str, &str)] = &[
 pub const VALUES: &[(&str, &str)] = &[
     ("user.visits", "the member's visits"),
     ("user.age", "the member's age"),
-    ("user.balance", "the member's points"),
+    ("user.balance", "the member's credits"),
     ("user.days_left", "days left of the membership"),
     ("user.new.mail", "new letters"),
     ("user.new.messages", "new messages"),

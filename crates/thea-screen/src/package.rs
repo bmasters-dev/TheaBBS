@@ -44,7 +44,7 @@ pub enum LoadError {
         #[source]
         source: std::io::Error,
     },
-    #[error("{path}: not a valid zip file: {message}")]
+    #[error("{path} is damaged: it isn't a screen file the board can read ({message})")]
     Zip { path: PathBuf, message: String },
     #[error("{path}: {message}")]
     Package { path: PathBuf, message: String },

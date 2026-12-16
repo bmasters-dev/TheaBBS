@@ -93,7 +93,7 @@ const SAY: &str = "Telling and asking";
 const FLAGS: &str = "Flags";
 const BOARD: &str = "The board's windows";
 const FILES: &str = "Files";
-const MORE: &str = "Points, add-ons and forms";
+const MORE: &str = "Credits, add-ons and forms";
 
 const MODES: &[&str] = &["Exactly as the template says", "At least what the template gives"];
 const ON_OFF: &[&str] = &["On", "Off"];
@@ -262,12 +262,12 @@ pub const KINDS: &[Kind] = &[
         ],
     ),
     kind(
-        "Sell something for points",
+        "Sell something for credits",
         MORE,
-        "Asks the member, takes the points, then does the steps.",
+        "Asks the member, takes the credits, then does the steps.",
         &[
             part("What", Slot::Words),
-            part("Points", Slot::Number),
+            part("Credits", Slot::Number),
             part("Then", Slot::Steps),
         ],
     ),
@@ -395,7 +395,7 @@ pub fn split(a: &Action) -> Option<(usize, Vec<Value>)> {
         A::Transfers => ("Show the transfers", vec![]),
         A::Plugin { name, args } => ("Start an add-on", vec![w(name), w(args)]),
         A::Purchase { item, price, then } => (
-            "Sell something for points",
+            "Sell something for credits",
             vec![w(item), w(&price.to_string()), st(then)],
         ),
         A::ApplyTemplate { id, mode } => (
@@ -492,13 +492,13 @@ pub fn build(k: usize, values: &[Value]) -> Result<Action, String> {
             name: t(0),
             args: words(1),
         },
-        "Sell something for points" => A::Purchase {
+        "Sell something for credits" => A::Purchase {
             item: words(0),
             price: t(1)
                 .parse::<i64>()
                 .ok()
                 .filter(|p| *p >= 0)
-                .ok_or("Points: a whole number, 0 or more")?,
+                .ok_or("Credits: a whole number, 0 or more")?,
             then: v(2).steps(),
         },
         "Apply a membership template" => A::ApplyTemplate {
@@ -611,7 +611,7 @@ pub fn say(a: &Action) -> String {
         A::Transfers => "Shows the transfers".into(),
         A::Plugin { name, .. } => format!("Starts the add-on {name}"),
         A::Purchase { item, price, then } => {
-            format!("Sells {item} for {price} points, then: {}", list(then))
+            format!("Sells {item} for {price} credits, then: {}", list(then))
         }
         A::ApplyTemplate { id, .. } => format!("Applies the template {id}"),
         A::Submit { to } => format!("Sends the form to {to}"),
@@ -671,7 +671,7 @@ Plugin(name: "trivia")"#,
         );
         let k = KINDS
             .iter()
-            .position(|k| k.name == "Sell something for points")
+            .position(|k| k.name == "Sell something for credits")
             .unwrap();
         assert!(build(k, &[w("Gold"), w("lots"), st(&[Action::Back])]).is_err());
     }
