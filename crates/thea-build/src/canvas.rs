@@ -1358,7 +1358,9 @@ fn nudge(app: &Shared, ui: &Ui, dx: i32, dy: i32) {
         if sel.is_empty() {
             return;
         }
-        doc.change("Nudge", |screen| {
+        // A run of nudges to the same items is one undo step (#117 C11).
+        let by = format!("nudge{sel:?}");
+        doc.change_joining("Nudge", &by, |screen| {
             for p in &sel {
                 if let Some(item) = tree::item_mut(screen, p) {
                     edit::move_item(item, dx, dy);

@@ -66,11 +66,33 @@ fn pkg(source: &str, assets: &[&str]) -> Package {
     p
 }
 
+/// The problems, each with its place in the file (exact, for tests).
 fn messages(source: &str, assets: &[&str], board: &TestBoard) -> Vec<String> {
     check("test", &pkg(source, assets), board)
         .into_iter()
-        .map(|p| p.to_string())
+        .map(|p| format!("{}: {}", p.at, p.message))
         .collect()
+}
+
+#[test]
+fn problems_name_the_item_in_words() {
+    let board = TestBoard::with(&["main"]);
+    let src = r##"Screen(format: 1, background: Solid("#000000"), items: [
+        If(when: "user.approved", then: [
+            Button(rect: (0,0,9,9), style: Raised(caption: "Go Away"), actions: [Back, Goto("nowhere")]),
+        ]),
+    ], timers: [Timer(after: 3, actions: [Goto("elsewhere")])])"##;
+    let said: Vec<String> = check("test", &pkg(src, &[]), &board)
+        .into_iter()
+        .map(|p| p.to_string())
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "timer 1, step 1 of what it does: screen \"elsewhere\" does not exist",
+            "the button \"Go Away\", step 2 of what it does: screen \"nowhere\" does not exist",
+        ]
+    );
 }
 
 /// A board that knows its templates, rooms and so on, and has the add-on

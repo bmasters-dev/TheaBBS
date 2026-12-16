@@ -712,7 +712,8 @@ fn choice(
     now: &str,
     mixed: bool,
 ) -> gtk::Widget {
-    let shown: Vec<&str> = words.iter().map(String::as_str).collect();
+    let shown: Vec<String> = words.iter().map(|w| props::choice_words(prop.key, w)).collect();
+    let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
     let drop = gtk::DropDown::from_strings(&shown);
     match words.iter().position(|w| w == now) {
         Some(i) if !mixed => drop.set_selected(i as u32),

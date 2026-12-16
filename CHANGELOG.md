@@ -167,6 +167,13 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Fixed
 
+- The builder's small things from the end-of-M10 test (#117): problems name the item in words
+  ("the button "Play", step 2 of what it does"); RON errors and choice lists use plain words;
+  Publish and its menu are grayed when there is nothing to publish; a run of nudges is one undo
+  step, ended by saving; **Replace…** with a file of another kind renames it everywhere it is
+  used; the Screens list refreshes when the window comes back; old status messages clear; the
+  publish message says whether members can reach the screen yet; the snap probe is centered on
+  the click; the guest template isn't offered under **As**.
 - Guide errors found by the end-of-M10 test (#118): the screen reader words are **Said by
   screen readers** and **Only decoration**, snap boxes split **Across** and **Down** and fill
   row by row, `--screen-settable`, a backup holds the builder's folders, SVG isn't drawn, and

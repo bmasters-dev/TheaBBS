@@ -2092,7 +2092,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     println!("{} checked: no problems.", screens_word(checked.len()));
                     Ok(())
                 }
-                n => Err(format!("{} of {} have problems.", screens_word(n), checked.len())),
+                n => Err(format!(
+                    "{} of {} {} problems.",
+                    screens_word(n),
+                    checked.len(),
+                    if n == 1 { "has" } else { "have" }
+                )),
             }
         }
         ["screen", which @ ("pack" | "unpack"), screen] => {
@@ -3810,6 +3815,7 @@ fn doc_check(given: Option<&str>) -> Result<(), String> {
     match (all.len(), bad) {
         (0, _) => Err(format!("no documents in {}", dir.display())),
         (_, 0) => Ok(()),
+        (n, 1) => Err(format!("1 document of {n} has problems")),
         (n, b) => Err(format!("{b} of {n} documents have problems")),
     }
 }

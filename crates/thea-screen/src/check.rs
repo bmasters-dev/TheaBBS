@@ -69,11 +69,18 @@ pub struct Problem {
     /// Where, such as `items[3].then[0].actions[1]`.
     pub at: String,
     pub message: String,
+    /// The same place in words, such as `the button "Go Away", step 2 of
+    /// what it does` (#117 C2); empty where there are none.
+    pub what: String,
 }
 
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.at, self.message)
+        if self.what.is_empty() {
+            write!(f, "{}: {}", self.at, self.message)
+        } else {
+            write!(f, "{}: {}", self.what, self.message)
+        }
     }
 }
 
@@ -204,7 +211,111 @@ pub fn check(name: &str, pkg: &Package, board: &dyn Board) -> Vec<Problem> {
     };
     c.screen(name);
     c.formats();
-    c.problems
+    let mut problems = c.problems;
+    for p in &mut problems {
+        p.what = place_words(&pkg.screen, &p.at);
+    }
+    problems
+}
+
+/// `items[0].then[1]` and the like: the list's name and the number.
+fn indexed(seg: &str) -> Option<(&str, usize)> {
+    let (name, rest) = seg.split_once('[')?;
+    Some((name, rest.strip_suffix(']')?.parse().ok()?))
+}
+
+/// An item in words: its kind, and what tells it apart.
+pub fn item_words(item: &Item) -> String {
+    let short = |t: &str| {
+        let t = t.trim();
+        if t.chars().count() > 30 {
+            format!("{}\u{2026}", t.chars().take(30).collect::<String>())
+        } else {
+            t.to_string()
+        }
+    };
+    let named = |kind: &str| match item.id() {
+        Some(id) => format!("the {kind} {id}"),
+        None => format!("a {kind}"),
+    };
+    match item {
+        Item::Button { style, label, .. } => {
+            let caption = match style {
+                ButtonStyle::Raised { caption } | ButtonStyle::Flat { caption } => caption.as_str(),
+                _ => "",
+            };
+            let words = if caption.trim().is_empty() {
+                label.as_str()
+            } else {
+                caption
+            };
+            if words.trim().is_empty() {
+                named("button")
+            } else {
+                format!("the button {:?}", short(words))
+            }
+        }
+        Item::Text { text, .. } => format!("the text {:?}", short(text)),
+        Item::Image { src, .. } => format!("the picture {src}"),
+        Item::Sound { src, .. } => format!("the sound {src}"),
+        Item::Field { label, .. } if !label.trim().is_empty() => format!("the field {:?}", short(label)),
+        Item::Field { .. } => named("field"),
+        Item::If { when, .. } => format!("the group shown when {when}"),
+        Item::Include(n) => format!("the included screen {n}"),
+        Item::Line { .. } => named("line"),
+        Item::Rect { .. } => named("rectangle"),
+        Item::RoundRect { .. } => named("rounded rectangle"),
+        Item::Ellipse { .. } => named("ellipse"),
+        Item::Arc { .. } => named("arc"),
+        Item::Pie { .. } => named("pie slice"),
+        Item::Chord { .. } => named("chord"),
+        Item::Polygon { .. } => named("polygon"),
+        Item::Bezier { .. } => named("curve"),
+        Item::Dots { .. } => named("row of dots"),
+        Item::Card { .. } => named("card"),
+        Item::Generated { .. } => named("generated part"),
+    }
+}
+
+/// A problem's place in words (#117 C2): the item it is in, and the step
+/// of what it does; empty when the place has no better name.
+pub fn place_words(screen: &Screen, at: &str) -> String {
+    let mut segs = at.split('.');
+    let Some(first) = segs.next() else {
+        return String::new();
+    };
+    let step = |rest: &mut std::str::Split<'_, char>| match rest.next().and_then(indexed) {
+        Some(("actions", k)) => format!(", step {} of what it does", k + 1),
+        _ => String::new(),
+    };
+    match indexed(first) {
+        Some(("items", i)) => {
+            let Some(mut item) = screen.items.get(i) else {
+                return String::new();
+            };
+            let mut rest = segs.clone();
+            // Into groups shown on a condition, as far as the path goes.
+            while let Some((list, k)) = rest.clone().next().and_then(indexed) {
+                let inner = match (item, list) {
+                    (Item::If { then, .. }, "then") => then.get(k),
+                    (Item::If { otherwise, .. }, "otherwise") => otherwise.get(k),
+                    _ => None,
+                };
+                let Some(next) = inner else { break };
+                item = next;
+                rest.next();
+            }
+            format!("{}{}", item_words(item), step(&mut rest))
+        }
+        Some(("timers", i)) => format!("timer {}{}", i + 1, step(&mut segs)),
+        Some(("menus", _)) => "the menu bar".into(),
+        _ => match first {
+            "background" => "the background".into(),
+            "margin" => "the margin".into(),
+            "canvas" => "the canvas".into(),
+            _ => String::new(),
+        },
+    }
 }
 
 struct Checker<'a> {
@@ -222,6 +333,7 @@ impl Checker<'_> {
         self.problems.push(Problem {
             at: at.to_string(),
             message: message.into(),
+            what: String::new(),
         });
     }
 

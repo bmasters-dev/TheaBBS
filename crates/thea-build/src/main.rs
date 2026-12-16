@@ -7,7 +7,7 @@
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4 as gtk;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -135,6 +135,9 @@ struct Ui {
     scroll: gtk::ScrolledWindow,
     pointer: gtk::Label,
     status: gtk::Label,
+    /// When the status line was last set: an old message goes at the
+    /// next change (#117 A20).
+    said_at: Rc<Cell<Option<std::time::Instant>>>,
     undo: gtk::Button,
     redo: gtk::Button,
     zoom: gtk::MenuButton,
@@ -152,6 +155,9 @@ struct Ui {
 type Shared = Rc<RefCell<App>>;
 
 fn main() -> glib::ExitCode {
+    // Screens, drafts and layouts are the board's: closed to everyone else
+    // on the computer, as the other programs keep them (#117 A20).
+    thea_server::shared_files::share_with_group();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--version" || a == "-V") {
         println!("thea-build {}", env!("CARGO_PKG_VERSION"));
@@ -242,9 +248,10 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     let subtitle = gtk::Label::new(Some("No screen open"));
     subtitle.add_css_class("subtitle");
     subtitle.add_css_class("dim-label");
-    // A long path shortens in the middle instead of widening the window.
-    subtitle.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    subtitle.set_max_width_chars(60);
+    // Room for a long screen name and the time set (#117 A10); if it
+    // still doesn't fit, the start goes, so the time stays.
+    subtitle.set_ellipsize(gtk::pango::EllipsizeMode::Start);
+    subtitle.set_max_width_chars(96);
     titles.append(&title);
     titles.append(&subtitle);
     header.set_title_widget(Some(&titles));
@@ -413,6 +420,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         scroll,
         pointer,
         status,
+        said_at: Rc::default(),
         undo,
         redo,
         zoom: zoom.clone(),
@@ -574,6 +582,7 @@ fn side(heading: &str, child: &impl IsA<gtk::Widget>) -> gtk::Box {
 }
 
 fn say(ui: &Ui, result: Result<String, String>) {
+    ui.said_at.set(Some(std::time::Instant::now()));
     match result {
         Ok(t) => {
             ui.status.remove_css_class("error");
@@ -630,7 +639,32 @@ fn fill_screens(app: &Shared, ui: &Ui) {
     watch::seen(app);
 }
 
+/// The screens the list shows now, as (name, is a draft).
+fn listed_screens(ui: &Ui) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    let mut row = ui.screens.first_child();
+    while let Some(r) = row {
+        let draft = r
+            .first_child()
+            .and_downcast::<gtk::Label>()
+            .is_some_and(|l| l.text().ends_with("draft"));
+        out.push((r.widget_name().to_string(), draft));
+        row = r.next_sibling();
+    }
+    out
+}
+
 fn connect(app: &Shared, ui: &Ui, new: &gtk::Button) {
+    {
+        // Back to the builder: screens made by hand, by thea-admin or by
+        // another builder show up at once (#117 A20).
+        let (app, ui2) = (app.clone(), ui.clone());
+        ui.window.connect_is_active_notify(move |w| {
+            if w.is_active() && listed_screens(&ui2) != screen_names(&app.borrow().dirs) {
+                fill_screens(&app, &ui2);
+            }
+        });
+    }
     {
         let (app, ui2) = (app.clone(), ui.clone());
         ui.screens.connect_row_activated(move |_, row| {
@@ -1109,8 +1143,21 @@ fn undo(app: &Shared, ui: &Ui, back: bool) {
     refresh(app, ui);
 }
 
+/// A message older than this goes when the screen changes again.
+const STALE: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Clears the status line if what it says is old news.
+fn clear_stale(ui: &Ui) {
+    if ui.said_at.get().is_some_and(|t| t.elapsed() > STALE) {
+        ui.said_at.set(None);
+        ui.status.remove_css_class("error");
+        ui.status.set_text("");
+    }
+}
+
 /// Everything shown again after the screen changed.
 fn refresh(app: &Shared, ui: &Ui) {
+    clear_stale(ui);
     itemlist::fill(app, ui);
     tools::fill_files(app, ui);
     show_selection(app, ui);
@@ -1144,7 +1191,20 @@ fn update_buttons(app: &Shared, ui: &Ui) {
     let a = app.borrow();
     let doc = a.doc.as_ref();
     ui.save.set_sensitive(doc.is_some_and(|d| d.dirty));
-    ui.publish.set_sensitive(doc.is_some());
+    // Menu entries that would do nothing are grayed (#117 C13).
+    let changed = doc.is_some_and(|d| d.draft || d.dirty);
+    for (name, on) in [
+        ("publish", changed),
+        ("publish-at", changed),
+        ("publish-cancel", a.set_for.is_some()),
+        ("throw-away", changed),
+        ("versions", doc.is_some()),
+        ("delete-screen", doc.is_some()),
+    ] {
+        if let Some(action) = ui.window.lookup_action(name).and_downcast::<gio::SimpleAction>() {
+            action.set_enabled(on);
+        }
+    }
     ui.undo.set_sensitive(doc.and_then(Document::undo_name).is_some());
     ui.redo.set_sensitive(doc.and_then(Document::redo_name).is_some());
     ui.undo
@@ -1293,7 +1353,8 @@ fn set_zoom(app: &Shared, ui: &Ui, zoom: f64) {
         a.zoom = zoom;
         a.picture = None;
     }
-    let label = match ZOOMS.iter().find(|(_, f)| (*f - zoom).abs() < 0.001) {
+    // Near enough to a named zoom: its name, so the button and the menu agree.
+    let label = match ZOOMS.iter().find(|(_, f)| (*f - zoom).abs() < 0.01) {
         Some((name, _)) => (*name).to_string(),
         None => format!("{} %", (zoom * 100.0).round()),
     };

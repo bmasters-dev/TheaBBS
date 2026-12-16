@@ -440,6 +440,38 @@ pub fn uses_of(screen: &Screen, name: &str) -> usize {
     all.matches(&format!("\"{name}\"")).count()
 }
 
+/// The screen with every use of the file `from` naming `to` instead.
+pub fn rename_uses(screen: &Screen, from: &str, to: &str) -> Option<Screen> {
+    let all = ron::to_string(screen).ok()?;
+    let renamed = all.replace(&format!("\"{from}\""), &format!("\"{to}\""));
+    ron::from_str(&renamed).ok()
+}
+
+/// The name a replacement keeps (#117 A20): the old one, unless the new
+/// file is another kind (`img/harbor.jpg` replaced by a BMP becomes
+/// `img/harbor.bmp`, or `img/harbor-2.bmp` if that is taken).
+pub fn replacement_name(old: &str, new_file: &str, taken: &BTreeMap<String, Vec<u8>>) -> String {
+    let ext = |n: &str| {
+        let e = n
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        if e == "jpeg" { "jpg".to_string() } else { e }
+    };
+    let (old_ext, new_ext) = (ext(old), ext(new_file));
+    if new_ext.is_empty() || old_ext == new_ext {
+        return old.to_string();
+    }
+    let stem = old.rsplit_once('.').map_or(old, |(s, _)| s);
+    (1..)
+        .map(|n| {
+            let tail = if n == 1 { String::new() } else { format!("-{n}") };
+            format!("{stem}{tail}.{new_ext}")
+        })
+        .find(|c| !taken.contains_key(c))
+        .unwrap_or_else(|| old.to_string())
+}
+
 /// Gives the item the id `to` (fields always have one; others may).
 pub fn set_id(item: &mut Item, to: String) {
     match item {
@@ -539,6 +571,33 @@ pub fn on_top(screen: &Screen) -> ItemPath {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn a_replacement_of_another_kind_is_renamed_everywhere() {
+        let mut taken = BTreeMap::new();
+        taken.insert("img/harbor.jpg".to_string(), Vec::new());
+        assert_eq!(
+            replacement_name("img/harbor.jpg", "/tmp/new.JPEG", &taken),
+            "img/harbor.jpg"
+        );
+        assert_eq!(
+            replacement_name("img/harbor.jpg", "/tmp/new.bmp", &taken),
+            "img/harbor.bmp"
+        );
+        taken.insert("img/harbor.bmp".to_string(), Vec::new());
+        assert_eq!(
+            replacement_name("img/harbor.jpg", "/tmp/new.bmp", &taken),
+            "img/harbor-2.bmp"
+        );
+        let screen: Screen = thea_screen::package::parse(
+            Path::new("t"),
+            r##"(format: 1, background: Solid("#000000"), items: [Image(rect: (0, 0, 9, 9), src: "img/harbor.jpg")])"##,
+        )
+        .unwrap();
+        let renamed = rename_uses(&screen, "img/harbor.jpg", "img/harbor.bmp").unwrap();
+        assert_eq!(uses_of(&renamed, "img/harbor.bmp"), 1);
+        assert_eq!(uses_of(&renamed, "img/harbor.jpg"), 0);
+    }
 
     #[test]
     fn sounds_are_known_by_their_start_and_things_keep_on_the_canvas() {

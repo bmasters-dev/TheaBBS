@@ -384,12 +384,149 @@ pub fn ron_value<T: DeserializeOwned>(s: &str) -> Result<T, String> {
 /// RON's own words made short: a wrong name says only that, not every
 /// right one.
 pub(crate) fn plain(e: &str) -> String {
-    if let Some(rest) = e.strip_prefix("Unexpected variant named `") {
-        let name = rest.split('`').next().unwrap_or_default();
-        return format!("{name:?} isn't one of the words that go here (docs/screen-format.md lists them)");
+    let first = e.split(", expected one of").next().unwrap_or(e).trim();
+    // The name between the first pair of backquotes, and the second.
+    let quoted = |s: &str, n: usize| s.split('`').nth(2 * n + 1).unwrap_or_default().to_string();
+    if first.starts_with("Unexpected variant named `") {
+        return format!(
+            "{:?} isn't one of the words that go here (docs/screen-format.md lists them)",
+            quoted(first, 0)
+        );
     }
-    let first = e.split(", expected one of").next().unwrap_or(e);
-    first.to_string()
+    if first.starts_with("Unexpected missing field named `") || first.starts_with("missing field `") {
+        let (field, of) = (quoted(first, 0), quoted(first, 1));
+        return if of.is_empty() {
+            format!("{field}: is missing: it has to be given")
+        } else {
+            format!("{of} needs its {field}: add {field}: …")
+        };
+    }
+    if first.starts_with("Unexpected field named `") || first.starts_with("unknown field `") {
+        let (field, of) = (quoted(first, 0), quoted(first, 1));
+        return if of.is_empty() {
+            format!("{field}: doesn't belong here")
+        } else {
+            format!("{of} has no {field}: take it out")
+        };
+    }
+    if first.starts_with("Duplicate field named `") || first.starts_with("duplicate field `") {
+        return format!("{}: is given twice", quoted(first, 0));
+    }
+    if let Some(c) = first.strip_prefix("Unexpected char ") {
+        return format!("{c} doesn't belong here: something before it is missing or mistyped");
+    }
+    if first.contains("zip") || first.contains("Zip") {
+        return "that isn't a screen file the board can read: it is damaged or another kind of file".into();
+    }
+    let said = match first {
+        "Expected identifier" => "a word goes here, such as Goto or Text",
+        "Expected string" => "words in double quotes go here, \"like this\"",
+        "Expected integer" | "Expected unsigned integer" => "a whole number goes here",
+        "Expected float" => "a number goes here",
+        "Expected boolean" => "true or false goes here",
+        "Expected opening `[`" | "Expected array" => "a list goes here, in square brackets: [ … ]",
+        "Expected closing `]`" => "a ] is missing to close the list",
+        "Expected opening `(`" | "Expected struct" => "an opening ( is missing",
+        "Expected closing `)`" => "a ) is missing",
+        "Expected comma" => "a comma is missing between two things",
+        "Unexpected end of RON" | "Unexpected end of input" => {
+            "it stops too soon: something at the end is missing, such as a ) or ]"
+        }
+        "Expected option" => "a value or None goes here",
+        _ => return first.to_string(),
+    };
+    said.to_string()
+}
+
+#[cfg(test)]
+mod plain_words {
+    #[test]
+    fn the_parsers_words_are_put_plainly() {
+        let p = super::plain;
+        assert_eq!(
+            p("Expected string"),
+            "words in double quotes go here, \"like this\""
+        );
+        assert_eq!(
+            p("Unexpected missing field named `font` in `Text`"),
+            "Text needs its font: add font: …"
+        );
+        assert!(p("Unexpected char ']'").starts_with("']' doesn't belong here"));
+        assert!(p("not a valid zip file: invalid Zip archive: Could not find EOCD").contains("damaged"));
+        assert!(
+            p("Unexpected variant named `Go` in enum `Action`, expected one of `Goto`").contains("\"Go\"")
+        );
+        assert_eq!(p("something new"), "something new");
+    }
+}
+
+/// A choice as the panel shows it (#117 C8): plain words for the screen
+/// format's own, which is still what is kept.
+pub fn choice_words(key: &str, word: &str) -> String {
+    fn dir(d: &str) -> &str {
+        match d {
+            "N" => "up",
+            "NE" => "up and right",
+            "E" => "right",
+            "SE" => "down and right",
+            "S" => "down",
+            "SW" => "down and left",
+            "W" => "left",
+            "NW" => "up and left",
+            "Horizontal" => "across",
+            "Vertical" => "down",
+            other => other,
+        }
+    }
+    let inner = |w: &str| {
+        w.split_once('(')
+            .map(|(_, r)| r.trim_end_matches(')').to_string())
+    };
+    let said = match (key, word) {
+        ("cache", "None") => "Not kept: sent on every visit",
+        ("cache", "Session") => "Kept for the visit",
+        ("cache", "Persistent") => "Kept between visits",
+        ("transition", "None") => "None: shown at once",
+        ("transition", "Random") => "A different one each time",
+        ("transition", "SweepVertical") => "Sweep down",
+        ("transition", "SweepHorizontal") => "Sweep across",
+        ("transition", "BigBlock") => "Big blocks",
+        ("transition", "SmallBlock") => "Small blocks",
+        ("transition", "CounterClockwise") => "Counterclockwise",
+        ("transition", "ToBlack") => "Through black",
+        ("transition", "ToWhite") => "Through white",
+        ("transition", "RectangleOut") => "A box growing",
+        ("transition", "RectangleIn") => "A box shrinking",
+        ("transition", "QuartersOut") => "Quarters opening",
+        ("transition", "QuartersIn") => "Quarters closing",
+        ("transition", w) if w.contains('(') => {
+            let d = inner(w).unwrap_or_default();
+            let how = match w.split('(').next().unwrap_or_default() {
+                "Venetian" => "Blinds",
+                "Scroll" => "Scroll",
+                "Uncover" => "Uncover",
+                "Cover" => "Cover",
+                "ShutterOut" => "Shutters opening",
+                "ShutterIn" => "Shutters closing",
+                other => other,
+            };
+            return format!("{how}, {}", dir(&d));
+        }
+        ("relief", "None") => "Flat",
+        ("relief", "Lowered") => "Sunken",
+        ("pen_style", "Dash") => "Dashes",
+        ("pen_style", "Dot") => "Dots",
+        ("pen_style", "DashDot") => "Dash and dot",
+        ("pen_style", "DashDotDot") => "Dash and two dots",
+        ("fit" | "bg_fit", "Stretch") => "Stretched to fill",
+        ("fit" | "bg_fit", "Center") => "Centered, as it is",
+        ("fit" | "bg_fit", "Tile") => "Tiled",
+        ("fit" | "bg_fit", "Contain") => "All of it, inside",
+        ("fit" | "bg_fit", "Cover") => "Filling it, edges cut",
+        ("style", "Hotspot") => "Hotspot (invisible)",
+        _ => word,
+    };
+    said.to_string()
 }
 
 /// "item:4:10: Unexpected …" as "line 3, column 10: …", counting the

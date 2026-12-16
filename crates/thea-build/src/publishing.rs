@@ -259,14 +259,13 @@ fn put_live(app: &Shared, ui: &Ui, name: &str, pkg: &Package) {
                 a.set_for = None;
                 a.changed_outside = false;
                 if let Some(doc) = a.doc.as_mut().filter(|d| d.name == name) {
-                    doc.draft = false;
-                    doc.dirty = false;
+                    doc.mark_published();
                 }
             }
             note(&dirs, &format!("published the screen {name}"));
             fill_screens(app, ui);
             refresh(app, ui);
-            say(ui, Ok(format!("Published {name}: members see it now.")));
+            say(ui, Ok(published_words(&dirs, name)));
         }
         Err(e) => say(ui, Err(format!("Publishing {name}: {e}"))),
     }
@@ -442,6 +441,32 @@ fn throw_away(app: &Shared, ui: &Ui) {
             );
         }
     });
+}
+
+/// What to say once `name` is published (#117 A20): "members see it
+/// now" only when the board is running and some screen leads there.
+fn published_words(dirs: &Dirs, name: &str) -> String {
+    let home = thea_server::config::Config::load(&dirs.board.join("thea-server.toml"))
+        .map(|c| c.server.home.clone())
+        .unwrap_or_else(|_| "main".into());
+    let reached = needed_because(name, &home).is_some()
+        || super::screen_names(dirs)
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|n| n != name)
+            .filter_map(|n| Package::load(&dirs.published(&n)).ok())
+            .any(|p| thea_build::links::leads_to(&p.screen, name));
+    let running = thea_server::lock::running(&dirs.board);
+    match (running, reached) {
+        (true, true) => format!("Published {name}: members see it now."),
+        (true, false) => format!(
+            "Published {name}, but no published screen leads to it yet: give a button or menu Goto(\"{name}\") so members can reach it."
+        ),
+        (false, true) => format!("Published {name}. The board isn't running: members see it once it starts."),
+        (false, false) => format!(
+            "Published {name}. The board isn't running, and no published screen leads to it yet: give a button or menu Goto(\"{name}\")."
+        ),
+    }
 }
 
 /// Why the board can't do without screen `name`, if it can't.

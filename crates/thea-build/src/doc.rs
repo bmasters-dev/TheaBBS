@@ -349,6 +349,8 @@ impl Document {
         std::fs::rename(&part, &path).map_err(|e| format!("{}: {e}", path.display()))?;
         self.dirty = false;
         self.draft = true;
+        // A save ends the run of nudges: Undo stops at what was saved.
+        self.joining = None;
         Ok(path)
     }
 
@@ -456,6 +458,14 @@ impl Document {
             self.joining = Some(by.to_string());
         }
         changed
+    }
+
+    /// Marks the screen published: nothing left unsaved, and the next
+    /// change starts its own undo step.
+    pub fn mark_published(&mut self) {
+        self.draft = false;
+        self.dirty = false;
+        self.joining = None;
     }
 
     /// Takes the last change back; says what it was.
@@ -583,6 +593,16 @@ mod tests {
         assert!(d.mark_of(&ItemPath::top(1)).locked, "and came back with it");
         d.mark(&ItemPath::top(1), |m| m.locked = false);
         assert!(d.extras.marks.is_empty(), "a blank mark isn't kept");
+    }
+
+    #[test]
+    fn publishing_ends_a_run_of_nudges() {
+        let mut d = Document::blank("x");
+        d.change_joining("Change title", "title", |s| s.title = "A".into());
+        d.mark_published();
+        d.change_joining("Change title", "title", |s| s.title = "AB".into());
+        d.undo();
+        assert_eq!(d.screen.title, "A", "Undo stops at what was published");
     }
 
     #[test]

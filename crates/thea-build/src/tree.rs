@@ -200,6 +200,8 @@ pub fn title(item: &Item) -> String {
         Item::RoundRect { .. } => "Rounded rectangle",
         Item::Rect { .. } => "Rectangle",
         Item::Image { .. } => "Picture",
+        // As the toolbox calls them (#117 C8).
+        Item::Bezier { .. } => "Curve",
         other => other.kind(),
     };
     match hint.filter(|h| !h.is_empty()) {

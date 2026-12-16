@@ -101,7 +101,14 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     let who = gio::Menu::new();
     who.append(Some("Nobody in particular"), Some("win.see-as::nobody"));
     who.append(Some("A visitor"), Some("win.see-as::visitor"));
-    for t in &app.borrow().board.templates {
+    // Visitors are on the guest template: "A visitor" says it already (#117 C8).
+    for t in app
+        .borrow()
+        .board
+        .templates
+        .iter()
+        .filter(|t| t.name != thea_server::starter::GUEST)
+    {
         let item = gio::MenuItem::new(Some(&format!("A member: {}", t.name)), None);
         item.set_action_and_target_value(Some("win.see-as"), Some(&format!("t:{}", t.name).to_variant()));
         who.append_item(&item);

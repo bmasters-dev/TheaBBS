@@ -232,9 +232,14 @@ fn add(app: &Shared, ui: &Ui, item: Item, what: &str) -> Option<ItemPath> {
         let path = make::on_top(&doc.screen);
         // Made in a snap box: into its cell at once.
         let mut item = item;
+        // The cell is the one clicked in, not the one the new item's
+        // middle reaches (it hangs right and down from the pointer: #117).
         if let Some(now) = geom::bounds(&item)
-            && let Some(into) =
-                thea_build::snap::target(&doc.extras.boxes, &doc.screen, samples, &item, now, &[])
+            && let Some(into) = {
+                let n = geom::normal(now);
+                let at_click = (n.0 - n.2 / 2, n.1 - n.3 / 2, n.2, n.3);
+                thea_build::snap::target(&doc.extras.boxes, &doc.screen, samples, &item, at_click, &[])
+            }
         {
             thea_build::edit::fit_item(&mut item, geom::normal(now), into);
         }
@@ -819,17 +824,35 @@ pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
                         Err("That isn't a sound file the board knows (Ogg, WAV, MP3, FLAC).".into()),
                     );
                 }
-                {
+                let now = {
                     let mut a = app.borrow_mut();
+                    let mut now = name.clone();
                     if let Some(d) = a.doc.as_mut() {
-                        d.assets.insert(name.clone(), bytes);
+                        // Another kind of file takes a name that says so.
+                        let new = make::replacement_name(&name, &path.to_string_lossy(), &d.assets);
+                        if new != name
+                            && let Some(renamed) = make::rename_uses(&d.screen, &name, &new)
+                        {
+                            d.change("Replace a file", |s| *s = renamed);
+                            d.assets.remove(&name);
+                            now = new;
+                        }
+                        d.assets.insert(now.clone(), bytes);
                         d.dirty = true;
                     }
                     a.generation += 1;
                     a.picture = None;
-                }
+                    now
+                };
                 refresh(&app, &ui3);
-                say(&ui3, Ok(format!("Replaced {name} everywhere it's used.")));
+                say(
+                    &ui3,
+                    Ok(if now == name {
+                        format!("Replaced {name} everywhere it's used.")
+                    } else {
+                        format!("Replaced {name} everywhere it's used; it is {now} now.")
+                    }),
+                );
             });
         });
     }
