@@ -284,7 +284,7 @@ pub(crate) fn draw_visible(area: &gtk::DrawingArea, cr: &cairo::Context, w: i32,
 /// "Open this link?" with the whole address shown; the browser opens only
 /// on "Open in my browser".
 pub fn ask_open_link(parent: Option<&gtk::Window>, url: &str) {
-    use crate::gtk_ui::{button, buttons, column, label, modal, pad};
+    use crate::gtk_ui::{buttons, column, label, modal, pad, worded};
     let body = column(8);
     pad(&body, 18);
     body.set_width_request(380);
@@ -304,12 +304,17 @@ pub fn ask_open_link(parent: Option<&gtk::Window>, url: &str) {
     };
     let open = {
         let (url, close) = (url.to_string(), close.clone());
-        button("Open in my browser", "", move || {
-            open_in_browser(&url);
-            close();
-        })
+        worded(
+            "thea-open-outside-symbolic",
+            "Open in my browser",
+            "",
+            move || {
+                open_in_browser(&url);
+                close();
+            },
+        )
     };
-    let cancel = button("Cancel", "", close.clone());
+    let cancel = worded("window-close-symbolic", "Cancel", "", close.clone());
     body.append(&buttons(vec![cancel.clone(), open]));
     let w = modal(parent, "Open this link?", &body, close);
     cancel.grab_focus();

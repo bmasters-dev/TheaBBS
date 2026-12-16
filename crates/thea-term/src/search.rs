@@ -5,7 +5,7 @@
 use crate::files::{day, size_words};
 use crate::gallery;
 use crate::gtk_ui::{Here, column, empty, label, pad, row, set_text};
-use crate::gtk_ui::{button, buttons, modal};
+use crate::gtk_ui::{buttons, modal, worded};
 use gtk::prelude::*;
 use gtk4 as gtk;
 use thea_proto::moderation::{MAX_REASON, Reportable};
@@ -113,7 +113,12 @@ impl View {
         top.append(&words);
         let go = {
             let here = here.clone();
-            crate::gtk_ui::button("Search", "", move || here.run(SearchWin::find))
+            crate::gtk_ui::tool(
+                "edit-find-symbolic",
+                "Search",
+                "Or press Enter in the box",
+                move || here.run(SearchWin::find),
+            )
         };
         top.append(&go);
         root.append(&top);
@@ -225,9 +230,12 @@ impl View {
                         &["error"],
                     ));
                 }
-                let write = gtk::Button::with_label(&format!("Write to {}", m.username));
+                let write = thea_icons::tool(
+                    "mail-message-new-symbolic",
+                    &format!("Write to {}", m.username),
+                    "A private letter, by Mail",
+                );
                 write.add_css_class("flat");
-                write.set_halign(gtk::Align::Start);
                 {
                     let (here, found) = (here.clone(), Found::Member(m.username.clone()));
                     write.connect_clicked(move |_| {
@@ -259,9 +267,12 @@ impl View {
                     f.append(&label(value, &[]));
                     b.append(&f);
                 }
-                let report = gtk::Button::with_label("Report\u{2026}");
+                let report = thea_icons::tool(
+                    "thea-report-symbolic",
+                    "Report\u{2026}",
+                    "Tell the admin something is wrong with this profile",
+                );
                 report.add_css_class("flat");
-                report.set_tooltip_text(Some("Tell the admin something is wrong with this profile"));
                 {
                     let (here, username) = (here.clone(), m.username.clone());
                     report.connect_clicked(move |btn| {
@@ -368,12 +379,12 @@ fn ask_reason(here: &Here<SearchWin>, username: &str, parent: Option<gtk::Window
     };
     let cancel = {
         let close = close.clone();
-        button("Cancel", "", close)
+        worded("window-close-symbolic", "Cancel", "", close)
     };
     let send = {
         let (here, username, reason, close) =
             (here.clone(), username.to_string(), reason.clone(), close.clone());
-        let b = button("Report", "", move || {
+        let b = worded("thea-report-symbolic", "Report", "", move || {
             let why = reason.text().trim().to_string();
             if why.is_empty() {
                 reason.set_placeholder_text(Some("say why first: the admin reads it"));

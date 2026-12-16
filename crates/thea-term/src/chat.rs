@@ -380,7 +380,7 @@ pub struct View {
 
 impl View {
     pub fn new(here: Here<ChatWin>) -> (View, gtk::Widget) {
-        use crate::gtk_ui::{button, column, label, line, pad, row};
+        use crate::gtk_ui::{column, label, line, pad, row, tool};
         let root = column(6);
         pad(&root, 10);
         let top = row(8);
@@ -419,7 +419,9 @@ impl View {
         let bottom = row(8);
         let send = {
             let here = here.clone();
-            button("Send", "", move || here.run(ChatWin::send_typed))
+            tool("mail-send-symbolic", "Send", "Or press Enter", move || {
+                here.run(ChatWin::send_typed)
+            })
         };
         bottom.append(&send);
         let input = {

@@ -4,7 +4,7 @@
 //! window asks the board through `outbox`; the member sends it.
 
 use crate::editor::{EditorView, Env, RichEditor};
-use crate::gtk_ui::{self, Here, button, buttons, column, label, line, modal, pad, row};
+use crate::gtk_ui::{self, Here, buttons, column, label, line, modal, pad, row, tool, worded};
 use crate::reader::{DocArea, next_id};
 use gtk::prelude::*;
 use gtk::{gio, glib};
@@ -449,19 +449,39 @@ impl View {
         top.append(&forum);
         let new_topic = {
             let here = here.clone();
-            button("New topic", "", move || here.run(ForumWin::new_topic))
+            tool(
+                "document-new-symbolic",
+                "New topic",
+                "Start a topic in this forum",
+                move || here.run(ForumWin::new_topic),
+            )
         };
         let next_unread = {
             let here = here.clone();
-            button("Next unread", "", move || here.run(ForumWin::next_unread))
+            tool(
+                "thea-next-unread-symbolic",
+                "Next unread",
+                "Open the next topic with new messages",
+                move || here.run(ForumWin::next_unread),
+            )
         };
         let mark_read = {
             let here = here.clone();
-            button("Mark all read", "", move || here.run(ForumWin::mark_all_read))
+            tool(
+                "thea-mark-read-symbolic",
+                "Mark all read",
+                "Count every message in this forum as read",
+                move || here.run(ForumWin::mark_all_read),
+            )
         };
         let refresh = {
             let here = here.clone();
-            button("Refresh", "", move || here.run(ForumWin::refresh_all))
+            tool(
+                "view-refresh-symbolic",
+                "Refresh",
+                "Ask the board for the forums again",
+                move || here.run(ForumWin::refresh_all),
+            )
         };
         for b in [&new_topic, &next_unread, &mark_read, &refresh] {
             top.append(b);
@@ -557,12 +577,17 @@ impl View {
         let send_row = row(8);
         let send = {
             let here = here.clone();
-            button("Send", "", move || here.run(ForumWin::send))
+            tool("mail-send-symbolic", "Send", "", move || here.run(ForumWin::send))
         };
         send.add_css_class("suggested-action");
         let cancel = {
             let here = here.clone();
-            button("Cancel", "", move || here.run(|f| f.compose = None))
+            tool(
+                "window-close-symbolic",
+                "Cancel",
+                "Put this message away unsent",
+                move || here.run(|f| f.compose = None),
+            )
         };
         let sending = label("Sending\u{2026}", &["dim-label"]);
         send_row.append(&send);
@@ -816,7 +841,12 @@ impl View {
         let (info, rights, here) = (&view.info, view.rights, &self.here);
         let reply = {
             let here = here.clone();
-            button("Reply", "", move || here.run(|f| f.reply(None, false)))
+            tool(
+                "mail-reply-sender-symbolic",
+                "Reply",
+                "Reply to the topic",
+                move || here.run(|f| f.reply(None, false)),
+            )
         };
         reply.set_sensitive(rights.write);
         self.topic_buttons.append(&reply);
@@ -827,36 +857,54 @@ impl View {
             .append(&gtk::Separator::new(gtk::Orientation::Vertical));
         let locked = info.locked;
         let here2 = here.clone();
-        self.topic_buttons
-            .append(&button(if locked { "Unlock" } else { "Lock" }, "", move || {
-                here2.run(|f| f.moderate(TopicChange::Lock(!locked)))
-            }));
+        self.topic_buttons.append(&if locked {
+            tool(
+                "changes-allow-symbolic",
+                "Unlock",
+                "Let members reply again",
+                move || here2.run(|f| f.moderate(TopicChange::Lock(false))),
+            )
+        } else {
+            tool("changes-prevent-symbolic", "Lock", "No more replies", move || {
+                here2.run(|f| f.moderate(TopicChange::Lock(true)))
+            })
+        });
         let sticky = info.sticky;
         let here2 = here.clone();
-        self.topic_buttons.append(&button(
-            if sticky { "Unpin" } else { "Pin to the top" },
-            "",
-            move || here2.run(|f| f.moderate(TopicChange::Sticky(!sticky))),
-        ));
+        let (icon, name) = if sticky {
+            ("thea-unpin-symbolic", "Unpin")
+        } else {
+            ("thea-pin-symbolic", "Pin to the top")
+        };
+        self.topic_buttons.append(&tool(icon, name, "", move || {
+            here2.run(|f| f.moderate(TopicChange::Sticky(!sticky)))
+        }));
         let (here2, now) = (here.clone(), info.title.clone());
         let area = self.topic_buttons.downgrade();
-        self.topic_buttons.append(&button("Rename", "", move || {
-            let parent = area
-                .upgrade()
-                .and_then(|w| w.root())
-                .and_downcast::<gtk::Window>();
-            rename_dialog(parent.as_ref(), &now, here2.clone());
-        }));
+        self.topic_buttons.append(&tool(
+            "thea-rename-symbolic",
+            "Rename",
+            "Give the topic a new title",
+            move || {
+                let parent = area
+                    .upgrade()
+                    .and_then(|w| w.root())
+                    .and_downcast::<gtk::Window>();
+                rename_dialog(parent.as_ref(), &now, here2.clone());
+            },
+        ));
         let menu = gio::Menu::new();
         for (id, title) in forums.iter().filter(|(id, _)| *id != info.forum) {
             let item = gio::MenuItem::new(Some(&title.replace('_', "__")), None);
             item.set_action_and_target_value(Some("forum.move"), Some(&id.to_variant()));
             menu.append_item(&item);
         }
-        let move_to = gtk::MenuButton::builder()
-            .label("Move to")
-            .menu_model(&menu)
-            .build();
+        let move_to = thea_icons::menu(
+            "thea-move-to-symbolic",
+            "Move to",
+            "Move the topic to another forum",
+            menu.upcast_ref(),
+        );
         move_to.set_sensitive(menu.n_items() > 0);
         self.topic_buttons.append(&move_to);
     }
@@ -907,27 +955,49 @@ impl View {
                 let alive = !m.info.deleted;
                 let id = m.info.id;
                 let here = self.here.clone();
-                let reply = button("Reply", "", move || here.run(|f| f.reply(Some(id), false)));
+                let reply = tool(
+                    "mail-reply-sender-symbolic",
+                    "Reply",
+                    "Reply to this message",
+                    move || here.run(|f| f.reply(Some(id), false)),
+                );
                 reply.set_sensitive(rights.write && alive);
                 actions.append(&reply);
                 let here = self.here.clone();
-                let quote = button("Quote", "", move || here.run(|f| f.reply(Some(id), true)));
+                let quote = tool(
+                    "thea-quote-symbolic",
+                    "Quote",
+                    "Reply with this message's words quoted",
+                    move || here.run(|f| f.reply(Some(id), true)),
+                );
                 quote.set_sensitive(rights.write && alive && m.body.is_ok());
                 actions.append(&quote);
                 if m.info.editable && m.body.is_ok() {
                     let here = self.here.clone();
-                    actions.append(&button("Change", "", move || here.run(|f| f.change(id))));
+                    actions.append(&tool(
+                        "document-edit-symbolic",
+                        "Change",
+                        "Change what you wrote",
+                        move || here.run(|f| f.change(id)),
+                    ));
                 }
                 if m.info.deletable {
                     let here = self.here.clone();
                     let column = self.messages.downgrade();
-                    actions.append(&button("Delete", "", move || {
-                        let parent = column
-                            .upgrade()
-                            .and_then(|w| w.root())
-                            .and_downcast::<gtk::Window>();
-                        delete_dialog(parent.as_ref(), id, here.clone());
-                    }));
+                    let delete = tool(
+                        "user-trash-symbolic",
+                        "Delete",
+                        "Delete this message",
+                        move || {
+                            let parent = column
+                                .upgrade()
+                                .and_then(|w| w.root())
+                                .and_downcast::<gtk::Window>();
+                            delete_dialog(parent.as_ref(), id, here.clone());
+                        },
+                    );
+                    delete.add_css_class("destructive-action");
+                    actions.append(&delete);
                 }
                 b.append(&actions);
             }
@@ -1017,13 +1087,13 @@ fn delete_dialog(parent: Option<&gtk::Window>, message: i64, here: Here<ForumWin
     };
     let delete = {
         let close = close.clone();
-        button("Delete", "", move || {
+        worded("user-trash-symbolic", "Delete", "", move || {
             here.run(|f| f.ask(ForumAsk::Delete { message }));
             close();
         })
     };
     delete.add_css_class("destructive-action");
-    let keep = button("Keep it", "", close.clone());
+    let keep = worded("window-close-symbolic", "Keep it", "", close.clone());
     body.append(&buttons(vec![keep.clone(), delete]));
     let w = modal(parent, "Delete this message?", &body, close);
     keep.grab_focus();
@@ -1049,7 +1119,7 @@ fn rename_dialog(parent: Option<&gtk::Window>, now: &str, here: Here<ForumWin>) 
     };
     let rename = {
         let (close, entry) = (close.clone(), entry.clone());
-        button("Rename", "", move || {
+        worded("thea-rename-symbolic", "Rename", "", move || {
             let title = entry.text().trim().to_string();
             if title.is_empty() {
                 return;
@@ -1071,7 +1141,7 @@ fn rename_dialog(parent: Option<&gtk::Window>, now: &str, here: Here<ForumWin>) 
             }
         });
     }
-    let cancel = button("Cancel", "", close.clone());
+    let cancel = worded("window-close-symbolic", "Cancel", "", close.clone());
     body.append(&buttons(vec![cancel, rename]));
     let w = modal(parent, "Rename the topic", &body, close);
     entry.grab_focus();

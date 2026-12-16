@@ -6,7 +6,7 @@
 //! [`RichEditor`] is the model and lives in the app; [`EditorView`] is its
 //! GTK face, which hands keys and clicks back through a [`Here`].
 
-use crate::gtk_ui::{self, Here, button, buttons, column, label, modal, pad, row};
+use crate::gtk_ui::{self, Here, buttons, column, label, modal, pad, row};
 use crate::reader::{Assets, Drawn};
 use crate::spell::Spell;
 use gtk::prelude::*;
@@ -733,6 +733,8 @@ pub struct EditorView {
     lists: Vec<(List, gtk::ToggleButton)>,
     quote: gtk::ToggleButton,
     block: gtk::MenuButton,
+    /// What the Paragraph button's tooltip says the form is.
+    block_now: String,
     aligns: Vec<(Align, gtk::ToggleButton)>,
     link: gtk::ToggleButton,
     spell_on: gtk::CheckButton,
@@ -777,19 +779,16 @@ impl Drop for EditorView {
     }
 }
 
-/// A toggle button on the toolbar; `on` hears it clicked.
-fn toggle(text: &str, tip: &str, on: impl Fn() + 'static) -> gtk::ToggleButton {
-    let b = gtk::ToggleButton::with_label(text);
-    if !tip.is_empty() {
-        b.set_tooltip_text(Some(tip));
-    }
+/// A square toggle button on the toolbar (D-106); `on` hears it clicked.
+fn toggle(icon: &str, name: &str, tip: &str, on: impl Fn() + 'static) -> gtk::ToggleButton {
+    let b = thea_icons::toggle(icon, name, tip);
     b.connect_clicked(move |_| on());
     b
 }
 
-/// A drop-down menu on the toolbar.
-fn menu_button(text: &str, menu: &gio::Menu) -> gtk::MenuButton {
-    gtk::MenuButton::builder().label(text).menu_model(menu).build()
+/// A square drop-down menu button on the toolbar.
+fn menu_button(icon: &str, name: &str, tip: &str, menu: &gio::Menu) -> gtk::MenuButton {
+    thea_icons::menu(icon, name, tip, menu.upcast_ref())
 }
 
 /// A labeled menu item that runs `action` with `target`.
@@ -800,9 +799,10 @@ fn item(menu: &gio::Menu, text: &str, action: &str, target: &str) {
 }
 
 /// Colored buttons for the Color and Highlight menus: a menu model cannot
-/// show colors.
+/// show colors. Each swatch is a square of its color, its name in its
+/// tooltip.
 fn swatches(
-    text: &str,
+    (icon, text, tip): (&str, &str, &str),
     none: &str,
     names: &[&str],
     pick: impl Fn(Option<String>) + Clone + 'static,
@@ -813,29 +813,40 @@ fn swatches(
     let pop = gtk::Popover::new();
     let none_button = {
         let (pick, pop) = (pick.clone(), pop.downgrade());
-        gtk_ui::button(none, "", move || {
+        gtk_ui::tool("edit-clear-symbolic", none, "", move || {
             pick(None);
             if let Some(p) = pop.upgrade() {
                 p.popdown();
             }
         })
     };
-    grid.attach(&none_button, 0, 0, 2, 1);
+    // Two rows of squares under the "none" button.
+    let across = names.len().div_ceil(2).max(1);
+    none_button.set_halign(gtk::Align::Start);
+    grid.attach(&none_button, 0, 0, across as i32, 1);
     for (n, name) in names.iter().enumerate() {
         let b = {
             let (pick, pop, name) = (pick.clone(), pop.downgrade(), name.to_string());
-            gtk_ui::button(&name.clone(), "", move || {
+            let b = gtk::Button::new();
+            b.connect_clicked(move |_| {
                 pick(Some(name.clone()));
                 if let Some(p) = pop.upgrade() {
                     p.popdown();
                 }
-            })
+            });
+            b
         };
+        thea_icons::name_it(&b, name, "");
+        b.add_css_class("swatch");
         b.add_css_class(&format!("swatch-{name}"));
-        grid.attach(&b, (n % 2) as i32, (n / 2 + 1) as i32, 1, 1);
+        grid.attach(&b, (n % across) as i32, (n / across + 1) as i32, 1, 1);
     }
     pop.set_child(Some(&grid));
-    gtk::MenuButton::builder().label(text).popover(&pop).build()
+    let b = gtk::MenuButton::new();
+    b.set_icon_name(icon);
+    b.set_popover(Some(&pop));
+    thea_icons::name_it(&b, text, tip);
+    b
 }
 
 /// The swatches' colors, once for the whole display.
@@ -844,15 +855,16 @@ fn swatch_style() {
     if DONE.with(|d| d.replace(true)) {
         return;
     }
-    let mut css = String::new();
+    // Square swatches; a thin edge in the text color keeps white and
+    // black ones apart from the popover in light and dark.
+    let mut css = String::from(
+        "button.swatch { min-width: 24px; min-height: 24px; padding: 0; \
+         border: 1px solid alpha(currentColor, 0.35); }\n",
+    );
     for name in COLORS.iter().chain(HIGHLIGHTS.iter()) {
         let (r, g, b) = swatch(name);
-        // White or black words by brightness: dark names on a dark
-        // button could not be read.
-        let light = u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 > 140_000;
-        let ink = if light { "black" } else { "white" };
         css.push_str(&format!(
-            "button.swatch-{name} {{ background: rgb({r},{g},{b}); color: {ink}; }}\n"
+            "button.swatch-{name} {{ background: rgb({r},{g},{b}); }}\n"
         ));
     }
     let provider = gtk::CssProvider::new();
@@ -958,7 +970,7 @@ impl EditorView {
         let mut groups: Vec<gtk::Box> = Vec::new();
         let group = |groups: &mut Vec<gtk::Box>, b: &gtk::Box| groups.push(b.clone());
         let (undo, redo) = (
-            button("Undo", "Undo (Ctrl+Z)", {
+            gtk_ui::tool("edit-undo-symbolic", "Undo", "Ctrl+Z", {
                 let here = here.clone();
                 move || {
                     here.run(|e| {
@@ -968,7 +980,7 @@ impl EditorView {
                     })
                 }
             }),
-            button("Redo", "Redo (Ctrl+Y)", {
+            gtk_ui::tool("edit-redo-symbolic", "Redo", "Ctrl+Y", {
                 let here = here.clone();
                 move || {
                     here.run(|e| {
@@ -985,70 +997,99 @@ impl EditorView {
         group(&mut groups, &first);
         let first = row(4);
         let mut flags = Vec::new();
-        for (flag, text, markup, tip) in [
-            (Flag::Bold, "B", "<b>B</b>", "Bold (Ctrl+B)"),
-            (Flag::Italic, "I", "<i>I</i>", "Italic (Ctrl+I)"),
-            (Flag::Underline, "U", "<u>U</u>", "Underline (Ctrl+U)"),
-            (Flag::Strike, "S", "<s>S</s>", "Strike through"),
+        for (flag, icon, name, tip) in [
+            (Flag::Bold, "format-text-bold-symbolic", "Bold", "Ctrl+B"),
+            (Flag::Italic, "format-text-italic-symbolic", "Italic", "Ctrl+I"),
+            (
+                Flag::Underline,
+                "format-text-underline-symbolic",
+                "Underline",
+                "Ctrl+U",
+            ),
+            (
+                Flag::Strike,
+                "format-text-strikethrough-symbolic",
+                "Strike through",
+                "",
+            ),
         ] {
             let here = here.clone();
-            let b = toggle(text, tip, move || here.run(|e| e.edit(|ed| ed.toggle(flag))));
-            if let Some(l) = b.child().and_downcast::<gtk::Label>() {
-                l.set_markup(markup);
-            }
+            let b = toggle(icon, name, tip, move || {
+                here.run(|e| e.edit(|ed| ed.toggle(flag)))
+            });
             first.append(&b);
             flags.push((flag, b));
         }
         group(&mut groups, &first);
         let first = row(4);
-        first.append(&swatches("Color", "Usual color", &COLORS, {
-            let here = here.clone();
-            move |c| here.run(|e| e.edit(|ed| ed.set_color(c)))
-        }));
-        first.append(&swatches("Highlight", "None", &HIGHLIGHTS, {
-            let here = here.clone();
-            move |c| here.run(|e| e.edit(|ed| ed.set_highlight(c)))
-        }));
+        first.append(&swatches(
+            ("thea-text-color-symbolic", "Color", "The color of the words"),
+            "Usual color",
+            &COLORS,
+            {
+                let here = here.clone();
+                move |c| here.run(|e| e.edit(|ed| ed.set_color(c)))
+            },
+        ));
+        first.append(&swatches(
+            ("thea-highlight-symbolic", "Highlight", "A color behind the words"),
+            "No highlight",
+            &HIGHLIGHTS,
+            {
+                let here = here.clone();
+                move |c| here.run(|e| e.edit(|ed| ed.set_highlight(c)))
+            },
+        ));
         let fonts = gio::Menu::new();
         for (face, name) in FONTS {
             item(&fonts, name, "ed.font", face);
         }
-        first.append(&menu_button("Font", &fonts));
+        first.append(&menu_button("font-select-symbolic", "Font", "", &fonts));
         let sizes = gio::Menu::new();
         for (_, name) in SIZES {
             item(&sizes, name, "ed.size", name);
         }
-        first.append(&menu_button("Size", &sizes));
+        first.append(&menu_button("thea-text-size-symbolic", "Size", "", &sizes));
         group(&mut groups, &first);
 
         let second = row(4);
         let mut lists = Vec::new();
-        for (list, text, tip) in [
-            (List::Bullet, "\u{2022} List", "Bulleted list"),
-            (List::Number, "1. List", "Numbered list"),
+        for (list, icon, name) in [
+            (List::Bullet, "thea-list-bullet-symbolic", "Bulleted list"),
+            (List::Number, "thea-list-number-symbolic", "Numbered list"),
         ] {
             let here = here.clone();
-            let b = toggle(text, tip, move || here.run(|e| e.toggle_list(list)));
+            let b = toggle(icon, name, "", move || here.run(|e| e.toggle_list(list)));
             second.append(&b);
             lists.push((list, b));
         }
-        for (text, tip, more) in [
-            ("Outdent", "Less indent (Shift+Tab)", false),
-            ("Indent", "More indent (Tab)", true),
+        for (icon, name, tip, more) in [
+            (
+                "format-indent-less-symbolic",
+                "Outdent",
+                "Less indent (Shift+Tab)",
+                false,
+            ),
+            ("format-indent-more-symbolic", "Indent", "More indent (Tab)", true),
         ] {
             let here = here.clone();
-            second.append(&button(text, tip, move || {
+            second.append(&gtk_ui::tool(icon, name, tip, move || {
                 here.run(|e| e.edit(|ed| ed.indent(more)))
             }));
         }
         let quote = {
             let here = here.clone();
-            toggle("Quote", "Quote: set it apart, with a bar", move || {
-                here.run(|e| {
-                    let quoted = e.ed.quote_here() > 0;
-                    e.edit(|ed| ed.quote(!quoted));
-                })
-            })
+            toggle(
+                "thea-quote-symbolic",
+                "Quote",
+                "Set it apart, with a bar",
+                move || {
+                    here.run(|e| {
+                        let quoted = e.ed.quote_here() > 0;
+                        e.edit(|ed| ed.quote(!quoted));
+                    })
+                },
+            )
         };
         second.append(&quote);
         group(&mut groups, &second);
@@ -1057,20 +1098,42 @@ impl EditorView {
         for (name, text) in FORMS {
             item(&forms, text, "ed.block", name);
         }
-        let block = menu_button("Paragraph", &forms);
+        let block = menu_button("thea-paragraph-symbolic", "Paragraph", "Now: Paragraph", &forms);
         second.append(&block);
         group(&mut groups, &second);
 
         let third = row(4);
         let mut aligns = Vec::new();
-        for (a, text, tip) in [
-            (Align::Left, "Left", "Line up on the left"),
-            (Align::Center, "Center", "Center each line"),
-            (Align::Right, "Right", "Line up on the right"),
-            (Align::Justify, "Justify", "Line up on both sides"),
+        for (a, icon, name, tip) in [
+            (
+                Align::Left,
+                "format-justify-left-symbolic",
+                "Left",
+                "Line up on the left",
+            ),
+            (
+                Align::Center,
+                "format-justify-center-symbolic",
+                "Center",
+                "Center each line",
+            ),
+            (
+                Align::Right,
+                "format-justify-right-symbolic",
+                "Right",
+                "Line up on the right",
+            ),
+            (
+                Align::Justify,
+                "format-justify-fill-symbolic",
+                "Justify",
+                "Line up on both sides",
+            ),
         ] {
             let here = here.clone();
-            let b = toggle(text, tip, move || here.run(|e| e.edit(|ed| ed.set_align(a))));
+            let b = toggle(icon, name, tip, move || {
+                here.run(|e| e.edit(|ed| ed.set_align(a)))
+            });
             third.append(&b);
             aligns.push((a, b));
         }
@@ -1078,24 +1141,29 @@ impl EditorView {
         let third = row(4);
         let link = {
             let area = area.downgrade();
-            toggle("Link", "Link (Ctrl+K)", move || {
+            toggle("insert-link-symbolic", "Link", "Ctrl+K", move || {
                 if let Some(a) = area.upgrade() {
                     let _ = a.activate_action("ed.link", None);
                 }
             })
         };
         third.append(&link);
-        third.append(&button("Picture", "Put in one of the board's pictures", {
-            let here = here.clone();
-            move || {
-                here.run(|e| {
-                    e.picker = Some((None, String::new()));
-                    // Asked each time: the admin may have added pictures
-                    // since the list was last fetched.
-                    e.want_pictures = true;
-                })
-            }
-        }));
+        third.append(&gtk_ui::tool(
+            "insert-image-symbolic",
+            "Picture",
+            "Put in one of the board's pictures",
+            {
+                let here = here.clone();
+                move || {
+                    here.run(|e| {
+                        e.picker = Some((None, String::new()));
+                        // Asked each time: the admin may have added pictures
+                        // since the list was last fetched.
+                        e.want_pictures = true;
+                    })
+                }
+            },
+        ));
         let table = gio::Menu::new();
         let new_table = gio::Menu::new();
         new_table.append(Some("New table\u{2026}"), Some("ed.table-new"));
@@ -1105,11 +1173,16 @@ impl EditorView {
             changes.append(Some(text), Some(&format!("ed.{name}")));
         }
         table.append_section(None, &changes);
-        third.append(&menu_button("Table", &table));
-        third.append(&button("Line", "A line across the page", {
-            let here = here.clone();
-            move || here.run(|e| e.edit(Editor::insert_rule))
-        }));
+        third.append(&menu_button("thea-table-symbolic", "Table", "", &table));
+        third.append(&gtk_ui::tool(
+            "thea-rule-symbolic",
+            "Line",
+            "A line across the page",
+            {
+                let here = here.clone();
+                move || here.run(|e| e.edit(Editor::insert_rule))
+            },
+        ));
         group(&mut groups, &third);
 
         let status = row(8);
@@ -1126,7 +1199,12 @@ impl EditorView {
         for (_, name, text) in SPELLINGS {
             item(&which, text, "ed.spelling", name);
         }
-        status.append(&menu_button("Which spelling", &which));
+        status.append(&menu_button(
+            "tools-check-spelling-symbolic",
+            "Which spelling",
+            "American, British or either",
+            &which,
+        ));
         let preview = gtk::CheckButton::with_label("As readers see it");
         {
             let here = here.clone();
@@ -1163,6 +1241,7 @@ impl EditorView {
             lists,
             quote,
             block,
+            block_now: "Now: Paragraph".to_string(),
             aligns,
             link,
             spell_on,
@@ -1512,8 +1591,12 @@ impl EditorView {
                 .find(|(n, _)| *n == name)
                 .map_or("Paragraph", |f| f.1),
         };
-        if self.block.label().as_deref() != Some(label) {
-            self.block.set_label(label);
+        // The button shows only its icon: the paragraph's form is in its
+        // tooltip and accessible description.
+        let now = format!("Now: {label}");
+        if self.block_now != now {
+            thea_icons::name_it(&self.block, "Paragraph", &now);
+            self.block_now = now;
         }
         let align = e.ed.align_here();
         for (a, b) in &self.aligns {
@@ -1799,7 +1882,7 @@ fn link_dialog(parent: Option<&gtk::Window>, now: &str, here: Here<RichEditor>) 
     };
     let ok = {
         let (entry, set) = (entry.clone(), set.clone());
-        button("OK", "", move || {
+        gtk_ui::worded("object-select-symbolic", "OK", "", move || {
             let url = entry.text().trim().to_string();
             if good_link(&url) {
                 set(Some(url));
@@ -1827,9 +1910,9 @@ fn link_dialog(parent: Option<&gtk::Window>, now: &str, here: Here<RichEditor>) 
     }
     let remove = {
         let set = set.clone();
-        button("Remove link", "", move || set(None))
+        gtk_ui::worded("edit-clear-symbolic", "Remove link", "", move || set(None))
     };
-    let cancel = button("Cancel", "", close.clone());
+    let cancel = gtk_ui::worded("window-close-symbolic", "Cancel", "", close.clone());
     body.append(&buttons(vec![remove, cancel, ok]));
     let w = modal(parent, "Link", &body, close);
     entry.grab_focus();
@@ -1865,7 +1948,7 @@ fn table_dialog(parent: Option<&gtk::Window>, here: Here<RichEditor>) {
     };
     let insert = {
         let close = close.clone();
-        button("Insert", "", move || {
+        gtk_ui::worded("thea-table-symbolic", "Insert", "", move || {
             let (r, c, h) = (
                 rows.value_as_int().max(1) as usize,
                 cols.value_as_int().max(1) as usize,
@@ -1876,7 +1959,7 @@ fn table_dialog(parent: Option<&gtk::Window>, here: Here<RichEditor>) {
         })
     };
     insert.add_css_class("suggested-action");
-    let cancel = button("Cancel", "", close.clone());
+    let cancel = gtk_ui::worded("window-close-symbolic", "Cancel", "", close.clone());
     body.append(&buttons(vec![cancel, insert.clone()]));
     let w = modal(parent, "New table", &body, close);
     insert.grab_focus();
@@ -1937,11 +2020,13 @@ fn picker_window(parent: Option<&gtk::Window>, here: Here<RichEditor>) -> Picker
     };
     let insert = {
         let here = here.clone();
-        button("Insert", "", move || here.run(RichEditor::insert_picture))
+        gtk_ui::worded("insert-image-symbolic", "Insert", "", move || {
+            here.run(RichEditor::insert_picture)
+        })
     };
     insert.add_css_class("suggested-action");
     insert.set_sensitive(false);
-    let cancel = button("Cancel", "", cancel_now.clone());
+    let cancel = gtk_ui::worded("window-close-symbolic", "Cancel", "", cancel_now.clone());
     body.append(&buttons(vec![cancel, insert.clone()]));
     let window = modal(parent, "Picture", &body, cancel_now);
     Picker {

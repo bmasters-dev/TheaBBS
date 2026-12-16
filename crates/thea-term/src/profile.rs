@@ -4,7 +4,7 @@
 //! goes on its own.
 
 use crate::gallery;
-use crate::gtk_ui::{Here, button, column, label, pad, row, text_of};
+use crate::gtk_ui::{Here, column, label, pad, row, text_of, tool};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4 as gtk;
@@ -267,14 +267,19 @@ impl View {
             "Your picture: any photo or drawing. The board makes a square of its middle and keeps nothing else of the file.",
             &["dim-label"],
         ));
-        let choose = button("Choose a picture\u{2026}", "", || {});
+        let choose = tool(
+            "insert-image-symbolic",
+            "Choose a picture\u{2026}",
+            "Any photo or drawing from this computer",
+            || {},
+        );
         {
             let here = here.clone();
             choose.connect_clicked(move |b| {
                 choose_picture(here.clone(), b.root().and_downcast::<gtk::Window>());
             });
         }
-        let remove = button("Remove the picture", "", || {});
+        let remove = tool("user-trash-symbolic", "Remove the picture", "", || {});
         {
             let here = here.clone();
             remove.connect_clicked(move |_| here.run(ProfileWin::remove_picture));
@@ -296,7 +301,7 @@ impl View {
         let notice = label("", &[]);
         notice.set_visible(false);
         root.append(&notice);
-        let save = gtk::Button::with_label("Save");
+        let save = thea_icons::tool("document-save-symbolic", "Save", "Save your profile");
         save.add_css_class("suggested-action");
         save.set_halign(gtk::Align::End);
         root.append(&save);

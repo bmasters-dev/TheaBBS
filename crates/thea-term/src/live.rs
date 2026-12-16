@@ -117,3 +117,15 @@ pub const CHAT_ANSWERS: [(&str, &str, ChatAnswer); 3] = [
         ChatAnswer::DoNotDisturb,
     ),
 ];
+
+/// The icon to the left of an answer's word in the chat request box
+/// (D-106: a question box keeps its words, with an icon).
+// window.rs's chat request box is to use it when the icon work is merged.
+#[allow(dead_code)]
+pub fn chat_answer_icon(answer: ChatAnswer) -> &'static str {
+    match answer {
+        ChatAnswer::Accept => "call-start-symbolic",
+        ChatAnswer::Refuse => "window-close-symbolic",
+        ChatAnswer::DoNotDisturb => "notifications-disabled-symbolic",
+    }
+}

@@ -6,7 +6,7 @@
 
 use crate::editor::{EditorView, Env, RichEditor};
 use crate::files::size_words;
-use crate::gtk_ui::{self, Here, button, buttons, column, label, line, modal, pad, row};
+use crate::gtk_ui::{self, Here, buttons, column, label, line, modal, pad, row, tool, worded};
 use crate::keys::Keys;
 use crate::reader::{DocArea, next_id, shows_board_pictures};
 use crate::transfers::{Transfers, UpState, UploadRequest};
@@ -182,6 +182,15 @@ impl std::fmt::Debug for MailWin {
             .field("folder", &self.folder)
             .field("letters", &self.entries.len())
             .finish_non_exhaustive()
+    }
+}
+
+/// A folder's icon (D-106).
+fn folder_icon(f: MailFolder) -> &'static str {
+    match f {
+        MailFolder::Inbox => "thea-inbox-symbolic",
+        MailFolder::Sent => "thea-sent-symbolic",
+        MailFolder::Archive => "thea-archive-symbolic",
     }
 }
 
@@ -950,7 +959,7 @@ impl View {
         group.add_css_class("linked");
         let mut first: Option<gtk::ToggleButton> = None;
         for f in [MailFolder::Inbox, MailFolder::Sent, MailFolder::Archive] {
-            let b = gtk::ToggleButton::with_label(folder_name(f));
+            let b = thea_icons::toggle(folder_icon(f), folder_name(f), "");
             if let Some(g) = &first {
                 b.set_group(Some(g));
             } else {
@@ -969,12 +978,22 @@ impl View {
         top.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         let write = {
             let here = here.clone();
-            button("Write", "", move || here.run(MailWin::write))
+            tool(
+                "mail-message-new-symbolic",
+                "Write",
+                "Write a new letter",
+                move || here.run(MailWin::write),
+            )
         };
         top.append(&write);
         let refresh = {
             let here = here.clone();
-            button("Refresh", "", move || here.run(MailWin::refresh_folder))
+            tool(
+                "view-refresh-symbolic",
+                "Refresh",
+                "Ask the board for this folder again",
+                move || here.run(MailWin::refresh_folder),
+            )
         };
         top.append(&refresh);
         top.append(&gtk::Separator::new(gtk::Orientation::Vertical));
@@ -1035,21 +1054,31 @@ impl View {
         let send_row = row(8);
         let send = {
             let here = here.clone();
-            button("Send", "", move || here.run(MailWin::send))
+            tool(
+                "mail-send-symbolic",
+                "Send",
+                "Seal the letter and send it",
+                move || here.run(MailWin::send),
+            )
         };
         send.add_css_class("suggested-action");
         let cancel = {
             let here = here.clone();
-            button("Cancel", "", move || here.run(|m| m.compose = None))
+            tool(
+                "window-close-symbolic",
+                "Cancel",
+                "Put the letter away unsent",
+                move || here.run(|m| m.compose = None),
+            )
         };
         let status = label("", &["dim-label"]);
         send_row.append(&send);
         send_row.append(&cancel);
-        send_row.append(&status);
-        compose_box.append(&send_row);
-        // Attachments: chosen with the system's dialog, or typed.
-        let attach_row = row(6);
-        let attach = button(
+        send_row.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        // Attachments, on the same row: chosen with the system's dialog,
+        // or typed.
+        let attach = tool(
+            "mail-attachment-symbolic",
             "Attach\u{2026}",
             "Files go sealed: the board cannot open them",
             || {},
@@ -1085,7 +1114,7 @@ impl View {
                 });
             });
         }
-        attach_row.append(&attach);
+        send_row.append(&attach);
         let path = compose_entry(&here, "or type a file's path", |c, t| c.path = t);
         path.set_width_request(200);
         path.set_hexpand(false);
@@ -1093,13 +1122,19 @@ impl View {
             let here = here.clone();
             path.connect_activate(move |_| here.run(MailWin::add_typed));
         }
-        attach_row.append(&path);
+        send_row.append(&path);
         let add = {
             let here = here.clone();
-            button("Add", "", move || here.run(MailWin::add_typed))
+            tool(
+                "list-add-symbolic",
+                "Add",
+                "Attach the file whose path is typed",
+                move || here.run(MailWin::add_typed),
+            )
         };
-        attach_row.append(&add);
-        compose_box.append(&attach_row);
+        send_row.append(&add);
+        send_row.append(&status);
+        compose_box.append(&send_row);
         let files = column(2);
         compose_box.append(&files);
 
@@ -1283,14 +1318,13 @@ impl View {
                         let copy = e.item.copy;
                         let here = self.here.clone();
                         let parent = self.letter.downgrade();
-                        self.letter
-                            .append(&buttons_left(vec![button("Delete", "", move || {
-                                let w = parent
-                                    .upgrade()
-                                    .and_then(|p| p.root())
-                                    .and_downcast::<gtk::Window>();
-                                delete_dialog(w.as_ref(), copy, here.clone());
-                            })]));
+                        self.letter.append(&buttons_left(vec![delete_tool(move || {
+                            let w = parent
+                                .upgrade()
+                                .and_then(|p| p.root())
+                                .and_downcast::<gtk::Window>();
+                            delete_dialog(w.as_ref(), copy, here.clone());
+                        })]));
                     }
                     Some(Ok(o)) => self.opened(&e.item, o, &me),
                 },
@@ -1324,14 +1358,23 @@ impl View {
         let mut row_buttons = Vec::new();
         if !item.from_system {
             let h = here.clone();
-            row_buttons.push(button("Reply", "", move || h.run(|m| m.reply(false))));
+            row_buttons.push(tool("mail-reply-sender-symbolic", "Reply", "", move || {
+                h.run(|m| m.reply(false))
+            }));
             if item.to.len() > 1 {
                 let h = here.clone();
-                row_buttons.push(button("Reply to all", "", move || h.run(|m| m.reply(true))));
+                row_buttons.push(tool(
+                    "mail-reply-all-symbolic",
+                    "Reply to all",
+                    "Reply to the sender and everyone it went to",
+                    move || h.run(|m| m.reply(true)),
+                ));
             }
         }
         let h = here.clone();
-        row_buttons.push(button("Forward", "", move || h.run(MailWin::forward)));
+        row_buttons.push(tool("mail-forward-symbolic", "Forward", "", move || {
+            h.run(MailWin::forward)
+        }));
         let (text, to) = match item.folder {
             MailFolder::Archive => {
                 let back = if item.from.eq_ignore_ascii_case(me) && !item.from_system {
@@ -1344,9 +1387,11 @@ impl View {
             _ => ("Archive".to_string(), MailFolder::Archive),
         };
         let h = here.clone();
-        row_buttons.push(button(&text, "", move || h.run(|m| m.file_away(to))));
+        row_buttons.push(tool(folder_icon(to), &text, "", move || {
+            h.run(|m| m.file_away(to))
+        }));
         let (h, copy, parent) = (here.clone(), item.copy, self.letter.downgrade());
-        row_buttons.push(button("Delete", "", move || {
+        row_buttons.push(delete_tool(move || {
             let w = parent
                 .upgrade()
                 .and_then(|p| p.root())
@@ -1361,7 +1406,8 @@ impl View {
                 r.append(&label(&format!("{} \u{b7} {}", a.name, size_words(a.size)), &[]));
                 if item.attachments.iter().any(|i| i.hash == a.hash) {
                     let h = here.clone();
-                    r.append(&button(
+                    r.append(&tool(
+                        "document-save-symbolic",
                         "Save",
                         "Adds it to your transfers, and opens it on arrival",
                         move || h.run(|m| m.save(n)),
@@ -1442,7 +1488,12 @@ impl View {
                 r.append(&label(&format!("{name} \u{b7} {}", size_words(size)), &[]));
                 if !c.sending {
                     let here = self.here.clone();
-                    let b = button("Remove", "", move || here.run(|m| m.remove_file(i)));
+                    let b = tool(
+                        "list-remove-symbolic",
+                        "Remove",
+                        "Take this file off the letter",
+                        move || here.run(|m| m.remove_file(i)),
+                    );
                     b.add_css_class("flat");
                     r.append(&b);
                 }
@@ -1454,6 +1505,18 @@ impl View {
             v.refresh(&mut c.editor, env);
         }
     }
+}
+
+/// The Delete button of a letter: it asks first (delete_dialog).
+fn delete_tool(on: impl Fn() + 'static) -> gtk::Button {
+    let b = tool(
+        "user-trash-symbolic",
+        "Delete",
+        "Delete your copy of this letter",
+        on,
+    );
+    b.add_css_class("destructive-action");
+    b
 }
 
 /// Buttons in a row at the start of a line.
@@ -1482,13 +1545,13 @@ fn delete_dialog(parent: Option<&gtk::Window>, copy: i64, here: Here<MailWin>) {
     };
     let delete = {
         let close = close.clone();
-        button("Delete", "", move || {
+        worded("user-trash-symbolic", "Delete", "", move || {
             here.run(|m| m.delete(copy));
             close();
         })
     };
     delete.add_css_class("destructive-action");
-    let keep = button("Keep it", "", close.clone());
+    let keep = worded("window-close-symbolic", "Keep it", "", close.clone());
     body.append(&buttons(vec![keep.clone(), delete]));
     let w = modal(parent, "Delete this letter?", &body, close);
     keep.grab_focus();
