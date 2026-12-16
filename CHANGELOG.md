@@ -4,6 +4,8 @@ What changed in each TheaBBS release. Versions are `0.MILESTONE.FIX` while TheaB
 (decision D-77): 0.6.0 is the end of milestone M6, 0.6.1 a fix to it, 0.7.0 the end of M7.
 The newest is first. While a version is being made, its notes collect under **Unreleased**.
 
+## [Unreleased]
+
 ## [0.11.0] - 2026-12-16
 
 Milestones M8 to M11 (D-108): Debian packages, the board window, the screen builder and many
