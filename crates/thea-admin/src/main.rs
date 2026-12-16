@@ -1067,6 +1067,17 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     if d == 1 { "" } else { "s" }
                 ))
             );
+            // Made while it can't be used: say so (S16).
+            if join::walled_garden(&store).await {
+                println!("The walled garden is on, so this code works only once you turn it off.");
+            } else {
+                let mode = join::join_mode(&store).await;
+                if mode != join::JoinMode::Invite {
+                    println!(
+                        "Joining is `{mode}`, so nobody is asked for a code; it counts once you set `join invite`."
+                    );
+                }
+            }
             Ok(())
         }
         ["invite", "list"] => {
@@ -3821,7 +3832,8 @@ async fn init(dir: &Path, name: &str, screens: Option<&Path>) -> Result<(), Stri
         out,
         "Made the board {name:?} in {}.\n\
          Its key is {pin}\n\
-         (visitors see this the first time they connect).\n\n\
+         (publish it: members see it in the Key column of their board list after\n\
+         their first visit, and can compare it with yours).\n\n\
          Next:\n  thea-admin --config {} user create <your username> --admin\n  thea-server {}",
         dir.display(),
         dir.display(),

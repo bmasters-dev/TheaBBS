@@ -45,6 +45,9 @@ pub fn list(board: &Board) -> Result<Vec<Listed>, String> {
         });
         let status = if !r.enabled {
             "Off.".to_string()
+        } else if !granted && problem.contains("keeps running") {
+            // As the command line says it (S23).
+            "Waits for you to grant it. The version that ran before keeps running.".to_string()
         } else if !granted {
             "Waits for you to grant it.".to_string()
         } else if !problem.is_empty() {

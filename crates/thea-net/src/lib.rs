@@ -54,7 +54,7 @@ pub async fn connect_with(
 ) -> Result<Dialed, (NetError, Option<Pin>)> {
     let name = rustls::pki_types::ServerName::try_from(host.to_string())
         .map_err(|e| (NetError::Tls(format!("{host:?}: {e}")), None))?;
-    let tcp = tokio::time::timeout(Duration::from_secs(15), TcpStream::connect((host, port)))
+    let tcp = tokio::time::timeout(Duration::from_secs(15), dial_tcp(host, port))
         .await
         .map_err(|_| (NetError::Timeout, None))?
         .map_err(|e| (NetError::Io(e), None))?;
@@ -76,10 +76,64 @@ pub async fn connect_with(
     })
 }
 
+/// Tries each address the name has, and on failure gives the error that
+/// says most: "refused" (nobody answers: the board is not running) over
+/// "cannot use that address" (an IPv6 address on a computer without IPv6,
+/// say), whichever address came last (S8, T10).
+async fn dial_tcp(host: &str, port: u16) -> std::io::Result<TcpStream> {
+    let mut best: Option<std::io::Error> = None;
+    for addr in tokio::net::lookup_host((host, port)).await? {
+        match TcpStream::connect(addr).await {
+            Ok(s) => return Ok(s),
+            Err(e) => {
+                if best.as_ref().is_none_or(|b| rank(&e) > rank(b)) {
+                    best = Some(e);
+                }
+            }
+        }
+    }
+    Err(best.unwrap_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no such host name")))
+}
+
+/// How much a failed dial says about the board: higher says more.
+fn rank(e: &std::io::Error) -> u8 {
+    use std::io::ErrorKind::*;
+    match e.kind() {
+        ConnectionRefused => 4,
+        TimedOut | HostUnreachable | NetworkUnreachable => 3,
+        AddrNotAvailable | AddrInUse => 1,
+        _ => 2,
+    }
+}
+
 /// rustls wraps its errors in io::Error; dig out the words.
 fn tls_reason(e: &std::io::Error) -> String {
     match e.get_ref() {
         Some(inner) => inner.to_string(),
         None => e.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refused_says_more_than_an_address_it_could_not_use() {
+        let e = |k| std::io::Error::from(k);
+        assert!(
+            rank(&e(std::io::ErrorKind::ConnectionRefused)) > rank(&e(std::io::ErrorKind::AddrNotAvailable))
+        );
+    }
+
+    #[tokio::test]
+    async fn nobody_answering_is_refused() {
+        // A port that was just free: nothing listens there now.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .map(|a| a.port())
+            .expect("a free port");
+        let e = dial_tcp("localhost", port).await.expect_err("nothing listens");
+        assert_eq!(e.kind(), std::io::ErrorKind::ConnectionRefused, "{e}");
     }
 }

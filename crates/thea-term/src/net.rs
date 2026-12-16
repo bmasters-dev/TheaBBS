@@ -190,7 +190,9 @@ fn plain(text: &str) -> String {
     } else if t.contains("connection reset") || t.contains("broken pipe") {
         "the connection was cut."
     } else if t.contains("refused") {
-        "nothing answered at that address. The board may be down, or the address or port may be wrong."
+        "nothing answered there. The board may not be running just now; if it should be, check the address and port."
+    } else if t.contains("handshake eof") || t.contains("handshakeeof") {
+        "the board hung up before it would talk. It may take calls only from its own network just now, or be too busy; ask the admin if it goes on."
     } else if t.contains("os error 99") || t.contains("cannot assign requested address") {
         "this computer could not use that address. If it is localhost, try 127.0.0.1."
     } else if t.contains("timed out") {
@@ -226,5 +228,7 @@ mod plain_words {
         );
         assert!(plain("Cannot assign requested address (os error 99)").contains("127.0.0.1"));
         assert_eq!(plain("odd thing: https://example.org/x"), "odd thing");
+        assert!(plain("TLS: tls handshake eof").contains("its own network"));
+        assert!(plain("connection: Connection refused (os error 111)").contains("may not be running"));
     }
 }

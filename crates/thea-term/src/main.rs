@@ -294,6 +294,9 @@ impl Online {
         self.user = None;
         self.resume = None;
         self.keys = None;
+        // A new session has no Admin windows until the board says so
+        // again after signing in (S9, A24).
+        self.powers.clear();
         self.unread_mail = 0;
         self.pictures = None;
         self.live = live::Live::default();

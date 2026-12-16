@@ -1561,7 +1561,14 @@ impl Session {
         {
             Ok(user) => {
                 self.tried_well(&key).await;
-                info!(user = %user.username, address = %self.visitor.address, "sign in");
+                // Signed in only once a two-step code, if they use one,
+                // is accepted too (S23).
+                let what = if user.two_step {
+                    "password accepted; waiting for the two-step code"
+                } else {
+                    "sign in"
+                };
+                info!(user = %user.username, address = %self.visitor.address, "{what}");
                 self.proceed(user, form.is_on("remember"), false).await;
             }
             Err(SignInErrorOr::SignIn(why)) => {
@@ -2092,8 +2099,10 @@ impl Session {
             }
             Err(e) => {
                 warn!(user = %user.username, "two-step code: {e}");
+                // A lost secret key never mends by trying again (S23).
                 self.again(
-                    "The board could not check that just now. Please try again.",
+                    "The board could not check that code. Please try again; if it keeps happening, \
+                     ask the admin (the board may have lost its two-step key).",
                     &Form::default(),
                 )
                 .await;

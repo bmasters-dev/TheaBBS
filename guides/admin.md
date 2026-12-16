@@ -257,7 +257,7 @@ name = "Harbor Light BBS"   # {bbs.name} on screens
 admin = "Admin"             # {bbs.admin}: the name members know you by
 
 [server]
-listen = ["0.0.0.0:28800"]  # addresses and ports to listen on
+listen = ["0.0.0.0:28800"]  # addresses and ports to listen on (see below)
 names = ["localhost"]       # host names the certificate is made for
 greeting = "This board needs the TheaBBS terminal."
 home = "main"               # where the welcome screen leads, and where Home goes
@@ -331,6 +331,14 @@ stop_for_uploads = true     # the clock stops while a member uploads
   the files when it opens: after a renewal, close the board and open it
   again.
 
+**listen** takes one or more `address:port`. `"0.0.0.0:28800"` takes calls
+on every IPv4 address; `"[::]:28800"` alone takes IPv6 *and* IPv4 on most
+Linux systems, so don't list it beside `0.0.0.0` with the same port (the
+board then stops with "Address already in use"). `"127.0.0.1:28800"`
+takes calls from this computer only. An IPv6 address such as `"[::1]:28800"`
+fails with "Cannot assign requested address" on a computer with IPv6
+switched off.
+
 ## 4. Who may connect and join
 
 ```
@@ -347,8 +355,15 @@ Each command with no value after it shows the current setting.
 
 - **access**: `internet` (the default on a new board) lets anyone who can
   reach the server connect. `local` allows only this machine and private
-  addresses such as 192.168.x.x. Switching to `local` ends the connections
-  from outside at once, and tells each member why. Behind a web server or
+  addresses: 127.x.x.x, 10.x.x.x, 172.16–31.x.x, 192.168.x.x, 169.254.x.x,
+  and for IPv6 `::1`, `fc00::/7` and `fe80::/10`. Carrier-grade addresses,
+  100.64.x.x to 100.127.x.x (what some providers and Tailscale hand out),
+  count as *outside*, so `local` shuts out friends who reach you that way.
+  Switching to `local` ends the connections
+  from outside at once, and tells each member why. A member who calls
+  from outside afterwards is turned away without a greeting; their
+  terminal says the board hung up and may take calls only from its own
+  network. Behind a web server or
   tunnel on the same computer (one that passes connections on to the board)
   every connection looks local, so `local` can't tell them apart.
 - **join**: `approval` (the default): anyone may join, but new accounts
@@ -367,18 +382,23 @@ Each command with no value after it shows the current setting.
   `invite list`, `invite revoke <number>`. In `invite` mode,
   someone who joins with a code is approved at once (on `new member`).
   Codes work in capitals or small letters.
-- **guests**: `on` lets members visit without an account on the `guest`
+- **guests**: `on` lets visitors in without an account on the `guest`
   template: read-only, with no mail, chat or chat requests. A guest's **F5 Chat
   with admin** leaves you a message. The template gives them 30 minutes a
-  visit.
-- **walled-garden**: `on` makes the board private and self-contained
-  (D-84). Only you make accounts: nobody can join, invitation codes stop
+  visit. `off` lets no new guests in; a guest already on stays until their
+  visit ends (at most those 30 minutes). Guests can use any add-on a screen
+  offers them (section 18).
+- **walled-garden**: `on` makes the board private and self-contained.
+  Only you make accounts: nobody can join, invitation codes stop
   working and guests can't come in, whatever `join` and `guests` say.
   And the board never connects out to anything, updates included.
   (Today it makes no outgoing connections anyway; every feature that
   would, such as updates later on, checks the switch and stays off.)
   `off` brings joining and guests back exactly as they were. The
-  activity log notes each change.
+  activity log notes each change. Unlike `access local`, switching it on
+  doesn't end visits: a guest already on stays until their visit ends.
+  `invite create` still makes codes while it is on (and says that they
+  work only once you turn it off).
 - **two-step**: who must use two-step sign-in. `none` (the default) leaves
   it to each member; `admins` or `everyone` sends those people to set it
   up at their next sign-in. Requiring it for admins is wise.
@@ -1053,7 +1073,7 @@ Three things matter most:
   key is printed at each start, so you can always find it there.
 - `keys/secret.key` protects members' two-step secrets. If it's lost,
   the board quietly makes a new one, and members with two-step get "The
-  board could not check that just now". Turn two-step off for each of
+  board could not check that code… ask the admin". Turn two-step off for each of
   them (`user two-step <username> off`).
 - The database holds the accounts, forums, rooms and sealed mail. Mail
   in a backup stays sealed: a stolen backup reveals who wrote to whom,
