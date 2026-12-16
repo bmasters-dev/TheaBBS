@@ -8,6 +8,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Fill patterns** (#2): 25 named two-color patterns of our own (`dots-25`, `bricks`, `waves`,
+  `hearts`…) in place of numbered sets that were never drawn; an unknown name is a problem when
+  the screen is checked.
 - **Sounds** (#121): the terminal plays a screen's sounds (once, or looping with **Over and
   over**) and the sounds of **Play a sound** steps, through GStreamer; **Terminal → Play sounds**
   turns them off. A file in `snd/` that isn't really a sound is a problem when a screen is checked.

@@ -224,7 +224,7 @@ pub enum Fill {
     Solid(Color),
     /// Kind, color, background (`None` = transparent).
     Hatch(HatchKind, Color, Option<Color>),
-    /// A named pattern (`classic2-01`…), foreground, background.
+    /// A named pattern (`bricks`, see [`crate::patterns`]), foreground, background.
     Pattern(String, Color, Color),
     Gradient(Gradient),
 }

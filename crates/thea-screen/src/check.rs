@@ -366,8 +366,11 @@ impl Checker<'_> {
                 }
             }
             Fill::Pattern(name, fg, bg) => {
-                if name.is_empty() {
-                    self.problem(at, "pattern name is empty");
+                if crate::patterns::bits(name).is_none() {
+                    self.problem(
+                        at,
+                        format!("{name:?} is not a pattern: use one of the names in screen-format.md §6.1, such as \"dots-50\" or \"bricks\""),
+                    );
                 }
                 self.color(at, fg);
                 self.color(at, bg);

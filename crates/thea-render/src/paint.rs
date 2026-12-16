@@ -84,7 +84,7 @@ pub fn fill(f: &RFill, warnings: &mut Vec<String>) -> Option<FillPaint> {
         RFill::Solid(c) => return Some(FillPaint::Paint(solid(*c))),
         RFill::Hatch(kind, c, bg) => return hatch_tile(*kind, *c, *bg).map(FillPaint::Tile),
         RFill::Pattern(name, fg, bg) => {
-            let bits = pattern_bits(name).unwrap_or_else(|| {
+            let bits = thea_screen::patterns::bits(name).unwrap_or_else(|| {
                 warnings.push(format!("unknown pattern {name:?}, drawn as 50% gray"));
                 [0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55]
             });
@@ -160,19 +160,6 @@ fn bits_tile(bits: &[u8; 8], fg: Rgba, bg: Rgba) -> Option<Pixmap> {
         *px = if bits[y] & (0x80 >> x) != 0 { fg } else { bg };
     }
     Some(tile)
-}
-
-/// The named two-color patterns. The numbered classic sets (`classic2-01`…)
-/// are not defined yet; until then a few common ones are.
-fn pattern_bits(name: &str) -> Option<[u8; 8]> {
-    Some(match name {
-        "dots-sparse" => [0x80, 0, 0, 0, 0x08, 0, 0, 0],
-        "dots-50" => [0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55],
-        "dots-25" => [0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0x88, 0x22],
-        "bricks" => [0xff, 0x80, 0x80, 0x80, 0xff, 0x08, 0x08, 0x08],
-        "weave" => [0x88, 0x54, 0x22, 0x45, 0x88, 0x15, 0x22, 0x51],
-        _ => return None,
-    })
 }
 
 /// A rectangle path, for clipping and frames.

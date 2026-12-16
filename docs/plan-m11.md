@@ -109,6 +109,8 @@ step would play: sound in the builder would need GStreamer there.
 ## 11.6 Smaller things
 
 - #2 named fill patterns: a bitmap of our own for each name.
+  *Done:* 25 patterns with plain names in `thea-screen/src/patterns.rs`, checked by name; the
+  numbered and 16-color sets dropped (FOR-YOU).
 - #5 the unmaintained `ttf-parser`: check whether cosmic-text has moved on; if not, say why the
   warning stays (board fonts are refused, #122).
 - #62 commands an admin will look for: whatever `thea-conf` and `thea-admin` still lack after

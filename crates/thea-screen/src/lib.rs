@@ -6,6 +6,7 @@
 //! - [`package`]: loading packed (zip) and unpacked (folder) `.screen` packages.
 //! - [`check`]: every rule a screen must follow, reported with its location.
 //! - [`placeholder`]: `{name}` placeholders and `&` hot keys.
+//! - [`patterns`]: the named fill patterns.
 //! - [`resolve`]: what one member sees, with control numbers and asset hashes.
 
 pub mod check;
@@ -14,6 +15,7 @@ pub mod describe;
 pub mod folder;
 pub mod names;
 pub mod package;
+pub mod patterns;
 pub mod placeholder;
 pub mod resolve;
 pub mod samples;

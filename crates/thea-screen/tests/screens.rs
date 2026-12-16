@@ -205,7 +205,7 @@ Screen(
     items: [
         Rect(rect: (20, 20, 200, 80), pen: Some(Pen(color: "white", width: 2)), fill: Solid("navy"), note: "frame"),
         RoundRect(rect: (0, 0, 10, 10), radius: (12, 12), fill: Hatch(Cross, "red", None)),
-        Ellipse(rect: (0, 0, 10, 10), fill: Pattern("classic2-01", "red", "black")),
+        Ellipse(rect: (0, 0, 10, 10), fill: Pattern("bricks", "red", "black")),
         Arc(rect: (0, 0, 100, 100), start: (100, 50), end: (50, 0), pen: Pen(color: "lime")),
         Pie(rect: (0, 0, 100, 100), start: (100, 50), end: (50, 0), fill: Solid("olive")),
         Chord(rect: (0, 0, 100, 100), start: (100, 50), end: (50, 0), fill: Solid("teal")),
