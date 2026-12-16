@@ -75,7 +75,11 @@ The terminal opens on your **board list**.
   **checked by name** there instead: the terminal checks it the usual
   way on every visit, so the board can renew it without a warning. If
   such a board ever can't show a valid one, the terminal doesn't
-  connect, and says why.
+  connect, and says why. The terminal trusts the authorities your
+  computer trusts. This works only when you dial the name the board's
+  certificate is for: dial it by IP address, or by another name, and
+  the terminal remembers its key instead, so a renewal with a new key
+  then brings the red warning below.
 - If a board ever shows a different key, you get a red warning,
   **"this board's key has changed"**, even when the new key comes with a
   certificate for the board's name. Someone may be pretending to be
@@ -149,7 +153,8 @@ the admin to turn it off for you: you can't turn it off yourself.
 
 - The **main menu** has eight tiles. Click one, or press its key (the
   tile's tip shows it): **F** Forums, **I** Files, **M** Mail, **C** Chat,
-  **W** Who's online, **R** House rules, **B** Announcements and **L** Sign out.
+  **W** Who's online, **R** House rules, **N** News (the admin's
+  announcements) and **S** Sign out.
   Forums and Files say how many messages and files are new for you.
 - The bar along the bottom: **Back** (Backspace), **F2 Main menu**,
   **F3 Mail**, **F4 Who's online**, **F5 Chat with admin** and **F10 Sign out**.
@@ -165,7 +170,7 @@ the admin to turn it off for you: you can't turn it off yourself.
     editor** (section 14).
   - **Board** is the board's own menu: Main menu, Back, Forums, Files,
     Mail, Chat, Who's online, Settings and Sign out. House rules and
-    Announcements are on the main menu only, and so is its **Admin** button
+    News are on the main menu only, and so is its **Admin** button
     (the admin's notes), for those who may use it.
 - The **status bar** at the very bottom shows the board, your username, the
   screen you're on, the last notice, **Do not disturb**, whether your keys

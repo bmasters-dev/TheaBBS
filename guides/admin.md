@@ -329,7 +329,16 @@ stop_for_uploads = true     # the clock stops while a member uploads
   shows it as **board key:** when it opens), so they can choose **Trust
   the new key**. The board reads
   the files when it opens: after a renewal, close the board and open it
-  again.
+  again. Certificates from such authorities last 90 days or less, so it
+  is easy to forget: when the board opens, its window warns if the
+  certificate has run out or runs out within 14 days, and while it is
+  out of date, terminals that check it by name refuse the board.
+- Terminals trust the authorities this computer's system trusts (on
+  Debian, the `ca-certificates` package; `SSL_CERT_FILE` points at
+  another list). Only members who dial a name the certificate holds get
+  the check by name. One who dials the board by its IP address, or by
+  another name, remembers its key instead, and sees the red warning
+  whenever a renewal brings a new key; give members the name to dial.
 
 **listen** takes one or more `address:port`. `"0.0.0.0:28800"` takes calls
 on every IPv4 address; `"[::]:28800"` alone takes IPv6 *and* IPv4 on most

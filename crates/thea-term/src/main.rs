@@ -530,6 +530,11 @@ impl App {
                 o.board_name = board;
                 o.minor = thea_proto::msg::agreed_minor(protocol);
                 o.status = "Connected".into();
+                // A call is a visit, signed in or not (S25).
+                if let Some(e) = self.boards.list.get_mut(o.board) {
+                    e.last_visit = Some(now());
+                    let _ = self.boards.save();
+                }
             }
             ToTerminal::SignedIn { user, token, resume } => {
                 o.status = format!("Signed in as {user}");

@@ -321,9 +321,9 @@ screen("welcome", "Welcome", [
 
 main_tiles = []
 grid = [
-    ("✉", "Forums", ['Goto("forums")'], "Talk with the other members", "F"),
+    ("✍", "Forums", ['Goto("forums")'], "Talk with the other members", "F"),
     ("🖫", "Files", ['Goto("files")'], "Download and upload files", "I"),
-    ("✍", "Mail", ['Goto("mail")'], "Private mail, end-to-end encrypted", "M"),
+    ("✉", "Mail", ['Goto("mail")'], "Private mail, end-to-end encrypted", "M"),
     ("☎", "Chat", ['Goto("chat")'], "Chat rooms and paging", "C"),
     ("☺", "Who is on", ['Goto("whos_online")'], "Who else is here right now", "W"),
     ("✎", "House rules", ['Document(name: "rules", title: "House rules")'], "Read the rules", "R"),

@@ -32,7 +32,7 @@ Screen(
         Line(points: [(361, 948), (1558, 948), (1558, 191)], pen: Pen(color: "gray", width: 2)),
         Rect(rect: (366, 196, 1188, 48), fill: Gradient(Linear(from: (360, 0), to: (1560, 0), stops: [(0.0, "navy"), (1.0, "#1084d0")]))),
         Text(rect: (380, 202, 1160, 40), text: "Who's online", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white"),
-        Text(rect: (400, 270, 1120, 120), text: "On {bbs.name} right now: {bbs.online:count(visitor)}. The list shows each member's username, where they are and how long they have been on.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
+        Text(rect: (400, 270, 1120, 120), text: "On {bbs.name} right now: {bbs.online:count(visitor)}. The list shows each member's username, what they are doing and how long they have been on.", font: Font(face: "sans", size: (0, 30), style: []), color: "black", wrap: true),
         Button(rect: (560, 420, 800, 76), style: Raised(caption: "&Show the list"), actions: [WhosOnline]),
         Button(rect: (560, 520, 800, 76), style: Raised(caption: "&Invite someone to chat"), actions: [ChatWithMember]),
         Button(rect: (560, 620, 800, 76), style: Raised(caption: "&Main menu"), actions: [Goto("main")]),

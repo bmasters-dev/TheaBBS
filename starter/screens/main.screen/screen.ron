@@ -32,7 +32,7 @@ Screen(
         Rect(rect: (120, 200, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("silver")),
         Line(points: [(121, 498), (121, 201), (518, 201)], pen: Pen(color: "white", width: 3)),
         Line(points: [(121, 498), (518, 498), (518, 201)], pen: Pen(color: "gray", width: 3)),
-        Text(rect: (120, 230, 400, 150), text: "✉", font: Font(face: "dingbats", size: (0, 120), style: []), color: "navy", align: Center),
+        Text(rect: (120, 230, 400, 150), text: "✍", font: Font(face: "dingbats", size: (0, 120), style: []), color: "navy", align: Center),
         Text(rect: (120, 400, 400, 60), text: "Forums", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "black", align: Center),
         If(when: "user.new.messages > 0", then: [ Text(rect: (120, 452, 400, 36), text: "{user.new.messages} new", font: Font(face: "sans", size: (0, 26), style: [Italic]), color: "navy", align: Center) ]),
         Button(rect: (120, 200, 400, 300), style: Hotspot, key: Some(Key("F")), label: "Forums", tip: "Talk with the other members (key F)", on_hover: Some(Glow), on_press: Some(Darken), actions: [Goto("forums")]),
@@ -53,7 +53,7 @@ Screen(
             Rect(rect: (1000, 200, 400, 300), pen: Some(Pen(color: "black")), fill: Solid("silver")),
             Line(points: [(1001, 498), (1001, 201), (1398, 201)], pen: Pen(color: "white", width: 3)),
             Line(points: [(1001, 498), (1398, 498), (1398, 201)], pen: Pen(color: "gray", width: 3)),
-            Text(rect: (1000, 230, 400, 150), text: "✍", font: Font(face: "dingbats", size: (0, 120), style: []), color: "navy", align: Center),
+            Text(rect: (1000, 230, 400, 150), text: "✉", font: Font(face: "dingbats", size: (0, 120), style: []), color: "navy", align: Center),
             Text(rect: (1000, 400, 400, 60), text: "Mail", font: Font(face: "sans", size: (0, 40), style: [Bold]), color: "black", align: Center),
             Button(rect: (1000, 200, 400, 300), style: Hotspot, key: Some(Key("M")), label: "Mail", tip: "Private mail, end-to-end encrypted (key M)", on_hover: Some(Glow), on_press: Some(Darken), actions: [Goto("mail")]),
         ], else: [ If(when: "not bbs.hide_locked", then: [

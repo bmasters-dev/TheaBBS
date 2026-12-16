@@ -1,7 +1,7 @@
 //! `thea-server [path/to/thea-server.toml]`: runs a board until Ctrl+C or SIGTERM.
 
 use std::path::PathBuf;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 const SYSTEM_CONFIG: &str = "/etc/theabbs/thea-server.toml";
 
@@ -69,6 +69,24 @@ async fn main() -> std::process::ExitCode {
         && let Ok(pin) = thea_net::tls::pin_of_pem(&pem)
     {
         info!("board key: {pin}");
+        // A certificate that ran out, or soon will (S12): members whose
+        // terminals check it by name are then refused.
+        if let Some(end) = thea_net::tls::not_after_of_pem(&pem) {
+            let left = end - thea_store::now();
+            let days = left.div_euclid(86_400);
+            if left <= 0 {
+                warn!(
+                    "the board's certificate ({}) ran out {} day(s) ago: terminals that check it by name refuse the board. Renew it, then start the board again.",
+                    cert.display(),
+                    -left / 86_400
+                );
+            } else if days < 14 {
+                warn!(
+                    "the board's certificate ({}) runs out in {days} day(s). Renew it, then start the board again.",
+                    cert.display()
+                );
+            }
+        }
     }
     info!(board = %name, addresses = ?running.addresses, "listening");
     // Asked now: a terminal that has hung up no longer says it is one.

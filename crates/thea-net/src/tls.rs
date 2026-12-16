@@ -144,6 +144,70 @@ pub fn pin_of_pem(cert_pem: &[u8]) -> Result<Pin, NetError> {
     Pin::of(&cert)
 }
 
+/// When the first certificate in a PEM file runs out, in seconds since
+/// 1970 (UTC); `None` if it can't be read. Read straight from the DER, so
+/// the board can warn of a certificate that ran out or soon will (S12).
+pub fn not_after_of_pem(cert_pem: &[u8]) -> Option<i64> {
+    use rustls::pki_types::pem::PemObject;
+    let cert = CertificateDer::from_pem_slice(cert_pem).ok()?;
+    not_after(&cert)
+}
+
+/// A DER element: its tag, its contents, and what follows it.
+fn der(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, rest) = b.split_first()?;
+    let (&first, rest) = rest.split_first()?;
+    let (len, rest) = if first < 0x80 {
+        (first as usize, rest)
+    } else {
+        let n = (first & 0x7f) as usize;
+        if n == 0 || n > 4 || rest.len() < n {
+            return None;
+        }
+        let len = rest[..n].iter().fold(0usize, |a, &d| (a << 8) | d as usize);
+        (len, &rest[n..])
+    };
+    (rest.len() >= len).then(|| (tag, &rest[..len], &rest[len..]))
+}
+
+fn not_after(cert: &[u8]) -> Option<i64> {
+    let (_, certificate, _) = der(cert)?;
+    let (_, tbs, _) = der(certificate)?;
+    let mut rest = tbs;
+    // [0] version, if there; then serial, signature algorithm, issuer.
+    let (tag, _, after) = der(rest)?;
+    if tag == 0xa0 {
+        rest = after;
+    }
+    for _ in 0..3 {
+        rest = der(rest)?.2;
+    }
+    let (_, validity, _) = der(rest)?;
+    // notBefore, then notAfter.
+    let (_, _, after) = der(validity)?;
+    let (tag, time, _) = der(after)?;
+    let text = std::str::from_utf8(time).ok()?;
+    let digits = |s: &str| s.parse::<i64>().ok();
+    let (year, rest) = match tag {
+        0x17 => {
+            let y = digits(text.get(0..2)?)?;
+            (if y < 50 { 2000 + y } else { 1900 + y }, text.get(2..)?)
+        }
+        0x18 => (digits(text.get(0..4)?)?, text.get(4..)?),
+        _ => return None,
+    };
+    let field = |i: usize| rest.get(i..i + 2).and_then(digits);
+    let (month, day, hour, minute, second) = (field(0)?, field(2)?, field(4)?, field(6)?, field(8)?);
+    // Days since 1970 from a civil date (Howard Hinnant's algorithm).
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + hour * 3600 + minute * 60 + second)
+}
+
 /// Checks a server's certificate by name first; failing that, against a
 /// pinned key, or learns the key if none is pinned.
 pub struct PinVerifier {
@@ -276,4 +340,23 @@ pub fn client_config_with(
         .with_custom_certificate_verifier(verifier.clone())
         .with_no_client_auth();
     Ok((Arc::new(config), verifier))
+}
+
+#[cfg(test)]
+mod expiry {
+    use super::*;
+
+    #[test]
+    fn reads_when_a_certificate_runs_out() {
+        let mut params = rcgen::CertificateParams::new(vec!["board.example".to_string()]).expect("params");
+        params.not_after = rcgen::date_time_ymd(2027, 3, 1);
+        let key = rcgen::KeyPair::generate().expect("key");
+        let cert = params.self_signed(&key).expect("cert");
+        // 2027-03-01 00:00:00 UTC.
+        assert_eq!(not_after_of_pem(cert.pem().as_bytes()), Some(1_803_859_200));
+        params.not_after = rcgen::date_time_ymd(2051, 7, 15);
+        let cert = params.self_signed(&key).expect("cert");
+        assert_eq!(not_after_of_pem(cert.pem().as_bytes()), Some(2_572_992_000));
+        assert_eq!(not_after_of_pem(b"not a certificate"), None);
+    }
 }

@@ -25,13 +25,59 @@ const PING_AFTER: Duration = Duration::from_secs(30);
 /// ...and drops the line after this much.
 const DROP_AFTER: Duration = Duration::from_secs(120);
 
+/// The most connections from one address that may wait at the door (not
+/// yet said Hello) at once; past that, more are dropped (S26).
+const AT_THE_DOOR: u32 = 32;
+
+/// Connections at the door, by address.
+type Door = Arc<std::sync::Mutex<std::collections::HashMap<std::net::IpAddr, u32>>>;
+
+/// Counts a connection at the door until it is dropped.
+struct AtTheDoor {
+    door: Door,
+    ip: std::net::IpAddr,
+}
+
+impl AtTheDoor {
+    /// `None` when that address has too many waiting already.
+    fn enter(door: &Door, ip: std::net::IpAddr) -> Option<AtTheDoor> {
+        let mut d = door.lock().unwrap_or_else(|e| e.into_inner());
+        let n = d.entry(ip).or_default();
+        if *n >= AT_THE_DOOR {
+            return None;
+        }
+        *n += 1;
+        Some(AtTheDoor {
+            door: door.clone(),
+            ip,
+        })
+    }
+}
+
+impl Drop for AtTheDoor {
+    fn drop(&mut self) {
+        let mut d = self.door.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = d.get_mut(&self.ip) {
+            *n -= 1;
+            if *n == 0 {
+                d.remove(&self.ip);
+            }
+        }
+    }
+}
+
 /// Accepts members until the listener fails.
 pub async fn serve(board: Arc<Board>, listener: TcpListener) {
+    let door: Door = Arc::default();
     loop {
         match listener.accept().await {
             Ok((tcp, peer)) => {
+                let Some(waiting) = AtTheDoor::enter(&door, peer.ip()) else {
+                    info!(%peer, "refused: {AT_THE_DOOR} connections from that address are waiting already");
+                    continue;
+                };
                 let board = board.clone();
-                tokio::spawn(async move { connection(board, tcp, peer).await });
+                tokio::spawn(async move { connection(board, tcp, peer, waiting).await });
             }
             Err(e) => {
                 warn!("accept: {e}");
@@ -41,7 +87,7 @@ pub async fn serve(board: Arc<Board>, listener: TcpListener) {
     }
 }
 
-async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
+async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr, waiting: AtTheDoor) {
     if !crate::access::admits(board.local_only(), peer.ip()) {
         // Dropped without a word, so the board does not announce itself.
         info!(%peer, "refused: the board takes local connections only");
@@ -82,6 +128,8 @@ async fn connection(board: Arc<Board>, mut tcp: TcpStream, peer: SocketAddr) {
         debug!(%peer, "no Hello");
         return bye(&mut conn, "Expected Hello.").await;
     };
+    // Past the door: no longer counted against its address.
+    drop(waiting);
     if !msg::compatible(protocol) {
         info!(%peer, ?protocol, "incompatible terminal");
         let why = format!(
@@ -226,5 +274,28 @@ fn lost(board: &Board, session: Session) {
         board.park(session);
     } else {
         debug!(address = %session.visitor.address, "connection closed");
+    }
+}
+
+#[cfg(test)]
+mod door {
+    use super::*;
+
+    #[test]
+    fn one_address_waits_only_so_many_at_a_time() {
+        let door: Door = Arc::default();
+        let ip: std::net::IpAddr = [203, 0, 113, 9].into();
+        let mut held: Vec<AtTheDoor> = (0..AT_THE_DOOR)
+            .map(|_| AtTheDoor::enter(&door, ip).expect("room"))
+            .collect();
+        assert!(AtTheDoor::enter(&door, ip).is_none(), "full");
+        assert!(
+            AtTheDoor::enter(&door, [10, 0, 0, 1].into()).is_some(),
+            "others still get in"
+        );
+        held.pop();
+        assert!(AtTheDoor::enter(&door, ip).is_some(), "room again");
+        drop(held);
+        assert!(door.lock().expect("lock").is_empty());
     }
 }
