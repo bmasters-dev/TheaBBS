@@ -2162,14 +2162,23 @@ async fn members_awaiting_approval_have_no_mail_chat_or_paging() {
     let (mut t, _) = try_join(&b, "Pat", None).await;
     assert_eq!(t.screen().await, "Welcome");
     assert_eq!(t.press("C").await, "Main menu");
-    // The menu hides the tiles, but F3 still reaches the Mail screen:
-    // its buttons must be refused by the board, not only by the screen.
+    // The menu hides the tiles and the footer grays F3, but the menu bar
+    // still reaches the Mail screen: its buttons must be refused by the
+    // board, not only by the screen.
     let hash = t.hash.expect("screen");
-    t.send(ToServer::Key {
-        hash,
-        key: "F3".into(),
-    })
-    .await;
+    let control = t
+        .shown()
+        .menus
+        .iter()
+        .flat_map(|m| &m.items)
+        .find_map(|e| match e {
+            thea_screen::resolve::RMenuEntry::Item { control, text, .. } if text.text == "Mail" => {
+                Some(*control)
+            }
+            _ => None,
+        })
+        .expect("a Mail item in the menu bar");
+    t.send(ToServer::Menu { hash, control }).await;
     assert_eq!(t.screen().await, "Mail");
     let (hash, control) = (t.hash.expect("screen"), t.button("A"));
     t.send(ToServer::Pressed { hash, control }).await;
@@ -3342,8 +3351,19 @@ async fn two_visitors_talk_and_a_closed_room_keeps_a_third_out() {
 
     // A room that keeps a log shows a latecomer its last lines.
     store.set_room_log("lobby", true).await.expect("log");
+    // The first line after the change is held back: Pat is told the room
+    // keeps a log now, and says it again knowing so.
     pat.say(pc, "this one is kept").await;
-    ann.line().await;
+    let note = pat
+        .chat_news(|n| match n {
+            ChatNews::Line(l) if l.kind == LineKind::Board => Some(l.text.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(note.starts_with("This room keeps a log now"), "{note}");
+    pat.say(pc, "this one is kept").await;
+    let kept = ann.line().await;
+    assert_eq!(kept.text, "this one is kept");
     let (mut owl, _) = Term::dial(b.port, None, None).await;
     owl.sign_in_to_main("Night Owl", "correct horse battery").await;
     let gc = owl.open_room("G").await;
@@ -7033,7 +7053,7 @@ async fn members_fill_in_the_admins_fields_and_search_sees_what_it_may() {
     let ProfileNews::Refused(why) = owl.until(answer).await else {
         panic!("a bad date was taken")
     };
-    assert!(why.starts_with("Birthday: a date"), "{why}");
+    assert!(why.starts_with("Birthday: there is no 1971-02-30"), "{why}");
     assert_eq!(store.profile(1).await.expect("db").0, "");
     owl.conn
         .send(ch, &save("Lisbon", "1971-3-14"), true)

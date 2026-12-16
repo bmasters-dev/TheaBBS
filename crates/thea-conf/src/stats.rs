@@ -300,7 +300,7 @@ mod tests {
         let r = report(&b, &Of::Board, None, 10).expect("board");
         let files = &r.tables[1];
         assert_eq!(files.rows.len(), 1);
-        assert_eq!(files.rows[0][..3], ["1", "0", "1"], "{:?}", files.rows);
+        assert_eq!(files.rows[0][..4], ["1", "0", "0", "1"], "{:?}", files.rows);
         assert_eq!(files.rows[0].last().map(String::as_str), Some("main/hello.txt"));
         assert_eq!(r.tables[2].rows[0].last().map(String::as_str), Some("Ann"));
         let r = report(&b, &Of::File("main/hello.txt".into()), None, 10).expect("file");

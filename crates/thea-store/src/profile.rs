@@ -542,7 +542,7 @@ mod tests {
             assert!(check_value(&f(Kind::Date), bad).is_err(), "{bad}");
         }
         // A date written right but not on the calendar says so, not the format.
-        let e = check_value(&f(Kind::Date), "1990-02-30").unwrap_err();
+        let e = check_value(&f(Kind::Date), "1990-02-30").expect_err("no such day");
         assert!(
             e.contains("there is no 1990-02-30; that month has 28 days"),
             "{e}"
