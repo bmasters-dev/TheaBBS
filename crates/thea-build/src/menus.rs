@@ -400,12 +400,13 @@ fn put(app: &Shared, ui: &Ui, clip: &arrange::Clip, offset: (i32, i32), what: &s
 
 /// The header's Arrange button.
 pub fn arrange_button(b: &gtk::MenuButton, menu: &gio::Menu) {
-    b.set_label("Arrange");
+    b.set_icon_name("thea-arrange-symbolic");
     b.set_menu_model(Some(menu));
-    b.set_tooltip_text(Some(
+    thea_icons::name_it(
+        b,
+        "Arrange",
         "Cut, copy and paste; line up, spread, size and order the selected items (or right-click them)",
-    ));
-    b.set_always_show_arrow(true);
+    );
 }
 
 /// A right-click on the canvas selects what's under it and shows the menu.
@@ -468,9 +469,11 @@ pub fn history_button(app: &Shared, ui: &Ui, button: &gtk::MenuButton) {
     pop.set_child(Some(&scroll));
     button.set_icon_name("document-open-recent-symbolic");
     button.set_popover(Some(&pop));
-    button.set_tooltip_text(Some(
-        "History: every change since the screen was opened; click one to go back to it",
-    ));
+    thea_icons::name_it(
+        button,
+        "History",
+        "Every change since the screen was opened; click one to go back to it",
+    );
     {
         let (app, list) = (app.clone(), list.clone());
         pop.connect_show(move |_| fill_history(&app, &list));

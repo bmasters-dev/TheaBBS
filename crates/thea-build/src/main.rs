@@ -21,6 +21,7 @@ use thea_screen::folder::Folder;
 use thea_screen::samples::Samples;
 
 mod boxes;
+mod buttons;
 mod canvas;
 mod checking;
 mod helpers;
@@ -141,9 +142,13 @@ struct Ui {
     undo: gtk::Button,
     redo: gtk::Button,
     zoom: gtk::MenuButton,
+    /// The zoom button's value: "Fit", "100 %".
+    zoom_label: gtk::Label,
     save: gtk::Button,
     publish: gtk::Button,
     see_as: gtk::MenuButton,
+    /// The As button's value: who the screen is drawn for.
+    see_as_label: gtk::Label,
     try_it: gtk::ToggleButton,
     /// The Selected panel's fields.
     panel: panel::Panel,
@@ -256,18 +261,24 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     titles.append(&title);
     titles.append(&subtitle);
     header.set_title_widget(Some(&titles));
-    let new = gtk::Button::with_label("New screen…");
-    new.set_tooltip_text(Some("Make a new screen, starting blank"));
-    let save = gtk::Button::with_label("Save draft");
-    save.set_tooltip_text(Some(
+    let new = thea_icons::tool(
+        "document-new-symbolic",
+        "New screen…",
+        "Make a new screen, blank or from a layout",
+    );
+    let save = thea_icons::tool(
+        "document-save-symbolic",
+        "Save draft",
         "Save your changes as a draft (Ctrl+S). Members don't see drafts.",
-    ));
-    let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
-    let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
-    let as_layout = gtk::Button::with_label("Save as layout…");
-    as_layout.set_tooltip_text(Some(
+    );
+    // Their tips say what they would undo, once a screen is open.
+    let undo = thea_icons::tool("edit-undo-symbolic", "Undo", "Nothing to undo");
+    let redo = thea_icons::tool("edit-redo-symbolic", "Redo", "Nothing to redo");
+    let as_layout = thea_icons::tool(
+        "thea-layout-symbolic",
+        "Save as layout…",
         "Keep this screen, with its snap boxes, as a layout new screens can start from",
-    ));
+    );
     header.pack_start(&new);
     header.pack_start(&save);
     header.pack_start(&undo);
@@ -278,12 +289,14 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     header.pack_start(&as_layout);
     let arrange = gtk::MenuButton::new();
     header.pack_start(&arrange);
-    // Its label is the zoom now, whatever set it (the menu, Ctrl+wheel,
+    // Its value is the zoom now, whatever set it (the menu, Ctrl+wheel,
     // Ctrl+0, Ctrl+1).
-    let zoom = gtk::MenuButton::builder()
-        .label("Fit")
-        .tooltip_text("Zoom (Ctrl+wheel; Ctrl+0 fits, Ctrl+1 is 100 %)")
-        .build();
+    let (zoom, zoom_label) = buttons::value_menu(
+        "thea-zoom-symbolic",
+        "Zoom",
+        "How big the screen is drawn (Ctrl+wheel; Ctrl+0 fits, Ctrl+1 is 100 %)",
+    );
+    zoom_label.set_text("Fit");
     {
         let menu = gio::Menu::new();
         for (name, f) in ZOOMS {
@@ -409,6 +422,8 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
     all.append(&bar);
     window.set_child(Some(&all));
 
+    let (see_as, see_as_label) =
+        buttons::value_menu("avatar-default-symbolic", "As", "Who the screen is drawn for");
     let ui = Ui {
         window: window.clone(),
         subtitle,
@@ -425,10 +440,20 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         undo,
         redo,
         zoom: zoom.clone(),
+        zoom_label,
         save,
-        publish: gtk::Button::with_label("Publish"),
-        see_as: gtk::MenuButton::new(),
-        try_it: gtk::ToggleButton::with_label("Try it"),
+        publish: thea_icons::tool(
+            "thea-publish-symbolic",
+            "Publish",
+            "Check the screen and put it where members see it (Ctrl+Shift+P)",
+        ),
+        see_as,
+        see_as_label,
+        try_it: thea_icons::toggle(
+            "media-playback-start-symbolic",
+            "Try it",
+            "See the screen as a member does, with no grid or boxes, and its buttons working: they go to other screens and set flags (Esc stops)",
+        ),
         panel: props_panel,
         quiet: Rc::new(std::cell::Cell::new(false)),
     };
@@ -538,27 +563,7 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
             "Arrow keys move the selected items, Tab goes to the next item, Delete removes them",
         ),
     ]);
-    name_icon_buttons(window.upcast_ref());
     window.present();
-}
-
-/// Gives each button showing only an icon its tooltip as the name a screen
-/// reader says (Orca), under `root`.
-fn name_icon_buttons(root: &gtk::Widget) {
-    let mut child = root.first_child();
-    while let Some(w) = child {
-        let named = w
-            .downcast_ref::<gtk::Button>()
-            .map(|b| b.label().is_some())
-            .or_else(|| w.downcast_ref::<gtk::MenuButton>().map(|b| b.label().is_some()));
-        if named == Some(false)
-            && let Some(tip) = w.tooltip_text()
-        {
-            w.update_property(&[gtk::accessible::Property::Label(&tip)]);
-        }
-        name_icon_buttons(&w);
-        child = w.next_sibling();
-    }
 }
 
 /// A panel with a heading over `child`, scrolling.
@@ -869,9 +874,9 @@ fn ask_layout(app: &Shared, ui: &Ui) {
     note.set_wrap(true);
     note.set_xalign(0.0);
     note.add_css_class("dim-label");
-    let keep = gtk::Button::with_label("Save the layout");
+    let keep = thea_icons::worded("document-save-symbolic", "Save the layout");
     keep.add_css_class("suggested-action");
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.append(&cancel);
@@ -897,6 +902,7 @@ fn ask_layout(app: &Shared, ui: &Ui) {
         .default_width(460)
         .child(&body)
         .build();
+    buttons::escape_closes(dialog.upcast_ref());
     dialog.set_default_widget(Some(&keep));
     {
         let dialog = dialog.clone();
@@ -963,9 +969,9 @@ fn ask_new(app: &Shared, ui: &Ui) {
     note.add_css_class("dim-label");
     note.set_wrap(true);
     note.set_xalign(0.0);
-    let make = gtk::Button::with_label("Make it");
+    let make = thea_icons::worded("document-new-symbolic", "Make it");
     make.add_css_class("suggested-action");
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.append(&cancel);
@@ -996,6 +1002,7 @@ fn ask_new(app: &Shared, ui: &Ui) {
         .default_width(420)
         .child(&body)
         .build();
+    buttons::escape_closes(dialog.upcast_ref());
     dialog.set_default_widget(Some(&make));
     {
         let dialog = dialog.clone();
@@ -1208,16 +1215,22 @@ fn update_buttons(app: &Shared, ui: &Ui) {
     }
     ui.undo.set_sensitive(doc.and_then(Document::undo_name).is_some());
     ui.redo.set_sensitive(doc.and_then(Document::redo_name).is_some());
-    ui.undo
-        .set_tooltip_text(Some(&match doc.and_then(Document::undo_name) {
+    thea_icons::name_it(
+        &ui.undo,
+        "Undo",
+        &match doc.and_then(Document::undo_name) {
             Some(w) => format!("Undo {w} (Ctrl+Z)"),
             None => "Nothing to undo".into(),
-        }));
-    ui.redo
-        .set_tooltip_text(Some(&match doc.and_then(Document::redo_name) {
+        },
+    );
+    thea_icons::name_it(
+        &ui.redo,
+        "Redo",
+        &match doc.and_then(Document::redo_name) {
             Some(w) => format!("Redo {w} (Ctrl+Shift+Z)"),
             None => "Nothing to redo".into(),
-        }));
+        },
+    );
 }
 
 /// Selects in the item list what the canvas selected.
@@ -1359,7 +1372,12 @@ fn set_zoom(app: &Shared, ui: &Ui, zoom: f64) {
         Some((name, _)) => (*name).to_string(),
         None => format!("{} %", (zoom * 100.0).round()),
     };
-    ui.zoom.set_label(&label);
+    ui.zoom_label.set_text(&label);
+    thea_icons::name_it(
+        &ui.zoom,
+        "Zoom",
+        &format!("Now {label}. How big the screen is drawn (Ctrl+wheel; Ctrl+0 fits, Ctrl+1 is 100 %)"),
+    );
     size_canvas(app, ui);
 }
 

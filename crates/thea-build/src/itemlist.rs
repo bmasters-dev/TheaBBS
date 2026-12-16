@@ -65,14 +65,13 @@ pub fn fill(app: &Shared, ui: &Ui) {
                     ui,
                     &row.path,
                     if mark.folded {
-                        "pan-end-symbolic"
+                        ("pan-end-symbolic", "Unfold", "Show what the group holds")
                     } else {
-                        "pan-down-symbolic"
-                    },
-                    if mark.folded {
-                        "Unfold: show what the group holds"
-                    } else {
-                        "Fold: hide what the group holds in this list"
+                        (
+                            "pan-down-symbolic",
+                            "Fold",
+                            "Hide what the group holds in this list",
+                        )
                     },
                     true,
                     |m| m.folded = !m.folded,
@@ -111,14 +110,17 @@ pub fn fill(app: &Shared, ui: &Ui) {
                     ui,
                     &row.path,
                     if mark.hidden {
-                        "view-conceal-symbolic"
+                        (
+                            "thea-hidden-symbolic",
+                            "Show on the canvas",
+                            "Hidden on the builder's canvas (members still see it). Click to show it",
+                        )
                     } else {
-                        "view-reveal-symbolic"
-                    },
-                    if mark.hidden {
-                        "Hidden on the builder's canvas (members still see it). Click to show it"
-                    } else {
-                        "Hide it on the builder's canvas, to get at what's under it (members still see it)"
+                        (
+                            "thea-visible-symbolic",
+                            "Hide on the canvas",
+                            "Hide it on the builder's canvas, to get at what's under it (members still see it)",
+                        )
                     },
                     mark.hidden,
                     |m| m.hidden = !m.hidden,
@@ -127,11 +129,18 @@ pub fn fill(app: &Shared, ui: &Ui) {
                     app,
                     ui,
                     &row.path,
-                    if mark.locked { "changes-prevent-symbolic" } else { "changes-allow-symbolic" },
                     if mark.locked {
-                        "Locked: clicks on the canvas, dragging and the arrow keys leave it alone. Click to unlock"
+                        (
+                            "changes-prevent-symbolic",
+                            "Unlock",
+                            "Locked: clicks on the canvas, dragging and the arrow keys leave it alone. Click to unlock",
+                        )
                     } else {
-                        "Lock it, so clicks on the canvas, dragging and the arrow keys leave it alone"
+                        (
+                            "changes-allow-symbolic",
+                            "Lock",
+                            "Lock it, so clicks on the canvas, dragging and the arrow keys leave it alone",
+                        )
                     },
                     mark.locked,
                     |m| m.locked = !m.locked,
@@ -152,7 +161,6 @@ pub fn fill(app: &Shared, ui: &Ui) {
         }
     }
     drop(a);
-    super::name_icon_buttons(ui.items.upcast_ref());
     ui.quiet.set(false);
 }
 
@@ -161,8 +169,7 @@ fn mark_button(
     app: &Shared,
     ui: &Ui,
     path: &ItemPath,
-    icon: &str,
-    tip: &str,
+    (icon, name, tip): (&str, &str, &str),
     on: bool,
     f: impl Fn(&mut Mark) + 'static,
 ) -> gtk::Button {
@@ -174,7 +181,7 @@ fn mark_button(
     }
     b.set_valign(gtk::Align::Center);
     b.set_focus_on_click(false);
-    b.set_tooltip_text(Some(tip));
+    thea_icons::name_it(&b, name, tip);
     let (app, ui, path) = (app.clone(), ui.clone(), path.clone());
     b.connect_clicked(move |_| {
         {

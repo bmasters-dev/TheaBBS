@@ -131,12 +131,7 @@ fn square(icon: Icon, name: &str, tip: &str) -> gtk::ToggleButton {
     b.set_size_request(44, 44);
     b.set_halign(gtk::Align::Center);
     b.set_valign(gtk::Align::Center);
-    b.set_tooltip_markup(Some(&format!(
-        "<b>{}</b>\n{}",
-        glib::markup_escape_text(name),
-        glib::markup_escape_text(tip)
-    )));
-    b.update_property(&[gtk::accessible::Property::Label(name)]);
+    thea_icons::name_it(&b, name, tip);
     b
 }
 
@@ -587,15 +582,15 @@ fn ask(
     title: &str,
     question: &str,
     field: &gtk::Widget,
-    button: &str,
+    (icon, button): (&str, &str),
     ok: impl Fn() -> bool + 'static,
 ) {
     let note = gtk::Label::new(Some(question));
     note.set_wrap(true);
     note.set_xalign(0.0);
-    let go = gtk::Button::with_label(button);
+    let go = thea_icons::worded(icon, button);
     go.add_css_class("suggested-action");
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.append(&cancel);
@@ -616,6 +611,7 @@ fn ask(
         .child(&body)
         .build();
     dialog.set_default_widget(Some(&go));
+    super::buttons::escape_closes(&dialog);
     {
         let dialog = dialog.clone();
         cancel.connect_clicked(move |_| dialog.close());
@@ -658,7 +654,7 @@ fn ask_include(app: &Shared, ui: &Ui) {
         "Include a screen",
         &format!("Which screen's items to draw on {me}? Changes to it show here too."),
         pick.upcast_ref(),
-        "Include",
+        ("list-add-symbolic", "Include"),
         move || {
             let Some(name) = names.get(p2.selected() as usize) else {
                 return false;
@@ -688,7 +684,7 @@ pub fn ask_condition(app: &Shared, ui: &Ui) {
         "Show only when…",
         "When should the selected items show? For example user.approved, user.new.messages > 0 or user.is_admin.",
         entry.upcast_ref(),
-        "Make the condition",
+        ("thea-condition-symbolic", "Make the condition"),
         move || {
             let when = e2.text().trim().to_string();
             if when.is_empty() {
@@ -731,25 +727,29 @@ pub fn ask_condition(app: &Shared, ui: &Ui) {
 
 /// The Files tab: the screen's pictures, sounds and fonts.
 pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
-    let add_b = gtk::Button::with_label("Add…");
-    add_b.set_tooltip_text(Some("Add a picture, sound or font to the screen"));
-    let place = gtk::Button::with_label("Put on screen");
-    place.set_tooltip_text(Some(
+    let add_b = thea_icons::tool(
+        "list-add-symbolic",
+        "Add…",
+        "Add a picture, sound or font to the screen",
+    );
+    let place = thea_icons::tool(
+        "thea-place-symbolic",
+        "Put on screen",
         "Put the chosen picture or sound on the screen (or double-click it)",
-    ));
-    let replace = gtk::Button::with_label("Replace…");
-    replace.set_tooltip_text(Some("Swap the chosen file for another, everywhere it's used"));
-    let remove = gtk::Button::with_label("Remove");
-    remove.set_tooltip_text(Some("Take out a file nothing uses"));
-    let row = gtk::FlowBox::new();
-    row.set_selection_mode(gtk::SelectionMode::None);
-    row.set_max_children_per_line(4);
+    );
+    let replace = thea_icons::tool(
+        "thea-swap-symbolic",
+        "Replace…",
+        "Swap the chosen file for another, everywhere it's used",
+    );
+    let remove = thea_icons::tool("edit-delete-symbolic", "Remove", "Take out a file nothing uses");
+    let row = thea_icons::bar();
     row.set_margin_start(8);
     row.set_margin_end(8);
     row.set_margin_top(4);
     row.set_margin_bottom(4);
     for b in [&add_b, &place, &replace, &remove] {
-        row.insert(b, -1);
+        thea_icons::put(&row, b);
     }
     let scroll = gtk::ScrolledWindow::builder()
         .child(&ui.files)

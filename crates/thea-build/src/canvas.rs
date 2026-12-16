@@ -1601,8 +1601,11 @@ pub fn grid_menu(app: &Shared, ui: &Ui) -> gtk::MenuButton {
     }
     let pop = gtk::Popover::new();
     pop.set_child(Some(&body));
-    let button = gtk::MenuButton::builder().label("Grid").popover(&pop).build();
-    button.set_tooltip_text(Some("The grid, and what moving and resizing snap to"));
+    let button = gtk::MenuButton::builder()
+        .icon_name("view-grid-symbolic")
+        .popover(&pop)
+        .build();
+    thea_icons::name_it(&button, "Grid", "The grid, and what moving and resizing snap to");
     {
         // Shown as the open screen has them.
         let (app, show, snap, items, size) = (

@@ -13,6 +13,7 @@ use thea_screen::package::Package;
 use thea_server::activity::{Entry, Kind};
 use thea_server::screen_check::{Known, check_draft};
 
+use super::buttons::{Answer, escape_closes, question};
 use super::{Shared, Ui, fill_screens, open, refresh, save_draft, say};
 
 /// The Publish button with its menu, its actions put on the window.
@@ -44,14 +45,17 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
 
     ui.publish.set_action_name(Some("win.publish"));
     ui.publish.add_css_class("suggested-action");
-    ui.publish.set_tooltip_text(Some(
-        "Check the screen and put it where members see it (Ctrl+Shift+P)",
-    ));
-    let more = gtk::MenuButton::builder()
-        .menu_model(&menu)
-        .tooltip_text("Publish later, versions, throw the draft away, delete the screen")
-        .build();
-    more.add_css_class("suggested-action");
+    let more = gtk::MenuButton::builder().menu_model(&menu).build();
+    thea_icons::name_it(
+        &more,
+        "More publishing",
+        "Publish later, screen reader check, versions, throw the draft away, delete the screen",
+    );
+    // The class goes on the button inside, so it is blue as Publish is.
+    match more.first_child() {
+        Some(inner) => inner.add_css_class("suggested-action"),
+        None => more.add_css_class("suggested-action"),
+    }
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     b.add_css_class("linked");
     b.append(&ui.publish);
@@ -155,7 +159,7 @@ fn publish(app: &Shared, ui: &Ui) {
                 "The board found {n} problems in {name}:\n\n{list}\n\nMembers would meet them. Fix them first, or publish anyway."
             ),
         },
-        "Publish anyway",
+        ("thea-publish-symbolic", "Publish anyway"),
         true,
         {
             let (app, ui, name) = (app.clone(), ui.clone(), name.clone());
@@ -205,7 +209,7 @@ fn put_live_asking(app: &Shared, ui: &Ui, name: &str, pkg: &Package) {
         &format!(
             "The published {name} was changed outside the builder (by hand, or with thea-admin) since it was last published here. Publishing replaces it with your draft. The changed one is kept: Versions published… has it."
         ),
-        "Publish",
+        ("thea-publish-symbolic", "Publish"),
         true,
         {
             let (app, ui, name, pkg) = (app.clone(), ui.clone(), name.to_string(), pkg.clone());
@@ -240,7 +244,7 @@ pub(super) fn offer_last_good(app: &Shared, ui: &Ui, name: &str, why: &str) {
             "{why}\n\nThe version published on {} is kept. Open it as your draft, to look over and publish again?",
             when(at)
         ),
-        "Open it as a draft",
+        ("document-open-symbolic", "Open it as a draft"),
         false,
         {
             let (app, ui, name) = (app.clone(), ui.clone(), name.to_string());
@@ -317,9 +321,9 @@ fn ask_time(app: &Shared, ui: &Ui) {
     note_.set_max_width_chars(48);
     note_.set_xalign(0.0);
     note_.add_css_class("dim-label");
-    let set = gtk::Button::with_label("Set the time");
+    let set = thea_icons::worded("alarm-symbolic", "Set the time");
     set.add_css_class("suggested-action");
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
     let dialog = dialog_with(ui, &format!("Publish {name} at…"), &set, &cancel, |body| {
         body.append(&calendar);
         body.append(&clock);
@@ -413,34 +417,42 @@ fn throw_away(app: &Shared, ui: &Ui) {
     } else {
         format!("{name} was never published, so this deletes it.")
     };
-    confirm(ui, "Throw the draft away?", &text, "Throw it away", true, {
-        let (app, ui) = (app.clone(), ui.clone());
-        move || {
-            let dirs = app.borrow().dirs.clone();
-            {
-                let mut a = app.borrow_mut();
-                a.doc = None;
-                a.selection.clear();
-                a.set_for = None;
-                a.generation += 1;
+    confirm(
+        ui,
+        "Throw the draft away?",
+        &text,
+        ("user-trash-symbolic", "Throw it away"),
+        true,
+        {
+            let (app, ui) = (app.clone(), ui.clone());
+            move || {
+                let dirs = app.borrow().dirs.clone();
+                {
+                    let mut a = app.borrow_mut();
+                    a.doc = None;
+                    a.selection.clear();
+                    a.set_for = None;
+                    a.generation += 1;
+                }
+                let r =
+                    Document::discard_draft(&dirs, &name).and_then(|()| dirs.places().schedule(&name, None));
+                if published {
+                    let _ = open(&app, &ui, &name);
+                } else {
+                    fill_screens(&app, &ui);
+                    refresh(&app, &ui);
+                    ui.canvas.queue_draw();
+                }
+                say(
+                    &ui,
+                    r.map(|()| match published {
+                        true => format!("Threw the draft away: {name} is as published."),
+                        false => format!("Threw the draft away: {name} is gone."),
+                    }),
+                );
             }
-            let r = Document::discard_draft(&dirs, &name).and_then(|()| dirs.places().schedule(&name, None));
-            if published {
-                let _ = open(&app, &ui, &name);
-            } else {
-                fill_screens(&app, &ui);
-                refresh(&app, &ui);
-                ui.canvas.queue_draw();
-            }
-            say(
-                &ui,
-                r.map(|()| match published {
-                    true => format!("Threw the draft away: {name} is as published."),
-                    false => format!("Threw the draft away: {name} is gone."),
-                }),
-            );
-        }
-    });
+        },
+    );
 }
 
 /// What to say once `name` is published (#117 A20): "members see it
@@ -492,14 +504,21 @@ fn delete_screen(app: &Shared, ui: &Ui) {
         .map(|c| c.server.home.clone())
         .unwrap_or_else(|_| "main".into());
     if let Some(why) = needed_because(&name, &home) {
-        let d = gtk::AlertDialog::builder()
-            .modal(true)
-            .message(format!("{name} can't be deleted"))
-            .detail(format!(
+        question(
+            &ui.window,
+            &format!("{name} can't be deleted"),
+            &format!(
                 "The board can't do without it: {why}. Change it instead, or use Versions published… to put an earlier version back."
-            ))
-            .build();
-        d.show(Some(&ui.window));
+            ),
+            &[Answer {
+                icon: "window-close-symbolic",
+                word: "Close",
+                class: None,
+            }],
+            0,
+            0,
+            |_| {},
+        );
         return;
     }
     let leading: Vec<String> = super::screen_names(&dirs)
@@ -527,32 +546,39 @@ fn delete_screen(app: &Shared, ui: &Ui) {
             leading.join(", ")
         ));
     }
-    confirm(ui, &format!("Delete {name}?"), &text, "Delete it", true, {
-        let (app, ui) = (app.clone(), ui.clone());
-        move || {
-            {
-                let mut a = app.borrow_mut();
-                a.doc = None;
-                a.selection.clear();
-                a.set_for = None;
-                a.generation += 1;
+    confirm(
+        ui,
+        &format!("Delete {name}?"),
+        &text,
+        ("edit-delete-symbolic", "Delete it"),
+        true,
+        {
+            let (app, ui) = (app.clone(), ui.clone());
+            move || {
+                {
+                    let mut a = app.borrow_mut();
+                    a.doc = None;
+                    a.selection.clear();
+                    a.set_for = None;
+                    a.generation += 1;
+                }
+                let r = dirs.places().delete(&name, now());
+                if let Ok(true) = r {
+                    note(&dirs, &format!("deleted the screen {name}"));
+                }
+                fill_screens(&app, &ui);
+                refresh(&app, &ui);
+                ui.canvas.queue_draw();
+                say(
+                    &ui,
+                    r.map(|was| match was {
+                        true => format!("Deleted {name}. Its published versions are kept, to put it back."),
+                        false => format!("Deleted your draft of {name}."),
+                    }),
+                );
             }
-            let r = dirs.places().delete(&name, now());
-            if let Ok(true) = r {
-                note(&dirs, &format!("deleted the screen {name}"));
-            }
-            fill_screens(&app, &ui);
-            refresh(&app, &ui);
-            ui.canvas.queue_draw();
-            say(
-                &ui,
-                r.map(|was| match was {
-                    true => format!("Deleted {name}. Its published versions are kept, to put it back."),
-                    false => format!("Deleted your draft of {name}."),
-                }),
-            );
-        }
-    });
+        },
+    );
 }
 
 /// The window listing the versions of the open screen published.
@@ -630,12 +656,12 @@ fn versions(app: &Shared, ui: &Ui) {
         });
     }
     rows.select_row(rows.row_at_index(0).as_ref());
-    let back = gtk::Button::with_label("Put it back as a draft");
+    let back = thea_icons::worded("document-revert-symbolic", "Put it back as a draft");
     back.add_css_class("suggested-action");
     back.set_tooltip_text(Some(
         "Open this version as your draft of the screen, to look over and publish again",
     ));
-    let close = gtk::Button::with_label("Close");
+    let close = thea_icons::worded("window-close-symbolic", "Close");
     let side = gtk::ScrolledWindow::builder()
         .child(&rows)
         .hscrollbar_policy(gtk::PolicyType::Never)
@@ -675,7 +701,7 @@ fn versions(app: &Shared, ui: &Ui) {
                     &ui,
                     "Replace your draft?",
                     &format!("{name} has a draft not yet published. Putting this version back replaces it."),
-                    "Replace the draft",
+                    ("document-revert-symbolic", "Replace the draft"),
                     true,
                     go,
                 );
@@ -783,31 +809,41 @@ fn dialog_with(
     dialog.set_default_widget(Some(yes));
     let d = dialog.clone();
     no.connect_clicked(move |_| d.close());
+    escape_closes(&dialog);
     dialog
 }
 
-/// Asks before `then`: `text`, with Cancel and `yes`.
-fn confirm(ui: &Ui, title: &str, text: &str, yes: &str, risky: bool, then: impl Fn() + 'static) {
-    let label = gtk::Label::new(Some(text));
-    label.set_wrap(true);
-    label.set_max_width_chars(60);
-    label.set_xalign(0.0);
-    let yes = gtk::Button::with_label(yes);
-    yes.add_css_class(if risky {
-        "destructive-action"
-    } else {
-        "suggested-action"
+/// Asks before `then`: `text`, with Cancel and `yes` (its icon `icon`).
+/// Cancel is what Enter and Escape do.
+fn confirm(
+    ui: &Ui,
+    title: &str,
+    text: &str,
+    (icon, yes): (&str, &str),
+    risky: bool,
+    then: impl Fn() + 'static,
+) {
+    let answers = [
+        Answer {
+            icon: "window-close-symbolic",
+            word: "Cancel",
+            class: None,
+        },
+        Answer {
+            icon,
+            word: yes,
+            class: Some(if risky {
+                "destructive-action"
+            } else {
+                "suggested-action"
+            }),
+        },
+    ];
+    question(&ui.window, title, text, &answers, 0, 0, move |i| {
+        if i == 1 {
+            then();
+        }
     });
-    let no = gtk::Button::with_label("Cancel");
-    let dialog = dialog_with(ui, title, &yes, &no, |body| body.append(&label));
-    // Cancel is what Enter does.
-    dialog.set_default_widget(Some(&no));
-    let d = dialog.clone();
-    yes.connect_clicked(move |_| {
-        d.close();
-        then();
-    });
-    dialog.present();
 }
 
 /// What the subtitle adds after the screen's name.

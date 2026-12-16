@@ -429,7 +429,7 @@ fn fill(app: &Shared, ui: &Ui, window: &gtk::Window) {
         .build();
     scroll.set_widget_name("checks");
     body.append(&scroll);
-    let close = gtk::Button::with_label("Close");
+    let close = thea_icons::worded("window-close-symbolic", "Close");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.append(&close);
@@ -457,11 +457,12 @@ fn row(app: &Shared, ui: &Ui, need: &Need, what: &str) -> gtk::Box {
     label.set_wrap(true);
     label.set_xalign(0.0);
     label.set_hexpand(true);
-    let select = gtk::Button::with_label("Select");
-    select.set_valign(gtk::Align::Center);
-    select.set_tooltip_text(Some(
+    let select = thea_icons::tool(
+        "find-location-symbolic",
+        "Select",
         "Select it on the canvas, to change it in the Selected panel",
-    ));
+    );
+    select.set_valign(gtk::Align::Center);
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     b.set_margin_start(8);
     b.set_margin_end(8);
@@ -474,11 +475,12 @@ fn row(app: &Shared, ui: &Ui, need: &Need, what: &str) -> gtk::Box {
     }
     b.append(&select);
     if picture {
-        let deco = gtk::Button::with_label("Only decoration");
-        deco.set_valign(gtk::Align::Center);
-        deco.set_tooltip_text(Some(
+        let deco = thea_icons::tool(
+            "thea-decoration-symbolic",
+            "Only decoration",
             "It shows nothing a member needs to know: screen readers pass over it",
-        ));
+        );
+        deco.set_valign(gtk::Align::Center);
         let (app, ui, path) = (app.clone(), ui.clone(), path.clone());
         deco.connect_clicked(move |_| {
             {
@@ -496,9 +498,12 @@ fn row(app: &Shared, ui: &Ui, need: &Need, what: &str) -> gtk::Box {
         b.append(&deco);
     }
     if let Some(words) = need.suggest.clone() {
-        let use_tip = gtk::Button::with_label("Use its tip");
+        let use_tip = thea_icons::tool(
+            "thea-speech-symbolic",
+            "Use its tip",
+            &format!("Screen readers say \"{words}\""),
+        );
         use_tip.set_valign(gtk::Align::Center);
-        use_tip.set_tooltip_text(Some(&format!("Screen readers say \"{words}\"")));
         let (app, ui, path) = (app.clone(), ui.clone(), path.clone());
         use_tip.connect_clicked(move |_| {
             {

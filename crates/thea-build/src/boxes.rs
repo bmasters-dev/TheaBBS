@@ -331,8 +331,13 @@ pub fn settings(app: &Shared, ui: &Ui, index: usize) {
     pictures.set_selected(u32::from(b.fill_pictures));
     let anchor = gtk::DropDown::from_strings(&Anchor::ALL.map(Anchor::word));
     anchor.set_selected(Anchor::ALL.iter().position(|x| *x == b.anchor).unwrap_or(4) as u32);
-    let delete = gtk::Button::with_label("Remove the box");
+    let delete = thea_icons::tool(
+        "edit-delete-symbolic",
+        "Remove the box",
+        "Take the snap box away; what it holds stays where it is",
+    );
     delete.add_css_class("destructive-action");
+    delete.set_halign(gtk::Align::Start);
 
     let grid = gtk::Grid::new();
     grid.set_row_spacing(6);

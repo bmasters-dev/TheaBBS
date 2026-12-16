@@ -231,12 +231,17 @@ pub fn edit_steps(
         .hexpand(true)
         .build();
     let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let add = gtk::Button::with_label("Add a step…");
+    let add = thea_icons::tool(
+        "list-add-symbolic",
+        "Add a step…",
+        "Choose a step to add at the end",
+    );
     add.add_css_class("suggested-action");
-    let change = gtk::Button::with_label("Change…");
-    let remove = gtk::Button::with_label("Remove");
-    let up = gtk::Button::with_label("Move up");
-    let down = gtk::Button::with_label("Move down");
+    let change = thea_icons::tool("document-edit-symbolic", "Change…", "Change the chosen step");
+    let remove = thea_icons::tool("list-remove-symbolic", "Remove", "Take the chosen step out");
+    let up = thea_icons::tool("go-up-symbolic", "Move up", "Do the chosen step sooner");
+    let down = thea_icons::tool("go-down-symbolic", "Move down", "Do the chosen step later");
+    side.set_valign(gtk::Align::Start);
     for b in [&add, &change, &remove, &up, &down] {
         side.append(b);
     }
@@ -246,8 +251,8 @@ pub fn edit_steps(
     body.append(&middle);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
-    let cancel = gtk::Button::with_label("Cancel");
-    let ok = gtk::Button::with_label("OK");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
+    let ok = thea_icons::worded("object-select-symbolic", "OK");
     ok.add_css_class("suggested-action");
     buttons.append(&cancel);
     buttons.append(&ok);
@@ -460,11 +465,14 @@ fn pick_entry_described(words: Vec<(String, String)>, now: &str, none: &str) -> 
     let menu = gtk::MenuButton::builder().popover(&pop).build();
     if words.is_empty() {
         menu.set_sensitive(false);
-        menu.set_tooltip_text(Some(&format!("{none}; you can type a name")));
+        thea_icons::name_it(
+            &menu,
+            "Choose from the list",
+            &format!("{none}; you can type a name"),
+        );
     } else {
-        menu.set_tooltip_text(Some("Choose from the list"));
+        thea_icons::name_it(&menu, "Choose from the list", "");
     }
-    menu.update_property(&[gtk::accessible::Property::Label("Choose from the list")]);
     {
         let (entry, pop) = (entry.clone(), pop.clone());
         list.connect_row_activated(move |_, row| {
@@ -569,8 +577,8 @@ fn edit_step(parent: &gtk::Window, names: Rc<Names>, start: Option<Action>, done
     body.append(&both);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
-    let cancel = gtk::Button::with_label("Cancel");
-    let ok = gtk::Button::with_label("OK");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
+    let ok = thea_icons::worded("object-select-symbolic", "OK");
     ok.add_css_class("suggested-action");
     buttons.append(&cancel);
     buttons.append(&ok);
@@ -713,12 +721,12 @@ fn edit_step(parent: &gtk::Window, names: Rc<Names>, start: Option<Action>, done
                     Slot::Steps => {
                         let shown = wrapped(&steps_words(&now));
                         shown.set_hexpand(true);
-                        let b = gtk::Button::with_label("Steps…");
+                        let b = thea_icons::tool(
+                            "thea-steps-symbolic",
+                            "Steps…",
+                            &format!("Choose the steps for {}", part.label.to_lowercase()),
+                        );
                         b.set_valign(gtk::Align::Start);
-                        b.set_tooltip_text(Some(&format!(
-                            "Choose the steps for {}",
-                            part.label.to_lowercase()
-                        )));
                         let (state, names, win, shown2) =
                             (state.clone(), names.clone(), win.clone(), shown.clone());
                         let label = part.label;
@@ -824,8 +832,8 @@ fn finish(parent: &gtk::Window, title: &str, body: &gtk::Box) -> (gtk::Window, g
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.set_margin_top(6);
-    let cancel = gtk::Button::with_label("Cancel");
-    let ok = gtk::Button::with_label("OK");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
+    let ok = thea_icons::worded("object-select-symbolic", "OK");
     ok.add_css_class("suggested-action");
     buttons.append(&cancel);
     buttons.append(&ok);
@@ -1023,7 +1031,11 @@ pub fn edit_condition(parent: &gtk::Window, names: Rc<Names>, now: &str, done: R
     body.append(&top);
     let rows = gtk::Box::new(gtk::Orientation::Vertical, 6);
     body.append(&rows);
-    let add = gtk::Button::with_label("Add a test");
+    let add = thea_icons::tool(
+        "list-add-symbolic",
+        "Add a test",
+        "Add one more test to the condition",
+    );
     add.set_halign(gtk::Align::Start);
     body.append(&add);
     let reads = wrapped("");
@@ -1222,7 +1234,8 @@ pub fn edit_condition(parent: &gtk::Window, names: Rc<Names>, now: &str, done: R
                         }
                     });
                 }
-                let remove = gtk::Button::with_label("Remove");
+                let remove = thea_icons::tool("list-remove-symbolic", "Remove", "Take this test out");
+                remove.set_valign(gtk::Align::Center);
                 {
                     let (tests, refill) = (tests.clone(), refill.clone());
                     remove.connect_clicked(move |_| {
@@ -1326,7 +1339,11 @@ fn steps_row(
 ) -> gtk::Box {
     let shown = wrapped(&steps_words(&Value::Steps(steps_now.borrow().clone())));
     shown.set_hexpand(true);
-    let b = gtk::Button::with_label("Steps…");
+    let b = thea_icons::tool(
+        "thea-steps-symbolic",
+        "Steps…",
+        "Choose the steps, from lists in plain words",
+    );
     b.set_valign(gtk::Align::Start);
     let parent = parent.clone();
     {
@@ -1452,18 +1469,32 @@ pub fn edit_menus(
         .hexpand(true)
         .build();
     let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let add_menu = gtk::Button::with_label("Add a menu…");
-    let add_item = gtk::Button::with_label("Add an item…");
-    let add_line = gtk::Button::with_label("Add a line");
-    let add_sub = gtk::Button::with_label("Add a submenu…");
-    let add_group = gtk::Button::with_label("Add “only when”…");
-    add_group.set_tooltip_text(Some(
+    let add_menu = thea_icons::tool("thea-menu-add-symbolic", "Add a menu…", "Add a menu to the bar");
+    let add_item = thea_icons::tool(
+        "list-add-symbolic",
+        "Add an item…",
+        "Add an item to the chosen menu, with what it does",
+    );
+    let add_line = thea_icons::tool(
+        "thea-separator-symbolic",
+        "Add a line",
+        "Add a line between the chosen menu's items",
+    );
+    let add_sub = thea_icons::tool(
+        "thea-submenu-symbolic",
+        "Add a submenu…",
+        "Add a menu inside the chosen menu",
+    );
+    let add_group = thea_icons::tool(
+        "thea-condition-symbolic",
+        "Add “only when”…",
         "A group shown only when a condition holds, with what shows otherwise",
-    ));
-    let change = gtk::Button::with_label("Change…");
-    let remove = gtk::Button::with_label("Remove");
-    let up = gtk::Button::with_label("Move up");
-    let down = gtk::Button::with_label("Move down");
+    );
+    let change = thea_icons::tool("document-edit-symbolic", "Change…", "Change the chosen entry");
+    let remove = thea_icons::tool("list-remove-symbolic", "Remove", "Take the chosen entry out");
+    let up = thea_icons::tool("go-up-symbolic", "Move up", "Move the chosen entry up");
+    let down = thea_icons::tool("go-down-symbolic", "Move down", "Move the chosen entry down");
+    side.set_valign(gtk::Align::Start);
     for b in [&add_menu, &add_item, &add_line, &add_sub, &add_group] {
         side.append(b);
     }
@@ -1761,10 +1792,15 @@ pub fn edit_timers(
         .hexpand(true)
         .build();
     let side = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let add = gtk::Button::with_label("Add a timer…");
+    let add = thea_icons::tool(
+        "list-add-symbolic",
+        "Add a timer…",
+        "Add a timer: after a set time, it does its steps",
+    );
     add.add_css_class("suggested-action");
-    let change = gtk::Button::with_label("Change…");
-    let remove = gtk::Button::with_label("Remove");
+    let change = thea_icons::tool("document-edit-symbolic", "Change…", "Change the chosen timer");
+    let remove = thea_icons::tool("list-remove-symbolic", "Remove", "Take the chosen timer out");
+    side.set_valign(gtk::Align::Start);
     for b in [&add, &change, &remove] {
         side.append(b);
     }

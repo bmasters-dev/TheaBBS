@@ -11,6 +11,7 @@ use thea_build::seeas::{self, Board, Outcome, Viewer};
 use thea_screen::resolve::{Control, RItem};
 use thea_screen::types::Action;
 
+use super::buttons::{Answer, escape_closes, question};
 use super::{Shared, Ui, open, refresh, say, screen_names, show_selection, sync_item_list};
 
 /// Where a screen's Home goes: a new board's home screen.
@@ -122,9 +123,6 @@ pub fn header(app: &Shared, ui: &Ui) -> gtk::Box {
     ui.see_as.set_menu_model(Some(&menu));
     show_label(app, ui);
 
-    ui.try_it.set_tooltip_text(Some(
-        "See the screen as a member does, with no grid or boxes, and its buttons working: they go to other screens and set flags (Esc stops)",
-    ));
     {
         let (app, ui2) = (app.clone(), ui.clone());
         ui.try_it
@@ -144,11 +142,15 @@ fn show_label(app: &Shared, ui: &Ui) {
     } else {
         ""
     };
-    ui.see_as.set_label(&format!("As: {short}{more}"));
-    ui.see_as.set_tooltip_text(Some(&format!(
-        "Drawn as {} sees it. Choose who: their flags and the board's settings decide the screen's conditions",
-        a.viewer.label
-    )));
+    ui.see_as_label.set_text(&format!("{short}{more}"));
+    thea_icons::name_it(
+        &ui.see_as,
+        "As",
+        &format!(
+            "Drawn as {} sees it. Choose who: their flags and the board's settings decide the screen's conditions",
+            a.viewer.label
+        ),
+    );
 }
 
 fn set_viewer(app: &Shared, ui: &Ui, v: Viewer) {
@@ -176,9 +178,9 @@ fn ask_member(app: &Shared, ui: &Ui) {
     note.set_wrap(true);
     note.set_xalign(0.0);
     note.add_css_class("dim-label");
-    let go = gtk::Button::with_label("See it as them");
+    let go = thea_icons::worded("avatar-default-symbolic", "See it as them");
     go.add_css_class("suggested-action");
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = thea_icons::worded("window-close-symbolic", "Cancel");
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.append(&cancel);
@@ -201,6 +203,7 @@ fn ask_member(app: &Shared, ui: &Ui) {
         .child(&body)
         .build();
     dialog.set_default_widget(Some(&go));
+    escape_closes(&dialog);
     {
         let d = dialog.clone();
         cancel.connect_clicked(move |_| d.close());
@@ -351,27 +354,50 @@ fn run(app: &Shared, ui: &Ui, actions: &[Action]) {
             Outcome::Flag(t) => notes.push(t),
             Outcome::OnBoard(w) => notes.push(format!("on the board this {w}")),
             Outcome::Message(t) => {
-                gtk::AlertDialog::builder()
-                    .message(t)
-                    .modal(true)
-                    .build()
-                    .show(Some(&ui.window));
+                // The screen's own message, as the terminal shows it.
+                question(
+                    &ui.window,
+                    "Message",
+                    &t,
+                    &[Answer {
+                        icon: "window-close-symbolic",
+                        word: "Close",
+                        class: None,
+                    }],
+                    0,
+                    0,
+                    |_| {},
+                );
             }
             Outcome::Confirm { text, yes, no } => {
                 let (app, ui2) = (app.clone(), ui.clone());
-                gtk::AlertDialog::builder()
-                    .message(text)
-                    .buttons(["No", "Yes"])
-                    .cancel_button(0)
-                    .default_button(1)
-                    .modal(true)
-                    .build()
-                    .choose(Some(&ui.window), None::<&gio::Cancellable>, move |r| {
-                        let branch = if r == Ok(1) { &yes } else { &no };
+                // The screen's own question: Yes is what Enter does, as in
+                // the terminal; Escape is No.
+                question(
+                    &ui.window,
+                    "Question",
+                    &text,
+                    &[
+                        Answer {
+                            icon: "window-close-symbolic",
+                            word: "No",
+                            class: None,
+                        },
+                        Answer {
+                            icon: "object-select-symbolic",
+                            word: "Yes",
+                            class: Some("suggested-action"),
+                        },
+                    ],
+                    1,
+                    0,
+                    move |i| {
+                        let branch = if i == 1 { &yes } else { &no };
                         if !branch.is_empty() {
                             run(&app, &ui2, branch);
                         }
-                    });
+                    },
+                );
             }
             Outcome::Goto(name) => {
                 notes.extend(go(app, ui, &name, false));

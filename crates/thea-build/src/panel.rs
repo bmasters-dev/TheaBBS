@@ -68,7 +68,11 @@ impl Panel {
             .css_classes(["dim-label"])
             .label("Every field, as written in the screen file. Ctrl+Enter or Apply keeps a change.")
             .build();
-        let apply = gtk::Button::with_label("Apply");
+        let apply = thea_icons::tool(
+            "object-select-symbolic",
+            "Apply",
+            "Keep the change to the text above (Ctrl+Enter)",
+        );
         apply.set_halign(gtk::Align::End);
         let inner = gtk::Box::new(gtk::Orientation::Vertical, 6);
         inner.set_margin_start(12);
@@ -517,13 +521,20 @@ fn control(
             // What a button does, the menu bar and the timers, chosen from
             // lists in plain words.
             frame.set_hexpand(true);
-            let choose = gtk::Button::with_label("Choose…");
+            let choose = thea_icons::tool(
+                match prop.key {
+                    "menus" => "thea-menu-add-symbolic",
+                    "timers" => "alarm-symbolic",
+                    _ => "thea-steps-symbolic",
+                },
+                "Choose…",
+                match prop.key {
+                    "menus" => "Build the menu bar from lists, in plain words",
+                    "timers" => "Choose the timers and what they do, in plain words",
+                    _ => "Choose what it does from lists, in plain words",
+                },
+            );
             choose.set_valign(gtk::Align::Start);
-            choose.set_tooltip_text(Some(match prop.key {
-                "menus" => "Build the menu bar from lists, in plain words",
-                "timers" => "Choose the timers and what they do, in plain words",
-                _ => "Choose what it does from lists, in plain words",
-            }));
             let weak = view.downgrade();
             choose.connect_clicked(move |_| {
                 let Some(view) = weak.upgrade() else { return };
@@ -635,13 +646,19 @@ fn with_helper(
     use super::helpers;
     use std::rc::Rc;
     field.set_hexpand(true);
-    let choose = gtk::Button::with_label("Choose…");
+    let choose = thea_icons::tool(
+        match prop.key {
+            "field_kind" | "on_hover" | "on_press" => "document-edit-symbolic",
+            _ => "thea-condition-symbolic",
+        },
+        "Choose…",
+        match prop.key {
+            "field_kind" => "Choose the kind of field from a list",
+            "on_hover" | "on_press" => "Choose the look from a list",
+            _ => "Build the condition from tests, in plain words",
+        },
+    );
     choose.set_valign(gtk::Align::Start);
-    choose.set_tooltip_text(Some(match prop.key {
-        "field_kind" => "Choose the kind of field from a list",
-        "on_hover" | "on_press" => "Choose the look from a list",
-        _ => "Build the condition from tests, in plain words",
-    }));
     let weak = entry.downgrade();
     choose.connect_clicked(move |_| {
         let Some(entry) = weak.upgrade() else { return };
@@ -772,8 +789,11 @@ fn file_control(
             }
         });
     }
-    let add = gtk::Button::with_label("Add…");
-    add.set_tooltip_text(Some(&format!("Add a {} from the computer", kind.word())));
+    let add = thea_icons::tool(
+        "list-add-symbolic",
+        "Add…",
+        &format!("Add a {} from the computer", kind.word()),
+    );
     {
         let (app, ui) = (app.clone(), ui.clone());
         add.connect_clicked(move |_| {
