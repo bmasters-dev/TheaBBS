@@ -155,8 +155,16 @@ pub async fn fill(d: &mut Demo) -> R<()> {
     // The newest uploads by members whose uploads wait are waiting still,
     // unless the manifest said which.
     if !plan.iter().any(|u| u.pending) {
+        // Only uploads that really wait: trusted members' skip it.
+        let mut waits = vec![false; d.people.len()];
+        for (i, p) in d.people.iter().enumerate() {
+            let flags = d.store.flags_of(p.id).await.map_err(st)?;
+            waits[i] = !flags
+                .iter()
+                .any(|f| f == thea_server::files::TRUSTED || f == "admin");
+        }
         let mut newest: Vec<usize> = (0..plan.len())
-            .filter(|i| plan[*i].by != admin && plan[*i].by != demo)
+            .filter(|i| plan[*i].by != admin && plan[*i].by != demo && waits[plan[*i].by])
             .collect();
         newest.sort_by_key(|i| std::cmp::Reverse(plan[*i].at));
         for i in newest.into_iter().take(2) {
