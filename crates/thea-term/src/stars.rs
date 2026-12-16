@@ -10,6 +10,8 @@ use thea_proto::files::{FileInfo, stars_words};
 
 const FULL: &str = "\u{2605}";
 const EMPTY: &str = "\u{2606}";
+/// Room for the longest usual words, "★ 4.3 (12) · yours: 4".
+const RATING_CHARS: i32 = 22;
 
 /// The rating in words: "★ 4.3 (12)", or "" when no one rated it.
 pub fn rating_words(f: &FileInfo) -> String {
@@ -67,9 +69,16 @@ impl Stars {
             widget.append(&b);
             buttons.push(b);
         }
+        // One width whatever it says (#138 T2): in a row that is centered or
+        // ends at the right, growing text would move the stars, and a
+        // second click on "the same stars" would land on others.
         let rating = gtk::Label::new(None);
         rating.add_css_class("dim-label");
         rating.set_margin_start(6);
+        rating.set_xalign(0.0);
+        rating.set_width_chars(RATING_CHARS);
+        rating.set_max_width_chars(RATING_CHARS);
+        rating.set_ellipsize(gtk::pango::EllipsizeMode::End);
         widget.append(&rating);
         Stars {
             widget,
@@ -104,6 +113,7 @@ impl Stars {
         };
         if self.rating.text() != words {
             self.rating.set_text(&words);
+            self.rating.set_tooltip_text(Some(&words));
         }
     }
 }
