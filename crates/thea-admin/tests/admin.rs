@@ -217,7 +217,42 @@ fn init_then_users() {
         ],
         "",
     );
-    assert!(ok && out.contains("Defined trivia"), "{out}");
+    assert!(
+        ok && out.contains("Defined the flag trivia, which screens may set"),
+        "{out}"
+    );
+    // A change keeps what is not said; `no` turns a switch off (A20).
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "flag",
+            "define",
+            "trivia",
+            "--description",
+            "quiz night",
+        ],
+        "",
+    );
+    assert!(
+        ok && out.contains("Changed the flag trivia, which screens may set"),
+        "{out}"
+    );
+    let (ok, out) = admin(
+        &[
+            "--config",
+            b,
+            "flag",
+            "define",
+            "trivia",
+            "--screen-settable",
+            "no",
+        ],
+        "",
+    );
+    assert!(ok && !out.contains("screens may set"), "{out}");
+    let (_, out) = admin(&["--config", b, "flag", "list"], "");
+    assert!(out.contains("quiz night"), "{out}");
     let (ok, out) = admin(&["--config", b, "flag", "define", "not"], "");
     assert!(!ok && out.contains("condition language"), "{out}");
     // Joining.
@@ -688,6 +723,32 @@ fn the_activity_log() {
     assert!(!out.contains("Ann made") && out.contains("chat hours"), "{out}");
     let (ok, out) = admin(&["--config", b, "activity", "--kind", "lunch"], "");
     assert!(!ok && out.contains("not a kind"), "{out}");
+
+    // Templates and what is done to a member are logged, under the
+    // member (A8, A27).
+    for args in [
+        &["template", "create", "powerful"][..],
+        &["template", "flags", "powerful", "admin"],
+        &["template", "allow", "powerful", "minutes", "day", "unlimited"],
+        &["user", "template", "Ann", "powerful", "--minimum"],
+        &["user", "flag", "Ann", "+games"],
+    ] {
+        let (ok, out) = admin(&[&["--config", b][..], args].concat(), "");
+        assert!(ok, "{args:?}: {out}");
+    }
+    let (_, out) = admin(&["--config", b, "activity", "--kind", "setting"], "");
+    for want in [
+        "made the template powerful",
+        "the template powerful gives admin now (0 members on it)",
+        "the template powerful: minutes per day is unlimited",
+    ] {
+        assert!(out.contains(want), "{want}: {out}");
+    }
+    let (_, out) = admin(&["--config", b, "activity", "user", "ann"], "");
+    assert!(
+        out.contains("gave Ann at least what powerful gives") && out.contains("gave the flag games to Ann"),
+        "{out}"
+    );
 
     // A member waiting for approval (as joining in approval mode leaves
     // one), then approved here.

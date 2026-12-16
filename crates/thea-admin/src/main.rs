@@ -98,9 +98,11 @@ usage:
       templates for joining, approval, guests and ended accounts stay.
   thea-admin [--config <file or board folder>] flag list
   thea-admin [--config <file or board folder>] flag define <name> [--description <text>]
-      [--screen-settable] [--everyone]
+      [--screen-settable [yes|no]] [--everyone [yes|no]]
       --screen-settable lets screens set and clear it (SetFlag, ...);
-      --everyone gives it to every user.
+      --everyone gives it to every member. Defining a flag that exists
+      changes it: what you leave out stays as it was (`no` turns a
+      switch off).
   thea-admin [--config <file or board folder>] flag remove <name> [--yes]
       Takes the flag off the board: its definition, and from every member
       and template that has it. Asks first when someone has it (a script
@@ -433,6 +435,24 @@ fn modern_command(word: &str) -> &str {
         .map_or(word, |(_, new)| new)
 }
 
+/// Takes `--flag`, `--flag yes` or `--flag no` out of `args`: `None` when
+/// it isn't there, so a change to a flag keeps what was not said (A20).
+fn yes_no_switch(args: &mut Vec<String>, flag: &str) -> Option<bool> {
+    let i = args.iter().position(|a| a == flag)?;
+    args.remove(i);
+    match args.get(i).map(String::as_str) {
+        Some("yes") => {
+            args.remove(i);
+            Some(true)
+        }
+        Some("no") => {
+            args.remove(i);
+            Some(false)
+        }
+        _ => Some(true),
+    }
+}
+
 fn switch(args: &mut Vec<String>, flag: &str) -> bool {
     let before = args.len();
     args.retain(|a| a != flag);
@@ -490,8 +510,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
     // `--admin` and `--forum` are the words before D-83.
     let admin = switch(&mut args, "--admin") | switch(&mut args, "--sysop");
     let minimum = switch(&mut args, "--minimum");
-    let settable = switch(&mut args, "--screen-settable");
-    let everyone = switch(&mut args, "--everyone");
+    let settable = yes_no_switch(&mut args, "--screen-settable");
+    let everyone = yes_no_switch(&mut args, "--everyone");
     let replace = switch(&mut args, "--replace");
     let forum = match option(&mut args, "--forum")? {
         Some(f) => Some(f),
@@ -591,8 +611,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note_about(
                 &store,
                 Kind::Setting,
-                None,
                 Some(u.id),
+                None,
                 format!("gave {} a temporary password", u.username),
             )
             .await;
@@ -723,7 +743,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     } else {
                         format!("took the flag {flag} from {}", u.username)
                     };
-                    note_about(&store, Kind::Setting, None, Some(u.id), text).await;
+                    note_about(&store, Kind::Setting, Some(u.id), None, text).await;
                 }
                 println!(
                     "{}",
@@ -752,7 +772,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             } else {
                 format!("put {} on {}", u.username, t.name)
             };
-            note_about(&store, Kind::Setting, None, Some(u.id), text).await;
+            note_about(&store, Kind::Setting, Some(u.id), None, text).await;
             if minimum {
                 println!("{} has at least what {} gives.", u.username, t.name);
             } else {
@@ -803,6 +823,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             println!("Made the template {}.", t.name);
+            // Every template change is in the activity log (A8).
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("made the template {}", t.name),
+            )
+            .await;
             Ok(())
         }
         ["template", "flags", name] => {
@@ -837,15 +865,24 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             let flags = flags.as_slice();
             store.set_template_flags(t.id, flags).await.map_err(words_of)?;
-            println!(
-                "{} gives: {}.",
-                t.name,
-                if flags.is_empty() {
-                    "no flags".into()
-                } else {
-                    flags.join(", ")
-                }
-            );
+            let gives = if flags.is_empty() {
+                "no flags".to_string()
+            } else {
+                flags.join(", ").to_ascii_lowercase()
+            };
+            println!("{} gives: {gives}.", t.name);
+            let members = store.template_members(t.id).await.map_err(words_of)?;
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!(
+                    "the template {} gives {gives} now ({} on it)",
+                    t.name,
+                    count(members, "member", "members")
+                ),
+            )
+            .await;
             Ok(())
         }
         ["template", "allow", name, resource, period, amount] => {
@@ -857,11 +894,15 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?;
             let words = thea_server::amounts::words(resource, amount);
-            println!(
-                "{}: {} is {words}.",
-                t.name,
-                thea_server::amounts::name(resource, period)
-            );
+            let what = thea_server::amounts::name(resource, period);
+            println!("{}: {what} is {words}.", t.name);
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("the template {}: {what} is {words}", t.name),
+            )
+            .await;
             Ok(())
         }
         ["template", "screens", name, on @ ("on" | "off")] => {
@@ -904,26 +945,25 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["flag", "define", name] => {
             let store = open(config.as_deref()).await?;
             let old = store.flag_definition(name).await.map_err(words_of)?;
-            store
-                .define_flag(&FlagDefinition {
-                    name: name.to_string(),
-                    description: description
-                        .or_else(|| old.map(|o| o.description))
-                        .unwrap_or_default(),
-                    granted_to_all: everyone,
-                    screen_settable: settable,
-                })
-                .await
-                .map_err(words_of)?;
-            let mut text = format!("defined the flag {}", name.to_ascii_lowercase());
-            if everyone {
+            let d = FlagDefinition {
+                name: name.to_string(),
+                description: description
+                    .or_else(|| old.as_ref().map(|o| o.description.clone()))
+                    .unwrap_or_default(),
+                granted_to_all: everyone.unwrap_or_else(|| old.as_ref().is_some_and(|o| o.granted_to_all)),
+                screen_settable: settable.unwrap_or_else(|| old.as_ref().is_some_and(|o| o.screen_settable)),
+            };
+            store.define_flag(&d).await.map_err(words_of)?;
+            let verb = if old.is_some() { "changed" } else { "defined" };
+            let mut text = format!("{verb} the flag {}", name.to_ascii_lowercase());
+            if d.granted_to_all {
                 text.push_str(", which everyone has");
             }
-            if settable {
+            if d.screen_settable {
                 text.push_str(", which screens may set");
             }
-            note(&store, Kind::Setting, None, text).await;
-            println!("Defined {}.", name.to_ascii_lowercase());
+            note(&store, Kind::Setting, None, text.clone()).await;
+            println!("{}.", capitalized(&text));
             Ok(())
         }
         ["join"] => {
@@ -1176,8 +1216,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note_about(
                 &store,
                 Kind::Setting,
-                None,
                 Some(u.id),
+                None,
                 format!("turned two-step sign-in off for {}", u.username),
             )
             .await;
@@ -1197,8 +1237,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 note_about(
                     &store,
                     Kind::Setting,
-                    None,
                     Some(u.id),
+                    None,
                     format!("lifted the sign-in lock on {}", u.username),
                 )
                 .await;
@@ -2668,8 +2708,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             note_about(
                 &store,
                 Kind::Picture,
-                None,
                 Some(u.id),
+                None,
                 format!("removed {}'s picture", u.username),
             )
             .await;
