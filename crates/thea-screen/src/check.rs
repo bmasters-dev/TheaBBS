@@ -98,8 +98,10 @@ pub const BUILTIN_HANDLERS: [&str; 9] = [
 ];
 
 /// Keys that belong to the terminal and cannot be button keys
-/// (Go menu and moving between buttons, docs/terminal.md §1).
-pub const RESERVED_KEYS: [&str; 8] = ["Esc", "Escape", "Tab", "Left", "Right", "Up", "Down", "Alt"];
+/// (Go menu, moving between buttons and full screen, docs/terminal.md §1).
+pub const RESERVED_KEYS: [&str; 9] = [
+    "Esc", "Escape", "Tab", "Left", "Right", "Up", "Down", "Alt", "F11",
+];
 
 const NAMED_KEYS: [&str; 10] = [
     "Enter",

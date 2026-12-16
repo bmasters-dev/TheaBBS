@@ -195,6 +195,10 @@ impl ScreenArea {
             {
                 return glib::Propagation::Proceed;
             }
+            // F11 is the terminal's full screen, never a screen's key.
+            if key == gdk::Key::F11 {
+                return glib::Propagation::Proceed;
+            }
             let alt = state.contains(gdk::ModifierType::ALT_MASK);
             let command = state.contains(gdk::ModifierType::CONTROL_MASK);
             let shift = state.contains(gdk::ModifierType::SHIFT_MASK);

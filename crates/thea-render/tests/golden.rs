@@ -344,3 +344,40 @@ fn icon_layout_keeps_the_caption_room() {
     // No caption: in the middle.
     assert_eq!(icon_layout(&r, 16, IconPlace::Above, false).1, (92, 22, 16, 16));
 }
+
+#[test]
+fn margins_carry_the_pictures_edges() {
+    // A picture background with no margin setting: the margins beside the
+    // canvas take the colors along its edges, a little darker further out.
+    let screen = r##"
+Screen(
+    format: 1,
+    canvas: (640, 480),
+    background: Image(src: "img/pic.png", fit: Stretch),
+    items: [],
+)
+"##;
+    let frame = render(screen, (960, 480), &UiState::default());
+    let px = |x: u32, y: u32| {
+        let p = frame.pixmap.pixel(x, y).unwrap().demultiply();
+        [p.red() as i32, p.green() as i32, p.blue() as i32]
+    };
+    let (left, right) = (160, 800);
+    for y in [40, 240, 440] {
+        let edge = px(left, y);
+        let near = px(left - 1, y);
+        let far = px(0, y);
+        let close = |a: [i32; 3], b: [i32; 3], d: i32| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= d);
+        assert!(close(near, edge, 60), "row {y}: {near:?} next to {edge:?}");
+        assert!(
+            far.iter().sum::<i32>() <= near.iter().sum::<i32>(),
+            "row {y}: darker further out"
+        );
+        assert!(px(right, y) != [0, 0, 0], "row {y}: right margin filled");
+    }
+    // An explicit margin still wins.
+    let black = screen.replace("background:", "margin: Some(Solid(\"black\")),\n    background:");
+    let frame = render(&black, (960, 480), &UiState::default());
+    let p = frame.pixmap.pixel(10, 240).unwrap();
+    assert_eq!((p.red(), p.green(), p.blue()), (0, 0, 0));
+}

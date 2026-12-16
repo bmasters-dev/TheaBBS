@@ -93,6 +93,7 @@ fn main() -> glib::ExitCode {
     gapp.set_accels_for_action("win.back", &["<Alt>Left"]);
     gapp.set_accels_for_action("win.forward", &["<Alt>Right"]);
     gapp.set_accels_for_action("win.home", &["<Alt>Home"]);
+    gapp.set_accels_for_action("win.full-screen", &["F11"]);
     let parts = RefCell::new(Some((boards, sizes, fonts, config, cache, args.first().cloned())));
     gapp.connect_activate(move |gapp| {
         thea_canvas::gtk_view::use_mascot_icon();

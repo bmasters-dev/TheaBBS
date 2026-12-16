@@ -1074,3 +1074,17 @@ After the Cloud Nine demo, the work turns to making TheaBBS easy to install, bef
 - The README's Install section is rewritten for three readers: visiting boards (the
   terminal package), running a board (the package source and `install.sh`), and trying the
   demo. Every path is tried on the clean Debian 13 test VM before it's called done.
+
+### D-109 Margins carry the screen's edges, and the terminal has full screen (decided 2026-12-16)
+
+A screen is drawn for its canvas (16:9 by default); the terminal's window, short of its menu
+bar and status bar, is usually wider, so margins show beside the screen. They showed the
+background picture a second time at another size, which looked doubled.
+- With no `margin` setting, a picture background (any fit but tiles) now **carries its own
+  edges** into the margins: each row (or column) takes the color along the canvas edge beside
+  it, softened, darkening a little toward the window's side. The admin chose this from four
+  samples (the doubled picture, black, edge colors, full screen). Solid colors and tiles fill
+  the margins as before; `margin: Some(...)` still overrides.
+- The terminal gets **Window → Full screen (F11)**: the screen alone, with no menu bar or
+  status bar, so on a 16:9 display it fills edge to edge. F11 now belongs to the terminal and
+  can't be a button key.

@@ -93,6 +93,17 @@ impl MainUi {
         whole.append(&menubar);
         whole.append(&stack);
         window.set_child(Some(&whole));
+        {
+            // Full screen is the board's screen alone: no menu bar, no status bar.
+            let bar = status.bar.clone();
+            window.connect_fullscreened_notify(move |w| {
+                let shown = !w.is_fullscreen();
+                if let Some(menu) = whole.first_child() {
+                    menu.set_visible(shown);
+                }
+                bar.set_visible(shown);
+            });
+        }
         MainUi {
             window,
             area,
@@ -213,6 +224,9 @@ impl MainUi {
             each.append_item(&item);
         }
         windows.append_section(None, &each);
+        let screen = gio::Menu::new();
+        screen.append(Some("_Full screen"), Some("win.full-screen"));
+        windows.prepend_section(None, &screen);
         bar.append_submenu(Some("_Window"), &windows);
         append_menus(&bar, &facts.screen, "win.screen-menu");
         // A new bar in place of the old one, not a new model for it: GTK
@@ -221,6 +235,7 @@ impl MainUi {
         // guide test's A2, after a window was closed with the mouse over
         // the menu bar). An old bar taken away as a whole is safe.
         let new = gtk::PopoverMenuBar::from_model(Some(&bar));
+        new.set_visible(!self.window.is_fullscreen());
         if let Some(parent) = self.menubar.parent().and_downcast::<gtk::Box>() {
             parent.insert_child_after(&new, self.menubar.prev_sibling().as_ref());
             parent.remove(&self.menubar);
@@ -340,6 +355,24 @@ fn actions(window: &gtk::ApplicationWindow) {
         }
     });
     window.add_action(&sounds);
+    // F11: the board's screen fills the whole display, and back.
+    let full = gio::SimpleAction::new_stateful("full-screen", None, &false.to_variant());
+    {
+        let w = window.downgrade();
+        full.connect_activate(move |_, _| {
+            let Some(w) = w.upgrade() else { return };
+            if w.is_fullscreen() {
+                w.unfullscreen();
+            } else {
+                w.fullscreen();
+            }
+        });
+    }
+    {
+        let full = full.clone();
+        window.connect_fullscreened_notify(move |w| full.set_state(&w.is_fullscreen().to_variant()));
+    }
+    window.add_action(&full);
     let with_number = |name: &str, f: fn(&mut App, u32)| {
         let a = gio::SimpleAction::new(name, Some(glib::VariantTy::UINT32));
         a.connect_activate(move |_, v| {

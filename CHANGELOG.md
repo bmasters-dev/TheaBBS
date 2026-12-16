@@ -15,6 +15,8 @@ The newest is first. While a version is being made, its notes collect under **Un
   `demo/cloud-nine/build.sh` makes it; `thea-demo` (a new program for this only) fills a fresh
   board. The art, songs and videos were made with Flux, ACE-Step and Wan; the scripts that made
   them are kept beside it. Screenshots of all of it are in `screenshots/`.
+- **Full screen** (D-109): **Window → Full screen** (F11) gives the whole display to the board's
+  screen, with no menu bar or status bar. F11 can no longer be a button key.
 - **Icon buttons** (#125, D-106): the buttons of the terminal's own windows, `thea-conf` and the
   screen builder are small squares with an icon; resting the pointer on one shows its name, what
   it does and its shortcut, and screen readers say the name. Bars take fewer rows. Boxes that
@@ -146,6 +148,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- **Screen margins** (D-109): when the window's shape differs from the screen, a picture
+  background carries its own edge colors out into the margins, instead of being drawn again
+  at another size behind the screen.
 - **Wrong sign-in tries** (#128): five wrong passwords or codes lock a username only from the
   address that tried them, so a stranger can no longer lock a member or the admin out by name;
   twenty from one address, over any usernames, stop that address. Locks are kept in the

@@ -166,7 +166,7 @@ Image(rect: (0, 0, 1920, 1080), src: "img/main-bg.jpg", fit: Stretch),   // Stre
 background: Image(src: "img/castle.jpg", fit: Cover, opacity: Some(0.35), color: Some("navy")),
 ```
 
-When the window's shape differs from the canvas, the canvas is scaled to fit and centered, and the background fills the margins: a solid color extends, and a background image is drawn with `Cover` over the whole window, with the same opacity and color. Items never draw into the margins. Optional `margin: Some(Solid("#101010"))` on the screen overrides what fills them.
+When the window's shape differs from the canvas, the canvas is scaled to fit and centered, and the background fills the margins: a solid color extends, tiles run on, and any other background picture carries its own edges outward (D-109): each row of a margin at the side, or column of one above or below, takes the color along the canvas edge beside it, softened along that edge and a little darker toward the window's side, so every screen's margins match its own picture. Items never draw into the margins. Optional `margin: Some(Solid("#101010"))` on the screen overrides what fills them.
 
 ### 6.6 Cards
 
@@ -201,7 +201,7 @@ Button(
 ```
 
 - **Styles**: `Hotspot` (invisible: the drawing under it is the button), `Raised(caption)` (a 3-D button), `Flat(caption)`, `ImageButton(normal: src, hover: Option<src>, pressed: Option<src>)`.
-- **Key**: `None`, `AnyKey`, or `Key(name)`. Names: a letter or digit (`"F"`, `"7"`), `"F1"` to `"F24"`, `"Enter"`, `"Space"`, `"Backspace"`, `"Delete"`, `"Insert"`, `"PageUp"`, `"PageDown"`, `"Home"`, `"End"`. By default the `&` letter of the caption is the key. Esc and every Alt combination belong to the terminal's Go menu, and Tab and the arrow keys move between buttons (`docs/terminal.md` §1), so none of them can be a button key. Enter in a one-line field presses the screen's first button that sends the form.
+- **Key**: `None`, `AnyKey`, or `Key(name)`. Names: a letter or digit (`"F"`, `"7"`), `"F1"` to `"F24"`, `"Enter"`, `"Space"`, `"Backspace"`, `"Delete"`, `"Insert"`, `"PageUp"`, `"PageDown"`, `"Home"`, `"End"`. By default the `&` letter of the caption is the key. Esc and every Alt combination belong to the terminal's Go menu, F11 to its full screen, and Tab and the arrow keys move between buttons (`docs/terminal.md` §1), so none of them can be a button key. Enter in a one-line field presses the screen's first button that sends the form.
 - **Pointer**: the mouse pointer always turns into a pointing hand over a button, a hotspot included, so clickable areas can be found even when nothing is drawn. Fields you type into show a text cursor; tick boxes and choices show the hand.
 - **Effects** (optional): `on_hover` and `on_press` draw over the button's rectangle, with softly rounded corners: `Glow` (a white wash), `Darken` (a dark wash), `Outline(color)` (a line round the edge) or `Tint(color)` (a wash of that color; give it an alpha, such as `"#ffd70060"`). Without `on_press`, a pressed button shows its `on_hover` effect. A selected button (`Select(id, on: true)`) counts as pressed. They work on every style but are meant for `Hotspot`, which shows nothing by default:
 

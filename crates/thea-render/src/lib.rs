@@ -191,9 +191,14 @@ impl Renderer {
         };
 
         // Margins: the margin setting, else the background, over the whole window.
+        // A picture background (not tiles) with no margin setting carries its own
+        // edges on into the margins instead, once the canvas is drawn.
         let window = Transform::identity();
         let whole = (0.0, 0.0, ww as f32, wh as f32);
+        let carry = screen.margin.is_none()
+            && matches!(&screen.background, RBackground::Image { fit, .. } if *fit != Fit::Tile);
         match screen.margin.as_ref().unwrap_or(&screen.background) {
+            RBackground::Image { color: under, .. } if carry => c.pm.fill(color(*under)),
             RBackground::Solid(col) => c.pm.fill(color(*col)),
             RBackground::Image {
                 asset,
@@ -242,6 +247,9 @@ impl Renderer {
                 }
                 self.image(&mut c, *asset, canvas, *fit, 0, *opacity, t, true)
             }
+        }
+        if carry {
+            carry_edges(&mut c.pm, canvas_px);
         }
 
         for item in &screen.items {
@@ -965,5 +973,110 @@ pub fn icon_layout(r: &Rect, size: u32, place: IconPlace, captioned: bool) -> (R
         IconPlace::Left => ((x + pad + s, y, w - pad - s, h), (x + pad, y + (h - s) / 2, s, s)),
         IconPlace::Right => ((x, y, w - pad - s, h), (x + w - pad - s, y + (h - s) / 2, s, s)),
         IconPlace::Above => ((x, y + pad + s, w, h - pad - s), (x + (w - s) / 2, y + pad, s, s)),
+    }
+}
+
+/// Fills the margins around the canvas with the canvas's own edges, carried
+/// outward: each row (or column) takes the color along the canvas edge beside
+/// it, softened along the edge, and darkens a little toward the window's
+/// side. A sky stays a sky out to the window's edge, and every screen's
+/// margins match its own picture.
+fn carry_edges(pm: &mut Pixmap, canvas: tiny_skia::Rect) {
+    let (w, h) = (pm.width() as usize, pm.height() as usize);
+    let x0 = (canvas.left().round().max(0.0) as usize).min(w);
+    let x1 = (canvas.right().round().max(0.0) as usize).min(w);
+    let y0 = (canvas.top().round().max(0.0) as usize).min(h);
+    let y1 = (canvas.bottom().round().max(0.0) as usize).min(h);
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let px = pm.pixels_mut();
+    // The average of a band of pixels, as straight RGB.
+    let band =
+        |px: &[tiny_skia::PremultipliedColorU8], xs: std::ops::Range<usize>, ys: std::ops::Range<usize>| {
+            let (mut r, mut g, mut b, mut n) = (0u32, 0u32, 0u32, 0u32);
+            for y in ys {
+                for x in xs.clone() {
+                    let p = px[y * w + x].demultiply();
+                    r += u32::from(p.red());
+                    g += u32::from(p.green());
+                    b += u32::from(p.blue());
+                    n += 1;
+                }
+            }
+            let n = n.max(1) as f32;
+            [r as f32 / n, g as f32 / n, b as f32 / n]
+        };
+    // Softens a line of colors with a running average (radius in pixels).
+    let soften = |line: Vec<[f32; 3]>, radius: usize| -> Vec<[f32; 3]> {
+        (0..line.len())
+            .map(|i| {
+                let (a, b) = (i.saturating_sub(radius), (i + radius + 1).min(line.len()));
+                let mut s = [0.0f32; 3];
+                for c in &line[a..b] {
+                    for k in 0..3 {
+                        s[k] += c[k];
+                    }
+                }
+                s.map(|v| v / (b - a) as f32)
+            })
+            .collect()
+    };
+    let put = |px: &mut [tiny_skia::PremultipliedColorU8], x: usize, y: usize, c: [f32; 3], dark: f32| {
+        let f = 1.0 - 0.3 * dark;
+        let [r, g, b] = c.map(|v| (v * f).round().clamp(0.0, 255.0) as u8);
+        if let Some(p) = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, 255) {
+            px[y * w + x] = p;
+        }
+    };
+    let depth = 6;
+    let radius = ((y1 - y0).max(x1 - x0) / 40).max(4);
+    if x0 > 0 || x1 < w {
+        // Margins at the sides.
+        let left = soften(
+            (y0..y1)
+                .map(|y| band(px, x0..(x0 + depth).min(x1), y..y + 1))
+                .collect(),
+            radius,
+        );
+        let right = soften(
+            (y0..y1)
+                .map(|y| band(px, x1.saturating_sub(depth).max(x0)..x1, y..y + 1))
+                .collect(),
+            radius,
+        );
+        for y in 0..h {
+            let i = y.clamp(y0, y1 - 1) - y0;
+            for x in 0..x0 {
+                put(px, x, y, left[i], (x0 - x) as f32 / x0 as f32);
+            }
+            for x in x1..w {
+                put(px, x, y, right[i], (x + 1 - x1) as f32 / (w - x1) as f32);
+            }
+        }
+    }
+    if y0 > 0 || y1 < h {
+        // Margins above and below.
+        let top = soften(
+            (x0..x1)
+                .map(|x| band(px, x..x + 1, y0..(y0 + depth).min(y1)))
+                .collect(),
+            radius,
+        );
+        let bottom = soften(
+            (x0..x1)
+                .map(|x| band(px, x..x + 1, y1.saturating_sub(depth).max(y0)..y1))
+                .collect(),
+            radius,
+        );
+        for x in 0..w {
+            let i = x.clamp(x0, x1 - 1) - x0;
+            for y in 0..y0 {
+                put(px, x, y, top[i], (y0 - y) as f32 / y0 as f32);
+            }
+            for y in y1..h {
+                put(px, x, y, bottom[i], (y + 1 - y1) as f32 / (h - y1) as f32);
+            }
+        }
     }
 }
