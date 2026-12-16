@@ -839,7 +839,10 @@ impl StatusBar {
             .unwrap_or_default();
         set_label(&self.keys, &keys);
         self.keys.set_visible(!keys.is_empty());
-        self.busy.set_visible(o.user.is_some());
+        // Guests can't be asked to chat (T12): "Guest" is the board's name
+        // for one, and no member may take it.
+        self.busy
+            .set_visible(o.user.as_deref().is_some_and(|u| u != "Guest"));
         if self.busy.is_active() != o.live.busy {
             self.busy.set_active(o.live.busy);
         }

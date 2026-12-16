@@ -133,9 +133,9 @@ close, and you sign in again.
   approved. Meanwhile **F5 Chat with admin**
   lets you leave the admin a message.
 - Some boards let you **visit as a guest**, without an account: choose
-  **Visit as a guest**, with the username and password left empty. Guests
-  can read but not write: **Mail** and **Chat** are gray for them ("for
-  members"). Their **F5 Chat with admin** leaves the admin a message.
+  **Visit as a guest** (a username or password typed in is not used).
+  Guests can read but not write: **Mail** and **Chat** are gray for them
+  ("for members"), and so is the bottom bar's **F3 Mail**. Their **F5 Chat with admin** leaves the admin a message.
 - If the admin has reset your password, the board asks you to choose a
   new one when you sign in.
 

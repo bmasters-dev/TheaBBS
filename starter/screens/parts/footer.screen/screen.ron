@@ -9,7 +9,13 @@ Screen(
         Line(points: [(1, 1078), (1918, 1078), (1918, 1001)], pen: Pen(color: "gray", width: 2)),
         Button(rect: (20, 1012, 220, 56), style: Raised(caption: "Back"), key: Some(Key("Backspace")), tip: "The screen before this one", actions: [Back]),
         Button(rect: (260, 1012, 260, 56), style: Raised(caption: "F2 Main menu"), key: Some(Key("F2")), actions: [Goto("main")]),
-        Button(rect: (540, 1012, 220, 56), style: Raised(caption: "F3 Mail"), key: Some(Key("F3")), actions: [Goto("mail")]),
+        // Mail is for approved members only, as on the main menu.
+        If(when: "user.approved and not session.guest", then: [
+            Button(rect: (540, 1012, 220, 56), style: Raised(caption: "F3 Mail"), key: Some(Key("F3")), actions: [Goto("mail")]),
+        ], else: [
+            Rect(rect: (540, 1012, 220, 56), pen: Some(Pen(color: "gray")), fill: Solid("silver")),
+            Text(rect: (540, 1024, 220, 32), text: "F3 Mail", font: Font(face: "sans", size: (0, 24), style: []), color: "gray", align: Center),
+        ]),
         Button(rect: (780, 1012, 260, 56), style: Raised(caption: "F4 Who's online"), key: Some(Key("F4")), actions: [Goto("whos_online")]),
         Button(rect: (1060, 1012, 260, 56), style: Raised(caption: "F5 Chat with admin"), key: Some(Key("F5")), tip: "Ask {bbs.admin} to chat", actions: [ChatWithAdmin]),
         Text(rect: (1340, 1008, 340, 32), text: "{user.username} · on for {session.minutes_on} min", font: Font(face: "sans", size: (0, 22), style: []), color: "black", align: Right),

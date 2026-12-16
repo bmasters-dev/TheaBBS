@@ -5,7 +5,7 @@
   version: 1,
   blocks: [
     Heading(level: 1, runs: [(text: "Announcements")]),
-    Para(runs: [(text: "Welcome, "), (text: "{user.username}", style: (bold: true)), (text: ". This is visit number {user.visits:thousands} for you, and the board has {bbs.users:thousands} members.")]),
+    Para(runs: [(text: "Welcome to the board. It has "), (text: "{bbs.users:thousands}", style: (bold: true)), (text: " members so far.")]),
     Heading(level: 2, runs: [(text: "The board is new")]),
     Para(runs: [(text: "The forums, mail and chat are open. Say hello in "), (text: "General", style: (bold: true)), (text: ", or drop into the "), (text: "Lobby", style: (bold: true)), (text: " to talk. File libraries open soon; tell the admin what you would like to see.")]),
     Heading(level: 2, runs: [(text: "Private mail and private chat")]),
