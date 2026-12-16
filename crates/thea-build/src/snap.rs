@@ -310,6 +310,10 @@ fn carry(r: Rect, from: Rect, to: Rect) -> Rect {
     )
 }
 
+/// A cell taken: its index, the item that fills it, the item's box, and
+/// what shares the cell with it.
+type Taken<'a> = (usize, &'a ItemPath, &'a Item, Rect, Vec<(&'a ItemPath, Rect)>);
+
 /// Where the items in box `from` go when it becomes `to` (resized, or
 /// split differently): each item placed in a cell keeps its cell (the
 /// same one when the split is the same, else the cells taken are filled
@@ -321,7 +325,7 @@ pub fn reflow(from: &SnapBox, to: &SnapBox, members: &[(ItemPath, Item)]) -> Vec
     let old_cells = from.cells();
     let new_cells = to.cells();
     // Each cell taken: the item that fills it, and those sharing it.
-    let mut taken: Vec<(usize, &ItemPath, &Item, Rect, Vec<(&ItemPath, Rect)>)> = Vec::new();
+    let mut taken: Vec<Taken> = Vec::new();
     let mut riders: Vec<(usize, &ItemPath, Rect)> = Vec::new();
     for (path, item) in members {
         let Some(b) = geom::bounds(item).map(geom::normal) else {
