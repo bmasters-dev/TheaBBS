@@ -44,9 +44,10 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   folder `/ (root)`, Save. It's a repository setting, so Claude hasn't
   touched it; if you'd rather Claude did it for you, just say so. Nothing
   is needed before the release.
-- [ ] **High priority, whenever you get to it: Windows support for the
-  terminal.** Not a milestone; nothing waits for it (roadmap,
-  "Whenever"). Development stays on Debian: the terminal is
+- [ ] **Low priority, some day (decided 2026-12-16): Windows support for the
+  terminal, then perhaps the board (#148).** Not a milestone; nothing waits for it (roadmap,
+  "Whenever"). Rough size: the terminal in 2–3 working sessions, the board about as much
+  again; the slow part is the first GTK + GStreamer build for Windows. Development stays on Debian: the terminal is
   cross-compiled for Windows here, and a Windows 11 guest in VirtualBox
   is needed only to try the result. When you're ready to start, say so
   and we plan it together: the build, an installer, and how it gets its
