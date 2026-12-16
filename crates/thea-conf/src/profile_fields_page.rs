@@ -52,7 +52,7 @@ pub fn show(state: &Shared, pane: &gtk::ScrolledWindow, editing: Option<ProfileF
         down.set_sensitive(i < last);
         let edit = mk("document-edit-symbolic", "Change", "Change it in the form below");
         let remove = mk(
-            "edit-delete-symbolic",
+            "user-trash-symbolic",
             "Remove…",
             "Remove it, and every member's answer. Asks first.",
         );
@@ -184,7 +184,7 @@ fn form(
     go.add_css_class("suggested-action");
     line.append(&go);
     if !new {
-        let cancel = thea_icons::tool("process-stop-symbolic", "Cancel", "Leave the field as it was");
+        let cancel = thea_icons::tool("window-close-symbolic", "Cancel", "Leave the field as it was");
         let redraw = redraw.clone();
         cancel.connect_clicked(move |_| redraw(None));
         line.append(&cancel);

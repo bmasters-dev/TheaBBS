@@ -408,7 +408,7 @@ fn fill(app: &Shared, ui: &Ui, window: &gtk::Window) {
         list.append(&b);
     }
     if !hard.is_empty() {
-        list.append(&heading("Hard to read (for the viewer chosen in As:)"));
+        list.append(&heading("Hard to read (for the viewer chosen under As)"));
         let b = gtk::ListBox::new();
         b.add_css_class("boxed-list");
         for (path, what) in &hard {

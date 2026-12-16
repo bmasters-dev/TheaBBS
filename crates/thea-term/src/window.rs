@@ -1024,12 +1024,7 @@ fn chat_request_window(parent: &gtk::Window, p: &crate::live::ChatAsk) -> gtk::W
         .iter()
         .map(|(text, tip, answer)| {
             let answer = *answer;
-            let icon = match answer {
-                thea_proto::live::ChatAnswer::Accept => "call-start-symbolic",
-                thea_proto::live::ChatAnswer::Refuse => CANCEL_ICON,
-                thea_proto::live::ChatAnswer::DoNotDisturb => "notifications-disabled-symbolic",
-            };
-            worded(icon, text, tip, move || {
+            worded(crate::live::chat_answer_icon(answer), text, tip, move || {
                 act(|a| a.answer_chat_request(page, answer))
             })
         })

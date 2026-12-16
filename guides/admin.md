@@ -1265,6 +1265,11 @@ The builder keeps an eye on the board folder while it is open. A
 screen changed by hand, made or deleted shows at once, and so does a
 draft the board published at its set time.
 
+Its buttons are small squares with an icon and no words; rest the
+pointer on one for its name (the **bold** names below), what it does and
+its keyboard shortcut. **As** and the zoom button also show their
+current value beside the icon. Boxes that ask first keep their words.
+
 ### Selecting, moving and sizing
 
 - Click an item to select it; Ctrl+click or Shift+click adds or
@@ -1477,7 +1482,7 @@ the builder offers its last version published, as a draft.
 
 ### Seeing it as members will
 
-- **See it as** (the **As: …** button) draws the screen as someone
+- **See it as** (the **As** button, showing who) draws the screen as someone
   sees it: nobody in particular, a visitor, a member of each of your
   templates, a member you name, or the admin. Their flags and the
   board's settings decide the screen's conditions. What they don't

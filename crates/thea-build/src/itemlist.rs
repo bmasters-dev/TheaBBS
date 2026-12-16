@@ -111,13 +111,13 @@ pub fn fill(app: &Shared, ui: &Ui) {
                     &row.path,
                     if mark.hidden {
                         (
-                            "thea-hidden-symbolic",
+                            "thea-hide-symbolic",
                             "Show on the canvas",
                             "Hidden on the builder's canvas (members still see it). Click to show it",
                         )
                     } else {
                         (
-                            "thea-visible-symbolic",
+                            "thea-view-symbolic",
                             "Hide on the canvas",
                             "Hide it on the builder's canvas, to get at what's under it (members still see it)",
                         )
@@ -149,7 +149,7 @@ pub fn fill(app: &Shared, ui: &Ui) {
                     label.add_css_class("dim-label");
                 }
                 if !tree::shows(&doc.screen, &row.path, &a.samples) {
-                    r.set_tooltip_text(Some("Not shown to the viewer chosen in As:"));
+                    r.set_tooltip_text(Some("Not shown to the viewer chosen under As"));
                 }
                 drag_source(app, &r);
             }

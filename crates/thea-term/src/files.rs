@@ -8,7 +8,7 @@
 use crate::editor::{EditorView, Env, RichEditor};
 use crate::gallery::{self, Did, GalleryView, Pictures, Prefs, Viewer, ViewerView};
 use crate::gtk_ui::{
-    self, CANCEL_ICON, DELETE_ICON, Here, OK_ICON, column, label, line, pad, row, tool, worded,
+    self, CANCEL_ICON, Here, OK_ICON, REJECT_ICON, column, label, line, pad, row, tool, worded,
 };
 use crate::reader::{DocArea, next_id};
 use crate::transfers::UploadRequest;
@@ -1989,7 +1989,7 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
     let ask = {
         let here = here.clone();
         tool(
-            DELETE_ICON,
+            REJECT_ICON,
             "Reject\u{2026}",
             "With the reason typed beside it; asks first",
             move || {
@@ -2007,7 +2007,7 @@ fn judge_view(body: &gtk::Box, d: &Details, here: &Here<FilesWin>) -> Judge {
     confirm.append(&label("Delete it and tell the uploader?", &["error"]));
     confirm.append(&{
         let here = here.clone();
-        worded(DELETE_ICON, "Reject", "", move || {
+        worded(REJECT_ICON, "Reject", "", move || {
             here.run(|f| {
                 f.judge(|d| {
                     Some(FileAsk::Reject {

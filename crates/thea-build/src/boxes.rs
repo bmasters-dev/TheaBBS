@@ -332,7 +332,7 @@ pub fn settings(app: &Shared, ui: &Ui, index: usize) {
     let anchor = gtk::DropDown::from_strings(&Anchor::ALL.map(Anchor::word));
     anchor.set_selected(Anchor::ALL.iter().position(|x| *x == b.anchor).unwrap_or(4) as u32);
     let delete = thea_icons::tool(
-        "edit-delete-symbolic",
+        "user-trash-symbolic",
         "Remove the box",
         "Take the snap box away; what it holds stays where it is",
     );

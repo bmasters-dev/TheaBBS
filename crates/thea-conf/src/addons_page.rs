@@ -226,7 +226,7 @@ fn row(state: &Shared, a: &addons::Listed) -> gtk::Box {
     }
     buttons.append(&grant);
     let remove = thea_icons::tool(
-        "edit-delete-symbolic",
+        "user-trash-symbolic",
         "Remove…",
         "Remove the add-on, its settings and what it noted. Asks first.",
     );

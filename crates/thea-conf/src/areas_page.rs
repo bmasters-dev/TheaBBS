@@ -520,7 +520,7 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         &scan,
     );
     let remove = thea_icons::tool(
-        "edit-delete-symbolic",
+        "user-trash-symbolic",
         "Remove…",
         "Remove the library. The folder stays. Asks first.",
     );
@@ -787,7 +787,7 @@ fn show_file(state: &Shared, split: &Split, id: i64, library: i64) {
         approve_rows(state, &acts, id, &f.name, back_to_library.clone());
     }
     let remove = thea_icons::tool(
-        "edit-delete-symbolic",
+        "user-trash-symbolic",
         "Remove…",
         "Delete the file from the folder too. Asks first.",
     );

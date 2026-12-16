@@ -742,7 +742,7 @@ pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
         "Replace…",
         "Swap the chosen file for another, everywhere it's used",
     );
-    let remove = thea_icons::tool("edit-delete-symbolic", "Remove", "Take out a file nothing uses");
+    let remove = thea_icons::tool("user-trash-symbolic", "Remove", "Take out a file nothing uses");
     let row = thea_icons::bar();
     row.set_margin_start(8);
     row.set_margin_end(8);

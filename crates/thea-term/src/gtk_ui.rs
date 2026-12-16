@@ -134,15 +134,6 @@ pub fn line(text: &str, classes: &[&str]) -> gtk::Label {
     l
 }
 
-pub fn button(text: &str, tip: &str, on: impl Fn() + 'static) -> gtk::Button {
-    let b = gtk::Button::with_label(text);
-    if !tip.is_empty() {
-        b.set_tooltip_text(Some(tip));
-    }
-    b.connect_clicked(move |_| on());
-    b
-}
-
 /// A square icon-only button (D-106): `name`, what the guides call it, and
 /// `tip` are in its tooltip and its accessible name.
 pub fn tool(icon: &str, name: &str, tip: &str, on: impl Fn() + 'static) -> gtk::Button {
@@ -278,30 +269,11 @@ pub fn modal(
     w
 }
 
-/// A button for something that can't be undone: it asks `question` first,
-/// in a small window over its own, and does `on` only after `yes` (the
-/// guide test's A7). Cancel is the default. The terminal's own windows
-/// use [`risky_tool`] now (D-106); this worded one stays for the rest.
-#[allow(dead_code)]
-pub fn risky_button(
-    text: &str,
-    tip: &str,
-    question: String,
-    yes: &str,
-    on: impl Fn() + 'static,
-) -> gtk::Button {
-    let b = gtk::Button::with_label(text);
-    b.add_css_class("destructive-action");
-    if !tip.is_empty() {
-        b.set_tooltip_text(Some(tip));
-    }
-    ask_first(&b, question, DELETE_ICON, yes, on);
-    b
-}
-
-/// [`risky_button`] as a square icon-only button (D-106): `name` and `tip`
-/// are in its tooltip. Its question box keeps its words, `yes` shown with
-/// the same icon.
+/// A square icon-only button (D-106) for something that can't be undone:
+/// it asks `question` first, in a small window over its own, and does `on`
+/// only after `yes` (the guide test's A7); Cancel is the default. `name`
+/// and `tip` are in its tooltip; the question box keeps its words, `yes`
+/// shown with the same icon.
 pub fn risky_tool(
     icon: &str,
     name: &str,
@@ -322,6 +294,8 @@ pub const CANCEL_ICON: &str = "window-close-symbolic";
 pub const OK_ICON: &str = "object-select-symbolic";
 /// The icon of deleting, removing, throwing away.
 pub const DELETE_ICON: &str = "user-trash-symbolic";
+/// For turning something away: an upload, a member waiting for approval.
+pub const REJECT_ICON: &str = "action-unavailable-symbolic";
 
 /// When `b` is clicked, asks `question` in a small window over its own,
 /// with worded Cancel and `yes` buttons, and does `on` only after `yes`.

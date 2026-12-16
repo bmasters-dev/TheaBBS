@@ -279,7 +279,7 @@ impl View {
                 choose_picture(here.clone(), b.root().and_downcast::<gtk::Window>());
             });
         }
-        let remove = tool("user-trash-symbolic", "Remove the picture", "", || {});
+        let remove = tool("thea-remove-picture-symbolic", "Remove the picture", "", || {});
         {
             let here = here.clone();
             remove.connect_clicked(move |_| here.run(ProfileWin::remove_picture));

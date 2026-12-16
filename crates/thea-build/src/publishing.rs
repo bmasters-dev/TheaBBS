@@ -550,7 +550,7 @@ fn delete_screen(app: &Shared, ui: &Ui) {
         ui,
         &format!("Delete {name}?"),
         &text,
-        ("edit-delete-symbolic", "Delete it"),
+        ("user-trash-symbolic", "Delete it"),
         true,
         {
             let (app, ui) = (app.clone(), ui.clone());

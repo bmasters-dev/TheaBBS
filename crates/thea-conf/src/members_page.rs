@@ -506,7 +506,7 @@ fn show(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: Refill) {
     );
     let gone = ui::section(&content, "Remove");
     let remove = thea_icons::tool(
-        "edit-delete-symbolic",
+        "user-trash-symbolic",
         "Remove…",
         "Close the account, keeping or erasing what they wrote. Asks first.",
     );

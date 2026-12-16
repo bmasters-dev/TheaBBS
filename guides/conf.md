@@ -1,10 +1,16 @@
 # Setting up a TheaBBS board: the configuration guide
 
 This guide is for the **admin**. It covers `thea-conf`, the
-configuration app, as of milestone M10: one window where you
+configuration app, as of milestone M11: one window where you
 set up the whole board without typing a command. The admin guide
 (`admin.md`) explains what each thing does and gives the `thea-admin`
 command for it. This guide says where to find it in the window.
+
+**Buttons show icons.** Its buttons are small squares with an icon and no
+words. Rest the pointer on one to see its name and what it does: the
+names in **bold** in this guide are those names. Screen readers say them
+too. Boxes that ask before something hard to undo keep their words, with
+an icon beside each.
 
 ## 1. Opening it
 
@@ -91,7 +97,7 @@ to see their details on the right:
 Under the list:
 
 - **Profile fields…** opens the fields members fill in about themselves
-  (the admin guide, section 5): the fields in order, with **↑** **↓**,
+  (the admin guide, section 5): the fields in order, with **Move up** and **Move down**,
   **Change** and **Remove…**, and a form to add one: **Key** (how screens
   name it; it can't change later), **Name** (shown over the box and over
   each answer in Search, so "Age" rather than "Your age"), **Kind** (a line of text, a
@@ -159,7 +165,7 @@ rooms**.
   changed files, in the background; **Remove…** forgets the library but
   keeps the folder), and **Files**. Choose a file (**Open…**) for its
   details: title and description (**Save the description**), **Price and
-  uploader**, and **Approve or remove**. **← Back to the library** goes
+  uploader**, and **Approve or remove**. **Back to the library** (Alt+Left) goes
   back.
 - **Waiting files**: uploads waiting for approval, in every library. Choose
   one to **Approve**, or **Reject…** with a reason; the uploader gets a

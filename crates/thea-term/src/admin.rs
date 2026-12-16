@@ -6,7 +6,7 @@
 use crate::files::{day, size_words};
 use crate::gallery;
 use crate::gtk_ui::{
-    DELETE_ICON, Here, OK_ICON, column, empty, label, line, pad, risky_tool, row, set_text, tool,
+    Here, OK_ICON, REJECT_ICON, column, empty, label, line, pad, risky_tool, row, set_text, tool,
 };
 use gtk::prelude::*;
 use gtk4 as gtk;
@@ -428,7 +428,7 @@ impl View {
                 r.append(&ok);
                 let (h, who) = (self.here.clone(), m.username.clone());
                 let away = risky_tool(
-                    DELETE_ICON,
+                    REJECT_ICON,
                     "Turn away",
                     "Removes the account",
                     format!(
@@ -494,7 +494,7 @@ impl View {
                 r.append(&ok);
                 let h = self.here.clone();
                 r.append(&risky_tool(
-                    DELETE_ICON,
+                    REJECT_ICON,
                     "Turn down",
                     "With the reason typed above",
                     format!(
@@ -600,7 +600,7 @@ impl View {
                 })
             };
             let picture = risky(
-                DELETE_ICON,
+                "thea-remove-picture-symbolic",
                 "Remove the picture",
                 "",
                 format!("Remove {username}'s picture? It can't be brought back."),

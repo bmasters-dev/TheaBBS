@@ -89,7 +89,7 @@ fn fill(state: &Shared, holder: &gtk::Box) {
     }
     for m in list {
         let delete = thea_icons::tool(
-            "edit-delete-symbolic",
+            "user-trash-symbolic",
             "Delete…",
             "Delete this message. Asks first.",
         );

@@ -225,8 +225,8 @@ pub fn choose(
 /// and whether it is the one that destroys something (drawn red).
 fn look(word: &str) -> (&'static str, bool) {
     match word {
-        "Cancel" => ("process-stop-symbolic", false),
-        "Remove" | "Delete" | "Remove and erase" => ("edit-delete-symbolic", true),
+        "Cancel" => ("window-close-symbolic", false),
+        "Remove" | "Delete" | "Remove and erase" => ("user-trash-symbolic", true),
         "Reject" | "Revoke" => ("action-unavailable-symbolic", true),
         "Restore" => ("document-revert-symbolic", true),
         "Turn it off" => ("system-shutdown-symbolic", true),
@@ -395,7 +395,7 @@ pub fn remove_button(
     then: impl Fn() + 'static,
 ) -> gtk::Button {
     let button = thea_icons::tool(
-        "edit-delete-symbolic",
+        "user-trash-symbolic",
         "Remove…",
         &format!("Remove {what}. Asks first."),
     );

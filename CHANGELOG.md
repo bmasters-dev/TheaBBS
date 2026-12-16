@@ -8,6 +8,12 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Icon buttons** (#125, D-106): the buttons of the terminal's own windows, `thea-conf` and the
+  screen builder are small squares with an icon; resting the pointer on one shows its name, what
+  it does and its shortcut, and screen readers say the name. Bars take fewer rows. Boxes that
+  ask before something hard to undo keep their words, with an icon beside each. The icons
+  follow the desktop's light or dark look; where the icon theme has a fitting one it is used,
+  and 55 more are drawn for TheaBBS and built into the programs (`thea-icons`).
 - **Star ratings** (#124, D-105): members give pictures, videos and songs 1 to 5 stars from the
   details, the viewer or the music bar; files show their rating and how many rated them, with a
   **Rating** column to sort by. Ratings are weighted by their stars, so a few 1-star ratings can't

@@ -171,6 +171,11 @@ Asked for by the admin during M11.
 3. **thea-conf** and **thea-build** the same way.
 4. **Guides**: say the buttons show icons and the bold names are their tooltips.
 
+Done 2026-12-15 (#125), by four agents in parallel worktrees (the terminal in two halves,
+thea-conf, thea-build) on the shared `thea-icons` crate, then one pass to make the same
+action take the same icon everywhere (trash for Delete and Remove, × for Cancel, a no-entry
+sign for Reject and Turn away).
+
 ## 11.7 The guides and the test session
 
 Both guides brought up to date, then a test session by the most capable model working from
