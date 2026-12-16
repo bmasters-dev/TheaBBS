@@ -3,9 +3,11 @@
 [advisories]
 ignore = [
     # ttf-parser is unmaintained (no known vulnerability). It comes in through
-    # cosmic-text -> fontdb, our text stack (D-25). Fonts in screen packages
-    # come from the board, so they are untrusted input: revisit when cosmic-text
-    # moves to a maintained parser (skrifa / read-fonts), or before M4 at the latest.
+    # cosmic-text -> fontdb, our text stack (D-25); cosmic-text 0.19 is the
+    # newest and still uses it. Reviewed 2026-12-15 (#5): it parses only the
+    # fonts TheaBBS bundles (assets/fonts/), never a board's, since fonts in
+    # screen packages are not loaded (#122). Revisit before #122 loads them,
+    # when cosmic-text moves to skrifa / read-fonts, or by 2027-06-30.
     "RUSTSEC-2026-0192",
     # basic-toml is unmaintained (no known vulnerability). It is used only
     # while compiling, by the translation macros of age (i18n-embed-fl, via

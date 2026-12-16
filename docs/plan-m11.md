@@ -25,6 +25,14 @@ way. Each is checked against today's code:
   runs cover the windows; #19, sqlx's `query!` macros, since every query has a test and the
   macros would make every build need a prepared database).
 
+*Done 2026-12-15.* Closed: #5 (reviewed: only the bundled fonts are parsed; the note in
+`.cargo/audit.toml` names when to look again, and #122 must settle it before board fonts load),
+#9 and #19 (not worth doing, for the reasons above). Still true, and kept for the steps below:
+#1, #2, #6 (the code reads `screens/shared/`; only the spec lacks it), #7, #8, #20, #22, #26 (the
+board list has no export or import, and the key-change warning isn't modal; the Window menu
+exists), #27, #62 (rooms, forums, templates and flag definitions can't be removed yet), and the
+window findings #72 to #76, checked when 11.3 runs them.
+
 ## 11.2 The specs say it
 
 Gaps that need words more than code:
