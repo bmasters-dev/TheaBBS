@@ -39,19 +39,6 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   folder `/ (root)`, Save. It's a repository setting, so Claude hasn't
   touched it; if you'd rather Claude did it for you, just say so. Nothing
   is needed before the release.
-- [ ] **For M8: a Debian 13 virtual machine to try the packages on
-  (D-86, question 9).** In VirtualBox, a new VM from the official
-  Debian 13 netinst image (amd64), 2 CPUs, 4 GB memory, 25 GB disk,
-  with the KDE desktop and the SSH server ticked during install, a user
-  `tester`, and the network set to **Bridged** (or NAT with port 2222
-  forwarded to 22). Tell Claude its address and the password, and
-  Claude takes it from there: adds its own SSH key and takes the clean
-  snapshot every test starts from.
-  What waits for it (2026-12-15: you'll be testing later, so the work
-  goes on without it): M8's package tests and M9's guide test session
-  (9.5): installing with one command, the terminal `.deb` double-clicked,
-  a real `apt upgrade` under an open board (the notice and the bar in
-  `thea-conf`), and a real `sudo theabbs-setup --undo-update` downgrade.
 - [ ] **High priority, whenever you get to it: Windows support for the
   terminal.** Not a milestone; nothing waits for it (roadmap,
   "Whenever"). Development stays on Debian: the terminal is
