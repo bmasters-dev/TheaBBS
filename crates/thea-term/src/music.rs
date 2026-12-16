@@ -31,6 +31,9 @@ pub struct Music {
     pub problem: Option<String>,
     /// Counts each change to the queue, so its list is drawn again.
     pub seq: u64,
+    /// The tags of songs played this visit, so the queue and the bar
+    /// name them as the song does even when it is not playing (T13).
+    pub known: std::collections::HashMap<i64, Tags>,
 }
 
 /// Is this a song the player can take?
@@ -164,11 +167,17 @@ impl Music {
         let Some(p) = &mut self.player else { return };
         p.tick();
         self.outbox.append(&mut p.outbox);
+        if p.tags != Tags::default() && self.known.get(&p.file) != Some(&p.tags) {
+            self.known.insert(p.file, p.tags.clone());
+            self.seq += 1;
+        }
         if let Some(why) = p.problem.take() {
             // Refused (the allowance is spent) or unplayable: the queue
             // waits for the member rather than running through itself.
             self.problem = Some(why);
             self.end_player();
+            // Said now, not at the next click.
+            gtk_ui::later();
         } else if p.ended {
             if self.at + 1 < self.queue.len() {
                 self.start(self.at + 1);
@@ -176,6 +185,11 @@ impl Music {
                 self.end_player();
             }
         }
+    }
+
+    /// What is known of a song's tags.
+    pub fn tags(&self, f: &FileInfo) -> Tags {
+        self.known.get(&f.id).cloned().unwrap_or_default()
     }
 
     /// Songs in this list of files, in its order.
@@ -284,12 +298,14 @@ impl MusicView {
         let names = gtk::Box::new(gtk::Orientation::Vertical, 2);
         names.set_valign(gtk::Align::Center);
         names.set_width_request(220);
+        // One width whatever the song (#138 T13): the bar keeps its
+        // shape, and the window doesn't grow when it appears.
         let title = line("", &["heading"]);
-        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        title.set_max_width_chars(28);
+        title.set_width_chars(24);
+        title.set_max_width_chars(24);
         let by = line("", &["dim-label"]);
-        by.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        by.set_max_width_chars(28);
+        by.set_width_chars(24);
+        by.set_max_width_chars(24);
         names.append(&title);
         names.append(&by);
         widget.append(&names);
@@ -326,18 +342,23 @@ impl MusicView {
         }
         seek_row.append(&seek);
         middle.append(&seek_row);
-        let problem = line("", &["error"]);
-        problem.set_wrap(true);
-        problem.set_visible(false);
-        middle.append(&problem);
-        widget.append(&middle);
-
+        // The stars under the seek bar, where nothing beside them moves
+        // them (#138 T2).
         let stars = {
             let on = on.clone();
             crate::stars::Stars::new(move |n| on(Do::Rate(n)))
         };
-        widget.append(&stars.widget);
-        widget.append(&line("Sound", &["dim-label"]));
+        middle.append(&stars.widget);
+        // Why the music stopped, whole (#138 T13): it wraps, never cut.
+        let problem = label("", &["error"]);
+        problem.set_max_width_chars(80);
+        problem.set_visible(false);
+        middle.append(&problem);
+        widget.append(&middle);
+
+        let sound = line("Sound", &["dim-label"]);
+        sound.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        widget.append(&sound);
         let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.05);
         volume.set_draw_value(false);
         volume.set_width_request(90);
@@ -434,8 +455,7 @@ impl MusicView {
             return;
         };
         self.widget.set_visible(true);
-        let tags = m.player.as_ref().map(|p| p.tags.clone()).unwrap_or_default();
-        let (title, by) = names(now, &tags);
+        let (title, by) = names(now, &m.tags(now));
         gtk_ui::set_label(&self.title, &title);
         gtk_ui::set_label(&self.by, &by);
         self.by.set_visible(!by.is_empty());
@@ -502,14 +522,7 @@ impl MusicView {
         for (i, f) in m.queue.iter().enumerate() {
             let r = row(8);
             gtk_ui::pad(&r, 2);
-            let name = line(
-                &format!(
-                    "{}. {}",
-                    i + 1,
-                    if f.title.is_empty() { &f.name } else { &f.title }
-                ),
-                &[],
-            );
+            let name = line(&format!("{}. {}", i + 1, names(f, &m.tags(f)).0), &[]);
             name.set_hexpand(true);
             name.set_width_chars(26);
             name.set_ellipsize(gtk::pango::EllipsizeMode::End);
