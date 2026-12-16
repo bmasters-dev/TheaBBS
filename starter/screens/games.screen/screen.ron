@@ -1,6 +1,6 @@
 // The games corner: the sample add-ons, trivia and the poll (M7 step 7.6). Members reach it from
 // the main menu once they turn the games corner on in their settings. Both add-ons come installed
-// but off: until the sysop grants and starts them, the trivia button says it is not working and
+// but off: until the admin grants and starts them, the trivia button says it is not working and
 // the poll shows nothing.
 Screen(
     format: 1,

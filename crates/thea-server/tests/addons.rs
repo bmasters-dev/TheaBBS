@@ -217,6 +217,15 @@ async fn install_grant_run_reload_and_remove() {
         "{other:?}"
     );
     assert_eq!(version(&b).as_deref(), Some("0.4.0"));
+    // The old one's settings and notes are not handed on (S5).
+    store
+        .set_addon_setting("hello", "greeting", "Old author's")
+        .await
+        .expect("set");
+    store
+        .set_addon_note("hello", None, "clicks", "3")
+        .await
+        .expect("note");
     let i = addons::install(store, config, theirs.path(), true)
         .await
         .expect("replaced");
@@ -230,6 +239,13 @@ async fn install_grant_run_reload_and_remove() {
             .expect("row")
             .granted
             .is_empty()
+    );
+    let row = store.addon("hello").await.expect("read").expect("row");
+    assert!(!row.enabled, "another author's starts off");
+    assert!(store.addon_settings("hello").await.expect("read").is_empty());
+    assert_eq!(
+        store.addon_note("hello", None, "clicks").await.expect("read"),
+        None
     );
 
     // A broken file changes nothing.

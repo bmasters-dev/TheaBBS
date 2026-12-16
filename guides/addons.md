@@ -52,7 +52,9 @@ myaddon/
   myaddon.wasm
 ```
 
-The folder and the `.wasm` are named after the add-on. Its name is
+The folder and the `.wasm` are named after the add-on (the board looks
+for `<name>.wasm`, with the name from `addon.toml`, whatever the folder
+is called, unless `wasm = "…"` says otherwise). Its name is at most 32
 lower-case letters, digits and `_`, starting with a letter, and can't be
 one of the names screens use for themselves (`user`, `session`, `bbs`,
 `form` and so on), because screens use it in front of its values:
@@ -197,7 +199,7 @@ the admin's (a flag set with `thea-admin` makes none).
 | `users.flags` | Read members' flags; set and clear the ones `flags` lists in `addon.toml`, never `admin` |
 | `users.credits` | Read balances; give or take credits, with a reason the member sees |
 | `mail.send` | Send board mail to a member, signed with the add-on's title |
-| `notify` | Show a notice to a member, to a member, or to everyone on |
+| `notify` | Show a notice to one visitor (a guest too), to a member who is on, or to everyone on |
 | `screens.navigate` | Send a member to a screen; `Goto`, `Back` and `Home` in its items |
 
 The admin grants all of what an add-on asks for, or nothing. Ask for no
@@ -258,7 +260,9 @@ trivia shows a question to all its players at once.
   (check boxes as `yes` or `no`, a choice as the words picked). Reply
   `goto` to move the member, `say` to show a message (the screen is shown
   again first), or refuse with a reason, which the form shows as
-  `{form.error}`.
+  `{form.error}`. Until a form has been refused, `{form.error}` is shown
+  as typed, so put it inside a condition, as the starter screens do:
+  `If(when: "form.error != blank", then: [Text(…, text: "{form.error}", …)])`.
 
 A screen asks the add-ons at most 64 things; the board asks before it
 shows the screen, so the member never waits on a slow add-on. Past 64,
@@ -266,8 +270,9 @@ the rest go unasked: values show blank and conditions take their `else`.
 
 Functions work in conditions only; in text, give a value. Buttons you
 generate come after the screen's own buttons, so you can't cover the
-board's footer. When your add-on is off, its values are blank and its
-generated items are left out.
+board's footer. When your add-on is off, stopped or removed, its values
+are blank and its generated items are left out; a member's open page
+is drawn again at once.
 
 ## 8. Limits
 
@@ -310,14 +315,25 @@ you install it again (once nobody has its window open). `thea-admin addon
 list` says why one that is on isn't running. Put a button on a screen:
 
 ```ron
-Button(rect: (300, 930, 260, 56), style: Flat(caption: "&My add-on"), actions: [Plugin(name: "myaddon")]),
+Button(rect: (300, 930, 260, 56), style: Flat(caption: "M&y add-on"), actions: [Plugin(name: "myaddon")]),
 ```
+
+`&` marks the hot key. Pick a letter the screen doesn't use yet: on the
+starter main menu, **M** is already Mail (and A, B, C, E, F, G, I, N, O,
+R, S and W are taken too), so this button uses **Y**. Two buttons with one
+key leave the second one to the mouse, and `screen check` doesn't warn
+about it.
 
 The add-on host's tests (`crates/thea-addon/tests/`) load add-ons
 without a board, with a pretend board behind the capabilities; that is
 the quickest way to try a game's rules. `crates/thea-addon/tests/samples.rs`
 does it for trivia and the poll.
 
-To hand it to an admin, zip the folder as `myaddon.theaaddon`. Add-ons
+To hand it to an admin, zip the folder as `myaddon.theaaddon`. A fresh
+Debian has no `zip` program: `sudo apt install zip`, then
+`cd addons/myaddon && zip ../../myaddon.theaaddon addon.toml myaddon.wasm`;
+or, with nothing to install,
+`python3 -m zipfile -c myaddon.theaaddon addons/myaddon/addon.toml addons/myaddon/myaddon.wasm`.
+Add-ons
 aren't signed: the sandbox and the admin's grant are the protection, so
 say plainly in `about` what yours does.

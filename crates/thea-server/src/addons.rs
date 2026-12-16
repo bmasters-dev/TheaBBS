@@ -114,7 +114,8 @@ impl From<Refused> for String {
 /// An add-on of the same name is replaced only by a newer version from
 /// the same author, keeping what was granted; anything else (an older or
 /// the same version, or another author's) only with `replace`, and
-/// another author's then starts with nothing granted.
+/// another author's then starts afresh: off, with nothing granted and none
+/// of the old one's settings or notes (S5).
 pub async fn install(
     store: &Store,
     config: &Config,
@@ -139,6 +140,24 @@ pub async fn install(
             .map_err(|_| "This add-on has no addon.toml at the top of its folder or file.".to_string())?;
         let m = Manifest::parse(&text).map_err(|e| format!("This add-on's addon.toml: {e}."))?;
         if !staging2.join(&m.wasm).is_file() {
+            // A .wasm named after the folder, not the add-on (S24).
+            let other = std::fs::read_dir(&staging2)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .find(|n| n.ends_with(".wasm"));
+            if let Some(other) = other {
+                return Err(format!(
+                    "This add-on has no {} beside its addon.toml, only {}. The .wasm is named after \
+                     the add-on's name in addon.toml ({}), whatever the folder is called: rename \
+                     it, or say `wasm = \"{}\"` in addon.toml.",
+                    m.wasm,
+                    plain(&other, 60),
+                    m.name,
+                    plain(&other, 60),
+                ));
+            }
             return Err(format!(
                 "This add-on has no {} beside its addon.toml. Build it first \
                  (cargo build --release --target wasm32-wasip2) and put the .wasm there.",
@@ -217,7 +236,8 @@ pub async fn install(
         let refused = if other_author {
             Some(format!(
                 "The board already has an add-on called {}: {} by {}. This one is by {}; \
-                 put in that one's place, it would start with nothing granted.",
+                 put in that one's place, it would start afresh: off, with nothing granted \
+                 and none of that one's settings or notes.",
                 manifest.name,
                 plain(&b.title, 40),
                 plain(&b.author, 60),
@@ -260,8 +280,10 @@ pub async fn install(
         .await
         .map_err(|e| e.to_string())?;
     if other_author && known.is_some() {
+        // Switched off too, so the old author's code stops at once rather
+        // than running on while the new one waits for its grant.
         store
-            .set_addon_granted(&manifest.name, &[])
+            .start_addon_afresh(&manifest.name)
             .await
             .map_err(|e| e.to_string())?;
     }
@@ -898,6 +920,7 @@ impl Runtime {
                 .filter_map(|n| running.remove(&n).map(|r| (n, r)))
                 .collect()
         };
+        let mut stopped_any = false;
         for (name, r) in gone {
             let title = r.title.clone();
             // Its windows close, and their members are told why (A7).
@@ -910,12 +933,20 @@ impl Runtime {
                         out: Out::Close { session },
                     },
                 );
-                let text = format!("{title} was switched off on this board.");
+                let text = format!("{title} is no longer running on this board.");
                 board.post(connection, Live::Notice(Notice::new(NoticeKind::Board, text)));
             }
             stop(r).await;
             info!(addon = %name, "stopped");
             activity::log(store, Entry::new(Kind::Addon, None, format!("{title}: stopped."))).await;
+            stopped_any = true;
+        }
+        // Open screens are drawn again, so a page showing a stopped or
+        // removed add-on's values and items loses them at once (S10).
+        if (stopped_any || changed)
+            && let Err(e) = store.bump_accounts_version().await
+        {
+            warn!("drawing screens again after add-ons changed: {e}");
         }
         let Ok(host) = &self.host else {
             return;

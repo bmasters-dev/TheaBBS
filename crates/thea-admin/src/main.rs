@@ -240,7 +240,8 @@ usage:
       Checks an add-on and puts it in the board's addons folder (a newer
       version by the same author replaces the older; anything else with
       the same name needs --replace, and another author's then starts
-      with nothing granted). Says what it asks to do; a new add-on is
+      afresh: off, with nothing granted and none of the old one's settings
+      or notes). Says what it asks to do; a new add-on is
       off, and nothing runs until you grant it.
   thea-admin [--config <file or board folder>] addon show <name>
   thea-admin [--config <file or board folder>] addon grant <name>
@@ -3033,7 +3034,8 @@ async fn addon(config: Option<&str>, rest: &[&str], replace: bool) -> Result<(),
                     println!("Updated {} from {v} to {}{by}.", m.title, m.version)
                 }
                 Some((v, a)) => println!(
-                    "Replaced {} {v}{} with {} {}{by}. Nothing is granted to it yet.",
+                    "Replaced {} {v}{} with {} {}{by}. It starts afresh: off, with nothing granted \
+                     and none of the old one's settings or notes.",
                     m.name,
                     if a.is_empty() {
                         String::new()
@@ -3071,7 +3073,7 @@ async fn addon(config: Option<&str>, rest: &[&str], replace: bool) -> Result<(),
                     );
                 }
             }
-            if i.new {
+            if i.new || i.replaced.as_ref().is_some_and(|(_, a)| *a != m.author) {
                 println!("  Then switch it on: thea-admin addon on {}", m.name);
             }
             note(

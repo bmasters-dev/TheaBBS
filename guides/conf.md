@@ -271,7 +271,9 @@ grant it (the admin guide, section 18).
   file, or **Choose a file…**, then **Install**. A newer version by the
   same author replaces the one installed; for anything else with the
   same name (an older version, or another author's) it asks **Install it
-  anyway?** first, and another author's starts with nothing granted.
+  anyway?** first. Another author's starts afresh: off, with nothing
+  granted and none of the old one's settings or notes, and the old one
+  stops at once.
 - Each add-on in the list shows its name and version, who made it, and
   **It asks to:** what it wants to do, in words. Read that before you
   grant it.

@@ -107,6 +107,26 @@ impl Store {
         Ok(r.rows_affected() > 0)
     }
 
+    /// Starts an add-on afresh, as when another author's takes its place
+    /// (S5): off, nothing granted, and none of the old one's settings or
+    /// notes (the board's or members').
+    pub async fn start_addon_afresh(&self, name: &str) -> Result<(), StoreError> {
+        let mut tx = self.pool.begin().await?;
+        for sql in [
+            "DELETE FROM addon_settings WHERE addon = ?",
+            "DELETE FROM addon_notes WHERE addon = ?",
+            "DELETE FROM addon_member_notes WHERE addon = ?",
+        ] {
+            sqlx::query(sql).bind(name).execute(&mut *tx).await?;
+        }
+        sqlx::query("UPDATE addons SET granted = '', enabled = 0, problem = '' WHERE name = ?")
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// The settings the admin changed (the rest keep their defaults).
     pub async fn addon_settings(&self, name: &str) -> Result<BTreeMap<String, String>, StoreError> {
         let rows = sqlx::query("SELECT key, value FROM addon_settings WHERE addon = ?")

@@ -33,7 +33,7 @@ pub const FUEL: u64 = 2_000_000_000;
 pub enum Error {
     #[error("{0}")]
     Manifest(String),
-    #[error("it asks for {}, which the sysop has not granted", list(.0))]
+    #[error("it asks for {}, which the admin has not granted", list(.0))]
     NotGranted(Vec<Capability>),
     #[error("it uses {}, which its addon.toml does not ask for", list(.0))]
     NotAsked(Vec<Capability>),

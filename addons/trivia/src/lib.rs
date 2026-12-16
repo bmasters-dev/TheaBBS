@@ -219,8 +219,17 @@ impl Game {
             }
             let said = format!("{} won a game of trivia with {top} points.", names.join(" and "));
             notify::everyone(&said);
-            if prize > 0 {
-                lines.push(format!("{} credits to {}.", prize, names.join(" and ")));
+            // Only members get credits: a guest has no account (S27).
+            let paid: Vec<&str> = winners
+                .iter()
+                .filter(|p| p.member.is_some())
+                .map(|p| p.name.as_str())
+                .collect();
+            if prize > 0 && !paid.is_empty() {
+                lines.push(format!("{} credits to {}.", prize, paid.join(" and ")));
+            }
+            if prize > 0 && paid.len() < winners.len() {
+                lines.push("Guests win no credits: they have no account.".into());
             }
         } else if !contest {
             lines.push("Play with someone else to win credits.".into());

@@ -1157,7 +1157,7 @@ and Chat windows.
 
 ## 17. The activity log and scheduled jobs
 
-The board keeps an **activity log**: sign-ins and logoffs, lost lines, bad
+The board keeps an **activity log**: sign-ins and sign-outs, lost lines, bad
 sign-ins, new members and approvals, uploads and what became of them,
 downloads, posts and replies, letters sent (never their words), chat requests,
 disconnects, running out of time, credits, settings you changed, ended
@@ -1241,8 +1241,10 @@ thea-admin addon remove <name>
 - **A new version** (a higher version number, by the same author)
   replaces the old one when you install it. Anything else with the same
   name, an older or the same version, or another author's add-on, is
-  refused unless you add `--replace`; another author's then starts with
-  nothing granted. The board
+  refused unless you add `--replace`. Another author's then starts
+  afresh: switched off, with nothing granted and none of the old one's
+  settings or notes (the board's or members'), and the old one stops at
+  once. The board
   starts it when nobody has the add-on's window open. If it asks for
   more than the old version did, it waits for `addon grant` again, and
   the old version keeps running meanwhile.
@@ -1251,7 +1253,13 @@ thea-admin addon remove <name>
   add-on again once nobody has its window open; until then `addon list`
   says it is waiting. A text setting is at most 2,000 characters.
 - **Switching it off** (or removing it) closes members' open windows of
-  it, and they are told.
+  it, and they are told. Pages showing its values or items are drawn
+  again at once, without them.
+- **Guests** can use any add-on a screen offers them, like members (an
+  add-on gives them no credits: they have no account). To keep guests
+  out of one, put its button inside a condition, as the starter main
+  menu does for Settings:
+  `If(when: "not session.guest", then: [Button(…)])`.
 - An add-on that runs too long in one go, or uses more than 64 MB, is
   stopped and started again 30 seconds later; the activity log says
   so.
@@ -1269,7 +1277,7 @@ thea-admin addon remove <name>
 - An add-on allowed to set flags (`users.flags`) sets only the flags it
   names, which `install` and `grant` list, and never `admin`.
 - **Events**: an add-on that asks for `events` (listed with what it asks
-  to do, like the others) hears what members do: sign in and off, join,
+  to do, like the others) hears what members do: sign in and out, join,
   upload, download, post (the forum and topic), get mail, talk in
   a chat room, have a flag changed or credits given. It never hears what
   a letter or a chat line says, or who sent a letter. It doesn't hear

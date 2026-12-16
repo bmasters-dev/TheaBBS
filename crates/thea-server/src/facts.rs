@@ -538,6 +538,15 @@ impl Values for Table {
         if (builtin(name).is_some() && !name.starts_with("form.")) || self.schema.names.contains_key(name) {
             return self.show(name, &Value::Blank, fmt);
         }
+        // An add-on's value, from one that is not running (removed, off or
+        // stopped): blank for members, not the name as typed (S10). The
+        // admin hears of it from `screen check` and the board's log.
+        if let Some((first, _)) = name.split_once('.')
+            && !thea_expr::check::RESERVED.contains(&first)
+            && thea_addon::manifest::check_name(first).is_ok()
+        {
+            return Some(String::new());
+        }
         None
     }
 }
@@ -685,7 +694,10 @@ mod tests {
         assert_eq!(text(&t, "user.left.minutes", None).as_deref(), Some("\u{221e}"));
         assert_eq!(text(&t, "user.first_visit_at", None).as_deref(), Some("never"));
         assert_eq!(text(&t, "form.error", None), None, "form values only when given");
-        assert_eq!(text(&t, "nonsense.name", None), None);
+        assert_eq!(text(&t, "user.nonsense", None), None);
+        assert_eq!(text(&t, "Not-A-Name.x", None), None);
+        // An add-on's value when it is not running: blank (S10).
+        assert_eq!(text(&t, "gone.clicks", None).as_deref(), Some(""));
     }
 
     #[test]
