@@ -168,6 +168,8 @@ pub struct FilesWin {
     pictures: Pictures,
     viewer: Option<Viewer>,
     music: crate::music::Music,
+    /// The music was paused for a video, and plays on when it is gone (T8).
+    music_waits: bool,
     /// The member moderates at least one library here (D-61).
     moderates: bool,
     /// New files in every library on the board, when the board said.
@@ -207,6 +209,7 @@ impl FilesWin {
             pictures: Pictures::default(),
             viewer: None,
             music: crate::music::Music::default(),
+            music_waits: false,
             moderates: false,
             new_total: None,
         }
@@ -232,6 +235,19 @@ impl FilesWin {
             if v.player.as_ref().is_some_and(|p| p.playing)
                 && let Some(p) = &mut self.music.player
                 && p.playing
+            {
+                p.toggle();
+                self.music_waits = true;
+            }
+        }
+        // The video is gone (the viewer closed, or shows something else):
+        // the music plays on from where it waited.
+        let video = self.viewer.as_ref().is_some_and(|v| v.player.is_some());
+        if self.music_waits && !video {
+            self.music_waits = false;
+            if let Some(p) = &mut self.music.player
+                && !p.playing
+                && !p.ended
             {
                 p.toggle();
             }

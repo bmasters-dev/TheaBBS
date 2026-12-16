@@ -284,14 +284,18 @@ volume. It plays while the rest
 arrives. It needs GStreamer (section 1); without it, the viewer says the
 video can't be played here and offers **Download**.
 
-**Music.** Click a song (or its **Play** in the details) to play it and
-the songs after it in the list; **Play all** plays every song on show,
-and **Add to queue** puts one after those already queued. The music bar
+**Music.** In the **Thumbnails** view, click a song to play it: the
+queue then holds every song on show, starting from that one. In the
+**Details** list a click opens the song's details; press **Play** there.
+**Play all** plays every song on show, and **Add to queue** puts one
+after those already queued. **Play** and **Play all** start a new queue
+in place of the one there was. The music bar
 along the bottom of the Files window shows the cover, the song's name and
 who it is by, with previous, pause and next, a bar to seek and **Sound**
 for the volume; **Queue** lists what will play (click one to play it,
 **✕** to take it out). Music keeps playing while you use other windows,
-until you close the Files window, and waits while a video plays.
+until you close the Files window. It pauses while a video plays, and
+plays on when you close the video.
 
 **Ratings.** Pictures, videos and songs can be given 1 to 5 stars: click
 the stars in the file's details, in the viewer's top row or in the music
