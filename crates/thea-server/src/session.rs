@@ -2552,6 +2552,9 @@ impl Session {
             self.happened(thea_addon::Event::Post(m, title, topic));
         }
         self.send_forum(channel, news).await;
+        // Messages read (or written) here change the Forums screen's "N new
+        // messages": it shows the count of now (T16).
+        self.reshow_if_changed().await;
     }
 
     /// Sends forum news, with the board pictures a topic's messages show.

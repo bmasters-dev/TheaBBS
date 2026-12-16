@@ -248,8 +248,8 @@ topic on the right.
   bigger); its buttons come back when you send or cancel.
 - Your own messages have **Change** (for a while after posting,
   15 minutes on the starter board) and **Delete**.
-- The board shows the forum screen's "N new messages since your last
-  visit" on the way in.
+- The Forums screen says how many messages are unread ("N unread
+  messages waiting for you"), and counts down as you read them.
 
 ## 7. Files
 

@@ -249,6 +249,9 @@ impl RichEditor {
             eprintln!("thea-term: {w}");
         }
         self.text_slots = self.ed.text_slots();
+        // Counted here too: a message opened to change has its words at
+        // once, not after the first key (T16).
+        self.count_words();
         if !self.preview && self.text_slots.len() != page.texts.len() {
             eprintln!(
                 "thea-term: the editor's layout lost its place ({} text slots, {} boxes)",
@@ -276,12 +279,17 @@ impl RichEditor {
                 }
             })
             .collect();
+        self.count_words();
+        self.errors_for = Some(want);
+    }
+
+    fn count_words(&mut self) {
         self.words = self
             .text_slots
             .iter()
-            .map(|s| thea_spell::words(&self.ed.slot_text(*s)).count())
+            .filter(|s| !self.ed.is_code(**s))
+            .map(|s| word_count(&self.ed.slot_text(*s)))
             .sum();
-        self.errors_for = Some(want);
     }
 
     fn text_index(&self, slot: Slot) -> Option<usize> {
@@ -2151,9 +2159,24 @@ fn plain_doc(text: &str) -> Doc {
     )
 }
 
+/// Words as a reader counts them: every piece between spaces with a
+/// letter or digit in it, "a" and "I" too (T16).
+fn word_count(text: &str) -> usize {
+    text.split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_word_counts() {
+        assert_eq!(word_count("Half a thought"), 3);
+        assert_eq!(word_count("I see 3 owls \u{2014} fine."), 5);
+        assert_eq!(word_count("  "), 0);
+    }
 
     #[test]
     fn pasted_markdown_is_noticed() {
