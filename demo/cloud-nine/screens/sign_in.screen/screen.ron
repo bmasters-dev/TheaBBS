@@ -1,0 +1,26 @@
+// The first screen of a visit: the Cloud Nine sky with its lettering, and the form on torn paper.
+Screen(
+    format: 1,
+    title: "Sign in",
+    background: Image(src: "shared:img/bg-signin.jpg", fit: Cover),
+    transition: Fade,
+    items: [
+        Image(rect: (90, 852, 1080, 150), src: "shared:img/strip-1080-150.png", alt: ""),
+        Text(rect: (150, 884, 960, 40), text: "a TheaBBS board above the clouds", font: Font(face: "sans", size: (0, 32), style: [Bold]), color: "#0b63b8", align: Center),
+        Text(rect: (150, 930, 960, 36), text: "{bbs.users:count(member)} · {bbs.online} online now · {bbs.visits_today:count(visit)} today", font: Font(face: "sans", size: (0, 25), style: []), color: "#0f3460", align: Center),
+        If(when: "bbs.guests", then: [ Image(rect: (1250, 130, 640, 800), src: "shared:img/paper-640-800.png", alt: "") ], else: [ Image(rect: (1250, 130, 640, 720), src: "shared:img/paper-640-720.png", alt: "") ]),
+        Text(rect: (1320, 186, 500, 56), text: "Sign in", font: Font(face: "sans", size: (0, 46), style: [Bold]), color: "#0b63b8"),
+        Text(rect: (1320, 246, 500, 60), text: "Welcome back! Type your username and password.", font: Font(face: "sans", size: (0, 23), style: []), color: "#3d6f98", wrap: true),
+        Text(rect: (1320, 304, 500, 34), text: "Username", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "#0f3460"),
+        Field(id: "handle", rect: (1320, 342, 500, 56), kind: Text(max: 24), label: "Your username", required: true),
+        Text(rect: (1320, 416, 500, 34), text: "Password", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "#0f3460"),
+        Field(id: "password", rect: (1320, 454, 500, 56), kind: Password, label: "Your password", required: true),
+        Field(id: "remember", rect: (1320, 528, 360, 46), kind: Check, label: "Remember this computer"),
+        If(when: "form.error != blank", then: [ Text(rect: (1320, 582, 500, 54), text: "{form.error}", font: Font(face: "sans", size: (0, 21), style: [Bold]), color: "#b3261e", wrap: true) ]),
+        Button(rect: (1316, 640, 508, 78), style: ImageButton(normal: "shared:img/glass-green-508-78-n.png", hover: Some("shared:img/glass-green-508-78-h.png"), pressed: Some("shared:img/glass-green-508-78-p.png")), tip: "Sign in with your username and password", label: "Sign in", actions: [Submit(to: "sign_in")]),
+        Text(rect: (1322, 660, 496, 39), text: "Sign in", font: Font(face: "sans", size: (0, 30), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Button(rect: (1316, 730, 508, 70), style: ImageButton(normal: "shared:img/glass-blue-508-70-n.png", hover: Some("shared:img/glass-blue-508-70-h.png"), pressed: Some("shared:img/glass-blue-508-70-p.png")), tip: "Join this board", label: "New member? Join", actions: [Goto("new_member")]),
+        Text(rect: (1322, 748, 496, 34), text: "New member? Join", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        If(when: "bbs.guests", then: [ Button(rect: (1316, 812, 508, 62), style: ImageButton(normal: "shared:img/glass-blue-508-62-n.png", hover: Some("shared:img/glass-blue-508-62-h.png"), pressed: Some("shared:img/glass-blue-508-62-p.png")), tip: "Look around without an account", label: "Visit as a guest", actions: [Submit(to: "guest")]), Text(rect: (1322, 828, 496, 30), text: "Visit as a guest", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))) ]),
+    ],
+)

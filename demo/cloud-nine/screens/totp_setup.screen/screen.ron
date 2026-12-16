@@ -1,0 +1,28 @@
+// Setting up two-step sign-in (accounts.md §2): after the password when the board requires it,
+// or from the settings for a member who wants it. Before sign-in is finished, user.* is blank.
+Screen(
+    format: 1,
+    title: "Set up two-step sign-in",
+    background: Image(src: "shared:img/bg-sky-soft.jpg", fit: Cover),
+    transition: Fade,
+    items: [
+        Image(rect: (0, 0, 1920, 128), src: "shared:img/headbar.png", alt: ""),
+        Image(rect: (18, 10, 98, 98), src: "shared:img/icon-cloud.png", alt: ""),
+        Image(rect: (112, 12, 479, 92), src: "shared:img/logo.png", alt: "Cloud Nine BBS"),
+        Image(rect: (1556, 2, 344, 76), src: "shared:img/title-two_step.png", alt: "Two-step sign-in"),
+        Text(rect: (1000, 76, 890, 32), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 23), style: []), color: "#3d6f98", align: Right),
+        Image(rect: (300, 140, 1320, 840), src: "shared:img/paper-1320-840.png", alt: ""),
+        Text(rect: (370, 190, 1180, 56), text: "Set up two-step sign-in", font: Font(face: "sans", size: (0, 42), style: [Bold]), color: "#0b63b8"),
+        Text(rect: (370, 252, 1180, 80), text: "Scan the code with an authenticator app on your phone, then type the six-digit code it shows. From then on the board asks for a code when you sign in.", font: Font(face: "sans", size: (0, 24), style: []), color: "#0f3460", wrap: true),
+        Rect(rect: (380, 350, 420, 420), pen: Some(Pen(color: "#7fb8e8", width: 2)), fill: Solid("white")),
+        Generated(plugin: "totp_qr", args: "390 360 400 400"),
+        Text(rect: (860, 360, 680, 40), text: "Or type this key into the app:", font: Font(face: "sans", size: (0, 25), style: [Bold]), color: "#0f3460"),
+        Text(rect: (860, 404, 680, 80), text: "{totp.secret}", font: Font(face: "mono", size: (0, 26), style: []), color: "#0b63b8", wrap: true),
+        Text(rect: (860, 520, 680, 36), text: "The code from the app", font: Font(face: "sans", size: (0, 25), style: [Bold]), color: "#0f3460"),
+        Field(id: "code", rect: (860, 562, 320, 66), kind: Text(max: 6), label: "123456", required: true),
+        If(when: "form.error != blank", then: [ Text(rect: (860, 640, 680, 70), text: "{form.error}", font: Font(face: "sans", size: (0, 21), style: [Bold]), color: "#b3261e", wrap: true) ]),
+        Button(rect: (856, 820, 340, 78), style: ImageButton(normal: "shared:img/glass-green-340-78-n.png", hover: Some("shared:img/glass-green-340-78-h.png"), pressed: Some("shared:img/glass-green-340-78-p.png")), tip: "", label: "Turn it on", actions: [Submit(to: "totp_setup")]),
+        Text(rect: (862, 841, 328, 36), text: "Turn it on", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        If(when: "user.username == blank", then: [ Button(rect: (1220, 820, 300, 78), style: ImageButton(normal: "shared:img/glass-red-300-78-n.png", hover: Some("shared:img/glass-red-300-78-h.png"), pressed: Some("shared:img/glass-red-300-78-p.png")), tip: "", label: "Sign out", actions: [SignOut]), Text(rect: (1226, 841, 288, 36), text: "Sign out", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))) ], else: [ Button(rect: (1220, 820, 300, 78), style: ImageButton(normal: "shared:img/glass-blue-300-78-n.png", hover: Some("shared:img/glass-blue-300-78-h.png"), pressed: Some("shared:img/glass-blue-300-78-p.png")), tip: "", label: "Not now", actions: [Back]), Text(rect: (1226, 841, 288, 36), text: "Not now", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))) ]),
+    ],
+)

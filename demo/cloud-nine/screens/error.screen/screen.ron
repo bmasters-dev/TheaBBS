@@ -1,0 +1,23 @@
+// Shown when a screen cannot be drawn or a handler fails.
+Screen(
+    format: 1,
+    title: "Error",
+    background: Image(src: "shared:img/bg-sky-soft.jpg", fit: Cover),
+    transition: Fade,
+    items: [
+        Image(rect: (0, 0, 1920, 128), src: "shared:img/headbar.png", alt: ""),
+        Image(rect: (18, 10, 98, 98), src: "shared:img/icon-cloud.png", alt: ""),
+        Image(rect: (112, 12, 479, 92), src: "shared:img/logo.png", alt: "Cloud Nine BBS"),
+        Image(rect: (1434, 2, 466, 76), src: "shared:img/title-error.png", alt: "Something went wrong"),
+        Text(rect: (1000, 76, 890, 32), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 23), style: []), color: "#3d6f98", align: Right),
+        Image(rect: (140, 250, 1000, 560), src: "shared:img/paper-1000-560.png", alt: ""),
+        Text(rect: (220, 320, 840, 60), text: "Sorry!", font: Font(face: "sans", size: (0, 44), style: [Bold]), color: "#0b63b8"),
+        Text(rect: (220, 400, 840, 180), text: "Something went wrong on the board. It has been logged for the admin. Please try again.", font: Font(face: "sans", size: (0, 28), style: []), color: "#0f3460", wrap: true),
+        Button(rect: (216, 640, 400, 80), style: ImageButton(normal: "shared:img/glass-blue-400-80-n.png", hover: Some("shared:img/glass-blue-400-80-h.png"), pressed: Some("shared:img/glass-blue-400-80-p.png")), key: Some(Key("B")), tip: "", label: "Back", actions: [Back]),
+        Text(rect: (222, 662, 388, 36), text: "Back", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Button(rect: (646, 640, 400, 80), style: ImageButton(normal: "shared:img/glass-green-400-80-n.png", hover: Some("shared:img/glass-green-400-80-h.png"), pressed: Some("shared:img/glass-green-400-80-p.png")), key: Some(Key("M")), tip: "", label: "Main menu", actions: [Goto("main")]),
+        Text(rect: (652, 662, 388, 36), text: "Main menu", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Image(rect: (1240, 300, 560, 561), src: "shared:img/mascot-wave.png", alt: "The Cloud Nine mascot, a smiling cloud, holding a sign"),
+        Text(rect: (1394, 645, 280, 57), text: "Oh dear!", font: Font(face: "sans", size: (0, 44), style: [Bold]), color: "#0b63b8", align: Center),
+    ],
+)

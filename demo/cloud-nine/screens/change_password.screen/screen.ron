@@ -1,0 +1,26 @@
+// A sign-in step after the admin set a temporary password (protocol.md §5).
+Screen(
+    format: 1,
+    title: "New password",
+    background: Image(src: "shared:img/bg-sky-soft.jpg", fit: Cover),
+    transition: Fade,
+    items: [
+        Image(rect: (0, 0, 1920, 128), src: "shared:img/headbar.png", alt: ""),
+        Image(rect: (18, 10, 98, 98), src: "shared:img/icon-cloud.png", alt: ""),
+        Image(rect: (112, 12, 479, 92), src: "shared:img/logo.png", alt: "Cloud Nine BBS"),
+        Image(rect: (1592, 2, 308, 76), src: "shared:img/title-new_password.png", alt: "New password"),
+        Text(rect: (1000, 76, 890, 32), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 23), style: []), color: "#3d6f98", align: Right),
+        Image(rect: (560, 190, 800, 720), src: "shared:img/paper-800-720.png", alt: ""),
+        Text(rect: (630, 246, 660, 56), text: "Choose a new password", font: Font(face: "sans", size: (0, 42), style: [Bold]), color: "#0b63b8"),
+        Text(rect: (630, 308, 660, 80), text: "The admin gave you a temporary password. Choose your own before you go on.", font: Font(face: "sans", size: (0, 24), style: []), color: "#3d6f98", wrap: true),
+        Text(rect: (630, 400, 660, 34), text: "New password", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "#0f3460"),
+        Field(id: "password", rect: (630, 438, 660, 56), kind: Password, label: "At least 10 characters", required: true),
+        Text(rect: (630, 512, 660, 34), text: "New password again", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "#0f3460"),
+        Field(id: "password2", rect: (630, 550, 660, 56), kind: Password, label: "The same again", required: true),
+        If(when: "form.error != blank", then: [ Text(rect: (630, 620, 660, 70), text: "{form.error}", font: Font(face: "sans", size: (0, 22), style: [Bold]), color: "#b3261e", wrap: true) ]),
+        Button(rect: (626, 730, 320, 78), style: ImageButton(normal: "shared:img/glass-green-320-78-n.png", hover: Some("shared:img/glass-green-320-78-h.png"), pressed: Some("shared:img/glass-green-320-78-p.png")), tip: "", label: "Save", actions: [Submit(to: "change_password")]),
+        Text(rect: (632, 751, 308, 36), text: "Save", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Button(rect: (974, 730, 320, 78), style: ImageButton(normal: "shared:img/glass-red-320-78-n.png", hover: Some("shared:img/glass-red-320-78-h.png"), pressed: Some("shared:img/glass-red-320-78-p.png")), tip: "", label: "Sign out", actions: [SignOut]),
+        Text(rect: (980, 751, 308, 36), text: "Sign out", font: Font(face: "sans", size: (0, 28), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+    ],
+)

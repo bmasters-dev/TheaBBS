@@ -1,0 +1,22 @@
+// A shared part, not a screen of its own: other screens Include("parts/footer").
+// The glass bar along the bottom of every screen for members who are signed in.
+Screen(
+    format: 1,
+    background: Solid("black"),
+    items: [
+        Image(rect: (0, 984, 1920, 96), src: "shared:img/footbar.png", alt: ""),
+        Button(rect: (16, 1008, 140, 60), style: ImageButton(normal: "shared:img/glass-blue-140-60-n.png", hover: Some("shared:img/glass-blue-140-60-h.png"), pressed: Some("shared:img/glass-blue-140-60-p.png")), key: Some(Key("Backspace")), tip: "The screen before this one", label: "Back", actions: [Back]),
+        Text(rect: (22, 1023, 128, 30), text: "Back", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Button(rect: (166, 1008, 226, 60), style: ImageButton(normal: "shared:img/glass-blue-226-60-n.png", hover: Some("shared:img/glass-blue-226-60-h.png"), pressed: Some("shared:img/glass-blue-226-60-p.png")), key: Some(Key("F2")), tip: "", label: "F2 Main menu", actions: [Goto("main")]),
+        Text(rect: (172, 1023, 214, 30), text: "F2 Main menu", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        If(when: "user.approved and not session.guest", then: [ Button(rect: (402, 1008, 150, 60), style: ImageButton(normal: "shared:img/glass-blue-150-60-n.png", hover: Some("shared:img/glass-blue-150-60-h.png"), pressed: Some("shared:img/glass-blue-150-60-p.png")), key: Some(Key("F3")), tip: "", label: "F3 Mail", actions: [Goto("mail")]), Text(rect: (408, 1023, 138, 30), text: "F3 Mail", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))) ], else: [ Image(rect: (402, 1008, 150, 60), src: "shared:img/glass-gray-150-60-n.png", alt: ""), Text(rect: (408, 1023, 138, 30), text: "F3 Mail", font: Font(face: "sans", size: (0, 23), style: []), color: "#6b7785", align: Center) ]),
+        Button(rect: (562, 1008, 246, 60), style: ImageButton(normal: "shared:img/glass-blue-246-60-n.png", hover: Some("shared:img/glass-blue-246-60-h.png"), pressed: Some("shared:img/glass-blue-246-60-p.png")), key: Some(Key("F4")), tip: "", label: "F4 Who's online", actions: [Goto("whos_online")]),
+        Text(rect: (568, 1023, 234, 30), text: "F4 Who's online", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Button(rect: (818, 1008, 290, 60), style: ImageButton(normal: "shared:img/glass-blue-290-60-n.png", hover: Some("shared:img/glass-blue-290-60-h.png"), pressed: Some("shared:img/glass-blue-290-60-p.png")), key: Some(Key("F5")), tip: "Ask {bbs.admin} to chat", label: "F5 Chat with admin", actions: [ChatWithAdmin]),
+        Text(rect: (824, 1023, 278, 30), text: "F5 Chat with admin", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Text(rect: (1120, 1004, 560, 34), text: "{user.username}", font: Font(face: "sans", size: (0, 24), style: [Bold]), color: "#0f3460", align: Right),
+        Text(rect: (1120, 1040, 560, 30), text: "on for {session.minutes_on} min · {session.time_left}", font: Font(face: "sans", size: (0, 21), style: []), color: "#3d6f98", align: Right),
+        Button(rect: (1698, 1008, 206, 60), style: ImageButton(normal: "shared:img/glass-red-206-60-n.png", hover: Some("shared:img/glass-red-206-60-h.png"), pressed: Some("shared:img/glass-red-206-60-p.png")), key: Some(Key("F10")), tip: "", label: "F10 Sign out", actions: [Goto("sign_out")]),
+        Text(rect: (1704, 1023, 194, 30), text: "F10 Sign out", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+    ],
+)

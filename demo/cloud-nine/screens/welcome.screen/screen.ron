@@ -1,0 +1,39 @@
+// After signing in: the mascot says hello under the Cloud Nine lettering. Goes on by itself to
+// the board's home screen (`home` in thea-server.toml) after 20 seconds.
+Screen(
+    format: 1,
+    title: "Welcome",
+    background: Image(src: "shared:img/bg-welcome.jpg", fit: Cover),
+    transition: Fade,
+    timers: [
+        Timer(after: 20, actions: [Home]),
+    ],
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Forums", actions: [Goto("forums")]),
+            Item(text: "F&iles", actions: [Goto("files")]),
+            Item(text: "Ma&il", actions: [Goto("mail")]),
+            Item(text: "&Chat", actions: [Goto("chat")]),
+            Item(text: "&Who's online", actions: [Goto("whos_online")]),
+            Separator,
+            Item(text: "Sign &out", actions: [Goto("sign_out")]),
+        ]),
+    ],
+    items: [
+        Image(rect: (24, 150, 470, 300), src: "shared:img/bubble-470-300.png", alt: ""),
+        If(when: "session.new_member or session.guest or user.visits <= 1", then: [ Text(rect: (60, 186, 400, 150), text: "Welcome, {user.username}!", font: Font(face: "sans", size: (0, 42), style: [Bold]), color: "#0b63b8", align: Center, wrap: true) ], else: [ Text(rect: (60, 186, 400, 150), text: "Welcome back, {user.username}!", font: Font(face: "sans", size: (0, 42), style: [Bold]), color: "#0b63b8", align: Center, wrap: true) ]),
+        Image(rect: (40, 470, 430, 336), src: "shared:img/mascot.png", alt: "The Cloud Nine mascot, a smiling cloud, waving"),
+        Image(rect: (1476, 200, 430, 590), src: "shared:img/paper-430-590.png", alt: ""),
+        Text(rect: (1526, 250, 340, 50), text: "Good to see you", font: Font(face: "sans", size: (0, 32), style: [Bold]), color: "#0b63b8"),
+        If(when: "session.guest", then: [ Text(rect: (1526, 306, 340, 120), text: "You are visiting as a guest: look around, and join when you like.", font: Font(face: "sans", size: (0, 25), style: []), color: "#0f3460", wrap: true) ], else: [ If(when: "session.new_member or user.visits <= 1", then: [ Text(rect: (1526, 306, 340, 120), text: "This is your first visit. Make yourself at home.", font: Font(face: "sans", size: (0, 25), style: []), color: "#0f3460", wrap: true) ], else: [ Text(rect: (1526, 306, 340, 120), text: "Visit number {user.visits}\nLast time {user.last_visit_at:relative}", font: Font(face: "sans", size: (0, 25), style: []), color: "#0f3460", wrap: true) ]) ]),
+        If(when: "session.expired", then: [ Text(rect: (1526, 430, 340, 80), text: "Your membership has run out: ask the admin to renew it.", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "#b3261e", wrap: true) ]),
+        Button(rect: (1522, 520, 348, 84), style: ImageButton(normal: "shared:img/glass-green-348-84-n.png", hover: Some("shared:img/glass-green-348-84-h.png"), pressed: Some("shared:img/glass-green-348-84-p.png")), key: Some(Key("C")), tip: "On to the board", label: "Continue", actions: [Home]),
+        Text(rect: (1528, 542, 336, 42), text: "Continue", font: Font(face: "sans", size: (0, 32), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Text(rect: (1526, 614, 340, 60), text: "Goes on by itself after 20 seconds", font: Font(face: "sans", size: (0, 21), style: [Italic]), color: "#3d6f98", align: Center, wrap: true),
+        If(when: "session.new_mail", then: [ Button(rect: (1522, 680, 348, 70), style: ImageButton(normal: "shared:img/glass-red-348-70-n.png", hover: Some("shared:img/glass-red-348-70-h.png"), pressed: Some("shared:img/glass-red-348-70-p.png")), key: Some(Key("M")), tip: "{user.new.mail:count(new letter)}", label: "You have mail", actions: [Mail]), Text(rect: (1528, 698, 336, 34), text: "You have mail!", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))) ]),
+        Include("parts/footer"),
+    ],
+)

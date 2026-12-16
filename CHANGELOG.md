@@ -8,6 +8,13 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **The Cloud Nine demo board** (`demo/cloud-nine/`, D-108): a showcase board in clouds, torn
+  paper and glossy 2007 glass, with every screen restyled and every feature filled: 35 made-up
+  members, six forums of threads, picture, song, video and document libraries with ratings,
+  chat history, a poll and trivia scores, reports for the admin and six months of activity.
+  `demo/cloud-nine/build.sh` makes it; `thea-demo` (a new program for this only) fills a fresh
+  board. The art, songs and videos were made with Flux, ACE-Step and Wan; the scripts that made
+  them are kept beside it. Screenshots of all of it are in `screenshots/`.
 - **Icon buttons** (#125, D-106): the buttons of the terminal's own windows, `thea-conf` and the
   screen builder are small squares with an icon; resting the pointer on one shows its name, what
   it does and its shortcut, and screen readers say the name. Bars take fewer rows. Boxes that

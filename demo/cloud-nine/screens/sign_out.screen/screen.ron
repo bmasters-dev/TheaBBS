@@ -1,0 +1,37 @@
+// Saying goodbye under the evening sky. SignOut asks once more before it ends the session.
+Screen(
+    format: 1,
+    title: "Sign out",
+    background: Image(src: "shared:img/bg-night.jpg", fit: Cover),
+    transition: ToBlack,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Separator,
+            Item(text: "&Forums", actions: [Goto("forums")]),
+            Item(text: "F&iles", actions: [Goto("files")]),
+            Item(text: "Ma&il", actions: [Goto("mail")]),
+            Item(text: "&Chat", actions: [Goto("chat")]),
+            Item(text: "&Who's online", actions: [Goto("whos_online")]),
+            Separator,
+            Item(text: "Sign &out", actions: [Goto("sign_out")]),
+        ]),
+    ],
+    items: [
+        Image(rect: (0, 0, 1920, 128), src: "shared:img/headbar.png", alt: ""),
+        Image(rect: (18, 10, 98, 98), src: "shared:img/icon-cloud.png", alt: ""),
+        Image(rect: (112, 12, 479, 92), src: "shared:img/logo.png", alt: "Cloud Nine BBS"),
+        Image(rect: (1707, 2, 193, 76), src: "shared:img/title-sign_out.png", alt: "Sign out"),
+        Text(rect: (1000, 76, 890, 32), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 23), style: []), color: "#3d6f98", align: Right),
+        Text(rect: (60, 200, 1160, 160), text: "Thanks for visiting, {user.username}!", font: Font(face: "script", size: (0, 92), style: []), color: "white", align: Center, wrap: true, shadow: Some(Shadow(depth: 4, color: "#1a1040"))),
+        Text(rect: (60, 420, 1160, 50), text: "You were on for {session.minutes_on:count(minute)}. Come back soon!", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 2, color: "#1a1040"))),
+        Button(rect: (200, 560, 420, 90), style: ImageButton(normal: "shared:img/glass-red-420-90-n.png", hover: Some("shared:img/glass-red-420-90-h.png"), pressed: Some("shared:img/glass-red-420-90-p.png")), key: Some(Key("S")), tip: "", label: "Sign out now", actions: [SignOut]),
+        Text(rect: (206, 585, 408, 42), text: "Sign out now", font: Font(face: "sans", size: (0, 32), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Button(rect: (660, 560, 420, 90), style: ImageButton(normal: "shared:img/glass-blue-420-90-n.png", hover: Some("shared:img/glass-blue-420-90-h.png"), pressed: Some("shared:img/glass-blue-420-90-p.png")), key: Some(Key("W")), tip: "", label: "Stay a while", actions: [Back]),
+        Text(rect: (666, 585, 408, 42), text: "Stay a while", font: Font(face: "sans", size: (0, 32), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Image(rect: (1300, 300, 540, 541), src: "shared:img/mascot-wave.png", alt: "The Cloud Nine mascot, a smiling cloud, holding a sign"),
+        Text(rect: (1448, 635, 270, 49), text: "Bye for now!", font: Font(face: "sans", size: (0, 38), style: [Bold]), color: "#0b63b8", align: Center),
+        Include("parts/footer"),
+    ],
+)
