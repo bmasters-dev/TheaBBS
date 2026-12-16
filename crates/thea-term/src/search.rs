@@ -366,8 +366,18 @@ fn ask_reason(here: &Here<SearchWin>, username: &str, parent: Option<gtk::Window
         .max_length(MAX_REASON as i32)
         .width_chars(48)
         .build();
-    reason.connect_changed(|e| e.remove_css_class("error"));
     body.append(&reason);
+    // Said in words, not only by a red box (T17).
+    let need = label("Say why first: the admin reads it.", &["error"]);
+    need.set_visible(false);
+    body.append(&need);
+    {
+        let need = need.clone();
+        reason.connect_changed(move |e| {
+            e.remove_css_class("error");
+            need.set_visible(false);
+        });
+    }
     let shut: std::rc::Rc<std::cell::RefCell<Option<gtk::Window>>> = Default::default();
     let close = {
         let shut = shut.clone();
@@ -382,12 +392,18 @@ fn ask_reason(here: &Here<SearchWin>, username: &str, parent: Option<gtk::Window
         worded("window-close-symbolic", "Cancel", "", close)
     };
     let send = {
-        let (here, username, reason, close) =
-            (here.clone(), username.to_string(), reason.clone(), close.clone());
+        let (here, username, reason, close, need, back) = (
+            here.clone(),
+            username.to_string(),
+            reason.clone(),
+            close.clone(),
+            need.clone(),
+            parent.clone(),
+        );
         let b = worded("thea-report-symbolic", "Report", "", move || {
             let why = reason.text().trim().to_string();
             if why.is_empty() {
-                reason.set_placeholder_text(Some("say why first: the admin reads it"));
+                need.set_visible(true);
                 reason.add_css_class("error");
                 reason.grab_focus();
                 return;
@@ -395,6 +411,11 @@ fn ask_reason(here: &Here<SearchWin>, username: &str, parent: Option<gtk::Window
             let what = Reportable::Profile(username.clone());
             here.run(|s| s.reports.push((what, why)));
             close();
+            // Search stays in front, so the board's thanks opens over it
+            // and closing that leaves Search where it was (T17).
+            if let Some(p) = &back {
+                p.present();
+            }
         });
         b.add_css_class("destructive-action");
         b
