@@ -575,7 +575,7 @@ pub fn default_size(kind: SlotKind) -> [f32; 2] {
         SlotKind::Chat => [640.0, 480.0],
         SlotKind::Forums => [1100.0, 760.0],
         SlotKind::Admin => [900.0, 560.0],
-        SlotKind::Libraries => [1000.0, 720.0],
+        SlotKind::Libraries => [1200.0, 760.0],
         SlotKind::Mail => [1000.0, 720.0],
         SlotKind::Transfers => [620.0, 420.0],
         SlotKind::Search => [720.0, 640.0],

@@ -118,6 +118,20 @@ impl Stars {
     }
 }
 
+impl Stars {
+    /// Words in place of the stars, for a file the member can't rate.
+    pub fn note(&self, words: &str) {
+        self.widget.set_visible(true);
+        for b in &self.buttons {
+            b.set_visible(false);
+        }
+        if self.rating.text() != words {
+            self.rating.set_text(words);
+            self.rating.set_tooltip_text(Some(words));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

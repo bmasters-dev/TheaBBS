@@ -703,7 +703,7 @@ impl App {
                         (Some(u), Some(p)) => Some(gallery::Prefs::file(&self.config, &p, u)),
                         _ => None,
                     };
-                    w.files = Some(files::FilesWin::new(prefs));
+                    w.files = Some(files::FilesWin::new(prefs, o.user.clone()));
                 }
                 if kind == SlotKind::Profile && w.profile.is_none() {
                     w.profile = Some(profile::ProfileWin::default());

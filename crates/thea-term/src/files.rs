@@ -40,13 +40,13 @@ pub enum Sort {
 /// The list's columns: how each sorts, its heading and width.
 const COLUMNS: [(Sort, &str, i32); 8] = [
     (Sort::Name, "Name", 220),
-    (Sort::Size, "Size", 90),
+    (Sort::Size, "Size", 80),
     (Sort::Date, "Date", 100),
-    (Sort::Downloads, "Downloads", 100),
-    (Sort::Rating, "Rating", 110),
+    (Sort::Downloads, "Downloads", 90),
+    (Sort::Rating, "Rating", 100),
     (Sort::Library, "Library", 150),
     (Sort::By, "By", 110),
-    (Sort::About, "About", 320),
+    (Sort::About, "About", 240),
 ];
 
 /// What the right side lists.
@@ -168,6 +168,8 @@ pub struct FilesWin {
     pictures: Pictures,
     viewer: Option<Viewer>,
     music: crate::music::Music,
+    /// The member's username, to know their own uploads.
+    me: Option<String>,
     /// The music was paused for a video, and plays on when it is gone (T8).
     music_waits: bool,
     /// The member moderates at least one library here (D-61).
@@ -186,9 +188,11 @@ impl std::fmt::Debug for FilesWin {
 }
 
 impl FilesWin {
-    /// `prefs` is where the member's gallery choices are kept.
-    pub fn new(prefs: Option<PathBuf>) -> FilesWin {
+    /// `prefs` is where the member's gallery choices are kept; `me` is
+    /// their username.
+    pub fn new(prefs: Option<PathBuf>, me: Option<String>) -> FilesWin {
         FilesWin {
+            me,
             libraries: Vec::new(),
             showing: Showing::Nothing,
             files: Vec::new(),
@@ -323,6 +327,13 @@ impl FilesWin {
                     self.files.clear();
                     self.details = None;
                     self.touch();
+                } else if let Showing::Library(id) = self.showing
+                    && let Some(old) = self.libraries.iter().find(|l| l.id == id)
+                    && list.iter().find(|l| l.id == id) != Some(old)
+                {
+                    // Its files changed (an upload approved, say): the
+                    // list catches up without Refresh (T14).
+                    self.ask(FileAsk::Library { library: id });
                 }
                 self.libraries = list;
             }
@@ -893,7 +904,7 @@ fn cell(f: &FileInfo, sort: Sort) -> String {
         Sort::Date => day(f.uploaded_at),
         Sort::Downloads => f.downloads.to_string(),
         Sort::Library => f.library_title.clone(),
-        Sort::By => f.uploader.clone().unwrap_or_else(|| "admin".into()),
+        Sort::By => f.uploader.clone().unwrap_or_else(|| "the admin".into()),
         Sort::About => f.summary.clone(),
         Sort::Rating => crate::stars::rating_words(f),
     }
@@ -1121,7 +1132,8 @@ impl View {
         });
         price_col.set_visible(false);
         columns.insert_column(2, &price_col);
-        let marks_col = list_column("", 170, |f| (marks(f), false));
+        // Room for "new, waiting for approval" (#138 T14).
+        let marks_col = list_column("", 220, |f| (marks(f), false));
         columns.append_column(&marks_col);
         if let Some(sorter) = columns.sorter().and_downcast::<gtk::ColumnViewSorter>() {
             let here = here.clone();
@@ -1563,6 +1575,16 @@ impl View {
         };
         let song = d.file.media == Some(MediaKind::Music);
         self.d_stars.show(Some(&d.file));
+        // A member's own upload has no stars to give: say why (T14).
+        if d.file.media.is_some()
+            && !d.file.rateable
+            && !d.file.pending
+            && d.file.ratings == 0
+            && d.file.uploader.is_some()
+            && d.file.uploader == f.me
+        {
+            self.d_stars.note("Yours: others rate it");
+        }
         let listed = f.files.iter().any(|x| x.id == d.file.id);
         match play {
             Some((icon, word)) if d.rights.view && !d.file.missing && listed => {
@@ -2183,9 +2205,10 @@ pub fn arrange<'a>(files: &'a [FileInfo], sort: Sort, ascending: bool, filter: &
                 .library_title
                 .to_lowercase()
                 .cmp(&b.library_title.to_lowercase()),
-            // The admin's own files are shown as "admin".
+            // The admin's own files are shown as "the admin", as the
+            // details and thea-admin say.
             Sort::By => {
-                let by = |f: &FileInfo| f.uploader.as_deref().unwrap_or("admin").to_lowercase();
+                let by = |f: &FileInfo| f.uploader.as_deref().unwrap_or("the admin").to_lowercase();
                 by(a).cmp(&by(b))
             }
             Sort::About => a.summary.to_lowercase().cmp(&b.summary.to_lowercase()),
@@ -2328,13 +2351,13 @@ mod tests {
             names(&arrange(&files, Sort::Downloads, true, "")),
             ["Alpha.txt", "beta.zip", "gamma.png"]
         );
-        // Words sort too; the admin's files go under "admin".
+        // Words sort too; the admin's files go under "the admin".
         let mut by = files.clone();
         by[0].uploader = Some("Zed".into());
         by[2].uploader = Some("ann".into());
         assert_eq!(
             names(&arrange(&by, Sort::By, true, "")),
-            ["Alpha.txt", "gamma.png", "beta.zip"]
+            ["gamma.png", "beta.zip", "Alpha.txt"]
         );
         assert_eq!(names(&arrange(&files, Sort::Name, true, "GAME")), ["beta.zip"]);
         assert_eq!(names(&arrange(&files, Sort::Name, true, " sun ")), ["gamma.png"]);
