@@ -442,6 +442,32 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         ),
         &folder,
     );
+    let forums = ui::read(state, areas::forums).unwrap_or_default();
+    let titles: Vec<&str> = forums.iter().map(|c| c.title.as_str()).collect();
+    let forum = gtk::DropDown::from_strings(&titles);
+    if let Some(n) = forums.iter().position(|c| c.id == l.forum_id) {
+        forum.set_selected(n as u32);
+    }
+    {
+        let (state, relabel) = (state.clone(), relabel.clone());
+        let ids: Vec<i64> = forums.iter().map(|c| c.id).collect();
+        let now = std::cell::Cell::new(l.forum_id);
+        forum.connect_selected_notify(move |d| {
+            let Some(&f) = ids.get(d.selected() as usize) else {
+                return;
+            };
+            if f != now.get() && ui::change(&state, |b| areas::set_library(b, id, LibraryChange::Forum(f))) {
+                now.set(f);
+                relabel();
+            }
+        });
+    }
+    ui::row(
+        &about,
+        "Forum",
+        "The forum it is in. Moving it keeps its files, counts, ratings and permissions; those it leaves unset follow the new forum.",
+        &forum,
+    );
 
     let visitors = ui::section(&content, "Members");
     let uploads = ui::saving_switch(
@@ -519,31 +545,21 @@ fn show_library(state: &Shared, split: &Split, id: i64) {
         "Reads new and changed files, and notes missing ones. A big folder takes a while; the window stays usable.",
         &scan,
     );
-    let remove = thea_icons::tool(
-        "user-trash-symbolic",
-        "Remove…",
-        "Remove the library. The folder stays. Asks first.",
-    );
-    remove.add_css_class("destructive-action");
-    {
+    let remove = {
         let (state, split) = (state.clone(), split.clone());
-        let name = l.name.clone();
-        remove.connect_clicked(move |_| {
-            let (state, split) = (state.clone(), split.clone());
-            ui::confirm(
-                &state.clone(),
-                &format!("Remove the library {name}?"),
-                "The board forgets it, its files' titles, descriptions and download counts, and its permissions. The folder and the files in it stay on the disk.",
-                "Remove",
-                move |yes| {
-                    if yes && ui::change(&state, |b| areas::remove_library(b, id)) {
-                        split.fill(library_items(&state), None, false);
-                        split.detail.set_child(Some(&ui::placeholder("Libraries", "Choose one on the left.")));
-                    }
-                },
-            );
-        });
-    }
+        ui::remove_button(
+            &state.clone(),
+            &format!("the library {}", l.name),
+            move |b| areas::library_question(b, id),
+            move |b| areas::remove_library(b, id),
+            move || {
+                split.fill(library_items(&state), None, false);
+                split
+                    .detail
+                    .set_child(Some(&ui::placeholder("Libraries", "Choose one on the left.")));
+            },
+        )
+    };
     ui::row(
         &acts,
         "Remove the library",
@@ -1043,7 +1059,7 @@ fn show_room(state: &Shared, split: &Split, id: i64) {
         ui::remove_button(
             &state.clone(),
             &format!("the chat room {}", r.name),
-            |_| Ok(Some("Members in it are put out, and its log goes too.".into())),
+            move |b| areas::room_question(b, id),
             move |b| areas::remove_room(b, id),
             move || {
                 split.fill(room_items(&state), None, false);

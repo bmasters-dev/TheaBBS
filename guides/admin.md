@@ -435,14 +435,16 @@ thea-admin user unlock <username>
 thea-admin user expires <username> <YYYY-MM-DD | never>
 thea-admin expired [<template> | refuse | keep]
 thea-admin user wait <username>
-thea-admin user remove <username> [--erase [--yes]]
+thea-admin user remove <username> [--erase] [--yes]
 ```
 
 - **password** sets a temporary password. The member picks a new one at
   their next sign-in. Passwords are never typed on the command line.
 - **create** makes an approved account with no template, so no limits.
   The username rules are the same as for joining (2 to 24 characters,
-  starting with a letter).
+  starting with a letter). You may make a username nobody may join with:
+  a reserved one, or one held after a removal. `create` says so first,
+  and a held one is no longer held once it is taken.
 - **list** lists members by username, or those whose username or name
   contains a word.
 - **show** prints the account: the real name they gave when joining,
@@ -485,7 +487,9 @@ thea-admin user remove <username> [--erase [--yes]]
 - **wait** puts a member back in the waiting room, as if new, until you
   approve them again; approving them then gives back what they had
   (their template and their own flags), not the `new member` template.
-- **remove** closes an account. They can no longer sign in, and if they
+- **remove** closes an account. It first says what goes and asks you to
+  type the username back (a script gives `--yes` instead), so a typo
+  can't close the wrong account. They can no longer sign in, and if they
   are on they are signed out within a second. What they wrote for others
   stays, shown as by "a former member": posts, uploads, chat lines, and
   their entries in the activity log. What
@@ -499,9 +503,10 @@ thea-admin user remove <username> [--erase [--yes]]
   database file, not just marked free. Letters are sealed, so the board
   can't change them: the copies others hold (the board's letters that
   passed on the messages they left you too) keep what was written in
-  them, but the board no longer names the sender. It first lists the
-  files that will go and asks you to type the username; a script gives
-  `--yes` instead.
+  them, but the board no longer names the sender. Only the username as
+  a name counts: inside a word or a file name (`pat-notes.txt`) it stays.
+  It first lists the files that will go and asks you to type the
+  username; a script gives `--yes` instead.
   Either way nobody may join with the
   username for 90 days, so nobody can pass for them (`usernames` lists the
   usernames held and until when; `usernames allow <username>` lets one go
@@ -509,8 +514,8 @@ thea-admin user remove <username> [--erase [--yes]]
   and can't lose `admin` either: taking the flag away, a template without
   it, or sending them back to the waiting room is refused until someone
   else is an admin too.
-  Backups made before still hold the member. Rooms, forums,
-  templates and flags can't be removed yet.
+  Backups made before still hold the member. (Forums, rooms, templates
+  and flags are removed in sections 6, 7 and 9.)
 
 **What members say about themselves.** Each member has **where they
 are** and **a line about them**, set on the Settings screen. You can add
@@ -524,7 +529,7 @@ thea-admin profile-field list
 thea-admin profile-field add <key> <kind> <name> [--choices <a>,<b>,...] [--shown-to members|admins]
 thea-admin profile-field set <key> name|kind|help|choices|shown-to <value>
 thea-admin profile-field up|down <key>
-thea-admin profile-field remove <key>
+thea-admin profile-field remove <key> [--yes]
 thea-admin user field <username> <key> [<value>]
 ```
 
@@ -544,7 +549,9 @@ thea-admin user field <username> <key> [<value>]
   only you see are shown and searched for members holding `admin.users`,
   marked "admin only". A Search window that is open follows a profile
   as it is hidden, shown again or cleared.
-- Removing a field removes every member's answer to it.
+- Removing a field removes every member's answer to it. When someone
+  has answered it, `remove` says how many and asks you to type the key
+  back (a script gives `--yes`).
 
 **Pictures and reports.** Members can give themselves a **picture**, and
 it shows at once: in their About you window and beside them in Search.
@@ -614,11 +621,16 @@ thea-admin flag remove <name> [--yes]
 ```
 
 - **Removing** (also **Remove…** in `thea-conf`): a template's members
-  lose its flags and allowances and keep their own; the templates for
-  joining, approval and guests, and the one ended accounts move to,
-  stay. A flag removed goes from its definition and from every member and
-  template that has it; the `admin` flag stays. Both ask first when
-  someone has it (type the name, or give `--yes`).
+  lose its flags and its allowances, and with them its limits: a member
+  on a template that allowed 5 MB a day has no download limit at all
+  afterwards, unless their own allowances set one. They keep their own
+  flags and allowances. The templates for joining, approval and guests,
+  and the one ended accounts move to, stay. A flag removed goes from its
+  definition and from every member and template that has it; the `admin`
+  flag stays. Both ask first when someone has it, saying how many (type
+  the name, or give `--yes`); a flag given to everyone, or
+  `trusted_uploader`, which the board itself looks at, is always asked
+  about.
 
 - Allowances are `minutes`, `download_bytes`, `download_files`,
   `stream_bytes`, `music_bytes` and `view_files`, per `visit`, `day`, `week`, `month` or
@@ -676,7 +688,8 @@ thea-admin forum remove <name> [--yes]
 
 - `forum remove` takes the forum's topics and messages with it, after
   asking. A forum that still has file libraries can't go: move them to
-  another forum, or remove them, first.
+  another forum (`library set <name> --forum <forum>`, section 8), or
+  remove them, first.
 
 - A permission is a **condition**: `admin`, `admin or coadmin`,
   `flag.games`, `user.visits >= 10` and so on (see
@@ -694,7 +707,7 @@ thea-admin forum remove <name> [--yes]
 - For one forum: `read`, `write`, `add_topic`, `delete_own` and
   `delete_any`. A member who may not `read` a forum never sees it.
   If `write` and `add_topic` aren't set, they follow `read`. So
-  `permission set read admin --forum staff` makes a staff-only room,
+  `permission set read admin --forum staff` makes a staff-only forum,
   and closes the forum's file libraries too (section 8).
 - A forum's **name** is what screens use
   (`OpenForums(forum: "main", …)`); its **title** is what members
@@ -707,14 +720,19 @@ thea-admin forum remove <name> [--yes]
 ```
 thea-admin library [list]
 thea-admin library create <name> <title> [--forum <name>] [--folder <path>]
-    [--description <text>] [--writable yes|no] [--view details|thumbnails]
+    [--description <text>] [--writable yes|no] [--moderated yes|no] [--view details|thumbnails]
 thea-admin library set <name> [--title <text>] [--description <text>] [--folder <path>]
-    [--writable yes|no] [--view details|thumbnails]
-thea-admin library show | remove <name>
+    [--forum <name>] [--writable yes|no] [--moderated yes|no] [--view details|thumbnails]
+thea-admin library show <name>
+thea-admin library remove <name> [--yes]
 thea-admin library scan [<name> ...]
+thea-admin library price <name> <credits>
 thea-admin file list <library>
 thea-admin file show <library> <name>
 thea-admin file set <library> <name> [--title <text>] [--description <Markdown text>]
+thea-admin file ratings | clear-ratings <library> <name>
+thea-admin file uploader <library> <name> <username | nobody>
+thea-admin file price <library> <name> <credits>
 thea-admin file pending
 thea-admin file approve <library> <name> [--bonus <MiB>]
 thea-admin file reject <library> <name> [--reason <text>]
@@ -736,7 +754,7 @@ thea-admin camera-notes [keep | leave-out]
   folder). The starter board has **Main** (`main`, with
   a welcome note and a picture) and **Uploads** (`uploads`, which members
   may upload to).
-- Libraries belong to a forum **forum** (`main` unless
+- Libraries belong to a **forum** (`main` unless
   `--forum` says otherwise). A screen opens the libraries of one
   forum: `OpenLibraries(forum: "main", title: "Main
   libraries")`. A new library shows up there by itself.
@@ -744,7 +762,8 @@ thea-admin camera-notes [keep | leave-out]
   files come in approved, changed ones are checked again, and ones that
   are gone are marked missing. Hidden files (names starting with a dot) are left out. `file set` gives a file a title and a
   description (Markdown). `library remove` forgets the records but keeps
-  the folder; `file remove` deletes the file too.
+  the folder; it says how many files' records go and asks you to type
+  the name (a script gives `--yes`). `file remove` deletes the file too.
 - `--view thumbnails` shows a library as a picture gallery at first.
   Members can switch between that and the list, and guests always get the
   list.
@@ -806,15 +825,19 @@ thea-admin camera-notes [keep | leave-out]
   `download_new`, `upload` and `replace`. Unset ones follow the
   library's forum, then the whole board; an unset `view` or
   `upload` also follows a `read` set for the library's forum, so a
-  library in a staff-only room is staff-only too. A member who may not
+  library in a staff-only forum is staff-only too. A member who may not
   `view` a library never sees it, in the Files window or in Search.
   `view_new` and `download_new` let members see and download uploads
   still waiting for approval (closed until you set them: only the
   uploader and moderators see those); `replace` lets them replace or
   delete files (closed until set). `library show` lists them under "who
   may", apart from the library's own settings.
-- **Another forum.** `--forum <name>` puts a library in another
-  forum. Screens open one forum's libraries at a time, and the
+- **Another forum.** `--forum <name>` puts a new library in another
+  forum, and `library set <name> --forum <name>` moves one that is
+  already there (or **Forum** on its page in `thea-conf`): its files,
+  titles, download counts, ratings and its own permissions go with it,
+  and the permissions it leaves unset follow its new forum from then
+  on. Screens open one forum's libraries at a time, and the
   starter files screen opens `main`'s: add a button with
   `OpenLibraries(forum: "<name>", ...)` for another (members' **New
   files** and Search cover every forum they may see anyway).
@@ -860,7 +883,7 @@ thea-admin room create <name> <title> [--topic <text>]
 thea-admin room topic <name> <text>
 thea-admin room access <name> <expression | everyone>
 thea-admin room log <name> on|off
-thea-admin room remove <name>
+thea-admin room remove <name> [--yes]
 thea-admin chat-hours [always | never | <from>-<to>]
 thea-admin admin-messages [delete <number>]
 thea-admin broadcast "<text>" [--to <username>]
@@ -869,9 +892,10 @@ thea-admin broadcast "<text>" [--to <username>]
 - Rooms open from screens with `Chat("lobby")`. Unlike a forum, a
   new room can't be reached until a screen has a button for it (copy the
   Lobby button on `chat.screen` and change the name). A room with a **log**
-  keeps its lines and shows latecomers the last 30. Turning the sign out
+  keeps its lines and shows latecomers the last 30. Turning the log off
   deletes what was kept. Without a log, nothing said in a room is stored.
-  `room remove` puts out anyone in the room and deletes its log.
+  `room remove` puts out anyone in the room and deletes its log; it asks
+  first (type the name, or give `--yes` in a script).
 - Guests, and members waiting for approval, can't chat or send chat requests. The
   flood limit is in `[chat]`.
 - **Chat hours**, such as `18:00-23:00` in the board's time zone,

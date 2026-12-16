@@ -32,9 +32,9 @@ fn delete(path: &std::path::Path) -> Result<(), String> {
     }
 }
 
-/// Removes the member `user`. Erasing deletes their uploads, files and
-/// all, before the account.
-pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Result<Report, String> {
+/// Whether the member `user` can be removed at all, to say before asking
+/// whether to: refused for the board's only admin.
+pub async fn check(store: &Store, user: i64) -> Result<(), String> {
     let words = |e: thea_store::StoreError| e.to_string();
     let Some(u) = store.user(user).await.map_err(words)? else {
         return Err("there is no such member".into());
@@ -53,6 +53,17 @@ pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Resu
             u.username
         ));
     }
+    Ok(())
+}
+
+/// Removes the member `user`. Erasing deletes their uploads, files and
+/// all, before the account.
+pub async fn remove(store: &Store, config: &Config, user: i64, how: How) -> Result<Report, String> {
+    let words = |e: thea_store::StoreError| e.to_string();
+    check(store, user).await?;
+    let Some(u) = store.user(user).await.map_err(words)? else {
+        return Err("there is no such member".into());
+    };
     let mut files = 0;
     let mut problems = Vec::new();
     if how == How::Erase {

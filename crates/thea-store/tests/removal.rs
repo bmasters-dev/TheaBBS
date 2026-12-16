@@ -77,8 +77,37 @@ async fn removing_keeps_what_they_wrote_for_others() {
     s.log_activity(&Entry::new(Kind::Job, None, "the board's own"))
         .await
         .expect("log");
+    // An upload of hers, and a file nobody uploaded (the guide test's A3).
+    let forum = s.forum_by_name("general").await.expect("db").expect("forum");
+    let lib = s
+        .create_library(forum.id, "uploads", "Uploads", "files/uploads", true)
+        .await
+        .expect("library");
+    let file = |name, hash, by| thea_store::files::NewFile {
+        library: lib.id,
+        name,
+        title: "",
+        description: b"",
+        description_text: "",
+        size: 10,
+        hash: [hash; 32],
+        file_date: 1_000,
+        uploaded_by: by,
+        status: thea_store::files::FileStatus::Approved,
+    };
+    let hers = s
+        .add_file(&file("harbor.jpg", 1, Some(b.ann)))
+        .await
+        .expect("file")
+        .id;
+    let found = s.add_file(&file("found.txt", 2, None)).await.expect("file").id;
     let r = s.remove_user(b.ann, How::Remove).await.expect("remove");
     assert_eq!(r.username, "Ann");
+    let hers = s.file(hers).await.expect("db").expect("hers");
+    assert_eq!(hers.uploader.as_deref(), Some(FORMER_MEMBER));
+    assert_eq!(s.file(found).await.expect("db").expect("found").uploader, None);
+    s.set_uploader(hers.id, None).await.expect("nobody");
+    assert_eq!(s.file(hers.id).await.expect("db").expect("hers").uploader, None);
     // Her entries read as a former member's, not as the board's (C10).
     let log = s
         .activity(&thea_store::activity::Filter::default())

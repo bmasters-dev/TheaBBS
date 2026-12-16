@@ -50,20 +50,47 @@ fn like_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
-/// `text` with every whole-word `username` (any case) put as
-/// [`FORMER_MEMBER`]; `None` if it names nobody.
-pub fn unname(text: &str, username: &str) -> Option<String> {
-    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-    let lower = text.to_lowercase();
-    let key = username.to_lowercase();
+/// `text` with every `username` that stands as a name put as
+/// [`FORMER_MEMBER`]; `None` if it names nobody. The board writes
+/// usernames as they are spelled, so only that spelling counts (with
+/// `any_case`, any case: for what someone typed), and only standing
+/// alone: not inside a word, a file name such as `pat-notes.txt` or a
+/// path (the guide test's A4).
+pub fn unname(text: &str, username: &str, any_case: bool) -> Option<String> {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    let joins = |c: char| part(c) || matches!(c, '-' | '.' | '/' | '\\' | '@' | '#');
+    let lower = if any_case {
+        text.to_lowercase()
+    } else {
+        text.to_string()
+    };
+    let key = if any_case {
+        username.to_lowercase()
+    } else {
+        username.to_string()
+    };
     if key.is_empty() || lower.len() != text.len() {
         return None;
     }
+    let alone = |i: usize, end: usize| {
+        let before = text[..i].chars().next_back();
+        let mut after = text[end..].chars();
+        let next = after.next();
+        if before.is_some_and(joins) {
+            return false;
+        }
+        match next {
+            None => true,
+            // "Pat." ends a sentence; "Pat.txt" and "Pat-notes" are names of files.
+            Some('.' | '-' | '/' | '\\' | '@') => !after.next().is_some_and(part),
+            Some(c) => !part(c),
+        }
+    };
     let mut out = String::new();
     let (mut from, mut changed) = (0, false);
     while let Some(i) = lower[from..].find(&key).map(|i| i + from) {
         let end = i + key.len();
-        if !word(text[..i].chars().next_back()) && !word(text[end..].chars().next()) {
+        if alone(i, end) {
             out.push_str(&text[from..i]);
             out.push_str(FORMER_MEMBER);
             changed = true;
@@ -190,13 +217,15 @@ impl Store {
             // Other entries that name them (an admin's "kicked Cat", a
             // job's "Moved Cat to lapsed") keep what happened, not who.
             let pattern = format!("%{}%", like_escape(&username));
-            let named: Vec<(i64, String)> =
-                sqlx::query_as("SELECT id, text FROM activity_log WHERE text LIKE ? ESCAPE '\\'")
+            let named: Vec<(i64, String, String)> =
+                sqlx::query_as("SELECT id, text, kind FROM activity_log WHERE text LIKE ? ESCAPE '\\'")
                     .bind(&pattern)
                     .fetch_all(&mut *tx)
                     .await?;
-            for (id, text) in named {
-                if let Some(new) = unname(&text, &username) {
+            for (id, text, kind) in named {
+                // A wrong sign-in names what was typed, in any case.
+                let typed = kind == crate::activity::Kind::BadSignIn.name();
+                if let Some(new) = unname(&text, &username, typed) {
                     sqlx::query("UPDATE activity_log SET text = ? WHERE id = ?")
                         .bind(new)
                         .bind(id)
@@ -210,7 +239,7 @@ impl Store {
                     .fetch_all(&mut *tx)
                     .await?;
             for (name, text) in jobs {
-                if let Some(new) = unname(&text, &username) {
+                if let Some(new) = unname(&text, &username, false) {
                     sqlx::query("UPDATE jobs SET last_text = ? WHERE name = ?")
                         .bind(new)
                         .bind(name)
@@ -231,7 +260,12 @@ impl Store {
             }
         }
 
-        // Their entries in the log read as by a former member from now on.
+        // Their uploads, and their entries in the log, read as by a former
+        // member from now on.
+        sqlx::query("UPDATE files SET uploader_former = 1 WHERE uploaded_by = ?")
+            .bind(user)
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("UPDATE activity_log SET former = 1 WHERE user_id = ?")
             .bind(user)
             .execute(&mut *tx)
@@ -323,15 +357,35 @@ mod tests {
     #[test]
     fn a_username_is_unnamed_as_a_whole_word_only() {
         assert_eq!(
-            unname("kicked Sam: disconnected Cat on connection 4, sorry cat", "Cat").as_deref(),
+            unname(
+                "kicked Sam: disconnected Cat on connection 4, sorry Cat",
+                "Cat",
+                false
+            )
+            .as_deref(),
             Some("kicked Sam: disconnected a former member on connection 4, sorry a former member")
         );
         assert_eq!(
-            unname("Moved Cat to lapsed.", "cat").as_deref(),
-            Some("Moved a former member to lapsed.")
+            unname("Moved Cat to lapsed. Cat's picture, (Cat)", "Cat", false).as_deref(),
+            Some("Moved a former member to lapsed. a former member's picture, (a former member)")
         );
-        assert_eq!(unname("catfile.txt approved", "Cat"), None);
-        assert_eq!(unname("Catherine joined", "Cat"), None);
+        assert_eq!(unname("catfile.txt approved", "Cat", true), None);
+        assert_eq!(unname("Catherine joined", "Cat", false), None);
+        // The guide test's A4: words and file names are not names.
+        assert_eq!(unname("pat-notes.txt approved", "Pat", true), None);
+        assert_eq!(unname("Pat.txt and notes/Pat", "Pat", false), None);
+        assert_eq!(
+            unname(
+                "harbor-photo.jpg to uploads; camera notes in uploads left out",
+                "Uploads",
+                false
+            ),
+            None
+        );
+        assert_eq!(
+            unname("wrong password for cat", "Cat", true).as_deref(),
+            Some("wrong password for a former member")
+        );
         assert_eq!(like_escape("a_b%"), "a\\_b\\%");
     }
 }

@@ -621,7 +621,25 @@ fn libraries_and_scans() {
     assert!(!ok && out.contains("forum permission"), "{out}");
     let (ok, out) = admin(&["--config", b, "file", "pending"], "");
     assert!(ok && out.contains("No files are waiting"), "{out}");
+    // Moving a library to another forum (the guide test's A1).
+    assert!(admin(&["--config", b, "forum", "create", "puzzles", "Puzzles"], "").0);
+    let (ok, out) = admin(
+        &["--config", b, "library", "set", "games", "--forum", "nosuch"],
+        "",
+    );
+    assert!(!ok && out.contains("no forum called"), "{out}");
+    let (ok, out) = admin(
+        &["--config", b, "library", "set", "games", "--forum", "puzzles"],
+        "",
+    );
+    assert!(ok && out.contains("in the forum puzzles now"), "{out}");
+    let (_, out) = admin(&["--config", b, "library", "show", "games"], "");
+    assert!(out.contains("puzzles") || out.contains("Puzzles"), "{out}");
+
+    // A script must say yes (the guide test's A7).
     let (ok, out) = admin(&["--config", b, "library", "remove", "games"], "");
+    assert!(!ok && out.contains("Give --yes"), "{out}");
+    let (ok, out) = admin(&["--config", b, "library", "remove", "games", "--yes"], "");
     assert!(ok && board.join("files/games").is_dir(), "{out}");
 }
 
@@ -935,8 +953,10 @@ fn removing_a_member() {
     let (ok, out) = admin(&["--config", b, "user", "remove", "Sam"], "");
     assert!(!ok && out.contains("only admin"), "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");
+    assert!(!ok && out.contains("--yes"), "a script must say yes: {out}");
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--yes"], "");
     assert!(ok && out.starts_with("Removed Ann."), "{out}");
-    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann"], "");
+    let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--yes"], "");
     assert!(!ok && out.contains("no user called"), "{out}");
     let (_, out) = admin(&["--config", b, "handles"], "");
     assert!(out.contains("Held after removals: ann (until "), "{out}");
@@ -947,9 +967,31 @@ fn removing_a_member() {
     let (ok, out) = admin(&["--config", b, "user", "create", "Ann"], pw);
     assert!(ok, "{out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase"], "");
-    assert!(!ok && out.contains("give --yes"), "a script must say yes: {out}");
+    assert!(!ok && out.contains("--yes"), "a script must say yes: {out}");
     let (ok, out) = admin(&["--config", b, "user", "remove", "Ann", "--erase", "--yes"], "");
     assert!(ok && out.contains("erased what they wrote"), "{out}");
+
+    // Making a held username is allowed, but said (the guide test's A18).
+    let (ok, out) = admin(&["--config", b, "user", "create", "Ann"], pw);
+    assert!(ok && out.contains("removed in the last 90 days"), "{out}");
+    let (_, out) = admin(&["--config", b, "handles"], "");
+    assert!(!out.contains("Held after removals"), "taken now: {out}");
+    let (ok, out) = admin(&["--config", b, "user", "create", "sysop"], pw);
+    assert!(ok && out.contains("reserved username"), "{out}");
+
+    // A profile field someone answered asks first (A7).
+    assert!(
+        admin(
+            &["--config", b, "profile-field", "add", "age", "number", "Age"],
+            ""
+        )
+        .0
+    );
+    assert!(admin(&["--config", b, "user", "field", "Ann", "age", "40"], "").0);
+    let (ok, out) = admin(&["--config", b, "profile-field", "remove", "age"], "");
+    assert!(!ok && out.contains("1 member's answer"), "{out}");
+    let (ok, out) = admin(&["--config", b, "profile-field", "remove", "age", "--yes"], "");
+    assert!(ok, "{out}");
 }
 
 #[test]
@@ -1027,6 +1069,11 @@ fn forums_rooms_templates_and_flags_can_be_removed() {
     assert!(!out.contains("talk"), "{out}");
 
     let (ok, out) = admin(&["--config", b, "room", "remove", "games"], "");
+    assert!(
+        !ok && out.contains("put out") && out.contains("Give --yes"),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "room", "remove", "games", "--yes"], "");
     assert!(ok && out.contains("Removed the chat room games"), "{out}");
     let (_, out) = admin(&["--config", b, "room", "list"], "");
     assert!(out.contains("lobby") && !out.contains("games:"), "{out}");

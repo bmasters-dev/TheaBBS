@@ -180,6 +180,8 @@ pub enum LibraryChange {
     Moderated(bool),
     View(View),
     Price(i64),
+    /// Moves it to another forum (the guide test's A1).
+    Forum(i64),
 }
 
 pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<String, String> {
@@ -229,6 +231,14 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
             board.run(s.set_library_view(id, *v)).map_err(words)?;
             format!("{} shows as {} at first.", l.name, v.word())
         }
+        LibraryChange::Forum(f) => {
+            board.run(s.set_library_forum(id, *f)).map_err(words)?;
+            let to = forum(board, *f)?;
+            format!(
+                "{} is in the forum {} now, with its files, counts, ratings and permissions.",
+                l.name, to.title
+            )
+        }
         LibraryChange::Price(p) => {
             board.run(s.set_library_price(id, *p)).map_err(words)?;
             format!(
@@ -268,20 +278,22 @@ pub fn remove_room(board: &Board, id: i64) -> Result<String, String> {
     Ok(done.text)
 }
 
+/// What removing a chat room takes, to ask first.
+pub fn room_question(board: &Board, id: i64) -> Result<Option<String>, String> {
+    board.run(remove_areas::room_question(&board.store, id))
+}
+
+/// What removing a library takes, to ask first.
+pub fn library_question(board: &Board, id: i64) -> Result<Option<String>, String> {
+    board.run(remove_areas::library_question(&board.store, id))
+}
+
 /// Forgets a library and its file records; the folder stays.
 pub fn remove_library(board: &Board, id: i64) -> Result<String, String> {
-    let i = library(board, id)?;
-    board.run(board.store.remove_library(id)).map_err(words)?;
-    board.note(
-        Kind::Setting,
-        None,
-        format!("removed the library {}", i.library.name),
-    );
-    Ok(format!(
-        "Removed the library {}. Its folder {} and the files in it are still there.",
-        i.library.name,
-        i.folder.display()
-    ))
+    let config = board.config()?;
+    let done = board.run(remove_areas::library(&board.store, &config, id))?;
+    board.note(Kind::Setting, None, done.log);
+    Ok(done.text)
 }
 
 /// Reads a library's folder: new, changed, missing and returning files.
@@ -783,6 +795,23 @@ mod tests {
         assert!(set_library(&b, id, LibraryChange::Title(" ".into())).is_err());
         let l = library(&b, id).expect("info").library;
         assert_eq!((l.moderated, l.view, l.price), (true, View::Thumbnails, 2));
+        // Moved to another forum, with everything it has (the guide test's A1).
+        let (puzzles, _) = create_forum(&b, "puzzles", "Puzzles").expect("forum");
+        let said = set_library(&b, id, LibraryChange::Forum(puzzles)).expect("move");
+        assert!(said.contains("in the forum Puzzles now"), "{said}");
+        let moved = library(&b, id).expect("info");
+        assert_eq!(
+            (moved.library.forum_id, moved.forum.as_str()),
+            (puzzles, "Puzzles")
+        );
+        assert_eq!(moved.library.price, 2);
+        assert!(set_library(&b, id, LibraryChange::Forum(9999)).is_err());
+        assert!(
+            library_question(&b, id)
+                .expect("asks")
+                .is_some_and(|q| q.contains("1 file")),
+            "says what goes"
+        );
 
         assert!(
             waiting(&b).expect("waiting").is_empty(),

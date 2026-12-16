@@ -128,14 +128,18 @@ Three tabs at the top.
   - **Ratios**: download ratio by size and by files (`3:1`), and the free
     start before each counts.
   A change reaches every member on the template. **Remove…** takes a
-  template away: its members lose its flags and allowances and keep their
-  own. It says first who is on it. The templates for joining, approval and
+  template away: its members lose its flags and its allowances, and with
+  them its limits (a member on a template that allowed 5 MB a day has no
+  download limit afterwards, unless their own allowances set one); they
+  keep their own. It says first how many members are on it. The templates for joining, approval and
   guests, and the one ended accounts move to, can't be removed.
 - **Flags**: the **Defined flags**, each with **Change…**, and **Define a
   flag, or change one**: its name, **What it means**, and **Who has it**
   (**everyone has it**; **screens may set it**). **Remove…** takes a flag
   away from its definition and from every member and template that has
-  it, after saying who does; the `admin` flag stays.
+  it, after saying how many members and templates have it (and whether
+  it is given to everyone); the `admin` flag stays. Screens that test it
+  find it off afterwards.
 - **Permissions**: who may do what on the whole board. **Admin powers**
   (`admin.users`, `admin.files`, `admin.forums`, `admin.screens`,
   `admin.settings`, `admin.chat`, `admin.monitor`) and **Files and
@@ -154,16 +158,18 @@ rooms**.
   its libraries, and **Who may, in this forum** (read, write, start
   topics, delete). **Remove…** deletes the forum with its topics and
   messages, after asking; a forum that still has libraries can't go, so
-  move or remove them first.
+  move them (**Forum** on each library's page) or remove them first.
 - **Libraries**: make one (name, title, forum, **members may
   upload**); its folder is `files/<name>` in the board folder, to change
-  on the library's page. Choose one for its title and description, **Members**
+  on the library's page. Choose one for its title, description, folder
+  and **Forum** (moving a library takes its files, counts, ratings and
+  permissions along; those it leaves unset follow the new forum), **Members**
   (**Uploads**; **Uploads wait for approval**; **Shown as** a list or a
   gallery at first), **Who may, in this library** (view, download, upload
   and the rest, each a condition, empty to follow the forum),
   **Folder and library** (**Scan** reads the folder for new and
   changed files, in the background; **Remove…** forgets the library but
-  keeps the folder), and **Files**. Choose a file (**Open…**) for its
+  keeps the folder, after saying how many files' records go), and **Files**. Choose a file (**Open…**) for its
   details: title and description (**Save the description**), **Price and
   uploader**, and **Approve or remove**. **Back to the library** (Alt+Left) goes
   back.

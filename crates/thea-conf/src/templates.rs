@@ -7,7 +7,6 @@ use crate::board::Board;
 use thea_server::activity::Kind;
 use thea_server::amounts;
 use thea_server::remove_areas;
-use thea_server::words::count;
 use thea_store::permissions::{ADMIN_POWERS, AREA_PERMISSIONS, Scope, default_expression, is_permission};
 use thea_store::templates::{FlagDefinition, PERIODS, RATIOS, RESOURCES, Template, check_flag};
 
@@ -29,17 +28,7 @@ pub fn remove_template(board: &Board, id: i64) -> Result<String, String> {
 
 /// Who holds a flag now, to ask before removing it.
 pub fn flag_question(board: &Board, name: &str) -> Result<Option<String>, String> {
-    if name == thea_store::templates::ADMIN_FLAG {
-        return Err("The admin flag gives every admin power, so it stays.".into());
-    }
-    let (members, templates) = board.run(board.store.flag_holders(name)).map_err(words)?;
-    Ok((members + templates > 0).then(|| {
-        format!(
-            "{} and {} have it now, and nothing remembers which.",
-            count(members, "member", "members"),
-            count(templates, "template", "templates")
-        )
-    }))
+    board.run(remove_areas::flag_question(&board.store, name))
 }
 
 /// Takes a flag off the board: definition, members and templates.

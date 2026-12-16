@@ -186,7 +186,7 @@ impl Store {
             return Ok(Vec::new());
         };
         let rows = sqlx::query(
-            "SELECT f.*, u.username AS uploader, l.title AS library_title,
+            "SELECT f.*, COALESCE(u.username, CASE WHEN f.uploader_former = 1 THEN 'a former member' END) AS uploader, l.title AS library_title,
                     snippet(files_fts, 2, '', '', '…', 16) AS snippet
              FROM files_fts
              JOIN files f ON f.id = files_fts.rowid

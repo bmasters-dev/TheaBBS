@@ -55,8 +55,9 @@ usage:
   thea-admin [--config <file or board folder>] profile-field set <key> name|kind|help|choices|shown-to <value>
       Changes one part of a field; choices as a,b,c.
   thea-admin [--config <file or board folder>] profile-field up|down <key>
-  thea-admin [--config <file or board folder>] profile-field remove <key>
-      Removes the field and every member's answer to it.
+  thea-admin [--config <file or board folder>] profile-field remove <key> [--yes]
+      Removes the field and every member's answer to it (asks first when
+      someone answered it; a script gives --yes).
   thea-admin [--config <file or board folder>] user field <username> <key> [<value>]
       Sets a member's answer (checked like theirs); with no value, shows
       it; \"\" clears it.
@@ -102,7 +103,8 @@ usage:
       --everyone gives it to every user.
   thea-admin [--config <file or board folder>] flag remove <name> [--yes]
       Takes the flag off the board: its definition, and from every member
-      and template that has it. The admin flag stays.
+      and template that has it. Asks first when someone has it (a script
+      gives --yes). The admin flag stays.
   thea-admin [--config <file or board folder>] join [open | approval | invite | closed]
       Shows or sets how people join: at once, after your approval (the
       default), with an invitation code, or not at all.
@@ -116,8 +118,9 @@ usage:
       sign in with the password alone, and set it up again if they like
       (at once, if the board requires it). Their trusted devices are
       no longer trusted.
-  thea-admin [--config <file or board folder>] user remove <username> [--erase [--yes]]
-      Removes a member (admin guide, section 5). They can no longer sign in
+  thea-admin [--config <file or board folder>] user remove <username> [--erase] [--yes]
+      Removes a member (admin guide, section 5), after you type the username
+      back (a script gives --yes instead). They can no longer sign in
       (if they are on, they are signed out). Their posts, uploads and chat
       lines stay, shown as by a former member; their mail, keys, flags,
       allowances and credits are deleted. --erase, for a member who asks
@@ -167,8 +170,8 @@ usage:
       [--view details|thumbnails]
   thea-admin [--config <file or board folder>] library show <name>
   thea-admin [--config <file or board folder>] library set <name> [--title <text>] [--description <text>]
-      [--folder <path>] [--writable yes|no] [--moderated yes|no] [--view details|thumbnails]
-  thea-admin [--config <file or board folder>] library remove <name>
+      [--folder <path>] [--forum <name>] [--writable yes|no] [--moderated yes|no] [--view details|thumbnails]
+  thea-admin [--config <file or board folder>] library remove <name> [--yes]
   thea-admin [--config <file or board folder>] library scan [<name> ...]
       File libraries. Each is a folder: files/<name> in the board folder
       unless --folder says otherwise (a relative path is under the board
@@ -181,7 +184,9 @@ usage:
       always get the list). `scan` reads the
       folder (all libraries when none is named): new files come in
       approved, changed ones are rehashed, gone ones are marked missing.
-      `remove` forgets the records and keeps the folder. Who may view,
+      `set --forum` moves a library to another forum, with its files,
+      counts, ratings and permissions. `remove` forgets the records and
+      keeps the folder; it asks first (a script gives --yes). Who may view,
       download and upload: permission ... --library <name>.
   thea-admin [--config <file or board folder>] library price <name> <credits>
   thea-admin [--config <file or board folder>] file price <library> <name> <credits>
@@ -330,10 +335,11 @@ usage:
   thea-admin [--config <file or board folder>] room topic <name> <text>
   thea-admin [--config <file or board folder>] room access <name> <expression | everyone>
   thea-admin [--config <file or board folder>] room log <name> on|off
-  thea-admin [--config <file or board folder>] room remove <name>
+  thea-admin [--config <file or board folder>] room remove <name> [--yes]
       Chat rooms. <name> is the short name screens use (Chat(\"lobby\"));
       access is a condition such as `admin or coadmin`; a room with a log
       shows latecomers its last lines (off deletes what was kept).
+      `remove` puts members in it out; it asks first (a script gives --yes).
   thea-admin [--config <file or board folder>] broadcast <text> [--to <username>]
       Shows <text> to everyone who's online (or to one member), at once on
       a running server. Members who come later do not see it.
@@ -525,12 +531,30 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["init"] => Err("give a folder; the packaged board is made with `sudo theabbs-setup`".into()),
         ["user", "create", username] => {
             let store = open(config.as_deref()).await?;
+            // Allowed (the admin knows who they make), but said first (the
+            // guide test's A18).
+            let held = store.username_held(username).await.map_err(words_of)?;
+            if held {
+                println!(
+                    "Note: {username} belonged to a member removed in the last {} days. Members may take the new account for the old one: letters the old {username} sent still read \"From {username}\".",
+                    thea_store::removal::HOLD_DAYS
+                );
+            }
+            if thea_store::username::is_reserved_in(username, &join::reserved(&store).await) {
+                println!(
+                    "Note: {username} is a reserved username: nobody may join with it, but you may make it."
+                );
+            }
             let password = ask_twice(&format!("Password for {username}"))?;
             let u = store
                 .create_user(username, &password, admin)
                 .await
                 .map_err(words_of)?;
             println!("Made {}{}.", u.username, if u.admin { ", an admin" } else { "" });
+            if held {
+                // The name is taken now: the hold has nothing left to keep.
+                store.release_username(&u.username).await.map_err(words_of)?;
+            }
             let what = format!("{} made{}", u.username, if u.admin { ", an admin" } else { "" });
             note(&store, Kind::NewMember, Some(u.id), what).await;
             if u.admin {
@@ -1125,8 +1149,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .map_err(words_of)?
                 .ok_or_else(|| format!("no user called {username:?}"))?;
             let how = if erase { How::Erase } else { How::Remove };
+            // Refused before asking when it can't be done (the only admin).
+            removal::check(&store, u.id).await?;
             if erase && !yes {
                 sure_to_erase(&store, &u).await?;
+            } else if !erase {
+                sure(Some(remove_areas::member_question(&u.username)), &u.username, yes)?;
             }
             let r = removal::remove(&store, &board, u.id, how).await?;
             println!("{}", r.text);
@@ -1336,6 +1364,8 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 .await
                 .map_err(words_of)?
                 .ok_or_else(|| format!("there is no chat room called {name:?} (see: room list)"))?;
+            let question = remove_areas::room_question(&store, r.id).await?;
+            sure(question, &r.name, yes)?;
             let done = remove_areas::room(&store, r.id).await?;
             println!("{}", done.text);
             note(&store, Kind::Setting, None, done.log).await;
@@ -1353,14 +1383,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         ["flag", "remove", name] => {
             let store = open(config.as_deref()).await?;
-            let (members, templates) = store.flag_holders(name).await.map_err(words_of)?;
-            let question = (members + templates > 0).then(|| {
-                format!(
-                    "{} and {} have it now, and nothing remembers which.",
-                    count(members, "member", "members"),
-                    count(templates, "template", "templates")
-                )
-            });
+            let question = remove_areas::flag_question(&store, name).await?;
             let name = name.to_ascii_lowercase();
             sure(question, &name, yes)?;
             let done = remove_areas::flag(&store, &name).await?;
@@ -1461,6 +1484,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 println!("  {}", l.description);
             }
             println!("  folder:  {}", thea_server::files::folder(&cfg, &l).display());
+            if let Ok(Some(f)) = store.forum(l.forum_id).await {
+                println!("  forum (--forum): {}", f.name);
+            }
             println!(
                 "  uploads (--writable): {}",
                 if l.writable { "allowed" } else { "not allowed" }
@@ -1509,12 +1535,23 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 && writable.is_none()
                 && moderated.is_none()
                 && view.is_none()
+                && forum.is_none()
             {
                 return Err(
-                    "give --title, --description, --folder, --writable yes|no, --moderated yes|no or --view details|thumbnails"
+                    "give --title, --description, --folder, --forum <name>, --writable yes|no, --moderated yes|no or --view details|thumbnails"
                         .into(),
                 );
             }
+            let new_forum = match forum.as_deref() {
+                Some(f) => Some(
+                    store
+                        .forum_by_name(f)
+                        .await
+                        .map_err(words_of)?
+                        .ok_or_else(|| format!("there is no forum called {f:?} (see: forum list)"))?,
+                ),
+                None => None,
+            };
             if let Some(f) = folder.as_deref() {
                 let all = store.libraries(None).await.map_err(words_of)?;
                 thea_server::files::new_folder(&cfg, &all, l.id, f)?;
@@ -1524,6 +1561,9 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             if let Some(m) = moderated {
                 store.set_library_moderated(l.id, m).await.map_err(words_of)?;
+            }
+            if let Some(f) = &new_forum {
+                store.set_library_forum(l.id, f.id).await.map_err(words_of)?;
             }
             store
                 .set_library(
@@ -1575,6 +1615,10 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             if let Some(v) = view {
                 did.push(format!("shown as {}", v.word()));
             }
+            if let Some(f) = &new_forum {
+                println!("It is in the forum {} now.", f.name);
+                did.push(format!("forum {}", f.name));
+            }
             let did = format!("library {}: changed {}", l.name, did.join(", "));
             note(&store, Kind::Setting, None, did).await;
             Ok(())
@@ -1582,19 +1626,11 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["library", "remove", name] => {
             let (cfg, store) = open_board(config.as_deref()).await?;
             let l = find_library(&store, name).await?;
-            store.remove_library(l.id).await.map_err(words_of)?;
-            println!(
-                "Removed the library {}. Its folder {} and the files in it are still there.",
-                l.name,
-                thea_server::files::folder(&cfg, &l).display()
-            );
-            note(
-                &store,
-                Kind::Setting,
-                None,
-                format!("removed the library {}", l.name),
-            )
-            .await;
+            let question = remove_areas::library_question(&store, l.id).await?;
+            sure(question, &l.name, yes)?;
+            let done = remove_areas::library(&store, &cfg, l.id).await?;
+            println!("{}", done.text);
+            note(&store, Kind::Setting, None, done.log).await;
             Ok(())
         }
         ["library", "scan", names @ ..] => {
@@ -1697,7 +1733,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 thea_server::files::size_words(u64::try_from(f.size).unwrap_or(0))
             );
             println!("  BLAKE3:      {}", hex(&f.hash));
-            println!("  uploaded by: {}", f.uploader.as_deref().unwrap_or("the admin"));
+            println!("  uploaded by: {}", f.uploader.as_deref().unwrap_or("nobody"));
             println!("  downloads:   {}", f.download_count);
             let lib_price = store
                 .library(f.library_id)
@@ -2559,7 +2595,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["job", rest @ ..] => job(config.as_deref(), rest).await,
         ["addon", rest @ ..] => addon(config.as_deref(), rest, replace).await,
         ["profile-field", rest @ ..] => {
-            profile_field(config.as_deref(), rest, choices.as_deref(), shown_to.as_deref()).await
+            profile_field(
+                config.as_deref(),
+                rest,
+                choices.as_deref(),
+                shown_to.as_deref(),
+                yes,
+            )
+            .await
         }
         ["user", "field", username, key] => {
             let store = open(config.as_deref()).await?;
@@ -2872,6 +2915,7 @@ async fn profile_field(
     rest: &[&str],
     choices: Option<&str>,
     shown_to: Option<&str>,
+    yes: bool,
 ) -> Result<(), String> {
     use thea_store::profile::{Kind as FieldKind, ProfileField, ShownTo};
     let store = open(config).await?;
@@ -2960,6 +3004,20 @@ async fn profile_field(
             Ok(format!("moved the profile field {key} {way}"))
         }
         ["remove", key] => {
+            find(key).await?;
+            let answers = store
+                .field_values(&[key.to_string()])
+                .await
+                .map_err(words_of)?
+                .len();
+            if answers > 0 {
+                let question = format!(
+                    "{} to it {} with it.",
+                    count(answers as i64, "member's answer", "members' answers"),
+                    if answers == 1 { "goes" } else { "go" }
+                );
+                sure(Some(question), key, yes)?;
+            }
             let n = store.remove_profile_field(key).await.map_err(words_of)?;
             Ok(format!(
                 "removed the profile field {key} and {n} answer{}",

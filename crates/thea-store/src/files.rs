@@ -13,7 +13,7 @@ use sqlx::sqlite::SqliteRow;
 macro_rules! file_select {
     ($rest:literal) => {
         concat!(
-            "SELECT f.*, u.username AS uploader, \
+            "SELECT f.*, COALESCE(u.username, CASE WHEN f.uploader_former = 1 THEN 'a former member' END) AS uploader, \
              (SELECT 1.0 * sum(stars * stars) / sum(stars) FROM file_ratings WHERE file_id = f.id) AS rating, \
              (SELECT count(*) FROM file_ratings WHERE file_id = f.id) AS ratings \
              FROM files f LEFT JOIN users u ON u.id = f.uploaded_by ",
@@ -303,6 +303,30 @@ impl Store {
         Ok(())
     }
 
+    /// Moves a library to another forum (the guide test's A1): its files,
+    /// titles, counts, ratings and its own permissions go with it; the
+    /// permissions it leaves unset now follow the new forum.
+    pub async fn set_library_forum(&self, id: i64, forum: i64) -> Result<(), StoreError> {
+        let known: Option<i64> = sqlx::query_scalar("SELECT id FROM forums WHERE id = ?")
+            .bind(forum)
+            .fetch_optional(&self.pool)
+            .await?;
+        if known.is_none() {
+            return Err(refused("there is no such forum"));
+        }
+        let done = sqlx::query("UPDATE libraries SET forum_id = ? WHERE id = ?")
+            .bind(forum)
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(refused("there is no such library"));
+        }
+        // Open Files windows show the change (#73).
+        self.bump_accounts_version().await?;
+        Ok(())
+    }
+
     /// Whether members' uploads into a library wait for a moderator (D-62).
     pub async fn set_library_moderated(&self, id: i64, moderated: bool) -> Result<(), StoreError> {
         let done = sqlx::query("UPDATE libraries SET moderated = ? WHERE id = ?")
@@ -339,7 +363,7 @@ impl Store {
     /// Who a file counts as uploaded by (a file found on disk has nobody):
     /// they earn its upload credit and credit shares, and never pay for it.
     pub async fn set_uploader(&self, id: i64, user: Option<i64>) -> Result<(), StoreError> {
-        let done = sqlx::query("UPDATE files SET uploaded_by = ? WHERE id = ?")
+        let done = sqlx::query("UPDATE files SET uploaded_by = ?, uploader_former = 0 WHERE id = ?")
             .bind(user)
             .bind(id)
             .execute(&self.pool)

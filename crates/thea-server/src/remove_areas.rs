@@ -1,4 +1,4 @@
-//! Removing a forum, a chat room, a template or a flag (#62), for the
+//! Removing a forum, a chat room, a library, a template or a flag (#62), for the
 //! admin's tools: what each takes with it, in words, before and after.
 //! `thea-admin` and `thea-conf` both use these, so they say the same.
 
@@ -62,6 +62,90 @@ pub async fn forum(store: &Store, id: i64) -> Result<Done, String> {
             count(topics, "topic", "topics")
         ),
     })
+}
+
+/// What removing a chat room takes, to ask about first: always asked,
+/// as members in it are put out (the guide test's A7).
+pub async fn room_question(store: &Store, id: i64) -> Result<Option<String>, String> {
+    let r = store
+        .room(id)
+        .await
+        .map_err(words)?
+        .ok_or("there is no such room")?;
+    Ok(Some(if r.keep_log {
+        "Members in it are put out, and its log goes too.".to_string()
+    } else {
+        "Members in it are put out.".to_string()
+    }))
+}
+
+/// What removing a library takes, to ask about first: always asked.
+pub async fn library_question(store: &Store, id: i64) -> Result<Option<String>, String> {
+    let files = store.files(id, true, None).await.map_err(words)?.len() as i64;
+    Ok(Some(format!(
+        "The board forgets it and its permissions, and what it knows of its {}: titles, descriptions, download counts and ratings. The folder and the files in it stay on the disk.",
+        count(files, "file", "files")
+    )))
+}
+
+/// Forgets a library and its file records; the folder stays.
+pub async fn library(store: &Store, config: &crate::config::Config, id: i64) -> Result<Done, String> {
+    let l = store
+        .library(id)
+        .await
+        .map_err(words)?
+        .ok_or("that library is no longer on the board")?;
+    let files = store.files(id, true, None).await.map_err(words)?.len() as i64;
+    store.remove_library(id).await.map_err(words)?;
+    Ok(Done {
+        text: format!(
+            "Removed the library {}. Its folder {} and the files in it are still there.",
+            l.name,
+            crate::files::folder(config, &l).display()
+        ),
+        log: format!(
+            "removed the library {} ({})",
+            l.name,
+            count(files, "file", "files")
+        ),
+    })
+}
+
+/// What removing a flag changes, to ask about first; an error for the
+/// admin flag, which stays (asked before anything else, the guide test's
+/// A25).
+pub async fn flag_question(store: &Store, name: &str) -> Result<Option<String>, String> {
+    let name = name.trim().to_ascii_lowercase();
+    if name == thea_store::templates::ADMIN_FLAG {
+        return Err("the admin flag gives every admin power, so it cannot be removed".into());
+    }
+    let definition = store.flag_definition(&name).await.map_err(words)?;
+    let (members, templates) = store.flag_holders(&name).await.map_err(words)?;
+    let mut said = Vec::new();
+    if definition.as_ref().is_some_and(|d| d.granted_to_all) {
+        said.push("Every member has it now (it is given to everyone).".to_string());
+    }
+    if members + templates > 0 {
+        said.push(format!(
+            "{} and {} have it now, and nothing remembers which.",
+            count(members, "member", "members"),
+            count(templates, "template", "templates")
+        ));
+    }
+    if name == crate::files::TRUSTED {
+        said.push(
+            "The board itself looks at it: members with it upload without waiting for approval.".into(),
+        );
+    }
+    Ok((!said.is_empty()).then(|| said.join(" ")))
+}
+
+/// What removing a member does, to ask about first (always asked: one
+/// typo in a username is an account gone).
+pub fn member_question(username: &str) -> String {
+    format!(
+        "{username} can no longer sign in (if they are on, they are signed out); their mail, keys, flags, allowances and credits are deleted. What they wrote for others stays, as by a former member."
+    )
 }
 
 pub async fn room(store: &Store, id: i64) -> Result<Done, String> {
