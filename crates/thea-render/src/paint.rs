@@ -58,7 +58,16 @@ pub enum FillPaint {
 }
 
 impl FillPaint {
-    pub fn with<R>(&self, f: impl FnOnce(&Paint<'_>) -> R) -> R {
+    /// The paint, for a screen drawn at `scale` pixels a canvas unit. A
+    /// tile is never drawn smaller than one pixel a dot: drawn smaller,
+    /// every few dots would be skipped, and bricks would look like plaid,
+    /// or vanish, depending on the size (#145 B16).
+    pub fn with<R>(&self, scale: f32, f: impl FnOnce(&Paint<'_>) -> R) -> R {
+        let k = if scale > 0.0 && scale < 1.0 {
+            1.0 / scale
+        } else {
+            1.0
+        };
         match self {
             FillPaint::Paint(p) => f(p),
             FillPaint::Tile(tile) => f(&Paint {
@@ -67,7 +76,7 @@ impl FillPaint {
                     SpreadMode::Repeat,
                     FilterQuality::Nearest,
                     1.0,
-                    Transform::identity(),
+                    Transform::from_scale(k, k),
                 ),
                 anti_alias: true,
                 ..Paint::default()

@@ -265,7 +265,7 @@ impl Renderer {
         };
         if let Some(fp) = paint::fill(fill, &mut c.warnings) {
             let (pm, t, mask) = (&mut c.pm, c.t, &c.mask);
-            fp.with(|p| pm.fill_path(&path, p, rule, t, Some(mask)));
+            fp.with(c.scale, |p| pm.fill_path(&path, p, rule, t, Some(mask)));
         }
         if let Some(pen) = pen
             && let Some(s) = stroke(pen, c.scale)
@@ -575,6 +575,13 @@ impl Renderer {
             r.3 as f32 - 2.0 * inset,
         );
         if let Some(p) = paint::rect_path(x, y, w, h) {
+            // White under the black dashes: seen on a dark picture too (a
+            // hotspot over one has nothing else to show the focus).
+            let under = Stroke {
+                width: 1.0 / c.scale,
+                ..Stroke::default()
+            };
+            c.pm.stroke_path(&p, &solid(WHITE), &under, c.t, Some(&c.mask));
             let s = Stroke {
                 width: 1.0 / c.scale,
                 dash: StrokeDash::new(vec![2.0 / c.scale, 2.0 / c.scale], 0.0),
