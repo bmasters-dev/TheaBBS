@@ -12,7 +12,6 @@ use thea_proto::msg::ScreenHash;
 use thea_proto::msg::{OnlineVisitor, SlotKind};
 use thea_screen::Folder;
 use thea_store::Store;
-use thea_store::limiter::{Limiter, Limits};
 use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
 use tracing::{info, warn};
@@ -31,7 +30,6 @@ pub struct Board {
     pub tls: Arc<rustls_config::ServerConfig>,
     /// Seals two-step secrets (data-model.md §3.2).
     pub secret_key: crate::twostep::SecretKey,
-    limiter: Mutex<Limiter>,
     /// The `Persistent` screens each member's terminal was sent, newest
     /// last, so a later visit sends `ShowCached` for them (#22). Kept
     /// while the board is open.
@@ -297,7 +295,6 @@ impl Board {
             screens,
             tls,
             secret_key,
-            limiter: Mutex::new(Limiter::new(Limits::default())),
             screens_sent: Mutex::default(),
             online: Arc::new(Who::default()),
             local_only: AtomicBool::new(false),
@@ -431,10 +428,6 @@ impl Board {
                 q.pop_front();
             }
         }
-    }
-
-    pub fn limiter(&self) -> MutexGuard<'_, Limiter> {
-        self.limiter.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Puts a logged-in member on the lowest free connection.

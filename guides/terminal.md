@@ -100,6 +100,10 @@ close, and you sign in again.
   field, so what you type next replaces it. Tick **Remember this computer** if this computer is yours
   alone: next time it logs you in without asking. You can be signed in
   on two computers at once.
+- After **five wrong passwords** in a row, the board asks you to wait
+  15 minutes before trying that username again from this computer
+  ("Too many tries"). It doesn't stop you from your other computers, and
+  the admin can lift it at once.
 - **New member** opens the joining form: a username, a password twice, and
   optionally your real name and an invitation code (some boards need one).
   The house rules are on the right; tick **I agree to the house rules**

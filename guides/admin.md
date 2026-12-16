@@ -397,6 +397,7 @@ thea-admin user show <username>
 thea-admin user flag <username> +<flag> -<flag> ...
 thea-admin user template <username> <template> [--minimum]
 thea-admin user two-step <username> off
+thea-admin user unlock <username>
 thea-admin user expires <username> <YYYY-MM-DD | never>
 thea-admin expired [<template> | refuse | keep]
 thea-admin user wait <username>
@@ -422,6 +423,18 @@ thea-admin user remove <username> [--erase [--yes]]
 - **two-step … off** helps someone who lost their phone. They sign in
   with their password alone. A computer where they ticked **Remember this
   computer** still logs them in.
+- **Wrong tries.** Five wrong passwords (or two-step codes) for one
+  username from one address lock that username *from that address* for
+  15 minutes; the real member signing in from somewhere else isn't
+  affected, so a stranger can't lock them out. Twenty wrong tries from
+  one address, over any usernames, stop that address for 15 minutes. A
+  computer the member told to remember them still gets in. **show**
+  lists a lock with its address and the minutes left, **unlock** lifts
+  it at once, and the activity log notes each lock as it starts, and
+  each wrong two-step code. Locks last across a restart. If members
+  reach the board through a tunnel or a web server on the same
+  computer, they all share one address, and a lock there stops
+  everyone until you `unlock` the username.
 - **password** also signs the member out of every remembered computer
   (a visit already on carries on to its end).
 - Members waiting for approval appear in `user pending`; a member you

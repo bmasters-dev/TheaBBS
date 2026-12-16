@@ -1,100 +1,166 @@
-//! Failed-login limits (accounts.md §2, protocol.md §11), kept in memory.
+//! Failed sign-in limits (accounts.md §2, protocol.md §11; #128).
 //!
-//! Both the address and the account have a budget of failures in a window.
-//! Past it, sign-ins from that address or to that account wait until the
-//! window has moved on. Memory is capped: the oldest entries go first.
+//! A username has a budget of wrong tries *from each address*: past it,
+//! that username is refused from that address until the window has moved
+//! on. A stranger elsewhere can't shut the real member out by trying their
+//! name, as an account-wide lock let them. Each address also has a larger
+//! budget over every username it tries, against guessing many names.
+//!
+//! The tries are kept in the database, so the running board, `thea-admin
+//! user show` and `user unlock` see the same locks, and a restart doesn't
+//! lift them.
 
-use std::collections::{BTreeMap, VecDeque};
+use crate::{Store, StoreError};
+use sqlx::Row;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    /// Failures allowed per address in the window.
-    pub per_address: usize,
-    /// Failures allowed per account in the window (from any address).
-    pub per_account: usize,
+    /// Wrong tries allowed for one username from one address in the window.
+    pub per_name: i64,
+    /// Wrong tries allowed from one address, over every username.
+    pub per_address: i64,
     /// The window, in seconds.
-    pub window: u64,
-    /// Most addresses and accounts remembered.
-    pub remember: usize,
+    pub window: i64,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
         Limits {
-            per_address: 10,
-            per_account: 5,
+            per_name: 5,
+            per_address: 20,
             window: 15 * 60,
-            remember: 100_000,
         }
     }
-}
-
-#[derive(Debug, Default)]
-pub struct Limiter {
-    limits: Limits,
-    addresses: BTreeMap<String, VecDeque<u64>>,
-    accounts: BTreeMap<String, VecDeque<u64>>,
 }
 
 /// Seconds until a sign-in may be tried again, if it may not now.
 pub type Wait = Option<u64>;
 
-impl Limiter {
-    pub fn new(limits: Limits) -> Limiter {
-        Limiter {
-            limits,
-            ..Limiter::default()
-        }
-    }
-
-    /// Whether a sign-in for `account` (a handle key) from `address` may be
-    /// tried at `now`.
-    pub fn check(&mut self, address: &str, account: &str, now: u64) -> Wait {
-        let w = self.limits.window;
-        let a = wait(self.addresses.get_mut(address), self.limits.per_address, w, now);
-        let b = wait(self.accounts.get_mut(account), self.limits.per_account, w, now);
-        a.max(b)
-    }
-
-    pub fn failed(&mut self, address: &str, account: &str, now: u64) {
-        let r = self.limits.remember;
-        note(&mut self.addresses, address, now, r);
-        note(&mut self.accounts, account, now, r);
-    }
-
-    /// A good sign-in clears the account's failures (not the address's).
-    pub fn succeeded(&mut self, account: &str) {
-        self.accounts.remove(account);
-    }
+/// A username locked from one address: the address and the seconds left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lock {
+    pub address: String,
+    pub seconds: u64,
 }
 
-fn wait(times: Option<&mut VecDeque<u64>>, budget: usize, window: u64, now: u64) -> Wait {
-    let times = times?;
-    while times.front().is_some_and(|t| t + window <= now) {
-        times.pop_front();
-    }
-    if times.len() < budget {
+/// Past `budget` tries whose oldest was at `first`: the wait, if any.
+fn wait(count: i64, first: Option<i64>, budget: i64, window: i64, now: i64) -> Wait {
+    if count < budget {
         return None;
     }
-    times.front().map(|t| t + window - now)
+    first.map(|f| (f + window - now).max(1) as u64)
 }
 
-fn note(map: &mut BTreeMap<String, VecDeque<u64>>, key: &str, now: u64, remember: usize) {
-    if !map.contains_key(key) && map.len() >= remember {
-        // Forget the entry whose last failure is oldest.
-        let oldest = map
-            .iter()
-            .min_by_key(|(_, t)| t.back().copied().unwrap_or(0))
-            .map(|(k, _)| k.clone());
-        if let Some(k) = oldest {
-            map.remove(&k);
-        }
+impl Store {
+    /// Whether `account` (a username key) may be tried from `address` now.
+    pub async fn sign_in_wait(
+        &self,
+        address: &str,
+        account: &str,
+        now: i64,
+        limits: Limits,
+    ) -> Result<Wait, StoreError> {
+        let since = now - limits.window;
+        let row = sqlx::query(
+            "SELECT count(*) AS n, min(at) AS first FROM sign_in_failures \
+             WHERE address = ? AND account = ? AND at > ?",
+        )
+        .bind(address)
+        .bind(account)
+        .bind(since)
+        .fetch_one(&self.pool)
+        .await?;
+        let name = wait(
+            row.get("n"),
+            row.get("first"),
+            limits.per_name,
+            limits.window,
+            now,
+        );
+        let row = sqlx::query(
+            "SELECT count(*) AS n, min(at) AS first FROM sign_in_failures WHERE address = ? AND at > ?",
+        )
+        .bind(address)
+        .bind(since)
+        .fetch_one(&self.pool)
+        .await?;
+        let all = wait(
+            row.get("n"),
+            row.get("first"),
+            limits.per_address,
+            limits.window,
+            now,
+        );
+        Ok(name.max(all))
     }
-    let times = map.entry(key.to_string()).or_default();
-    times.push_back(now);
-    // Never more than a few hundred per key, whatever the limits.
-    if times.len() > 256 {
-        times.pop_front();
+
+    /// Notes a wrong password or code; forgets tries older than the window.
+    pub async fn sign_in_failed(
+        &self,
+        address: &str,
+        account: &str,
+        now: i64,
+        limits: Limits,
+    ) -> Result<(), StoreError> {
+        sqlx::query("DELETE FROM sign_in_failures WHERE at <= ?")
+            .bind(now - limits.window)
+            .execute(&self.pool)
+            .await?;
+        sqlx::query("INSERT INTO sign_in_failures (address, account, at) VALUES (?, ?, ?)")
+            .bind(address)
+            .bind(account)
+            .bind(now)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// A right password or code clears that username's tries from that
+    /// address (the address keeps its others).
+    pub async fn sign_in_succeeded(&self, address: &str, account: &str) -> Result<(), StoreError> {
+        sqlx::query("DELETE FROM sign_in_failures WHERE address = ? AND account = ?")
+            .bind(address)
+            .bind(account)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Where `account` is locked out now, and for how long.
+    pub async fn sign_in_locks(
+        &self,
+        account: &str,
+        now: i64,
+        limits: Limits,
+    ) -> Result<Vec<Lock>, StoreError> {
+        let rows = sqlx::query(
+            "SELECT address, count(*) AS n, min(at) AS first FROM sign_in_failures \
+             WHERE account = ? AND at > ? GROUP BY address ORDER BY address",
+        )
+        .bind(account)
+        .bind(now - limits.window)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .iter()
+            .filter_map(|r| {
+                let seconds = wait(r.get("n"), r.get("first"), limits.per_name, limits.window, now)?;
+                Some(Lock {
+                    address: r.get("address"),
+                    seconds,
+                })
+            })
+            .collect())
+    }
+
+    /// Lifts every lock on `account` (`thea-admin user unlock`): forgets
+    /// its wrong tries from every address. How many were forgotten.
+    pub async fn sign_in_unlock(&self, account: &str) -> Result<u64, StoreError> {
+        let r = sqlx::query("DELETE FROM sign_in_failures WHERE account = ?")
+            .bind(account)
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected())
     }
 }
 
@@ -102,41 +168,60 @@ fn note(map: &mut BTreeMap<String, VecDeque<u64>>, key: &str, now: u64, remember
 mod tests {
     use super::*;
 
-    #[test]
-    fn account_and_address_budgets() {
-        let mut l = Limiter::new(Limits {
-            per_address: 3,
-            per_account: 2,
-            window: 100,
-            remember: 10,
-        });
-        assert_eq!(l.check("1.2.3.4", "ann", 0), None);
-        l.failed("1.2.3.4", "ann", 0);
-        l.failed("1.2.3.4", "ann", 10);
-        // The account is locked for everyone, until the first failure ages out.
-        assert_eq!(l.check("5.6.7.8", "ann", 20), Some(80));
-        assert_eq!(l.check("5.6.7.8", "ann", 100), None);
-        // The address has one failure left for other accounts.
-        assert_eq!(l.check("1.2.3.4", "bob", 20), None);
-        l.failed("1.2.3.4", "bob", 20);
-        assert_eq!(l.check("1.2.3.4", "cat", 21), Some(79));
-        l.succeeded("bob");
-        assert_eq!(
-            l.check("1.2.3.4", "cat", 21),
-            Some(79),
-            "success does not clear the address"
-        );
+    async fn store() -> (tempfile::TempDir, Store) {
+        let dir = tempfile::tempdir().expect("dir");
+        let store = Store::open(&dir.path().join("t.db")).await.expect("store");
+        (dir, store)
     }
 
-    #[test]
-    fn memory_is_capped() {
-        let mut l = Limiter::new(Limits {
-            remember: 3,
-            ..Limits::default()
-        });
-        for i in 0..10 {
-            l.failed(&format!("10.0.0.{i}"), "ann", i);
+    const L: Limits = Limits {
+        per_name: 2,
+        per_address: 3,
+        window: 100,
+    };
+
+    #[tokio::test]
+    async fn a_name_is_locked_only_from_the_address_that_tried_it() {
+        let (_d, s) = store().await;
+        assert_eq!(s.sign_in_wait("1.2.3.4", "ann", 0, L).await.expect("w"), None);
+        s.sign_in_failed("1.2.3.4", "ann", 0, L).await.expect("f");
+        s.sign_in_failed("1.2.3.4", "ann", 10, L).await.expect("f");
+        // Locked from there, until the first try ages out…
+        assert_eq!(
+            s.sign_in_wait("1.2.3.4", "ann", 20, L).await.expect("w"),
+            Some(80)
+        );
+        assert_eq!(s.sign_in_wait("1.2.3.4", "ann", 100, L).await.expect("w"), None);
+        // …but the real Ann, elsewhere, gets in (#128).
+        assert_eq!(s.sign_in_wait("5.6.7.8", "ann", 20, L).await.expect("w"), None);
+        let locks = s.sign_in_locks("ann", 20, L).await.expect("locks");
+        assert_eq!(
+            locks,
+            vec![Lock {
+                address: "1.2.3.4".into(),
+                seconds: 80
+            }]
+        );
+        assert_eq!(s.sign_in_unlock("ann").await.expect("unlock"), 2);
+        assert_eq!(s.sign_in_wait("1.2.3.4", "ann", 20, L).await.expect("w"), None);
+    }
+
+    #[tokio::test]
+    async fn an_address_guessing_many_names_is_stopped() {
+        let (_d, s) = store().await;
+        for (i, name) in ["ann", "bob", "cy"].iter().enumerate() {
+            s.sign_in_failed("1.2.3.4", name, i as i64, L).await.expect("f");
         }
-        assert!(l.addresses.len() <= 3);
+        assert_eq!(s.sign_in_wait("1.2.3.4", "dee", 5, L).await.expect("w"), Some(95));
+        // A right password clears that name's tries from there, not the rest.
+        s.sign_in_succeeded("1.2.3.4", "ann").await.expect("ok");
+        assert_eq!(s.sign_in_wait("1.2.3.4", "dee", 5, L).await.expect("w"), None);
+        // Old tries are forgotten as new ones come.
+        s.sign_in_failed("9.9.9.9", "eve", 500, L).await.expect("f");
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM sign_in_failures")
+            .fetch_one(&s.pool)
+            .await
+            .expect("count");
+        assert_eq!(left, 1);
     }
 }

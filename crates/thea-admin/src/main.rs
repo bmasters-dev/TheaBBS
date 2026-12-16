@@ -111,6 +111,7 @@ usage:
       Lists the accounts waiting for approval, or approves one: it gets
       the new member template, at once even if they are online.
   thea-admin [--config <file or board folder>] user two-step <username> off
+  thea-admin [--config <file or board folder>] user unlock <username>
       Turns two-step sign-in off for someone who lost their phone. They
       sign in with the password alone, and set it up again if they like
       (at once, if the board requires it). Their trusted devices are
@@ -560,6 +561,14 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 "{} must choose a new password at the next sign-in. Remembered computers ask for it again; a visit already under way carries on.",
                 u.username
             );
+            note_about(
+                &store,
+                Kind::Setting,
+                None,
+                Some(u.id),
+                format!("gave {} a temporary password", u.username),
+            )
+            .await;
             Ok(())
         }
         ["user", "show", username] => {
@@ -577,6 +586,21 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             println!("  own:      {}", list(&own));
             println!("  visits:   {}", u.visits);
             println!("  two-step: {}", if u.two_step { "on" } else { "off" });
+            let locks = store
+                .sign_in_locks(
+                    &thea_store::username::key(&u.username),
+                    thea_store::now(),
+                    Default::default(),
+                )
+                .await
+                .map_err(words_of)?;
+            for l in locks {
+                println!(
+                    "  locked:   from {} for {} more minute(s), after wrong tries (user unlock lifts it)",
+                    l.address,
+                    l.seconds.div_ceil(60)
+                );
+            }
             println!("  credits:  {}", store.balance(u.id).await.map_err(words_of)?);
             let (location, about) = store.profile(u.id).await.map_err(words_of)?;
             if !location.is_empty() {
@@ -1109,6 +1133,36 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 "Two-step sign-in is off for {}: the password alone logs them in. Computers they told to remember them still log them in.",
                 u.username
             );
+            note_about(
+                &store,
+                Kind::Setting,
+                None,
+                Some(u.id),
+                format!("turned two-step sign-in off for {}", u.username),
+            )
+            .await;
+            Ok(())
+        }
+        ["user", "unlock", username] => {
+            let store = open(config.as_deref()).await?;
+            let u = find_user(&store, username).await?;
+            let n = store
+                .sign_in_unlock(&thea_store::username::key(&u.username))
+                .await
+                .map_err(words_of)?;
+            if n == 0 {
+                println!("{} has no wrong tries to forget: nothing is locked.", u.username);
+            } else {
+                println!("{} may sign in again from everywhere.", u.username);
+                note_about(
+                    &store,
+                    Kind::Setting,
+                    None,
+                    Some(u.id),
+                    format!("lifted the sign-in lock on {}", u.username),
+                )
+                .await;
+            }
             Ok(())
         }
         ["two-step"] => {
@@ -1123,6 +1177,13 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             let store = open(config.as_deref()).await?;
             twostep::set_required(&store, r).await.map_err(words_of)?;
             println!("Two-step sign-in: {r}: {}.", r.explain());
+            note(
+                &store,
+                Kind::Setting,
+                None,
+                format!("set two-step sign-in to {r}"),
+            )
+            .await;
             Ok(())
         }
         ["permission"] | ["permission", "list"] if library.is_some() => {

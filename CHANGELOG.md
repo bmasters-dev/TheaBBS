@@ -139,6 +139,16 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- **Wrong sign-in tries** (#128): five wrong passwords or codes lock a username only from the
+  address that tried them, so a stranger can no longer lock a member or the admin out by name;
+  twenty from one address, over any usernames, stop that address. Locks are kept in the
+  database (migration 0035), last across a restart, show in `thea-admin user show`, and
+  `thea-admin user unlock` lifts them. The activity log notes each lock as it starts, wrong
+  two-step codes, temporary passwords, two-step turned off and the two-step rule changed.
+- **A remembered board key is never replaced without the red warning** (#126), even by a
+  certificate valid for the board's name; trusting the new key moves the board to being
+  checked by name.
+- **Search never shows the admin notes** (#127), on any board.
 - **Lines and counts that kept old values** (#73): an upload's Transfers line changes when the
   admin approves or takes it away (protocol 1.2); a file's download count after downloading it;
   a forum's and a topic's "new" after reading through Search or opening the topic; the Mail

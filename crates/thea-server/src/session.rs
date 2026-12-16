@@ -26,6 +26,7 @@ use thea_proto::msg::{
 use thea_screen::placeholder::fill;
 use thea_screen::resolve::{AssetHash, Control, RItem, RKey, Resolution, resolve};
 use thea_screen::types::{Action, Cache, TemplateMode};
+use thea_store::limiter::Limits;
 use thea_store::{Apply, SignInError, SignInErrorOr, User, username};
 use tokio::time::Instant;
 use tracing::{debug, info, warn};
@@ -1549,8 +1550,7 @@ impl Session {
         }
         let username = form.get("handle").trim().to_string();
         let key = username::key(&username);
-        let now = thea_store::now().max(0) as u64;
-        if let Some(msg) = self.too_many(&key, now) {
+        if let Some(msg) = self.too_many(&key).await {
             return self.again(&msg, &form).await;
         }
         match self
@@ -1560,12 +1560,12 @@ impl Session {
             .await
         {
             Ok(user) => {
-                self.board.limiter().succeeded(&key);
+                self.tried_well(&key).await;
                 info!(user = %user.username, address = %self.visitor.address, "sign in");
                 self.proceed(user, form.is_on("remember"), false).await;
             }
             Err(SignInErrorOr::SignIn(why)) => {
-                self.board.limiter().failed(&self.visitor.address, &key, now);
+                self.tried_wrong(&key).await;
                 info!(address = %self.visitor.address, ?why, "sign-in failed");
                 let what = if why == SignInError::Locked {
                     "a closed account"
@@ -1995,15 +1995,61 @@ impl Session {
         }
     }
 
-    /// "Too many tries" if this address or handle must wait (D-16).
-    fn too_many(&self, key: &str, now: u64) -> Option<String> {
-        let secs = self.board.limiter().check(&self.visitor.address, key, now)?;
+    /// "Too many tries" if this username may not be tried from this
+    /// address now, or the address has tried too many (D-16, #128).
+    async fn too_many(&self, key: &str) -> Option<String> {
+        let now = thea_store::now();
+        let wait = match self
+            .board
+            .store
+            .sign_in_wait(&self.visitor.address, key, now, Limits::default())
+            .await
+        {
+            Ok(w) => w?,
+            Err(e) => {
+                warn!("sign-in limits: {e}");
+                return None;
+            }
+        };
         info!(address = %self.visitor.address, "sign-in refused: too many failures");
-        let minutes = secs.div_ceil(60);
+        let minutes = wait.div_ceil(60);
         Some(format!(
             "Too many tries. Please wait {minutes} minute{}.",
             if minutes == 1 { "" } else { "s" }
         ))
+    }
+
+    /// A wrong password or code for `key` from this address. When it is
+    /// the try that locks the username from here, the activity log says
+    /// so (the end-of-M11 test's S6).
+    async fn tried_wrong(&self, key: &str) {
+        let now = thea_store::now();
+        let (store, address, limits) = (&self.board.store, &self.visitor.address, Limits::default());
+        let before = store.sign_in_wait(address, key, now, limits).await.ok().flatten();
+        if let Err(e) = store.sign_in_failed(address, key, now, limits).await {
+            warn!("sign-in limits: {e}");
+            return;
+        }
+        let after = store.sign_in_wait(address, key, now, limits).await.ok().flatten();
+        if before.is_none() && after.is_some() {
+            let text = format!(
+                "\"{key}\" can't sign in from {address} for {} minutes: too many wrong tries",
+                limits.window / 60
+            );
+            activity::log(store, activity::Entry::new(activity::Kind::BadSignIn, None, text)).await;
+        }
+    }
+
+    /// A right password or code clears this username's tries from here.
+    async fn tried_well(&self, key: &str) {
+        if let Err(e) = self
+            .board
+            .store
+            .sign_in_succeeded(&self.visitor.address, key)
+            .await
+        {
+            warn!("sign-in limits: {e}");
+        }
     }
 
     /// The `totp` handler: the code after the password.
@@ -2014,20 +2060,27 @@ impl Session {
         let (user, remember) = (user.clone(), *remember);
         let key = username::key(&user.username);
         let now = thea_store::now();
-        if let Some(msg) = self.too_many(&key, now.max(0) as u64) {
+        if let Some(msg) = self.too_many(&key).await {
             return self.again(&msg, &form).await;
         }
         match self.check_code(&user, form.get("code"), now).await {
             Ok(CodeCheck::Right) => {
-                self.board.limiter().succeeded(&key);
+                self.tried_well(&key).await;
                 info!(user = %user.username, "two-step code accepted");
                 self.proceed(user, remember, true).await;
             }
             Ok(outcome) => {
-                self.board
-                    .limiter()
-                    .failed(&self.visitor.address, &key, now.max(0) as u64);
+                self.tried_wrong(&key).await;
                 info!(user = %user.username, address = %self.visitor.address, "two-step code refused");
+                let text = format!(
+                    "as \"{}\" from {}: wrong two-step code",
+                    user.username, self.visitor.address
+                );
+                activity::log(
+                    &self.board.store,
+                    activity::Entry::new(activity::Kind::BadSignIn, Some(user.id), text),
+                )
+                .await;
                 let msg = if matches!(outcome, CodeCheck::Used) {
                     "That code has been used. Please wait for the next one."
                 } else {
@@ -2084,13 +2137,11 @@ impl Session {
         };
         let key = username::key(&user.username);
         let now = thea_store::now();
-        if let Some(msg) = self.too_many(&key, now.max(0) as u64) {
+        if let Some(msg) = self.too_many(&key).await {
             return self.again(&msg, &Form::default()).await;
         }
         let Some(step) = twostep::matching_step(&secret, form.get("code"), now) else {
-            self.board
-                .limiter()
-                .failed(&self.visitor.address, &key, now.max(0) as u64);
+            self.tried_wrong(&key).await;
             return self
                 .again(
                     "That code is not right. Please check the app's clock and try the code it shows now.",
@@ -2116,7 +2167,7 @@ impl Session {
                 )
                 .await;
         }
-        self.board.limiter().succeeded(&key);
+        self.tried_well(&key).await;
         self.setting_up = None;
         info!(user = %user.username, "two-step sign-in turned on");
         let mut user = user;
