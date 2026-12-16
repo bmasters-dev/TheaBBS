@@ -247,37 +247,120 @@ pub fn target(
         let within = a.0 >= r.0 && a.1 >= r.1 && a.0 + a.2 <= r.0 + r.2 && a.1 + a.3 <= r.1 + r.3;
         return Some(if within { a } else { r });
     }
+    // A full box takes nothing more: it stays where it was dropped, not
+    // on top of what fills a cell.
     let cell = under
         .filter(|c| !full(c))
-        .or_else(|| cells.iter().find(|c| !full(c)))
-        .or(under)
-        .or(cells.first())?;
+        .or_else(|| cells.iter().find(|c| !full(c)))?;
     Some(b.place(*cell, item))
 }
 
-/// The items in `b`, in reading order (by row, then across), each placed
-/// in the next cell: after the box is resized or split differently. Items
-/// beyond the last cell stay where they are. Gives the paths and the boxes
-/// they now go to.
-pub fn reflow(b: &SnapBox, screen: &Screen, members: &[(ItemPath, Rect)]) -> Vec<(ItemPath, Rect)> {
-    let mut ordered: Vec<&(ItemPath, Rect)> = members.iter().collect();
-    let cells = b.cells();
-    // Reading order by cell row first, so a row stays a row.
-    let row_h = f64::from(cells.first().map_or(1, |c| c.3.max(1) + b.gap.max(0)));
-    ordered.sort_by(|a, c| {
-        let (ax, ay) = middle(a.1);
-        let (cx, cy) = middle(c.1);
-        let top = f64::from(geom::normal(b.rect).1);
-        let (ra, rc) = (((ay - top) / row_h).floor(), ((cy - top) / row_h).floor());
-        ra.total_cmp(&rc).then(ax.total_cmp(&cx)).then(ay.total_cmp(&cy))
-    });
-    ordered
-        .into_iter()
-        .zip(cells)
-        .filter_map(|((path, _), cell)| {
-            crate::tree::item(screen, path).map(|item| (path.clone(), b.place(cell, item)))
-        })
-        .collect()
+/// Whether `item` at `at` is over a box that would take it but has no
+/// free cell (so [`target`] leaves it where it is).
+pub fn over_full_box(
+    boxes: &[SnapBox],
+    screen: &Screen,
+    env: &dyn thea_expr::Env,
+    item: &Item,
+    at: Rect,
+    skip: &[ItemPath],
+) -> bool {
+    let mid = middle(at);
+    !is_hotspot(item)
+        && boxes
+            .iter()
+            .rev()
+            .find(|b| geom::contains(geom::normal(b.rect), mid) && b.takes(item))
+            .is_some_and(|b| {
+                b.cells()
+                    .iter()
+                    .all(|c| !inside(screen, env, *c, skip).is_empty())
+            })
+}
+
+/// How close (in canvas units) an item must be to where its box puts it
+/// to count as in that cell: rounding may leave it a unit off.
+const NEAR: i32 = 2;
+
+fn near(a: Rect, b: Rect) -> bool {
+    let (a, b) = (geom::normal(a), geom::normal(b));
+    (a.0 - b.0).abs() <= NEAR
+        && (a.1 - b.1).abs() <= NEAR
+        && (a.2 - b.2).abs() <= NEAR
+        && (a.3 - b.3).abs() <= NEAR
+}
+
+fn within(inner: Rect, outer: Rect) -> bool {
+    let (i, o) = (geom::normal(inner), geom::normal(outer));
+    i.0 >= o.0 - NEAR && i.1 >= o.1 - NEAR && i.0 + i.2 <= o.0 + o.2 + NEAR && i.1 + i.3 <= o.1 + o.3 + NEAR
+}
+
+/// `r`, which lay in `from`, put in the same place within `to`.
+fn carry(r: Rect, from: Rect, to: Rect) -> Rect {
+    let (r, from, to) = (geom::normal(r), geom::normal(from), geom::normal(to));
+    let sx = f64::from(to.2) / f64::from(from.2.max(1));
+    let sy = f64::from(to.3) / f64::from(from.3.max(1));
+    (
+        to.0 + (f64::from(r.0 - from.0) * sx).round() as i32,
+        to.1 + (f64::from(r.1 - from.1) * sy).round() as i32,
+        ((f64::from(r.2) * sx).round() as i32).max(1),
+        ((f64::from(r.3) * sy).round() as i32).max(1),
+    )
+}
+
+/// Where the items in box `from` go when it becomes `to` (resized, or
+/// split differently): each item placed in a cell keeps its cell (the
+/// same one when the split is the same, else the cells taken are filled
+/// again in reading order), and what shares a cell with it (a hotspot
+/// over it) comes along. Items not placed in a cell (kept out with Ctrl,
+/// lying over the box) and those beyond the last cell stay where they
+/// are. Gives the paths and the boxes they now go to.
+pub fn reflow(from: &SnapBox, to: &SnapBox, members: &[(ItemPath, Item)]) -> Vec<(ItemPath, Rect)> {
+    let old_cells = from.cells();
+    let new_cells = to.cells();
+    // Each cell taken: the item that fills it, and those sharing it.
+    let mut taken: Vec<(usize, &ItemPath, &Item, Rect, Vec<(&ItemPath, Rect)>)> = Vec::new();
+    let mut riders: Vec<(usize, &ItemPath, Rect)> = Vec::new();
+    for (path, item) in members {
+        let Some(b) = geom::bounds(item).map(geom::normal) else {
+            continue;
+        };
+        let Some(i) = old_cells.iter().position(|c| geom::contains(*c, middle(b))) else {
+            continue;
+        };
+        if near(b, from.place(old_cells[i], item)) && !taken.iter().any(|t| t.0 == i) && !is_hotspot(item) {
+            taken.push((i, path, item, b, Vec::new()));
+        } else {
+            riders.push((i, path, b));
+        }
+    }
+    // A hotspot alone in its cell fills it as anything would.
+    for (i, path, b) in std::mem::take(&mut riders) {
+        let item = members.iter().find(|(p, _)| p == path).map(|(_, it)| it);
+        match taken.iter_mut().find(|t| t.0 == i) {
+            Some(t) if within(b, t.3) => t.4.push((path, b)),
+            None if item.is_some_and(|it| near(b, from.place(old_cells[i], it))) => {
+                if let Some(it) = item {
+                    taken.push((i, path, it, b, Vec::new()));
+                }
+            }
+            _ => {}
+        }
+    }
+    taken.sort_by_key(|t| t.0);
+    let same_split = from.rows.max(1) == to.rows.max(1) && from.columns.max(1) == to.columns.max(1);
+    let mut out = Vec::new();
+    for (k, (i, path, item, was, sharing)) in taken.into_iter().enumerate() {
+        let Some(cell) = new_cells.get(if same_split { i } else { k }) else {
+            continue;
+        };
+        let now = to.place(*cell, item);
+        out.push((path.clone(), now));
+        for (p, r) in sharing {
+            out.push((p.clone(), carry(r, was, now)));
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -399,16 +482,65 @@ mod tests {
     }
 
     #[test]
-    fn reflow_fills_cells_in_reading_order() {
+    fn a_resized_box_keeps_each_item_in_its_cell() {
+        // Two by two; A fills cell 2, a hotspot covers it, B fills cell 4,
+        // C lies over the box but was kept out of its cells.
+        let from = SnapBox {
+            rect: (0, 0, 200, 200),
+            rows: 2,
+            columns: 2,
+            gap: 0,
+            padding: 0,
+            ..SnapBox::default()
+        };
         let s = screen(
-            r#"Button(rect: (110,470,50,30), style: Raised(caption: "B"), actions: []),
-               Button(rect: (110,110,50,30), style: Raised(caption: "A"), actions: [])"#,
+            r#"Button(rect: (100,0,100,100), style: Raised(caption: "A"), actions: []),
+               Button(rect: (100,0,100,100), style: Hotspot, label: "Over A", actions: []),
+               Button(rect: (100,100,100,100), style: Raised(caption: "B"), actions: []),
+               Button(rect: (20,20,30,30), style: Raised(caption: "C"), actions: [])"#,
+        );
+        let members: Vec<(ItemPath, Item)> = (0..4).map(|i| (ItemPath::top(i), s.items[i].clone())).collect();
+        let to = SnapBox {
+            rect: (0, 0, 400, 400),
+            ..from.clone()
+        };
+        let moved = reflow(&from, &to, &members);
+        assert_eq!(
+            moved,
+            [
+                (ItemPath::top(0), (200, 0, 200, 200)),
+                (ItemPath::top(1), (200, 0, 200, 200)),
+                (ItemPath::top(2), (200, 200, 200, 200)),
+            ],
+            "each in its own cell, the hotspot still over A, C left alone"
+        );
+        // Split one across: the cells taken fill the column in order.
+        let column = SnapBox {
+            columns: 1,
+            rows: 4,
+            ..from.clone()
+        };
+        let moved = reflow(&from, &column, &members);
+        assert_eq!(moved[0], (ItemPath::top(0), (0, 0, 200, 50)));
+        assert_eq!(moved[1], (ItemPath::top(1), (0, 0, 200, 50)));
+        assert_eq!(moved[2], (ItemPath::top(2), (0, 50, 200, 50)));
+    }
+
+    #[test]
+    fn a_full_box_takes_nothing_more() {
+        let s = screen(
+            r#"Button(rect: (105,105,290,90), style: Raised(caption: "A"), actions: []),
+               Button(rect: (0,0,50,30), style: Raised(caption: "B"), actions: [])"#,
         );
         let env = Samples::default();
-        let b = column();
-        let members = inside(&s, &env, b.rect, &[]);
-        let moved = reflow(&b, &s, &members);
-        assert_eq!(moved[0], (ItemPath::top(1), (105, 105, 290, 90)));
-        assert_eq!(moved[1], (ItemPath::top(0), (105, 225, 290, 90)));
+        let one = [SnapBox {
+            rect: (100, 100, 300, 100),
+            rows: 1,
+            ..column()
+        }];
+        let at = (200, 120, 50, 30);
+        assert_eq!(target(&one, &s, &env, &s.items[1], at, &[]), None);
+        assert!(over_full_box(&one, &s, &env, &s.items[1], at, &[]));
+        assert!(!over_full_box(&one, &s, &env, &s.items[1], (600, 0, 5, 5), &[]));
     }
 }

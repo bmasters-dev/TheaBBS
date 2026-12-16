@@ -325,8 +325,9 @@ pub fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> 
         return Some(name.clone());
     }
     let name = make::file_name(&from, &doc.assets)?;
-    doc.assets.insert(name.clone(), bytes);
-    doc.dirty = true;
+    doc.change_files(&format!("Add {name}"), |_, assets| {
+        assets.insert(name.clone(), bytes);
+    });
     a.generation += 1;
     Some(name)
 }
@@ -674,16 +675,28 @@ pub fn ask_condition(app: &Shared, ui: &Ui) {
         );
         return;
     }
+    let [first, second, flag] = thea_build::props::CONDITION_EXAMPLES;
     let entry = gtk::Entry::new();
-    entry.set_text("user.approved");
+    entry.set_text(first);
     entry.set_activates_default(true);
+    // What's wrong shows here, in the dialog, not behind it.
+    let wrong = gtk::Label::new(None);
+    wrong.set_wrap(true);
+    wrong.set_xalign(0.0);
+    wrong.add_css_class("error");
+    wrong.set_visible(false);
+    let field = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    field.append(&entry);
+    field.append(&wrong);
     let (app, ui2) = (app.clone(), ui.clone());
     let e2 = entry.clone();
     ask(
         ui,
         "Show only when…",
-        "When should the selected items show? For example user.approved, user.new.messages > 0 or user.is_admin.",
-        entry.upcast_ref(),
+        &format!(
+            "When should the selected items show? For example {first}, {second}, or {flag} (a flag the member holds)."
+        ),
+        field.upcast_ref(),
         ("thea-condition-symbolic", "Make the condition"),
         move || {
             let when = e2.text().trim().to_string();
@@ -692,7 +705,8 @@ pub fn ask_condition(app: &Shared, ui: &Ui) {
             }
             // Checked before anything is made: the dialog stays open.
             if let Err(e) = thea_build::props::check_condition(&when) {
-                say(&ui2, Err(format!("That condition can't be read: {e}")));
+                wrong.set_text(&format!("That condition can't be read: {e}"));
+                wrong.set_visible(true);
                 e2.add_css_class("error");
                 return false;
             }
@@ -830,15 +844,19 @@ pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
                     if let Some(d) = a.doc.as_mut() {
                         // Another kind of file takes a name that says so.
                         let new = make::replacement_name(&name, &path.to_string_lossy(), &d.assets);
-                        if new != name
-                            && let Some(renamed) = make::rename_uses(&d.screen, &name, &new)
-                        {
-                            d.change("Replace a file", |s| *s = renamed);
-                            d.assets.remove(&name);
+                        let renamed = (new != name)
+                            .then(|| make::rename_uses(&d.screen, &name, &new))
+                            .flatten();
+                        if renamed.is_some() {
                             now = new;
                         }
-                        d.assets.insert(now.clone(), bytes);
-                        d.dirty = true;
+                        d.change_files(&format!("Replace {name}"), |s, assets| {
+                            if let Some(renamed) = renamed {
+                                *s = renamed;
+                                assets.remove(&name);
+                            }
+                            assets.insert(now.clone(), bytes);
+                        });
                     }
                     a.generation += 1;
                     a.picture = None;
@@ -848,9 +866,11 @@ pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
                 say(
                     &ui3,
                     Ok(if now == name {
-                        format!("Replaced {name} everywhere it's used.")
+                        format!("Replaced {name} everywhere it's used. Ctrl+Z takes it back.")
                     } else {
-                        format!("Replaced {name} everywhere it's used; it is {now} now.")
+                        format!(
+                            "Replaced {name} everywhere it's used; it is {now} now. Ctrl+Z takes it back."
+                        )
                     }),
                 );
             });
@@ -876,11 +896,12 @@ pub fn files_panel(app: &Shared, ui: &Ui) -> gtk::Box {
                 return;
             }
             if let Some(d) = app.borrow_mut().doc.as_mut() {
-                d.assets.remove(&name);
-                d.dirty = true;
+                d.change_files(&format!("Remove {name}"), |_, assets| {
+                    assets.remove(&name);
+                });
             }
             refresh(&app, &ui2);
-            say(&ui2, Ok(format!("Removed {name}.")));
+            say(&ui2, Ok(format!("Removed {name}. Ctrl+Z takes it back.")));
         });
     }
     body

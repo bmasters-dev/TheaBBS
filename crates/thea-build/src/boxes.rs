@@ -175,12 +175,13 @@ pub fn put_moved(
     }
 }
 
-/// Gives box `index` the size `rect`, and puts what was in it into its
-/// cells again, in reading order.
+/// Turns box `index` from `from` into `to` (resized, or split anew), and
+/// puts what was in its cells into the cells again ([`snap::reflow`]).
 pub fn put_resized(
     screen: &mut thea_screen::types::Screen,
     boxes: &mut [SnapBox],
     index: usize,
+    from: &SnapBox,
     members: &[(ItemPath, Item)],
     to: SnapBox,
 ) {
@@ -189,11 +190,7 @@ pub fn put_resized(
             *slot = item.clone();
         }
     }
-    let places: Vec<(ItemPath, Rect)> = members
-        .iter()
-        .filter_map(|(p, i)| geom::bounds(i).map(|b| (p.clone(), b)))
-        .collect();
-    for (p, into) in snap::reflow(&to, screen, &places) {
+    for (p, into) in snap::reflow(from, &to, members) {
         if let Some(slot) = tree::item_mut(screen, &p)
             && let Some(from) = geom::bounds(slot)
         {
@@ -206,14 +203,15 @@ pub fn put_resized(
 }
 
 /// Snaps each of `paths` into the box under it, one after another, so two
-/// dropped together take two cells. Says how many snapped.
+/// dropped together take two cells. Says how many were dropped on a box
+/// with no cell free (those stay where they were dropped).
 pub fn snap_items(
     screen: &mut thea_screen::types::Screen,
     boxes: &[SnapBox],
     env: &dyn thea_expr::Env,
     paths: &[ItemPath],
 ) -> usize {
-    let mut done = 0;
+    let mut full = 0;
     for (i, p) in paths.iter().enumerate() {
         let later = &paths[i + 1..];
         let Some(item) = tree::item(screen, p).cloned() else {
@@ -224,14 +222,15 @@ pub fn snap_items(
         };
         let mut skip = later.to_vec();
         skip.push(p.clone());
-        if let Some(into) = snap::target(boxes, screen, env, &item, now, &skip)
-            && let Some(slot) = tree::item_mut(screen, p)
-        {
-            edit::fit_item(slot, geom::normal(now), into);
-            done += 1;
+        if let Some(into) = snap::target(boxes, screen, env, &item, now, &skip) {
+            if let Some(slot) = tree::item_mut(screen, p) {
+                edit::fit_item(slot, geom::normal(now), into);
+            }
+        } else if snap::over_full_box(boxes, screen, env, &item, now, &skip) {
+            full += 1;
         }
     }
-    done
+    full
 }
 
 /// A new snap box in `rect`, chosen, with its settings open.
@@ -418,7 +417,7 @@ pub fn settings(app: &Shared, ui: &Ui, index: usize) {
                 // Only what the box takes is put in again.
                 let kept: Vec<(ItemPath, Item)> = members.into_iter().filter(|(_, i)| to.takes(i)).collect();
                 doc.change_all("Change a snap box", |screen, boxes| {
-                    put_resized(screen, boxes, index, &kept, to);
+                    put_resized(screen, boxes, index, &old, &kept, to);
                 });
                 a.generation += 1;
                 true

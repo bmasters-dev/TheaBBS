@@ -432,6 +432,34 @@ pub fn follow(old: &Screen, new: &Screen, marks: &[Mark]) -> Vec<Mark> {
     out
 }
 
+/// The selection `sel` of `old`, moved to where its items are in `new`
+/// (after an undo, say): by item, not by place in the list.
+pub fn follow_selection(old: &Screen, new: &Screen, sel: &[ItemPath]) -> Vec<ItemPath> {
+    let marks: Vec<Mark> = sel
+        .iter()
+        .map(|p| Mark {
+            path: p.clone(),
+            ..Mark::default()
+        })
+        .collect();
+    follow(old, new, &marks).into_iter().map(|m| m.path).collect()
+}
+
+/// The outermost items of `new` that `old` doesn't have anywhere: what
+/// undoing a delete brought back.
+pub fn came_back(old: &Screen, new: &Screen) -> Vec<ItemPath> {
+    // Only when items came: an item changed in place is no new one.
+    if paths(new).len() <= paths(old).len() {
+        return Vec::new();
+    }
+    let had: Vec<&Item> = paths(old).iter().filter_map(|p| item(old, p)).collect();
+    let back: Vec<ItemPath> = paths(new)
+        .into_iter()
+        .filter(|p| item(new, p).is_some_and(|i| !had.contains(&i)))
+        .collect();
+    outermost(&back)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -611,5 +639,27 @@ mod tests {
         samples.ticks.insert("admin".into(), true);
         assert!(shows(&s, &then, &samples) && !shows(&s, &otherwise, &samples));
         assert!(shows(&s, &ItemPath::top(2), &samples));
+    }
+
+    #[test]
+    fn the_selection_follows_its_item_through_undo() {
+        let old = screen();
+        let mut new = old.clone();
+        // The picture sent to the back.
+        let pic = new.items.remove(2);
+        new.items.insert(0, pic);
+        assert_eq!(
+            follow_selection(&old, &new, &[ItemPath::top(2)]),
+            [ItemPath::top(0)],
+            "the picture, not what took its place"
+        );
+        let mut fewer = old.clone();
+        fewer.items.remove(1);
+        assert_eq!(
+            came_back(&fewer, &old),
+            [ItemPath::top(1)],
+            "the group, not its buttons"
+        );
+        assert!(came_back(&old, &fewer).is_empty());
     }
 }

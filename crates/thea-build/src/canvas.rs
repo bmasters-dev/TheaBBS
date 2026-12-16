@@ -1041,7 +1041,7 @@ fn update(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64), mods: gdk::
             };
             let Some(doc) = a.doc.as_mut() else { return };
             let put = |screen: &mut thea_screen::types::Screen, boxes: &mut Vec<SnapBox>| {
-                super::boxes::put_resized(screen, boxes, index, &members, to);
+                super::boxes::put_resized(screen, boxes, index, &orig, &members, to);
             };
             let started = if started {
                 doc.change_all_more(put);
@@ -1309,13 +1309,21 @@ fn end(app: &Shared, ui: &Ui, start: (f64, f64), off: (f64, f64)) {
                 let mut a = app.borrow_mut();
                 let paths: Vec<ItemPath> = orig.into_iter().map(|(p, _)| p).collect();
                 let super::App { doc, samples, .. } = &mut *a;
+                let mut full = 0;
                 if let Some(doc) = doc.as_mut() {
                     let boxes = doc.extras.boxes.clone();
                     doc.change_more(|screen| {
-                        super::boxes::snap_items(screen, &boxes, samples, &paths);
+                        full = super::boxes::snap_items(screen, &boxes, samples, &paths);
                     });
                 }
                 a.generation += 1;
+                drop(a);
+                if full > 0 {
+                    say(
+                        ui,
+                        Ok("That snap box is full, so it stays where you dropped it. Make the box bigger, or split it into more cells (double-click its tab).".into()),
+                    );
+                }
             }
         }
         Some(
@@ -1387,7 +1395,21 @@ pub fn delete(app: &Shared, ui: &Ui) {
             .cloned()
             .collect();
         let Some(doc) = a.doc.as_mut() else { return };
+        // A locked item is safe from Delete (and Cut) too.
+        let locked = keep.iter().filter(|p| doc.locked(p)).count();
+        let keep: Vec<ItemPath> = keep.into_iter().filter(|p| !doc.locked(p)).collect();
         if keep.is_empty() {
+            drop(a);
+            if locked > 0 {
+                say(
+                    ui,
+                    Err(if locked == 1 {
+                        "That item is locked: unlock it in Items (the padlock) to delete it.".into()
+                    } else {
+                        "Those items are locked: unlock them in Items (the padlock) to delete them.".into()
+                    }),
+                );
+            }
             return;
         }
         let what = if keep.len() == 1 {
@@ -1407,17 +1429,23 @@ pub fn delete(app: &Shared, ui: &Ui) {
         });
         a.selection.clear();
         a.generation += 1;
-        keep.len()
+        (keep.len(), locked)
     };
+    let (n, locked) = n;
     refresh(app, ui);
     say(
         ui,
         Ok(format!(
-            "Deleted {}. Ctrl+Z brings it back.",
+            "Deleted {}{}. Ctrl+Z brings it back.",
             if n == 1 {
                 "1 item".into()
             } else {
                 format!("{n} items")
+            },
+            match locked {
+                0 => String::new(),
+                1 => " (the locked one stays)".into(),
+                l => format!(" (the {l} locked ones stay)"),
             }
         )),
     );
@@ -1430,8 +1458,9 @@ fn step(app: &Shared, ui: &Ui, back: bool) {
         let Some(doc) = &a.doc else { return };
         let all: Vec<ItemPath> = geom::placed(&doc.screen, &a.samples)
             .into_iter()
-            // Faded items too (they can be clicked); not those hidden.
-            .filter(|(p, ..)| !doc.hidden(p))
+            // Faded items too (they can be clicked); not those hidden or
+            // locked, which clicks leave alone too.
+            .filter(|(p, ..)| !doc.untouchable(p))
             .map(|(p, ..)| p)
             .collect();
         if all.is_empty() {
@@ -1458,8 +1487,9 @@ fn select_all(app: &Shared, ui: &Ui) {
         let Some(doc) = &a.doc else { return };
         a.selection = geom::placed(&doc.screen, &a.samples)
             .into_iter()
-            // Faded items too (they can be clicked); not those hidden.
-            .filter(|(p, ..)| !doc.hidden(p))
+            // Faded items too (they can be clicked); not those hidden or
+            // locked, which clicks leave alone too.
+            .filter(|(p, ..)| !doc.untouchable(p))
             .map(|(p, ..)| p)
             .collect();
     }

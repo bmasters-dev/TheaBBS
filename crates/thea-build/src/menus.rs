@@ -383,10 +383,8 @@ fn put(app: &Shared, ui: &Ui, clip: &arrange::Clip, offset: (i32, i32), what: &s
     {
         let mut a = app.borrow_mut();
         let Some(doc) = a.doc.as_mut() else { return };
-        let mut assets = std::mem::take(&mut doc.assets);
         let mut at = Vec::new();
-        doc.change(what, |s| at = arrange::paste(s, &mut assets, clip, offset));
-        doc.assets = assets;
+        doc.change_files(what, |s, assets| at = arrange::paste(s, assets, clip, offset));
         a.selection = at;
         a.boxsel = None;
         a.generation += 1;
@@ -527,15 +525,16 @@ fn jump(app: &Shared, ui: &Ui, to: &str) {
     let moved = {
         let mut a = app.borrow_mut();
         let Some(doc) = a.doc.as_mut() else { return };
+        let before = doc.screen.clone();
         let moved = if how == "keep" {
             doc.back_to(n)
         } else {
             doc.forward(n)
         };
         a.generation += 1;
-        let screen = a.doc.as_ref().map(|d| d.screen.clone());
-        if let Some(s) = screen {
-            a.selection.retain(|p| thea_build::tree::item(&s, p).is_some());
+        // The selection follows its items (see undo).
+        if let Some(now) = a.doc.as_ref().map(|d| d.screen.clone()) {
+            a.selection = thea_build::tree::follow_selection(&before, &now, &a.selection);
         }
         moved
     };

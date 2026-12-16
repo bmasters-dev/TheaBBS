@@ -780,6 +780,9 @@ pub fn get(item: &Item, key: &str) -> Option<String> {
     Some(v)
 }
 
+/// The conditions the Show only when… dialog gives as examples.
+pub const CONDITION_EXAMPLES: [&str; 3] = ["user.approved", "user.new.messages > 0", "admin"];
+
 /// Checks a condition against the names every board has.
 pub fn check_condition(s: &str) -> Result<(), String> {
     thea_expr::Expression::condition(s, &thea_expr::Builtin)
@@ -1202,5 +1205,12 @@ mod tests {
         let b = item(r##"Button(rect: (0,0,10,10), style: Raised(caption: "Go"), actions: [Back])"##);
         assert_eq!(from_text(&as_text(&b)).unwrap(), b);
         assert!(from_text("Button(").is_err());
+    }
+
+    #[test]
+    fn the_condition_examples_can_be_read() {
+        for c in CONDITION_EXAMPLES {
+            assert_eq!(check_condition(c), Ok(()), "{c}");
+        }
     }
 }

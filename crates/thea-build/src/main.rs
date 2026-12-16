@@ -1157,12 +1157,18 @@ fn undo(app: &Shared, ui: &Ui, back: bool) {
     let what = {
         let mut a = app.borrow_mut();
         let Some(doc) = a.doc.as_mut() else { return };
+        let before = doc.screen.clone();
         let w = if back { doc.undo() } else { doc.redo() };
         a.generation += 1;
-        // An item selected may be gone: keep only those still there.
-        let screen = a.doc.as_ref().map(|d| d.screen.clone());
-        if let Some(s) = screen {
-            a.selection.retain(|p| tree::item(&s, p).is_some());
+        // The selection follows its items to where they are now (an item
+        // gone leaves it); what came back is selected, as it was.
+        if let Some(now) = a.doc.as_ref().map(|d| d.screen.clone()) {
+            let back = tree::came_back(&before, &now);
+            a.selection = if back.is_empty() {
+                tree::follow_selection(&before, &now, &a.selection)
+            } else {
+                back
+            };
         }
         w
     };

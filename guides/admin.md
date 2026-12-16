@@ -1508,9 +1508,10 @@ current value beside the icon. Boxes that ask first keep their words.
   here"), to put it inside; select several and
   drag one of them to move them all. The arrow on a group folds it
   away. The eye hides an item on the builder's canvas so you can get
-  at what's under it, and the lock keeps clicks, dragging and the
-  arrow keys off it; members see both as usual, and the builder
-  remembers them. **List what's on top first** (in **Arrange**)
+  at what's under it, and the lock keeps clicks, dragging, the
+  arrow keys, Ctrl+A and Delete (and Cut) off it; you can still pick
+  it in **Items** to change its settings. Members see both as usual,
+  and the builder remembers them. **List what's on top first** (in **Arrange**)
   turns the list round.
 - With nothing selected, **Selected** shows the screen's own
   settings: its title, canvas size, background color or picture,
@@ -1539,8 +1540,13 @@ current value beside the icon. Boxes that ask first keep their words.
   padding, and whether pictures keep their shape (and where they
   sit) or fill the cell. Click the tab to choose the box: drag the
   tab to move it with everything in it, drag its handles to resize
-  (what's in it follows), Delete removes the box but not what's in
-  it. Hold Ctrl while dragging to keep an item out of a box. A
+  (each item in a cell stays in its cell, a hotspot over it too;
+  split differently, the cells in use fill up again in order), Delete
+  removes the box but not what's in it. Hold Ctrl while dragging to
+  keep an item out of a box: it stays where you put it when the box
+  is resized. A box whose cells are all full takes nothing more:
+  something dropped on it stays where you dropped it, and the builder
+  says so. A
   hotspot is the one thing that may share a cell: dropped on a
   picture (or anything) already in a cell, it covers it exactly; drawn
   or dropped all inside it, say over one part of a map, it stays as it
@@ -1557,7 +1563,9 @@ current value beside the icon. Boxes that ask first keep their words.
 Your changes go to a **draft** members don't see (in
 `screen-drafts/` in the board folder), saved by themselves as you
 work and when you close it. Ctrl+S saves it at once. Ctrl+Z and
-Ctrl+Shift+Z undo and redo.
+Ctrl+Shift+Z undo and redo every change, those in the **Files** tab
+too (adding, replacing and removing a file), but not hiding, locking
+or folding items.
 
 If the published screen is changed by hand while you have a draft of
 it, the builder says so, and **Publish** asks before replacing it. A

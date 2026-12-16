@@ -156,12 +156,14 @@ impl Default for Grid {
     }
 }
 
-/// One undo step: the screen and its snap boxes as they were, and what
-/// the change was called.
+/// One undo step: the screen and its snap boxes as they were, its files
+/// too when the step changed them (Files tab), and what the change was
+/// called.
 #[derive(Debug, Clone)]
 struct Step {
     screen: Screen,
     boxes: Vec<SnapBox>,
+    assets: Option<BTreeMap<String, Vec<u8>>>,
     what: String,
 }
 
@@ -405,17 +407,46 @@ impl Document {
             return false;
         }
         self.follow(&before.0);
-        self.undo.push(Step {
+        self.push(Step {
             screen: before.0,
             boxes: before.1,
+            assets: None,
             what: what.to_string(),
         });
+        true
+    }
+
+    /// Changes the screen and its files (pictures, sounds) together, as
+    /// one undo step: adding, replacing or removing a file is undone like
+    /// any other change.
+    pub fn change_files(
+        &mut self,
+        what: &str,
+        f: impl FnOnce(&mut Screen, &mut BTreeMap<String, Vec<u8>>),
+    ) -> bool {
+        self.joining = None;
+        let before = (self.screen.clone(), self.assets.clone());
+        f(&mut self.screen, &mut self.assets);
+        if self.screen == before.0 && self.assets == before.1 {
+            return false;
+        }
+        self.follow(&before.0);
+        self.push(Step {
+            screen: before.0,
+            boxes: self.extras.boxes.clone(),
+            assets: Some(before.1),
+            what: what.to_string(),
+        });
+        true
+    }
+
+    fn push(&mut self, step: Step) {
+        self.undo.push(step);
         if self.undo.len() > UNDO_STEPS {
             self.undo.remove(0);
         }
         self.redo.clear();
         self.dirty = true;
-        true
     }
 
     /// Changes the screen as part of the last step (a drag, as it goes):
@@ -438,6 +469,7 @@ impl Document {
         let was = Step {
             screen: std::mem::replace(&mut self.screen, step.screen),
             boxes: std::mem::replace(&mut self.extras.boxes, step.boxes),
+            assets: step.assets.map(|a| std::mem::replace(&mut self.assets, a)),
             what: step.what,
         };
         self.follow(&was.screen);
@@ -573,6 +605,29 @@ mod tests {
         d.undo();
         assert_eq!(d.screen.canvas, Some((800, 600)));
         assert_eq!(d.screen.title, "One");
+    }
+
+    #[test]
+    fn files_are_undone_with_the_rest() {
+        let mut d = Document::blank("x");
+        d.change_files("Add", |_, a| {
+            a.insert("img/a.png".into(), vec![1]);
+        });
+        d.change("Title", |s| s.title = "T".into());
+        d.change_files("Replace", |_, a| {
+            a.remove("img/a.png");
+            a.insert("img/a.jpg".into(), vec![2]);
+        });
+        assert_eq!(d.undo().as_deref(), Some("Replace"), "not the step before it");
+        assert_eq!(d.assets.get("img/a.png"), Some(&vec![1]));
+        assert!(!d.assets.contains_key("img/a.jpg"));
+        d.undo();
+        assert_eq!(d.assets.len(), 1, "a step without files leaves them");
+        d.undo();
+        assert!(d.assets.is_empty());
+        d.forward(3);
+        assert_eq!(d.assets.get("img/a.jpg"), Some(&vec![2]));
+        assert!(!d.change_files("Nothing", |_, _| {}), "no change, no step");
     }
 
     #[test]
