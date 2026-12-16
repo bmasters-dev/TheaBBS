@@ -4604,6 +4604,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "thea-demo"
+version = "0.8.0-dev"
+dependencies = [
+ "getrandom 0.4.4",
+ "image",
+ "jiff",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thea-rtext",
+ "thea-screen",
+ "thea-server",
+ "thea-store",
+ "tokio",
+]
+
+[[package]]
 name = "thea-e2e"
 version = "0.8.0-dev"
 dependencies = [
