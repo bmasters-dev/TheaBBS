@@ -131,8 +131,10 @@ fn kind(item: &Item) -> Option<Holds> {
     }
 }
 
+/// Kept in shape by "Pictures: Keep their shape": pictures, picture
+/// buttons, and playing cards (a card is a picture too).
 fn is_picture(item: &Item) -> bool {
-    kind(item) == Some(Holds::Pictures)
+    kind(item) == Some(Holds::Pictures) || matches!(item, Item::Card { .. })
 }
 
 fn is_hotspot(item: &Item) -> bool {

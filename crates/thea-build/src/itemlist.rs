@@ -89,6 +89,17 @@ pub fn fill(app: &Shared, ui: &Ui) {
             label.set_hexpand(true);
             label.set_ellipsize(gtk::pango::EllipsizeMode::End);
             line.append(&label);
+            // A file the screen hasn't, or a pattern that doesn't exist:
+            // marked here, not only when publishing.
+            if !row.heading
+                && let Some(why) = tree::item(&doc.screen, &row.path)
+                    .and_then(|it| thea_build::make::trouble(it, &doc.assets))
+            {
+                let warn = gtk::Image::from_icon_name("dialog-warning-symbolic");
+                warn.add_css_class("warning");
+                warn.set_tooltip_text(Some(&why));
+                line.append(&warn);
+            }
             let r = gtk::ListBoxRow::new();
             if row.heading {
                 label.add_css_class("dim-label");
@@ -133,13 +144,13 @@ pub fn fill(app: &Shared, ui: &Ui) {
                         (
                             "changes-prevent-symbolic",
                             "Unlock",
-                            "Locked: clicks on the canvas, dragging and the arrow keys leave it alone. Click to unlock",
+                            "Locked: clicks on the canvas, dragging, the arrow keys, Select all and Delete leave it alone. Click to unlock",
                         )
                     } else {
                         (
                             "changes-allow-symbolic",
                             "Lock",
-                            "Lock it, so clicks on the canvas, dragging and the arrow keys leave it alone",
+                            "Lock it, so clicks on the canvas, dragging, the arrow keys, Select all and Delete leave it alone",
                         )
                     },
                     mark.locked,

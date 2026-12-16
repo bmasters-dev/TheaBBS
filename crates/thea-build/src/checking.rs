@@ -160,7 +160,8 @@ fn place(app: &Shared, ui: &Ui, x: f64, y: f64) {
 pub fn draw_tab_order(a: &App, cr: &gtk::cairo::Context, s: f64) {
     let Some(doc) = &a.doc else { return };
     for (i, path) in access::tab_order(&doc.screen).iter().enumerate() {
-        if doc.hidden(path) || (!a.faded && !tree::shows(&doc.screen, path, &a.samples)) {
+        // One hidden with the eye keeps its number: members tab to it.
+        if !a.faded && !tree::shows(&doc.screen, path, &a.samples) {
             continue;
         }
         let Some(r) = tree::item(&doc.screen, path).and_then(geom::bounds) else {

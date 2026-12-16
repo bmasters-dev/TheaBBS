@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use thea_expr::Env;
 use thea_screen::resolve::decide;
-use thea_screen::types::{ButtonStyle, Item, Screen};
+use thea_screen::types::{ButtonStyle, FieldKind, Item, Screen};
 
 /// Which list of items a step goes into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -178,16 +178,23 @@ pub fn title(item: &Item) -> String {
     let hint = match item {
         Item::Text { text, .. } => Some(text.clone()),
         Item::Image { src, .. } => Some(src.clone()),
-        Item::Button { style, label, .. } => Some(match style {
+        Item::Button {
+            style, label, tip, ..
+        } => Some(match style {
             ButtonStyle::Raised { caption } | ButtonStyle::Flat { caption } if !caption.is_empty() => {
                 caption.replace('&', "")
             }
             _ if !label.is_empty() => label.clone(),
-            ButtonStyle::Hotspot => "hotspot".into(),
+            // Its tip, then its picture: three on one picture differ so.
+            _ if !tip.trim().is_empty() => tip.trim().to_string(),
             ButtonStyle::ImageButton { normal, .. } => normal.clone(),
-            _ => String::new(),
+            _ => item.id().unwrap_or_default().to_string(),
         }),
-        Item::Field { id, .. } => Some(id.clone()),
+        Item::Field { id, label, .. } => Some(if label.trim().is_empty() {
+            id.clone()
+        } else {
+            label.trim().to_string()
+        }),
         Item::If { when, .. } => Some(when.clone()),
         Item::Include(name) => Some(name.clone()),
         Item::Generated { plugin, .. } => Some(plugin.clone()),
@@ -202,6 +209,22 @@ pub fn title(item: &Item) -> String {
         Item::Image { .. } => "Picture",
         // As the toolbox calls them (#117 C8).
         Item::Bezier { .. } => "Curve",
+        Item::Button {
+            style: ButtonStyle::Hotspot,
+            ..
+        } => "Hotspot",
+        Item::Button {
+            style: ButtonStyle::ImageButton { .. },
+            ..
+        } => "Picture button",
+        Item::Field { kind, .. } => match kind {
+            FieldKind::Text { .. } => "Text field",
+            FieldKind::MultiLine { .. } => "Field of lines",
+            FieldKind::Password => "Password field",
+            FieldKind::Number { .. } => "Number field",
+            FieldKind::Check => "Check box",
+            FieldKind::Choice(_) => "Choice field",
+        },
         other => other.kind(),
     };
     match hint.filter(|h| !h.is_empty()) {
@@ -507,7 +530,7 @@ mod tests {
                 "Condition \"admin\"",
                 "Button \"Console\"",
                 "Picture \"img/a.png\"",
-                "Button \"Ask\"",
+                "Hotspot \"Ask\"",
                 "Text \"Hello\"",
             ]
         );
@@ -518,7 +541,7 @@ mod tests {
         ];
         let at = move_to(&mut s, &two, &ItemPath::top(2)).unwrap();
         assert_eq!(at, [ItemPath::top(2), ItemPath::top(3)]);
-        assert_eq!(names(&s)[3..], ["Button \"Console\"", "Button \"Ask\""]);
+        assert_eq!(names(&s)[3..], ["Button \"Console\"", "Hotspot \"Ask\""]);
         // Not into itself, not past a list's end.
         assert!(
             move_to(
@@ -588,7 +611,7 @@ mod tests {
                 "then",
                 "Button \"Console\"",
                 "else",
-                "Button \"Ask\"",
+                "Hotspot \"Ask\"",
                 "Picture \"img/a.png\"",
             ]
         );
@@ -605,7 +628,7 @@ mod tests {
                 "then",
                 "Button \"Console\"",
                 "else",
-                "Button \"Ask\"",
+                "Hotspot \"Ask\"",
                 "Text \"Hello\"",
             ]
         );
@@ -615,7 +638,7 @@ mod tests {
     fn paths_reach_into_groups() {
         let mut s = screen();
         let inside = ItemPath::top(1).child(List::Else, 0);
-        assert_eq!(title(item(&s, &inside).unwrap()), "Button \"Ask\"");
+        assert_eq!(title(item(&s, &inside).unwrap()), "Hotspot \"Ask\"");
         assert_eq!(inside.parent(), Some(ItemPath::top(1)));
         assert!(inside.within(&ItemPath::top(1)));
         assert!(item(&s, &ItemPath::top(1).child(List::Then, 5)).is_none());
@@ -626,7 +649,7 @@ mod tests {
         if let Some(Item::Button { label, .. }) = item_mut(&mut s, &inside) {
             *label = "Changed".into();
         }
-        assert_eq!(title(item(&s, &inside).unwrap()), "Button \"Changed\"");
+        assert_eq!(title(item(&s, &inside).unwrap()), "Hotspot \"Changed\"");
     }
 
     #[test]

@@ -505,6 +505,24 @@ fn control(
             &now,
             mixed,
         ),
+        // An include's screen: one of the board's, from a list.
+        Kind::Text if prop.key == "screen" => {
+            let me = app
+                .borrow()
+                .doc
+                .as_ref()
+                .map(|d| d.name.clone())
+                .unwrap_or_default();
+            let mut words: Vec<String> = super::screen_names(&app.borrow().dirs)
+                .into_iter()
+                .map(|(n, _)| n)
+                .filter(|n| *n != me)
+                .collect();
+            if !mixed && !words.contains(&now) {
+                words.push(now.clone());
+            }
+            choice(&app, &ui, prop, words, &now, mixed)
+        }
         Kind::Face => {
             let mut words: Vec<String> = props::FACES.iter().map(|w| w.to_string()).collect();
             if !mixed && !words.contains(&now) {

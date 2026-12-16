@@ -440,6 +440,32 @@ pub fn uses_of(screen: &Screen, name: &str) -> usize {
     all.matches(&format!("\"{name}\"")).count()
 }
 
+/// What is wrong with one item that the Items list can show at once: a
+/// file it names that the screen hasn't (shared ones aside), or a fill
+/// pattern that doesn't exist. Items in a group are looked at alone.
+pub fn trouble(item: &Item, assets: &BTreeMap<String, Vec<u8>>) -> Option<String> {
+    if matches!(item, Item::If { .. }) {
+        return None;
+    }
+    let all = ron::to_string(item).ok()?;
+    let quoted: Vec<&str> = all.split('"').skip(1).step_by(2).collect();
+    for q in &quoted {
+        let in_dir = thea_screen::package::ASSET_DIRS
+            .iter()
+            .any(|d| q.strip_prefix(d).is_some_and(|r| r.starts_with('/')));
+        if in_dir && !assets.contains_key(*q) {
+            return Some(format!("{q} isn't one of the screen's files"));
+        }
+    }
+    for piece in all.split("Pattern(").skip(1) {
+        let name = piece.split('"').nth(1).unwrap_or_default();
+        if thea_screen::patterns::bits(&name.to_lowercase()).is_none() {
+            return Some(format!("there is no pattern called \u{201c}{name}\u{201d}"));
+        }
+    }
+    None
+}
+
 /// The screen with every use of the file `from` naming `to` instead.
 pub fn rename_uses(screen: &Screen, from: &str, to: &str) -> Option<Screen> {
     let all = ron::to_string(screen).ok()?;
@@ -699,5 +725,30 @@ mod tests {
     fn big_pictures_shrink_to_fit_and_small_ones_stay() {
         assert_eq!(fit_inside((4000, 2000), (1000, 1000)), (1000, 500));
         assert_eq!(fit_inside((100, 50), (1000, 1000)), (100, 50));
+    }
+
+    #[test]
+    fn missing_files_and_patterns_are_seen() {
+        let s = thea_screen::package::parse(
+            Path::new("t"),
+            r##"(format: 1, background: Solid("#000000"), items: [
+                Image(rect: (0, 0, 9, 9), src: "img/photo.jpg"),
+                Rect(rect: (0, 0, 9, 9), fill: Pattern("brix", "red", "white")),
+                Rect(rect: (0, 0, 9, 9), fill: Pattern("bricks", "red", "white")),
+                Image(rect: (0, 0, 9, 9), src: "shared:img/logo.png"),
+            ])"##,
+        )
+        .unwrap();
+        let mut assets = BTreeMap::new();
+        assert!(trouble(&s.items[0], &assets).unwrap().contains("img/photo.jpg"));
+        assets.insert("img/photo.jpg".to_string(), vec![1]);
+        assert_eq!(trouble(&s.items[0], &assets), None);
+        assert!(trouble(&s.items[1], &assets).unwrap().contains("brix"));
+        assert_eq!(trouble(&s.items[2], &assets), None);
+        assert_eq!(
+            trouble(&s.items[3], &assets),
+            None,
+            "a shared file is the board's"
+        );
     }
 }

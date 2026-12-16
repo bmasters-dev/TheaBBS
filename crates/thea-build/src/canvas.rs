@@ -656,7 +656,16 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
     }
     ui.scroll.add_controller(pan);
 
-    // Ctrl+wheel zooms.
+    // Ctrl+wheel zooms, keeping the point under the pointer where it is,
+    // both ways.
+    let pointer = std::rc::Rc::new(std::cell::Cell::new(None::<(f64, f64)>));
+    {
+        let motion = gtk::EventControllerMotion::new();
+        let (p1, p2) = (pointer.clone(), pointer.clone());
+        motion.connect_motion(move |_, x, y| p1.set(Some((x, y))));
+        motion.connect_leave(move |_| p2.set(None));
+        ui.canvas.add_controller(motion);
+    }
     let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
     {
         let (app, ui2) = (app.clone(), ui.clone());
@@ -666,7 +675,30 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
             }
             let now = scale_now(&app.borrow(), &ui2);
             let next = if dy < 0.0 { now * 1.15 } else { now / 1.15 };
+            let (h, v) = (ui2.scroll.hadjustment(), ui2.scroll.vadjustment());
+            // The canvas point under the pointer, and where in the view
+            // the pointer is.
+            let anchor = pointer.get().map(|(x, y)| {
+                let (cx, cy) = to_canvas(&app.borrow(), &ui2, x, y);
+                ((cx, cy), (x - h.value(), y - v.value()))
+            });
             super::set_zoom(&app, &ui2, next.clamp(0.05, 8.0));
+            if let Some(((cx, cy), (vx, vy))) = anchor {
+                let s = scale_now(&app.borrow(), &ui2);
+                let (want_x, want_y) = (PAD + cx * s - vx, PAD + cy * s - vy);
+                let ticks = std::cell::Cell::new(0);
+                // Once the canvas has its new size (laid out by the
+                // second frame).
+                ui2.canvas.add_tick_callback(move |_, _| {
+                    ticks.set(ticks.get() + 1);
+                    if ticks.get() < 2 {
+                        return glib::ControlFlow::Continue;
+                    }
+                    h.set_value(want_x);
+                    v.set_value(want_y);
+                    glib::ControlFlow::Break
+                });
+            }
             glib::Propagation::Stop
         });
     }
