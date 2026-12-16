@@ -374,10 +374,33 @@ impl Board {
                 let now = crate::access::parse(v.as_deref());
                 if self.local_only.swap(now, Ordering::Relaxed) != now {
                     info!("{}", access_words(now));
+                    if now {
+                        self.end_outside();
+                    }
                 }
             }
             Err(e) => warn!("reading the access setting: {e}"),
         }
+    }
+
+    /// Ends every connection from outside the board's own network, once
+    /// the board takes only local ones (#27); how many.
+    pub fn end_outside(&self) -> usize {
+        let boxes: Vec<(u32, Arc<Mailbox>)> = self
+            .online
+            .connections()
+            .iter()
+            .filter(|(_, e)| !may_stay(&e.address))
+            .map(|(c, e)| (*c, e.mailbox.clone()))
+            .collect();
+        for (connection, m) in &boxes {
+            info!(
+                connection,
+                "ending a connection from outside: the board takes only local ones now"
+            );
+            m.post(local_only_kick());
+        }
+        boxes.len()
     }
 
     pub fn limiter(&self) -> MutexGuard<'_, Limiter> {
@@ -407,6 +430,10 @@ impl Board {
         );
         drop(connections);
         self.online.bump();
+        // The switch may have gone on while this member was signing in.
+        if self.local_only() && !may_stay(address) {
+            mailbox.post(local_only_kick());
+        }
         Online {
             who: self.online.clone(),
             connection,
@@ -736,6 +763,22 @@ impl Board {
                 return;
             }
         }
+    }
+}
+
+/// Whether a connection from `address` (an IP address) may stay once the
+/// board takes only local connections. An address that doesn't parse stays.
+fn may_stay(address: &str) -> bool {
+    address
+        .parse::<std::net::IpAddr>()
+        .map_or(true, crate::access::is_local)
+}
+
+/// What a member from outside is told when local-only goes on.
+fn local_only_kick() -> Live {
+    Live::Kicked {
+        by: "the access setting".to_string(),
+        reason: "the board now takes connections only from its own network".to_string(),
     }
 }
 

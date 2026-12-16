@@ -103,6 +103,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- **Local-only ends outside connections** (#27): switching the board to `access local` ends the
+  connections from outside its own network at once, telling each member why; before, they stayed
+  until they left.
 - A board notices a screen replaced by an older file of the same name and size (as when a
   version is put back), not only newer files.
 - The launcher (`TheaBBS.sh`) runs the board in a window of its own that shows its log.

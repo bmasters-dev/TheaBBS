@@ -7659,3 +7659,29 @@ async fn admins_hear_of_an_update_waiting() {
         .await;
     assert_eq!(told, notice);
 }
+
+/// #27: switching the board to local connections ends those from outside,
+/// and catches one that comes online just after.
+#[tokio::test]
+async fn local_only_ends_connections_from_outside() {
+    use thea_server::board::Live;
+    let b = board().await;
+    let board = &b.running.board;
+    let outside = board.online("Far Away", 1, false, "203.0.113.7");
+    let home = board.online("Next Room", 1, false, "192.168.1.20");
+    board
+        .store
+        .set_setting(thea_server::access::LOCAL_ONLY, "true")
+        .await
+        .expect("setting");
+    board.refresh_access().await;
+    let kicked = |l: &[Live]| l.iter().any(|l| matches!(l, Live::Kicked { .. }));
+    assert!(kicked(&outside.mailbox.take()));
+    assert!(!kicked(&home.mailbox.take()));
+    let late = board.online("Late Comer", 1, false, "198.51.100.9");
+    assert!(kicked(&late.mailbox.take()));
+    // Already local-only: reading the setting again ends nobody new.
+    let local = board.online("Upstairs", 1, false, "127.0.0.1");
+    board.refresh_access().await;
+    assert!(!kicked(&local.mailbox.take()));
+}

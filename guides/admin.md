@@ -334,7 +334,10 @@ Each command with no value after it shows the current setting.
 
 - **access**: `internet` (the default on a new board) lets anyone who can
   reach the server connect. `local` allows only this machine and private
-  addresses such as 192.168.x.x.
+  addresses such as 192.168.x.x. Switching to `local` ends the connections
+  from outside at once, and tells each member why. Behind a web server or
+  tunnel on the same computer (one that passes connections on to the board)
+  every connection looks local, so `local` can't tell them apart.
 - **join**: `approval` (the default): anyone may join, but new accounts
   are on the `restricted` template until you approve them. Until then
   they can't use Mail, Chat or chat requests; their **F5 Chat with admin** leaves you
@@ -854,6 +857,9 @@ are a good place to copy from (`starter/README.md` lists them).
   flags it names. A button that sets a flag screens may not set, or
   applies a template screens may not apply, is reported too, with the
   command that allows it.
+- **Pictures for many screens** (a logo, say) can live once in the
+  screens folder's `shared` folder: a screen names
+  `screens/shared/img/logo.png` as `shared:img/logo.png`.
 
 - **Edit them while the board runs.** The board notices a change within
   a second, and members see the new version at once.

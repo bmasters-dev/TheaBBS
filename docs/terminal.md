@@ -22,7 +22,7 @@ Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md
 - The terminal remembers each window's size, and its position where the desktop allows it: Windows and X11 do, while Wayland lets only the desktop place windows.
 - A **Window** menu lists the open slot windows and can bring them all to the front.
 - The **Terminal** menu belongs to the program: connect, disconnect, board list, settings, full screen. **Window** lists the slot windows. **Go** is built in: Back, Forward, Home, Bookmarks, Jump. The other menus come from the current screen.
-- Keyboard: button hot keys, Tab and arrow keys move between buttons, Enter presses. Esc and Alt+Left go back, Alt+Right forward, Alt+Home home; these keys belong to the terminal and cannot be button keys (`screen-format.md` §7.1).
+- Keyboard: button hot keys, Tab and arrow keys move between buttons, Enter presses. Esc and Alt+Left go back, Alt+Right forward, Alt+Home home; these keys belong to the terminal and cannot be button keys (`screen-format.md` §7.1). While a field has the keyboard, letters go into it, so hot keys wait: Esc lets go of the field (a second Esc goes back), and Tab moves on to the next button or field.
 
 ## 2. Board list
 

@@ -44,6 +44,14 @@ Gaps that need words more than code:
 - #27 local-only mode's two limits (the admin guide; ending outside connections when it
   goes on, if a broadcast can say why).
 
+*Done 2026-12-15.* #1: the field label stays a hint inside the box (beside it on a tick box),
+written into §7.3 with "put a `Text` item beside it" for one that stays in view. #6: §3 and
+the admin guide name `screens/shared/`. #8: `terminal.md` §1 says hot keys wait while a field
+has the keyboard (Esc lets go of it, Tab moves on). #27: switching to `local` now ends the
+connections from outside at once, each told why, and catches one signing in at that moment
+(`Board::end_outside`, test `local_only_ends_connections_from_outside`); the admin guide says
+so and names the web-server-or-tunnel case.
+
 ## 11.3 The terminal's windows
 
 The M4 and M5 test findings still open: #72 (questions shown in the main window rather than the
