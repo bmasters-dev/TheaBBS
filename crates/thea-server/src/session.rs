@@ -2645,6 +2645,9 @@ impl Session {
             *looks_like = crate::files::looks_like(&self.board.store, &self.board.config, &f).await;
         }
         self.note_thumbnails(&news);
+        if self.visitor.minor < 2 {
+            older_media(&mut news);
+        }
         if let FileNews::Libraries(list) = &news
             && let Some(slot) = self.slots.get_mut(&channel)
         {
@@ -2987,6 +2990,21 @@ fn sentence(s: &str) -> String {
             out
         }
         None => String::new(),
+    }
+}
+
+/// A 1.0 or 1.1 terminal knows no music (D-103): its files are sent as
+/// plain files, which it can still download.
+fn older_media(news: &mut FileNews) {
+    let files: &mut [thea_proto::files::FileInfo] = match news {
+        FileNews::Files { files, .. } | FileNews::NewFiles(files) | FileNews::Waiting(files) => files,
+        FileNews::Details { file, .. } => std::slice::from_mut(&mut **file),
+        _ => &mut [],
+    };
+    for f in files {
+        if f.media == Some(thea_proto::files::MediaKind::Music) {
+            f.media = None;
+        }
     }
 }
 

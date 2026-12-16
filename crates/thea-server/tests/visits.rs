@@ -4279,6 +4279,126 @@ async fn stream_until(t: &mut Term, id: u32, from: u64, upto: u64) -> Vec<u8> {
     got
 }
 
+/// A FLAC file of `seconds` (no sound in it) with `cover` as its front cover.
+fn flac_with_cover(seconds: u64, cover: &[u8]) -> Vec<u8> {
+    let rate: u64 = 44_100;
+    let mut out = b"fLaC".to_vec();
+    // STREAMINFO: block sizes, frame sizes, then rate, channels, bits and
+    // samples packed in 64 bits, then the MD5.
+    out.extend([0, 0, 0, 34]);
+    out.extend(4096u16.to_be_bytes());
+    out.extend(4096u16.to_be_bytes());
+    out.extend([0; 6]);
+    let packed = (rate << 44) | (1 << 41) | (15 << 36) | (rate * seconds);
+    out.extend(packed.to_be_bytes());
+    out.extend([0; 16]);
+    // PICTURE, the last block.
+    let mut pic = Vec::new();
+    pic.extend(3u32.to_be_bytes());
+    pic.extend(9u32.to_be_bytes());
+    pic.extend(b"image/png");
+    pic.extend(0u32.to_be_bytes());
+    pic.extend([0; 16]);
+    pic.extend(u32::try_from(cover.len()).expect("small").to_be_bytes());
+    pic.extend(cover);
+    let len = u32::try_from(pic.len()).expect("small").to_be_bytes();
+    out.extend([0x80 | 6, len[1], len[2], len[3]]);
+    out.extend(pic);
+    out
+}
+
+#[tokio::test]
+async fn music_has_a_cover_and_its_own_allowance() {
+    let b = board().await;
+    starter_files(&b).await;
+    member(&b, "Pat").await;
+    let board = &b.running.board;
+    let store = &board.store;
+    let main = store.library_by_name("main").await.expect("db").expect("main");
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(600, 600, image::Rgb([200, 40, 90])))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("png");
+    let mut song = flac_with_cover(185, &png);
+    song.extend((0..400_000u32).map(|n| (n % 241) as u8));
+    std::fs::write(
+        thea_server::files::folder(&board.config, &main).join("Dusk Song.flac"),
+        &song,
+    )
+    .expect("song");
+    thea_server::files::scan(store, &board.config, &main)
+        .await
+        .expect("scan");
+    let f = store
+        .file_by_name(main.id, "Dusk Song.flac")
+        .await
+        .expect("db")
+        .expect("song");
+    assert_eq!(f.media, Some(thea_store::files::Media::Music));
+    assert!(f.thumbnail.is_some(), "the cover is its thumbnail");
+    assert_eq!(f.duration.map(f64::round), Some(185.0));
+
+    let pat_id = store.user_by_username("Pat").await.expect("db").expect("pat").id;
+    let listeners = store.create_template("listeners", "").await.expect("template");
+    for (r, n) in [("stream_bytes", 0), ("music_bytes", 1_000_000)] {
+        store
+            .set_template_allowance(listeners.id, r, "day", Some(n))
+            .await
+            .expect("allowance");
+    }
+    store
+        .apply_template(pat_id, listeners.id, thea_store::Apply::Absolute)
+        .await
+        .expect("apply");
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
+    let ch = pat.open_files().await;
+    let listed = pat.files(ch, FileAsk::Library { library: main.id }).await;
+    let FileNews::Files { files, .. } = listed else {
+        panic!("files: {listed:?}")
+    };
+    let info = files.iter().find(|i| i.id == f.id).expect("listed");
+    assert_eq!(info.media, Some(thea_proto::files::MediaKind::Music));
+    assert_eq!(info.seconds, Some(185));
+    assert!(info.thumbnail.is_some());
+
+    // No video allowance left, but music has its own.
+    let ask = |a: FileAsk| ToServer::Files(a);
+    pat.conn
+        .send(
+            ch,
+            &ask(FileAsk::Stream {
+                file: f.id,
+                id: 1,
+                from: 0,
+            }),
+            true,
+        )
+        .await
+        .expect("send");
+    stream_until(&mut pat, 1, 0, 100_000).await;
+    pat.conn
+        .send(ch, &ask(FileAsk::StreamAck { id: 1, upto: 100_000 }), true)
+        .await
+        .expect("send");
+    pat.conn
+        .send(ch, &ask(FileAsk::StreamStop { id: 1 }), true)
+        .await
+        .expect("send");
+    // Something that answers, after the chunks still on their way.
+    pat.conn
+        .send(ch, &ask(FileAsk::Libraries), true)
+        .await
+        .expect("send");
+    pat.until(|m| matches!(m, ToTerminal::Files(FileNews::Libraries(_))).then_some(()))
+        .await;
+    assert_eq!(
+        store.media_used_since(pat_id, "music", 0).await.expect("db"),
+        100_000
+    );
+    assert_eq!(store.media_used_since(pat_id, "stream", 0).await.expect("db"), 0);
+}
+
 #[tokio::test]
 async fn streams_send_ranges_seek_and_charge_each_byte_once() {
     use thea_proto::transfer::{CHUNK, WINDOW};

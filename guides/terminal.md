@@ -261,6 +261,15 @@ volume. It plays while the rest
 arrives. It needs GStreamer (section 1); without it, the viewer says the
 video can't be played here and offers **Download**.
 
+**Music.** Click a song (or its **Play** in the details) to play it and
+the songs after it in the list; **Play all** plays every song on show,
+and **Add to queue** puts one after those already queued. The music bar
+along the bottom of the Files window shows the cover, the song's name and
+who it is by, with previous, pause and next, a bar to seek and **Sound**
+for the volume; **Queue** lists what will play (click one to play it,
+**✕** to take it out). Music keeps playing while you use other windows,
+until you close the Files window, and waits while a video plays.
+
 **Transfers.** Downloads and uploads go through the **Transfers** window,
 in order, one download and one upload at a time (the two can run
 together); you can keep using the board meanwhile, and keep adding files. Downloads go to your Downloads folder, in a folder named for
@@ -304,9 +313,10 @@ the uploader), or type a **Reason** and choose **Reject…**, then
 **Allowances.** A board can limit how much you download, stream and view
 (per visit, day, week, month or ever). A download that would go past what
 you have left is refused before it starts, and an interrupted download
-costs only what arrived. Watching a video counts against streaming and
-looking at pictures against viewing, never against downloads; both are
-refused politely when used up.
+costs only what arrived. Watching a video counts against streaming,
+playing music against its own music allowance, and looking at pictures
+against viewing, never against downloads; each is refused politely when
+used up.
 
 Some boards also ask for uploads in return (a **ratio**, such as three
 downloads for each of your approved uploads, after a free start), and

@@ -72,6 +72,8 @@ impl View {
 pub enum Media {
     Picture,
     Video,
+    /// Music (D-103), kept in `files.music`.
+    Music,
 }
 
 impl Media {
@@ -79,6 +81,7 @@ impl Media {
         match self {
             Media::Picture => "picture",
             Media::Video => "video",
+            Media::Music => "music",
         }
     }
 }
@@ -774,13 +777,17 @@ impl Store {
         thumbnail: Option<&[u8]>,
         duration: Option<f64>,
     ) -> Result<(), StoreError> {
-        sqlx::query("UPDATE files SET media = ?, thumbnail = ?, duration = ?, preview = NULL, look = NULL WHERE id = ?")
-            .bind(media.map(Media::word))
-            .bind(thumbnail)
-            .bind(duration)
-            .bind(id)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query(
+            "UPDATE files SET media = ?, music = ?, thumbnail = ?, duration = ?, preview = NULL, look = NULL
+             WHERE id = ?",
+        )
+        .bind(media.filter(|m| *m != Media::Music).map(Media::word))
+        .bind(media == Some(Media::Music))
+        .bind(thumbnail)
+        .bind(duration)
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
@@ -804,7 +811,8 @@ impl Store {
         Ok(())
     }
 
-    /// Pictures viewed (`view`) or bytes streamed (`stream`) by a user since
+    /// Pictures viewed (`view`), or bytes streamed of videos (`stream`) or
+    /// music (`music`), by a user since
     /// `since` (D-57).
     pub async fn media_used_since(&self, user: i64, kind: &str, since: i64) -> Result<i64, StoreError> {
         Ok(sqlx::query_scalar(
@@ -1062,6 +1070,7 @@ pub(crate) fn file_row(r: &SqliteRow) -> FileRow {
         media: match r.get::<Option<&str>, _>("media") {
             Some("picture") => Some(Media::Picture),
             Some("video") => Some(Media::Video),
+            _ if r.try_get::<i64, _>("music").unwrap_or(0) != 0 => Some(Media::Music),
             _ => None,
         },
         preview: r.get("preview"),

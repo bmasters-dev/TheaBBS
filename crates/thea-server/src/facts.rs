@@ -287,6 +287,7 @@ pub struct Usage {
     pub download_bytes: i64,
     pub download_files: i64,
     pub stream_bytes: i64,
+    pub music_bytes: i64,
     pub view_files: i64,
 }
 
@@ -298,6 +299,7 @@ pub async fn usage_since(store: &thea_store::Store, user: i64, since: i64) -> Us
         download_bytes,
         download_files,
         stream_bytes: store.media_used_since(user, "stream", since).await.unwrap_or(0),
+        music_bytes: store.media_used_since(user, "music", since).await.unwrap_or(0),
         view_files: store.media_used_since(user, "view", since).await.unwrap_or(0),
     }
 }
@@ -308,6 +310,7 @@ pub fn used_of(u: &Usage, resource: &str) -> i64 {
         "download_bytes" => u.download_bytes,
         "download_files" => u.download_files,
         "stream_bytes" => u.stream_bytes,
+        "music_bytes" => u.music_bytes,
         "view_files" => u.view_files,
         "minutes" => u.minutes,
         _ => 0,

@@ -85,7 +85,7 @@ usage:
       `none` takes them all away.
   thea-admin [--config <file or board folder>] template allow <name> <resource> <period> <amount | unlimited>
       Resources: minutes, download_bytes, download_files, stream_bytes,
-      view_files. Periods: visit, day, week, month, ever. Amounts such as
+      music_bytes, view_files. Periods: visit, day, week, month, ever. Amounts such as
       30 min, 2 h, 5 MB, 1.5 GB, 10 (files).
       Ratios, for the period ever only: ratio_bytes and ratio_files (3 or
       3:1: downloads for each approved upload), after the free start of

@@ -8,6 +8,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Music** (#123, D-103): songs in the libraries play in a music bar along the bottom of the
+  Files window, with **Play all**, **Add to queue**, a queue, the song's cover (from its tags,
+  as its thumbnail) and its title and artist. Music counts against its own allowance,
+  `music_bytes`, not the video one. The next `thea-admin library scan` finds songs already in a
+  library.
 - **Camera notes left out of uploads** (#76): **Send a file** offers to leave out the notes a
   camera writes into a photo (where and when it was taken), ticked by default; the picture is
   copied, not encoded again. An admin can keep them board-wide (`thea-admin camera-notes keep`,

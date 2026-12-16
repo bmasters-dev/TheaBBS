@@ -748,7 +748,7 @@ impl GalleryView {
                 tile.set_tooltip_text(Some(if f.title.is_empty() { &f.name } else { &f.title }));
                 name.set_text(&f.name);
                 crate::gtk_ui::set_bold(&name, f.new);
-                play.set_visible(f.media == Some(MediaKind::Video));
+                play.set_visible(matches!(f.media, Some(MediaKind::Video | MediaKind::Music)));
                 match f.thumbnail {
                     Some(h) => {
                         picture.set_visible(true);
@@ -761,7 +761,7 @@ impl GalleryView {
                         word.set_visible(true);
                         // A plain tile: what kind of file, in words; a
                         // video's word sits below its play badge (#74).
-                        let video = matches!(f.media, Some(MediaKind::Video));
+                        let video = matches!(f.media, Some(MediaKind::Video | MediaKind::Music));
                         word.set_valign(if video {
                             gtk::Align::End
                         } else {
@@ -770,6 +770,7 @@ impl GalleryView {
                         word.set_margin_bottom(if video { 10 } else { 0 });
                         word.set_text(&match f.media {
                             Some(MediaKind::Video) => "VIDEO".to_string(),
+                            Some(MediaKind::Music) => "MUSIC".to_string(),
                             _ => f
                                 .name
                                 .rsplit_once('.')

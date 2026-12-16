@@ -17,6 +17,7 @@ mod gtk_ui;
 mod keys;
 mod live;
 mod mail;
+mod music;
 mod net;
 mod notice;
 mod player;

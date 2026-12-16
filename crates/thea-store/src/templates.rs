@@ -13,11 +13,12 @@ use sqlx::{Row, Sqlite, Transaction};
 /// Setting bumped by every change to flags, templates or allowances.
 pub const ACCOUNTS_VERSION: &str = "accounts.version";
 
-pub const RESOURCES: [&str; 5] = [
+pub const RESOURCES: [&str; 6] = [
     "minutes",
     "download_bytes",
     "download_files",
     "stream_bytes",
+    "music_bytes",
     "view_files",
 ];
 pub const PERIODS: [&str; 5] = ["visit", "day", "week", "month", "ever"];

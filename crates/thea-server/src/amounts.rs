@@ -14,7 +14,7 @@ pub enum Unit {
 /// The unit a resource of `templates::RESOURCES` or `RATIOS` is kept in.
 pub fn unit(resource: &str) -> Unit {
     match resource {
-        "download_bytes" | "stream_bytes" | "ratio_free_bytes" => Unit::Bytes,
+        "download_bytes" | "stream_bytes" | "music_bytes" | "ratio_free_bytes" => Unit::Bytes,
         "minutes" => Unit::Minutes,
         "ratio_bytes" | "ratio_files" => Unit::Ratio,
         _ => Unit::Count,
@@ -87,6 +87,7 @@ pub fn name(resource: &str, period: &str) -> String {
         "download_bytes" => "bytes downloaded",
         "download_files" => "files downloaded",
         "stream_bytes" => "bytes streamed",
+        "music_bytes" => "music streamed",
         "view_files" => "files viewed",
         "ratio_bytes" => return "download ratio (bytes)".into(),
         "ratio_files" => return "download ratio (files)".into(),

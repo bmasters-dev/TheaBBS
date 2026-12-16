@@ -44,6 +44,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 sevenz-rust2 = { version = "0.28.0", default-features = false }
+lofty = { version = "0.26.0", default-features = false }
 
 [dev-dependencies]
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }

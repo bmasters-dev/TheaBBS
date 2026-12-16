@@ -120,14 +120,14 @@ pub struct FileInfo {
     pub missing: bool,
     /// Added since the member last opened the library.
     pub new: bool,
-    /// A picture or a video, for galleries (D-54).
+    /// A picture, a video or music, for galleries (D-54, D-103).
     #[serde(default)]
     pub media: Option<MediaKind>,
     /// Its thumbnail (at most 320 pixels on the long side), fetched with
     /// `GetAsset`; never sent to guests (D-57).
     #[serde(default)]
     pub thumbnail: Option<thea_screen::AssetHash>,
-    /// A video's length in seconds.
+    /// A video's or a song's length in seconds.
     #[serde(default)]
     pub seconds: Option<u32>,
     /// One line for lists: the title, or the description's first line.
@@ -143,6 +143,9 @@ pub struct FileInfo {
 pub enum MediaKind {
     Picture,
     Video,
+    /// A song or other sound file, played with the music player (D-103,
+    /// protocol 1.2; older terminals are sent `None`).
+    Music,
 }
 
 /// What the member may do in the library on show.

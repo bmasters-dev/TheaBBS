@@ -1,4 +1,4 @@
-//! Pictures and videos in file libraries (D-54, D-55, plan-m5.md 5.5):
+//! Pictures, videos and music in file libraries (D-54, D-55, D-103):
 //! what a file is, its thumbnail, a picture's large copy for the viewer.
 //!
 //! Made copies are kept in `files/.media/<hash>` in the board folder, named
@@ -8,7 +8,9 @@
 //! Pictures are decoded with limits on size and memory, so a hostile one
 //! cannot eat the board's memory. Video frames come from `ffmpeg`, with a
 //! time limit, only from the file itself (no playlists, no other files, no
-//! network) and only when `[files] video_frames` is on.
+//! network) and only when `[files] video_frames` is on. A song's length and
+//! cover picture are read from its own tags, in Rust (`lofty`), with the
+//! library's limit on how much one tag may take.
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -43,6 +45,7 @@ pub fn kind(name: &str) -> Option<Media> {
         "mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi" | "ogv" | "mpg" | "mpeg" | "wmv" | "flv" => {
             Some(Media::Video)
         }
+        "mp3" | "ogg" | "oga" | "opus" | "flac" | "wav" | "m4a" | "aac" => Some(Media::Music),
         _ => None,
     }
 }
@@ -67,7 +70,7 @@ pub struct Described {
     pub media: Option<Media>,
     /// The thumbnail's hash, if one could be made.
     pub thumbnail: Option<[u8; 32]>,
-    /// A video's length in seconds.
+    /// A video's or a song's length in seconds.
     pub duration: Option<f64>,
 }
 
@@ -91,6 +94,14 @@ pub async fn describe(config: &Config, path: &Path, name: &str) -> Described {
             }
         }
         Media::Video => return out,
+        Media::Music => {
+            let (seconds, cover) = song(path.to_path_buf()).await;
+            out.duration = seconds;
+            match cover {
+                Some(picture) => scaled_bytes(picture, THUMBNAIL_PX).await,
+                None => Err("no cover picture".into()),
+            }
+        }
     };
     match made {
         Ok(bytes) => match keep(config, &bytes).await {
@@ -100,6 +111,35 @@ pub async fn describe(config: &Config, path: &Path, name: &str) -> Described {
         Err(e) => debug!("no thumbnail for {name}: {e}"),
     }
     out
+}
+
+/// A song's length and its cover picture (the front cover, else the first
+/// picture in its tags). Nothing found is not a problem.
+async fn song(path: PathBuf) -> (Option<f64>, Option<Vec<u8>>) {
+    tokio::task::spawn_blocking(move || {
+        use lofty::prelude::*;
+        let read = lofty::probe::Probe::open(&path)
+            .map(|p| p.options(lofty::config::ParseOptions::new().read_cover_art(true)))
+            .and_then(|p| p.read());
+        let file = match read {
+            Ok(f) => f,
+            Err(e) => {
+                debug!("{}: {e}", path.display());
+                return (None, None);
+            }
+        };
+        let seconds = file.properties().duration().as_secs_f64();
+        let pictures = file.tags().iter().flat_map(|t| t.pictures());
+        let front = pictures
+            .clone()
+            .find(|p| p.pic_type() == lofty::picture::PictureType::CoverFront);
+        let cover = front
+            .or_else(|| pictures.clone().next())
+            .map(|p| p.data().to_vec());
+        ((seconds > 0.0).then_some(seconds), cover)
+    })
+    .await
+    .unwrap_or((None, None))
 }
 
 /// Makes (or finds) a picture's large copy for the viewer.
@@ -353,6 +393,8 @@ mod tests {
     fn kinds_come_from_the_name() {
         assert_eq!(kind("Dusk.JPG"), Some(Media::Picture));
         assert_eq!(kind("trip.webm"), Some(Media::Video));
+        assert_eq!(kind("Dusk Song.FLAC"), Some(Media::Music));
+        assert_eq!(kind("tune.opus"), Some(Media::Music));
         assert_eq!(kind("notes.txt"), None);
         assert_eq!(kind("png"), None);
     }

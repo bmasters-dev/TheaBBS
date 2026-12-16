@@ -175,6 +175,7 @@ fn resource_name(r: &str) -> &'static str {
         "download_bytes" => "Download size",
         "download_files" => "Files downloaded",
         "stream_bytes" => "Streamed size",
+        "music_bytes" => "Music streamed",
         "view_files" => "Files viewed",
         "ratio_bytes" => "Download ratio by size",
         "ratio_files" => "Download ratio by files",

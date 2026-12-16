@@ -14,4 +14,9 @@ ignore = [
     # i18n-config) to read age's own i18n.toml; it never sees a board's or a
     # caller's data. Revisit when age moves off it, or by 2027-06-30.
     "RUSTSEC-2026-0374",
+    # paste is unmaintained (no known vulnerability). It is a macro used only
+    # while compiling lofty, the tag reader that finds a song's length and
+    # cover (D-103, #123); it never sees a board's or a caller's data.
+    # Revisit when lofty moves off it, or by 2027-06-30.
+    "RUSTSEC-2024-0436",
 ]

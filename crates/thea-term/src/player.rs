@@ -10,6 +10,9 @@
 //! is watched, not the whole file. Pictures come out as RGBA frames,
 //! taken by the window on its own clock (see [`Player::frames`]); sound
 //! goes to the computer's own output.
+//!
+//! Music (D-103) plays the same way, through [`Player::music`]: sound
+//! only, with the song's own title, artist and album read from its tags.
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -136,6 +139,19 @@ pub struct Player {
     pub problem: Option<String>,
     pub playing: bool,
     pub volume: f64,
+    /// Music: sound only, and the song's own names.
+    music: bool,
+    pub tags: Tags,
+    /// It played to the end (music goes on to the next song).
+    pub ended: bool,
+}
+
+/// What a song's tags say about it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tags {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
 }
 
 impl std::fmt::Debug for Player {
@@ -150,6 +166,15 @@ impl Player {
     /// A player for `file` (`size` bytes, `name` for the cache file's
     /// name). It asks the board for the first bytes at once.
     pub fn new(file: i64, size: u64) -> Result<Player, String> {
+        Player::make(file, size, false)
+    }
+
+    /// A player for a song: sound only (D-103).
+    pub fn music(file: i64, size: u64) -> Result<Player, String> {
+        Player::make(file, size, true)
+    }
+
+    fn make(file: i64, size: u64, music: bool) -> Result<Player, String> {
         gstreamer()?;
         let cache_path = std::env::temp_dir().join(format!(
             "thea-term-{}-{file}-{}.stream",
@@ -215,7 +240,12 @@ impl Player {
                 })
                 .build(),
         );
-        pipeline.set_property("video-sink", &sink);
+        if music {
+            // Sound only: a cover picture in the file is not decoded.
+            pipeline.set_property_from_str("flags", "audio+soft-volume");
+        } else {
+            pipeline.set_property("video-sink", &sink);
+        }
         // Tests and quiet machines: no sound device touched.
         if std::env::var_os("THEA_TERM_NO_AUDIO").is_some()
             && let Ok(quiet) = gst::ElementFactory::make("fakesink")
@@ -267,12 +297,20 @@ impl Player {
             problem: None,
             playing: true,
             volume: f64::from_bits(LAST_VOLUME.load(Ordering::Relaxed)),
+            music,
+            tags: Tags::default(),
+            ended: false,
         };
         p.pipeline.set_property("volume", p.volume);
         p.want_from(0);
-        p.pipeline
-            .set_state(gst::State::Playing)
-            .map_err(|_| "the video player would not start".to_string())?;
+        p.pipeline.set_state(gst::State::Playing).map_err(|_| {
+            if music {
+                "the music player would not start"
+            } else {
+                "the video player would not start"
+            }
+            .to_string()
+        })?;
         Ok(p)
     }
 
@@ -370,7 +408,8 @@ impl Player {
                 match m.view() {
                     gst::MessageView::Error(e) => {
                         self.problem = Some(format!(
-                            "This computer cannot play this video ({}). Download keeps it to play elsewhere.",
+                            "This computer cannot play this {} ({}). Download keeps it to play elsewhere.",
+                            if self.music { "song" } else { "video" },
                             e.error()
                         ));
                         let _ = self.pipeline.set_state(gst::State::Null);
@@ -378,7 +417,23 @@ impl Player {
                     }
                     gst::MessageView::Eos(_) => {
                         self.playing = false;
+                        self.ended = true;
                         let _ = self.pipeline.set_state(gst::State::Paused);
+                    }
+                    gst::MessageView::Tag(t) if self.music => {
+                        let tags = t.tags();
+                        let word = |v: Option<gst::tags::TagValue<&str>>| {
+                            v.map(|v| v.get().trim().to_string()).filter(|v| !v.is_empty())
+                        };
+                        if let Some(v) = word(tags.get::<gst::tags::Title>()) {
+                            self.tags.title = Some(v);
+                        }
+                        if let Some(v) = word(tags.get::<gst::tags::Artist>()) {
+                            self.tags.artist = Some(v);
+                        }
+                        if let Some(v) = word(tags.get::<gst::tags::Album>()) {
+                            self.tags.album = Some(v);
+                        }
                     }
                     _ => {}
                 }
@@ -393,6 +448,7 @@ impl Player {
             .is_some_and(|(p, d)| d - p < 0.25);
         if !self.playing && at_end {
             self.seek(0.0);
+            self.ended = false;
         }
         self.playing = !self.playing;
         let _ = self.pipeline.set_state(if self.playing {

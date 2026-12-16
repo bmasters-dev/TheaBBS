@@ -61,7 +61,13 @@ pub async fn seed(store: &Store) -> Result<(), StoreError> {
             .await?;
         // Guests see lists only (D-57); the session holds them to that
         // whatever these say, and these show it in the template.
-        for r in ["download_files", "download_bytes", "stream_bytes", "view_files"] {
+        for r in [
+            "download_files",
+            "download_bytes",
+            "stream_bytes",
+            "music_bytes",
+            "view_files",
+        ] {
             store.set_template_allowance(t.id, r, "day", Some(0)).await?;
         }
     }

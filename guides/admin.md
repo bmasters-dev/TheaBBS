@@ -569,16 +569,17 @@ thea-admin flag remove <name> [--yes]
   someone has it (type the name, or give `--yes`).
 
 - Allowances are `minutes`, `download_bytes`, `download_files`,
-  `stream_bytes` and `view_files`, per `visit`, `day`, `week`, `month` or
+  `stream_bytes`, `music_bytes` and `view_files`, per `visit`, `day`, `week`, `month` or
   `ever`, in the board's time zone (weeks start on Sunday). Amounts can
   be typed the way you'd say them: `30 min`, `2 h`, `5 MB`, `1.5 GB`, or
   a plain number of files. `unlimited` takes a limit away. Downloads are
   counted: a download that would not fit what is left is refused before
   it starts, bytes are charged as they arrive, and a file counts once, at
   its last byte. Watching a video in the viewer counts against
-  `stream_bytes` and opening a picture against `view_files`, never
-  against the download allowances; downloading either still counts as a
-  download.
+  `stream_bytes`, playing music against `music_bytes` (its own, so a
+  board can be generous with one and not the other) and opening a picture
+  against `view_files`, never against the download allowances;
+  downloading any of them still counts as a download.
 - **Minutes** are counted while the member is on (not while they upload,
   unless `[time] stop_for_uploads` is false). They are told at 5 minutes
   and at 1 minute left. At zero they get `[time] finish_minutes` (2) to
@@ -701,6 +702,12 @@ thea-admin camera-notes [keep | leave-out]
   installed; `[files] video_frames = false` keeps ffmpeg away from
   uploaded files. Videos are streamed as they are: the member's computer
   must be able to play them.
+- **Music** (mp3, ogg, opus, flac, wav, m4a, aac) plays in the terminal's
+  music player, with **Play all** for a library's songs and a queue. A
+  song's length and its cover picture (from the file's own tags) are read
+  when it is scanned or uploaded; the cover becomes its thumbnail. Songs
+  already in a library before this version are found by its next
+  `library scan`.
 - **Uploads** go to libraries made `--writable yes`, up to `[files]
   max_upload_mib`. A file the board already has is refused, with where
   it is. New uploads are **pending**: only the uploader and the

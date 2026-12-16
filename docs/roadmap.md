@@ -107,9 +107,9 @@ Asked for on 2026-12-14; a to-do, not a milestone (issue #109). **The security q
 - **A walled-garden board (D-84)** takes the admin connection only from its own network.
 - **Getting locked out:** at the board's computer, `thea-admin` always still works.
 
-### Wish: an Android terminal
+### Wish: an Android terminal for admin work
 
-Asked for on 2026-12-14; a wish, not a milestone (issue #108). A terminal for Android phones and tablets, so members can visit from mobile. To settle when it comes: whether it shares the Rust screen renderer (as the web terminal would, if it comes back) or starts as the web terminal on the phone; how screens made for a 1920×1080 window fit a phone; touch in place of keys and hover tips; and how it's published (an APK from the releases, F-Droid, or the Play Store).
+Asked for on 2026-12-14; a wish, not a milestone, priority low (issue #108). Narrowed on 2026-12-15 (D-104) to **admin features only**: an admin looks after the board from a phone (who's online, approvals, members, templates and allowances, the activity log), and members keep visiting from the desktop terminal. To settle when it comes: which admin tasks it offers first, how it signs in as an admin safely (two-step, D-18), and how it's published (an APK from the releases, F-Droid, or the Play Store).
 
 ### Later: other languages, the way Leah does it
 

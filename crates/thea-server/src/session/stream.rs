@@ -1,8 +1,8 @@
 //! Videos played in the viewer (D-56, D-57, plan-m5.md 5.5b): the board
 //! sends a video's bytes from wherever the player asks, a window of
 //! chunks ahead of what it confirmed, as downloads do. Confirmed bytes
-//! count against `stream_bytes`, except those this call already paid for
-//! (seeking back is free).
+//! count against `stream_bytes`, or `music_bytes` for music (D-103), except
+//! those this call already paid for (seeking back is free).
 
 use super::Session;
 use crate::files::{self, Who};
@@ -38,6 +38,8 @@ pub(super) struct Streaming {
     /// A pending upload checked by its uploader or a moderator (D-61):
     /// never charged.
     free: bool,
+    /// Music, charged to its own allowance (D-103).
+    music: bool,
 }
 
 impl Streaming {
@@ -46,8 +48,9 @@ impl Streaming {
     }
 }
 
-const GONE: &str = "That video is not on this board, or not open to you.";
+const GONE: &str = "That file is not on this board, or not open to you.";
 const SPENT: &str = "You have streamed as much as your allowance gives for now. Download keeps the video instead, if your download allowance has room.";
+const SPENT_MUSIC: &str = "You have played as much music as your allowance gives for now. Download keeps the song instead, if your download allowance has room.";
 
 /// Adds `a..b` to `set` (sorted, apart) and says how many of its bytes
 /// were not in it before.
@@ -114,7 +117,7 @@ impl Session {
         if let Err(e) = self
             .board
             .store
-            .charge_media(user, s.file, "stream", s.owed)
+            .charge_media(user, s.file, if s.music { "music" } else { "stream" }, s.owed)
             .await
         {
             warn!("charging a stream: {e}");
@@ -127,7 +130,7 @@ impl Session {
             return self.refuse_stream(
                 channel,
                 id,
-                "Guests see the file lists only. Join the board to watch videos.",
+                "Guests see the file lists only. Join the board to watch videos and play music.",
             );
         }
         let Some(user) = self.user().cloned() else { return };
@@ -155,14 +158,21 @@ impl Session {
         if !shown {
             return self.refuse_stream(channel, id, GONE);
         }
-        if f.media != Some(Media::Video) {
-            return self.refuse_stream(channel, id, "Only videos play in the viewer.");
-        }
+        let music = match f.media {
+            Some(Media::Video) => false,
+            Some(Media::Music) => true,
+            _ => return self.refuse_stream(channel, id, "Only videos and music play here."),
+        };
         if f.missing {
-            return self.refuse_stream(channel, id, "The video is missing from the board.");
+            return self.refuse_stream(channel, id, "The file is missing from the board.");
         }
         let free = f.status == FileStatus::Pending && (own || may.manage);
-        let budget = match table.values.get("user.left.stream_bytes") {
+        let left = if music {
+            "user.left.music_bytes"
+        } else {
+            "user.left.stream_bytes"
+        };
+        let budget = match table.values.get(left) {
             Some(Value::Int(n)) if !free => Some(*n),
             _ => None,
         };
@@ -171,7 +181,7 @@ impl Session {
         let ahead = size.min(from + WINDOW * CHUNK as u64);
         let paid = self.streamed.entry(file).or_default();
         if budget.is_some_and(|b| b <= 0) && uncovered(paid, from, ahead) > 0 {
-            return self.refuse_stream(channel, id, SPENT);
+            return self.refuse_stream(channel, id, if music { SPENT_MUSIC } else { SPENT });
         }
         self.out.push((
             channel,
@@ -188,6 +198,7 @@ impl Session {
             budget,
             owed: 0,
             free,
+            music,
         });
         self.stream_ahead().await;
     }
@@ -206,10 +217,10 @@ impl Session {
             *b -= new;
         }
         let spent = s.budget.is_some_and(|b| b <= 0) && s.acked < s.size;
-        let (channel, owed) = (s.channel, s.owed);
+        let (channel, owed, music) = (s.channel, s.owed, s.music);
         if spent {
             self.end_stream().await;
-            return self.refuse_stream(channel, id, SPENT);
+            return self.refuse_stream(channel, id, if music { SPENT_MUSIC } else { SPENT });
         }
         if owed >= CHARGE_EVERY
             && let Some(s) = self.stream.take()

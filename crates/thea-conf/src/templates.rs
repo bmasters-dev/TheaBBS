@@ -386,7 +386,7 @@ mod tests {
         set_allowance(&b, id, "download_bytes", "day", "").expect("unlimited");
         let t = template(&b, id).expect("t");
         assert_eq!(allowance_text(&t, "download_bytes", "day"), "");
-        assert_eq!(allowance_slots().len(), 29);
+        assert_eq!(allowance_slots().len(), 34);
 
         set_balance(&b, id, 25).expect("balance");
         set_screens(&b, id, true).expect("screens");

@@ -125,6 +125,25 @@ step would play: sound in the builder would need GStreamer there.
   (`files.keep_camera_notes`, `LibraryInfo.keeps_camera_notes`).
 - #117 the builder's small things from the M10 test.
 
+## 11.6b Music in the libraries (D-103)
+
+Asked for by the admin during M11.
+
+1. **Store**: migration 0033: `files.music` (the `media` column's check allows only pictures and
+   videos, and `files` can't be rebuilt safely); `music_bytes` in the allowance tables and `music`
+   in `media_charges` (rebuilt as 0032 did).
+2. **Board**: `media::kind` knows music; its cover (the embedded picture, read with a pure-Rust
+   tag reader, no `ffmpeg`) becomes the thumbnail, and its length the duration;
+   `MediaKind::Music` only to 1.2 terminals; streaming music charges `music_bytes`.
+3. **Terminal**: the music bar in the Files window with its queue (Play, Play all, next, previous, seek, volume,
+   tags from GStreamer, the cover); music tiles and covers in galleries.
+4. **Admin**: "Music streamed" in templates (`thea-conf`, `thea-admin`), `user.left.music_bytes`
+   in conditions, the starter templates, the guides.
+
+Done 2026-12-15 (#123): the player is a bar in the Files window (see FOR-YOU); covers and
+lengths are read with `lofty`; checked on a test board with an MP3 that has a cover and an Ogg
+file that has none.
+
 ## 11.7 The guides and the test session
 
 Both guides brought up to date, then a test session by the most capable model working from

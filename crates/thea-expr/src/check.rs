@@ -74,11 +74,12 @@ impl Schema for Declared {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Builtin;
 
-const RESOURCES: [&str; 5] = [
+const RESOURCES: [&str; 6] = [
     "minutes",
     "download_bytes",
     "download_files",
     "stream_bytes",
+    "music_bytes",
     "view_files",
 ];
 const PERIODS: [&str; 5] = ["visit", "day", "week", "month", "ever"];

@@ -502,6 +502,7 @@ fn file_info(f: &FileRow, l: (&str, i64), seen_until: i64, who: Option<&Who<'_>>
         media: f.media.map(|m| match m {
             Media::Picture => MediaKind::Picture,
             Media::Video => MediaKind::Video,
+            Media::Music => MediaKind::Music,
         }),
         // Guests see lists only (D-57).
         thumbnail: if guest {

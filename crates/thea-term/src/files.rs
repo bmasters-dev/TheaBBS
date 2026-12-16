@@ -3,6 +3,7 @@
 //! the right (sorted and filtered here), and a chosen file's details
 //! below them. The window asks the board through `outbox`. A library can
 //! show as a gallery, and pictures open in the viewer (`gallery.rs`).
+//! Songs play in the music bar along the bottom (`music.rs`, D-103).
 
 use crate::editor::{EditorView, Env, RichEditor};
 use crate::gallery::{self, Did, GalleryView, Pictures, Prefs, Viewer, ViewerView};
@@ -162,6 +163,7 @@ pub struct FilesWin {
     prefs_changed: Option<std::time::Instant>,
     pictures: Pictures,
     viewer: Option<Viewer>,
+    music: crate::music::Music,
     /// The member moderates at least one library here (D-61).
     moderates: bool,
     /// New files in every library on the board, when the board said.
@@ -200,6 +202,7 @@ impl FilesWin {
             prefs_changed: None,
             pictures: Pictures::default(),
             viewer: None,
+            music: crate::music::Music::default(),
             moderates: false,
             new_total: None,
         }
@@ -221,7 +224,16 @@ impl FilesWin {
             let file = v.file().and_then(|id| self.files.iter().find(|f| f.id == id));
             v.tick(file);
             self.outbox.append(&mut v.outbox);
+            // A video's sound would play over the music: the music waits.
+            if v.player.as_ref().is_some_and(|p| p.playing)
+                && let Some(p) = &mut self.music.player
+                && p.playing
+            {
+                p.toggle();
+            }
         }
+        self.music.tick();
+        self.outbox.append(&mut self.music.outbox);
         if self
             .prefs_changed
             .is_some_and(|t| t.elapsed() > std::time::Duration::from_millis(500))
@@ -255,7 +267,7 @@ impl FilesWin {
     fn open_viewer(&mut self, file: i64) {
         let order: Vec<i64> = arrange(&self.files, self.sort, self.ascending, &self.filter)
             .into_iter()
-            .filter(|f| f.media.is_some())
+            .filter(|f| matches!(f.media, Some(MediaKind::Picture | MediaKind::Video)))
             .map(|f| f.id)
             .collect();
         self.viewer = Some(Viewer::new(order, file));
@@ -396,15 +408,21 @@ impl FilesWin {
             FileNews::StreamStart { id, size, .. } => {
                 if let Some(p) = self.viewer.as_mut().and_then(|v| v.player_for(id)) {
                     p.started(id, size);
+                } else if let Some(p) = self.music.player_for(id) {
+                    p.started(id, size);
                 }
             }
             FileNews::StreamChunk { id, offset, data } => {
                 if let Some(p) = self.viewer.as_mut().and_then(|v| v.player_for(id)) {
                     p.chunk(id, offset, &data);
+                } else if let Some(p) = self.music.player_for(id) {
+                    p.chunk(id, offset, &data);
                 }
             }
             FileNews::StreamRefused { id, why } => {
                 if let Some(p) = self.viewer.as_mut().and_then(|v| v.player_for(id)) {
+                    p.refused(id, why);
+                } else if let Some(p) = self.music.player_for(id) {
                     p.refused(id, why);
                 }
             }
@@ -546,11 +564,13 @@ impl FilesWin {
         }
     }
 
-    /// A tile clicked: pictures and videos open in the viewer; anything
-    /// else shows its details.
+    /// A tile clicked: pictures and videos open in the viewer, songs play;
+    /// anything else shows its details.
     fn tile_pick(&mut self, id: i64) {
         let viewable = self.files.iter().any(|f| f.id == id && f.media.is_some());
-        if viewable && self.rights.view {
+        if self.music_here(id) {
+            self.play_from(id);
+        } else if viewable && self.rights.view {
             self.open_viewer(id);
         } else {
             self.ask(FileAsk::Details { file: id });
@@ -570,8 +590,67 @@ impl FilesWin {
 
     fn view_details(&mut self) {
         if let Some(id) = self.details.as_ref().map(|d| d.file.id) {
-            self.open_viewer(id);
+            if self.music_here(id) {
+                self.play_from(id);
+            } else {
+                self.open_viewer(id);
+            }
         }
+    }
+
+    /// A song in the list on show that the member may play.
+    fn music_here(&self, id: i64) -> bool {
+        self.rights.view && self.files.iter().any(|f| f.id == id && crate::music::is_music(f))
+    }
+
+    /// The songs on show, in the order shown.
+    fn songs_shown(&self) -> Vec<FileInfo> {
+        let shown: Vec<FileInfo> = arrange(&self.files, self.sort, self.ascending, &self.filter)
+            .into_iter()
+            .cloned()
+            .collect();
+        crate::music::Music::songs(&shown)
+    }
+
+    /// Plays the songs on show, from this one on.
+    fn play_from(&mut self, id: i64) {
+        let songs = self.songs_shown();
+        let first = songs.iter().position(|f| f.id == id).unwrap_or(0);
+        self.music.play_all(songs, first);
+    }
+
+    /// **Play all**: every song on show, from the first.
+    fn play_all(&mut self) {
+        if self.rights.view {
+            let songs = self.songs_shown();
+            self.music.play_all(songs, 0);
+        }
+    }
+
+    /// **Add to queue**, for the song in the details.
+    fn queue_details(&mut self) {
+        if let Some(f) = self.details.as_ref().map(|d| d.file.clone())
+            && self.music_here(f.id)
+        {
+            self.notice = Some((format!("{} is in the queue.", f.name), false));
+            self.music.add(f);
+        }
+    }
+
+    fn music_did(&mut self, d: crate::music::Do) {
+        use crate::music::Do;
+        let m = &mut self.music;
+        match d {
+            Do::Toggle => m.toggle(),
+            Do::Next => m.next(),
+            Do::Previous => m.previous(),
+            Do::Seek(at) => m.seek(at),
+            Do::Volume(v) => m.set_volume(v),
+            Do::Play(i) => m.start(i),
+            Do::Remove(i) => m.remove(i),
+            Do::Stop => m.stop(),
+        }
+        self.outbox.append(&mut self.music.outbox);
     }
 
     fn judge(&mut self, f: impl FnOnce(&mut Details) -> Option<FileAsk>) {
@@ -721,6 +800,7 @@ pub struct View {
     pane: gtk::Box,
     d_name: gtk::Label,
     d_view: gtk::Button,
+    d_queue: gtk::Button,
     d_download: gtk::Button,
     d_body: gtk::Box,
     d_drawn: Option<u64>,
@@ -729,6 +809,8 @@ pub struct View {
     viewer: ViewerView,
     viewing: bool,
     form: Option<Upload>,
+    play_all: gtk::Button,
+    music: crate::music::MusicView,
 }
 
 impl std::fmt::Debug for View {
@@ -901,6 +983,15 @@ impl View {
         let where_line = line("", &["dim-label"]);
         sizes.append(&where_line);
         bar.append(&sizes);
+        let play_all = {
+            let here = here.clone();
+            button("Play all", "Plays the songs on show, in order", move || {
+                here.run(FilesWin::play_all)
+            })
+        };
+        play_all.set_halign(gtk::Align::End);
+        play_all.set_hexpand(true);
+        bar.append(&play_all);
 
         // The list: columns with headings that sort.
         let store = gio::ListStore::new::<glib::BoxedAnyObject>();
@@ -996,6 +1087,15 @@ impl View {
             button("View", "", move || here.run(FilesWin::view_details))
         };
         head.append(&d_view);
+        let d_queue = {
+            let here = here.clone();
+            button(
+                "Add to queue",
+                "Plays after the songs already queued",
+                move || here.run(FilesWin::queue_details),
+            )
+        };
+        head.append(&d_queue);
         let d_download = {
             let here = here.clone();
             button("Download", "Adds it to your transfers", move || {
@@ -1046,7 +1146,17 @@ impl View {
             ViewerView::new(move |did| here.run(|f| f.viewer_did(did)))
         };
         stack.add_named(&viewer.widget, Some("viewer"));
-        let root = stack.clone().upcast();
+        stack.set_vexpand(true);
+        // The music bar, under both the browser and the viewer.
+        let music = {
+            let here = here.clone();
+            crate::music::MusicView::new(move |d| here.run(|f| f.music_did(d)))
+        };
+        let whole = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        whole.append(&stack);
+        whole.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        whole.append(&music.widget);
+        let root = whole.upcast();
         (
             View {
                 here,
@@ -1078,6 +1188,7 @@ impl View {
                 pane,
                 d_name,
                 d_view,
+                d_queue,
                 d_download,
                 d_body,
                 d_drawn: None,
@@ -1086,6 +1197,8 @@ impl View {
                 viewer,
                 viewing: false,
                 form: None,
+                play_all,
+                music,
             },
             root,
         )
@@ -1095,6 +1208,7 @@ impl View {
         // The gallery shares the window's pictures.
         self.gallery.use_pictures(&f.pictures);
         self.upload_form(f, env);
+        self.music.refresh(&f.music, &f.pictures);
         if let Some(v) = &mut f.viewer {
             if !self.viewing {
                 self.viewing = true;
@@ -1260,6 +1374,8 @@ impl View {
             self.size.set_value(f64::from(f.prefs.size));
         }
         let shown = arrange(&f.files, f.sort, f.ascending, &f.filter);
+        self.play_all
+            .set_visible(shown.iter().any(|x| crate::music::is_music(x)));
         let say = if f.showing == Showing::Nothing {
             Some(if f.libraries.is_empty() {
                 "Opening\u{2026}"
@@ -1347,9 +1463,10 @@ impl View {
         }
         let play = match d.file.media {
             Some(MediaKind::Picture) => Some("View"),
-            Some(MediaKind::Video) => Some("Play"),
+            Some(MediaKind::Video | MediaKind::Music) => Some("Play"),
             None => None,
         };
+        let song = d.file.media == Some(MediaKind::Music);
         let listed = f.files.iter().any(|x| x.id == d.file.id);
         match play {
             Some(word) if d.rights.view && !d.file.missing && listed => {
@@ -1358,6 +1475,8 @@ impl View {
             }
             _ => self.d_view.set_visible(false),
         }
+        self.d_queue
+            .set_visible(song && d.rights.view && !d.file.missing && listed);
         self.d_download
             .set_sensitive(d.rights.download && !d.file.missing);
         if let Some(j) = &self.judge {

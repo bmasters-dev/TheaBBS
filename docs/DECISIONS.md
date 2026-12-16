@@ -37,6 +37,8 @@ Answer in any form, for example "agree all except D-09: QUIC, D-17: invite".
 | D-100 | **M11 is loose ends** (the admin's choice, 2026-12-15): the old GitHub milestones' issues fixed, written into the specs or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` | 2026-12-15 |
 | D-101 | **No AI sysbot** (the admin, 2026-12-15): rejected, not postponed. With it goes the builder's first draft from a description (D-97), which was to use its model | 2026-12-15 |
 | D-102 | **#110 narrowed** (the admin, 2026-12-15): TheaBBS writes no payment, age or legal add-ons; it builds five general capabilities (outgoing http, opening a link, secret settings, a joining hook, a template until a date) and a real SDK (typed crate, a pretend board for tests, `addon new` and `addon check`, teaching samples); milestone **M12**, after M11. Changes D-85 | 2026-12-15 |
+| D-104 | **The Android terminal is for admin work only**, low priority (the admin, 2026-12-15): running the board from a phone, not visiting it (#108) | 2026-12-15 |
+| D-103 | **Music in the libraries** (the admin, 2026-12-15, in M11): a built-in music player with a queue, cover art as thumbnails, and its own stream allowance (`music_bytes`), apart from video's | 2026-12-15 |
 | — | Screen files in **RON** | 2026-12-13 |
 | — | Canvas **1920 × 1080** by default, per-screen canvas allowed, background fills the margins | 2026-12-13 |
 | — | A dedicated **graphical terminal**, not a browser | 2026-12-13 |
@@ -911,6 +913,36 @@ at a time, each answered with the recommendation:
 
 D-85's "Legal Tools" add-on, and the payment and age add-ons, are no longer ours to write. The
 guides still say plainly that the legal duties stay with the admin.
+
+### D-104 The Android terminal: admin work only (decided 2026-12-15)
+
+The admin: "the android terminal will be for admin features only and low priority."
+
+- The Android wish (#108) is narrowed from a terminal for members visiting from mobile to an
+  **admin's tool**: looking after the board from a phone (who's online, approvals, members,
+  templates and allowances, the activity log, and the like), not showing screens to members.
+- That drops the hardest questions the wish had (fitting 1920×1080 screens on a phone, touch in
+  place of keys and hover tips for members).
+- **Priority low**, a wish and not a milestone.
+
+### D-103 Music in the file libraries (decided 2026-12-15)
+
+The admin: "we need a music file player built in. we have video, but we need support for music.
+that got overlooked." Asked how much the player does, they chose the recommendation, a player and a
+queue, "but with a separate stream allowance", and then: "support thumbnail images for music
+files".
+
+- **Music files** (MP3, Ogg Vorbis, Opus, FLAC, WAV, M4A/AAC) are a media kind of their own.
+- **A music bar** along the bottom of the Files window (not a window of its own: songs stream
+  over the Files window's channel, as videos do): title, artist and album from the file's tags,
+  the cover, play and pause, a seek bar, volume; a **queue**: Play on a file, or **Play all** in
+  a library, plays them in a row, with next and previous, and keeps playing while the member uses
+  other windows, until the Files window closes. A video playing pauses the music.
+- **Cover art as thumbnails**: the picture embedded in the file is the file's thumbnail in lists
+  and galleries; without one, a plain music tile.
+- **Its own allowance**, `music_bytes` (shown as "Music streamed"), counted like `stream_bytes`
+  but apart from it: listening never uses up video, and video never uses up music.
+- Music reaches only terminals that know it (protocol 1.2); older ones see a plain file.
 
 ### D-98 M11 question 1: private mail and private chat on the web (decided 2026-12-15)
 
