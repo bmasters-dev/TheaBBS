@@ -8,6 +8,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Removing forums, chat rooms, templates and flags** (#62): `thea-admin forum|room|template|flag
+  remove` and **Remove…** in `thea-conf`, each saying first what goes with it.
 - **Fill patterns** (#2): 25 named two-color patterns of our own (`dots-25`, `bricks`, `waves`,
   `hearts`…) in place of numbered sets that were never drawn; an unknown name is a problem when
   the screen is checked.

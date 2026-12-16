@@ -25,6 +25,7 @@ pub mod mail;
 pub mod media;
 pub mod publish;
 pub mod removal;
+pub mod remove_areas;
 pub mod scheduler;
 pub mod screen_check;
 pub mod server;

@@ -1007,3 +1007,56 @@ fn scheduled_jobs() {
     let (ok, out) = admin(&["--config", b, "activity", "days", "0"], "");
     assert!(!ok, "{out}");
 }
+
+#[test]
+fn forums_rooms_templates_and_flags_can_be_removed() {
+    let d = tempfile::tempdir().expect("dir");
+    let board = d.path().join("board");
+    let b = board.to_str().expect("utf-8");
+    assert!(admin(&["init", b], "").0);
+    let pw = "long enough pw\nlong enough pw\n";
+    assert!(admin(&["--config", b, "user", "create", "Ann"], pw).0);
+
+    // A forum with libraries stays until they are moved or removed.
+    let (ok, out) = admin(&["--config", b, "forum", "remove", "main"], "");
+    assert!(!ok && out.contains("2 file libraries"), "{out}");
+    assert!(admin(&["--config", b, "forum", "create", "talk", "Talk"], "").0);
+    let (ok, out) = admin(&["--config", b, "forum", "remove", "talk"], "");
+    assert!(ok && out.contains("Removed the forum talk."), "{out}");
+    let (_, out) = admin(&["--config", b, "forum", "list"], "");
+    assert!(!out.contains("talk"), "{out}");
+
+    let (ok, out) = admin(&["--config", b, "room", "remove", "games"], "");
+    assert!(ok && out.contains("Removed the chat room games"), "{out}");
+    let (_, out) = admin(&["--config", b, "room", "list"], "");
+    assert!(out.contains("lobby") && !out.contains("games:"), "{out}");
+
+    // The board's own templates stay.
+    for t in ["guest", "new member", "restricted"] {
+        let (ok, out) = admin(&["--config", b, "template", "remove", t], "");
+        assert!(
+            !ok && out.contains(&format!("The template {t} is the one")),
+            "{out}"
+        );
+    }
+    assert!(admin(&["--config", b, "template", "create", "vip"], "").0);
+    assert!(admin(&["--config", b, "template", "flags", "vip", "games"], "").0);
+    assert!(admin(&["--config", b, "user", "template", "Ann", "vip"], "").0);
+    let (ok, out) = admin(&["--config", b, "template", "remove", "vip"], "");
+    assert!(
+        !ok && out.contains("1 member on it loses") && out.contains("--yes"),
+        "{out}"
+    );
+    let (ok, out) = admin(&["--config", b, "template", "remove", "vip", "--yes"], "");
+    assert!(ok && out.contains("1 member on it no longer has"), "{out}");
+
+    assert!(admin(&["--config", b, "user", "flag", "Ann", "+games"], "").0);
+    let (ok, out) = admin(&["--config", b, "flag", "remove", "games"], "");
+    assert!(!ok && out.contains("1 member and 0 templates have it"), "{out}");
+    let (ok, out) = admin(&["--config", b, "flag", "remove", "games", "--yes"], "");
+    assert!(ok && out.contains("from 1 member and 0 templates"), "{out}");
+    let (_, out) = admin(&["--config", b, "flag", "list"], "");
+    assert!(!out.contains("games"), "{out}");
+    let (ok, out) = admin(&["--config", b, "flag", "remove", "admin", "--yes"], "");
+    assert!(!ok && out.contains("cannot be removed"), "{out}");
+}

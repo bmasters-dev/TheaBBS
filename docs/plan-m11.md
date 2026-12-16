@@ -115,6 +115,9 @@ step would play: sound in the builder would need GStreamer there.
   warning stays (board fonts are refused, #122).
 - #62 commands an admin will look for: whatever `thea-conf` and `thea-admin` still lack after
   M6 to M10.
+  *Done:* listing and removing members were there; removing a forum (refused while it has
+  libraries, which would cascade), a chat room, a template (the board's own four stay) and a
+  flag (from everyone; never `admin`) added to both tools, sharing `thea_server::remove_areas`.
 - #76 a photo's camera data: offer to strip it when uploading.
 - #117 the builder's small things from the M10 test.
 

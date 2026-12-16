@@ -12,7 +12,9 @@ use thea_server::access::LOCAL_ONLY;
 use thea_server::facts::{TIME_ZONE, json_string, known_time_zone};
 use thea_server::join::{self, JoinMode};
 use thea_server::live::{CHAT_HOURS, ChatHours};
+use thea_server::remove_areas;
 use thea_server::twostep::{self, Required};
+use thea_server::words::count;
 use thea_store::activity::{Entry, Filter, Kind};
 use thea_store::files::{FileRow, FileStatus, Library};
 use thea_store::permissions::{
@@ -83,18 +85,24 @@ usage:
       `none` takes them all away.
   thea-admin [--config <file or board folder>] template allow <name> <resource> <period> <amount | unlimited>
       Resources: minutes, download_bytes, download_files, stream_bytes,
-      view_files. Periods: call, day, week, month, ever. Amounts such as
+      view_files. Periods: visit, day, week, month, ever. Amounts such as
       30 min, 2 h, 5 MB, 1.5 GB, 10 (files).
       Ratios, for the period ever only: ratio_bytes and ratio_files (3 or
       3:1: downloads for each approved upload), after the free start of
       ratio_free_bytes (10 MB) and ratio_free_files (10).
   thea-admin [--config <file or board folder>] template screens <name> on|off
       Whether screens may apply the template (ApplyTemplate).
+  thea-admin [--config <file or board folder>] template remove <name> [--yes]
+      Members on it lose its flags and allowances and keep their own. The
+      templates for joining, approval, guests and ended accounts stay.
   thea-admin [--config <file or board folder>] flag list
   thea-admin [--config <file or board folder>] flag define <name> [--description <text>]
       [--screen-settable] [--everyone]
       --screen-settable lets screens set and clear it (SetFlag, ...);
       --everyone gives it to every user.
+  thea-admin [--config <file or board folder>] flag remove <name> [--yes]
+      Takes the flag off the board: its definition, and from every member
+      and template that has it. The admin flag stays.
   thea-admin [--config <file or board folder>] join [open | approval | invite | closed]
       Shows or sets how people join: at once, after your approval (the
       default), with an invitation code, or not at all.
@@ -147,8 +155,11 @@ usage:
   thea-admin [--config <file or board folder>] forum create <name> <title> [--description <text>]
   thea-admin [--config <file or board folder>] forum rename <name> <title> [--description <text>]
   thea-admin [--config <file or board folder>] forum order <name> <name> ...
+  thea-admin [--config <file or board folder>] forum remove <name> [--yes]
       Forums. <name> is the short name screens use
       (OpenForums(forum: \"main\", ...)); the title is what members see.
+      A forum is removed with its topics, and only once its file
+      libraries are moved or removed.
   thea-admin [--config <file or board folder>] library [list]
   thea-admin [--config <file or board folder>] library create <name> <title> [--forum <name>]
       [--folder <path>] [--description <text>] [--writable yes|no] [--moderated yes|no]
@@ -307,6 +318,7 @@ usage:
   thea-admin [--config <file or board folder>] room topic <name> <text>
   thea-admin [--config <file or board folder>] room access <name> <expression | everyone>
   thea-admin [--config <file or board folder>] room log <name> on|off
+  thea-admin [--config <file or board folder>] room remove <name>
       Chat rooms. <name> is the short name screens use (Chat(\"lobby\"));
       access is a condition such as `admin or coadmin`; a room with a log
       shows latecomers its last lines (off deletes what was kept).
@@ -1218,6 +1230,59 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 did.push_str(" and changed its description");
             }
             note(&store, Kind::Setting, None, did).await;
+            Ok(())
+        }
+        ["forum", "remove", name] => {
+            let store = open(config.as_deref()).await?;
+            let f = store
+                .forum_by_name(name)
+                .await
+                .map_err(words_of)?
+                .ok_or_else(|| format!("there is no forum called {name:?} (see: forum list)"))?;
+            let question = remove_areas::forum_question(&store, f.id).await?;
+            sure(question, &f.name, yes)?;
+            let done = remove_areas::forum(&store, f.id).await?;
+            println!("{}", done.text);
+            note(&store, Kind::Setting, None, done.log).await;
+            Ok(())
+        }
+        ["room", "remove", name] => {
+            let store = open(config.as_deref()).await?;
+            let r = store
+                .room_by_name(name)
+                .await
+                .map_err(words_of)?
+                .ok_or_else(|| format!("there is no chat room called {name:?} (see: room list)"))?;
+            let done = remove_areas::room(&store, r.id).await?;
+            println!("{}", done.text);
+            note(&store, Kind::Setting, None, done.log).await;
+            Ok(())
+        }
+        ["template", "remove", name] => {
+            let store = open(config.as_deref()).await?;
+            let t = find_template(&store, name).await?;
+            let question = remove_areas::template_question(&store, t.id).await?;
+            sure(question, &t.name, yes)?;
+            let done = remove_areas::template(&store, t.id).await?;
+            println!("{}", done.text);
+            note(&store, Kind::Setting, None, done.log).await;
+            Ok(())
+        }
+        ["flag", "remove", name] => {
+            let store = open(config.as_deref()).await?;
+            let (members, templates) = store.flag_holders(name).await.map_err(words_of)?;
+            let question = (members + templates > 0).then(|| {
+                format!(
+                    "{} and {} have it now, and nothing remembers which.",
+                    count(members, "member", "members"),
+                    count(templates, "template", "templates")
+                )
+            });
+            let name = name.to_ascii_lowercase();
+            sure(question, &name, yes)?;
+            let done = remove_areas::flag(&store, &name).await?;
+            println!("{}", done.text);
+            note(&store, Kind::Setting, None, done.log).await;
             Ok(())
         }
         ["forum", "order", names @ ..] if !names.is_empty() => {
@@ -3421,6 +3486,31 @@ async fn open(given: Option<&str>) -> Result<Store, String> {
     Store::open(&config.path(&config.paths.database))
         .await
         .map_err(|e| format!("database: {e}"))
+}
+
+/// Asks before a removal that takes something with it (`question` says
+/// what): the admin types `name` to go on, or gives --yes.
+fn sure(question: Option<String>, name: &str, yes: bool) -> Result<(), String> {
+    let Some(question) = question else { return Ok(()) };
+    if yes {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        return Err(format!("{question} Give --yes to go on without being asked."));
+    }
+    println!("{question}");
+    print!("Type {name} to go on: ");
+    std::io::Write::flush(&mut std::io::stdout()).map_err(|e| e.to_string())?;
+    let mut line = String::new();
+    std::io::stdin()
+        .lock()
+        .read_line(&mut line)
+        .map_err(|e| e.to_string())?;
+    if line.trim() == name {
+        Ok(())
+    } else {
+        Err("nothing was removed".into())
+    }
 }
 
 /// Before `user remove --erase`, which can't be undone: what goes, then

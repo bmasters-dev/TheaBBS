@@ -83,7 +83,7 @@ fn templates_view(state: &Shared) -> gtk::Widget {
     };
     refill(None);
     {
-        let (state, ids, detail) = (state.clone(), ids.clone(), detail.clone());
+        let (state, ids, detail, refill) = (state.clone(), ids.clone(), detail.clone(), refill.clone());
         list.connect_row_selected(move |_, row| {
             let Some(id) = row
                 .and_then(|r| usize::try_from(r.index()).ok())
@@ -91,7 +91,7 @@ fn templates_view(state: &Shared) -> gtk::Widget {
             else {
                 return;
             };
-            show_template(&state, &detail, id);
+            show_template(&state, &detail, id, &refill);
         });
     }
     {
@@ -194,7 +194,7 @@ fn ratio_help(r: &str) -> &'static str {
     }
 }
 
-fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
+fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64, refill: &Refill) {
     let Some(t) = ui::read(state, |b| tp::template(b, id)) else {
         return;
     };
@@ -322,6 +322,29 @@ fn show_template(state: &Shared, pane: &gtk::ScrolledWindow, id: i64) {
         );
         ui::row(&ratios, resource_name(r), ratio_help(r), &e);
     }
+    let gone = ui::section(&content, "Remove");
+    let remove = {
+        let (refill, pane) = (refill.clone(), pane.clone());
+        ui::remove_button(
+            state,
+            &format!("the template {}", t.name),
+            move |b| tp::template_question(b, id),
+            move |b| tp::remove_template(b, id),
+            move || {
+                let (refill, pane) = (refill.clone(), pane.clone());
+                gtk::glib::idle_add_local_once(move || {
+                    refill(None);
+                    pane.set_child(Some(&ui::placeholder("Templates", "Choose one on the left.")));
+                });
+            },
+        )
+    };
+    ui::row(
+        &gone,
+        "Remove the template",
+        "Asks first. Members on it keep their own flags and allowances. The templates for joining, approval and guests stay.",
+        &remove,
+    );
     pane.set_child(Some(&content));
 }
 
@@ -379,7 +402,26 @@ fn fill_flags(state: &Shared, holder: &gtk::Box) {
                 about.grab_focus();
             });
         }
-        ui::row(&defined, &shown, &help, &edit);
+        let remove = {
+            let (state, holder, gone) = (state.clone(), holder.clone(), shown.clone());
+            ui::remove_button(
+                &state.clone(),
+                &format!("the flag {shown}"),
+                move |b| tp::flag_question(b, &gone),
+                {
+                    let gone = shown.clone();
+                    move |b| tp::remove_flag(b, &gone)
+                },
+                move || {
+                    let (state, holder) = (state.clone(), holder.clone());
+                    gtk::glib::idle_add_local_once(move || fill_flags(&state, &holder));
+                },
+            )
+        };
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        buttons.append(&edit);
+        buttons.append(&remove);
+        ui::row(&defined, &shown, &help, &buttons);
     }
 
     let form = ui::section(&content, "Define a flag, or change one");

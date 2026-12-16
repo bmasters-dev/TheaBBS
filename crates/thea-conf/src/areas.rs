@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use thea_server::activity::Kind;
 use thea_server::config::Config;
 use thea_server::files::size_words;
+use thea_server::remove_areas;
 use thea_store::chat::Room;
 use thea_store::files::{FileRow, FileStatus, Library, View};
 use thea_store::forums::Forum;
@@ -246,6 +247,25 @@ pub fn set_library(board: &Board, id: i64, change: LibraryChange) -> Result<Stri
         LibraryChange::Folder(_) => format!("{said} Press Scan to read it."),
         _ => said,
     })
+}
+
+/// What removing a forum would take; an error when it can't go yet (#62).
+pub fn forum_question(board: &Board, id: i64) -> Result<Option<String>, String> {
+    board.run(remove_areas::forum_question(&board.store, id))
+}
+
+/// Removes a forum with its topics and messages.
+pub fn remove_forum(board: &Board, id: i64) -> Result<String, String> {
+    let done = board.run(remove_areas::forum(&board.store, id))?;
+    board.note(Kind::Setting, None, done.log);
+    Ok(done.text)
+}
+
+/// Removes a chat room and the lines it kept.
+pub fn remove_room(board: &Board, id: i64) -> Result<String, String> {
+    let done = board.run(remove_areas::room(&board.store, id))?;
+    board.note(Kind::Setting, None, done.log);
+    Ok(done.text)
 }
 
 /// Forgets a library and its file records; the folder stays.

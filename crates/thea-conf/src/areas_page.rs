@@ -237,6 +237,28 @@ fn show_forum(state: &Shared, split: &Split, id: i64) {
         );
         ui::row(&rows, &i.library.title, &i.library.name, &dim_label(&what));
     }
+    let gone = ui::section(&content, "Remove");
+    let remove = {
+        let (state, split) = (state.clone(), split.clone());
+        ui::remove_button(
+            &state.clone(),
+            &format!("the forum {}", c.name),
+            move |b| areas::forum_question(b, id),
+            move |b| areas::remove_forum(b, id),
+            move || {
+                split.fill(forum_items(&state), None, false);
+                split
+                    .detail
+                    .set_child(Some(&ui::placeholder("Forums", "Choose one on the left.")));
+            },
+        )
+    };
+    ui::row(
+        &gone,
+        "Remove the forum",
+        "Asks first. Its topics go with it; its libraries must be moved or removed before.",
+        &remove,
+    );
     split.detail.set_child(Some(&content));
 }
 
@@ -937,6 +959,22 @@ fn show_room(state: &Shared, split: &Split, id: i64) {
         "Keeps what is said, for members who come in later. Turning it off deletes the log.",
         &log,
     );
+    let remove = {
+        let (state, split) = (state.clone(), split.clone());
+        ui::remove_button(
+            &state.clone(),
+            &format!("the chat room {}", r.name),
+            |_| Ok(Some("Members in it are put out, and its log goes too.".into())),
+            move |b| areas::remove_room(b, id),
+            move || {
+                split.fill(room_items(&state), None, false);
+                split
+                    .detail
+                    .set_child(Some(&ui::placeholder("Chat rooms", "Choose one on the left.")));
+            },
+        )
+    };
+    ui::row(&rows, "Remove the room", "Asks first.", &remove);
     split.detail.set_child(Some(&content));
 }
 

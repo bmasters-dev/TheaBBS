@@ -555,12 +555,21 @@ thea-admin template flags <name> [<flag> ...]
 thea-admin template allow <name> <resource> <period> <amount | unlimited>
 thea-admin template balance <name> <credits>
 thea-admin template screens <name> on|off
+thea-admin template remove <name> [--yes]
 thea-admin flag list
 thea-admin flag define <name> [--description <text>] [--screen-settable] [--everyone]
+thea-admin flag remove <name> [--yes]
 ```
 
+- **Removing** (also **Remove…** in `thea-conf`): a template's members
+  lose its flags and allowances and keep their own; the templates for
+  joining, approval and guests, and the one ended accounts move to,
+  stay. A flag removed goes from its definition and from every member and
+  template that has it; the `admin` flag stays. Both ask first when
+  someone has it (type the name, or give `--yes`).
+
 - Allowances are `minutes`, `download_bytes`, `download_files`,
-  `stream_bytes` and `view_files`, per `call`, `day`, `week`, `month` or
+  `stream_bytes` and `view_files`, per `visit`, `day`, `week`, `month` or
   `ever`, in the board's time zone (weeks start on Sunday). Amounts can
   be typed the way you'd say them: `30 min`, `2 h`, `5 MB`, `1.5 GB`, or
   a plain number of files. `unlimited` takes a limit away. Downloads are
@@ -609,7 +618,12 @@ thea-admin forum [list]
 thea-admin forum create <name> <title> [--description <text>]
 thea-admin forum rename <name> <title> [--description <text>]
 thea-admin forum order <name> <name> ...
+thea-admin forum remove <name> [--yes]
 ```
+
+- `forum remove` takes the forum's topics and messages with it, after
+  asking. A forum that still has file libraries can't go: move them to
+  another forum, or remove them, first.
 
 - A permission is a **condition**: `admin`, `admin or coadmin`,
   `flag.games`, `user.visits >= 10` and so on (see
@@ -771,6 +785,7 @@ thea-admin room create <name> <title> [--topic <text>]
 thea-admin room topic <name> <text>
 thea-admin room access <name> <expression | everyone>
 thea-admin room log <name> on|off
+thea-admin room remove <name>
 thea-admin chat-hours [always | never | <from>-<to>]
 thea-admin admin-messages [delete <number>]
 thea-admin broadcast "<text>" [--to <username>]
@@ -781,6 +796,7 @@ thea-admin broadcast "<text>" [--to <username>]
   Lobby button on `chat.screen` and change the name). A room with a **log**
   keeps its lines and shows latecomers the last 30. Turning the sign out
   deletes what was kept. Without a log, nothing said in a room is stored.
+  `room remove` puts out anyone in the room and deletes its log.
 - Guests, and members waiting for approval, can't chat or send chat requests. The
   flood limit is in `[chat]`.
 - **Chat hours**, such as `18:00-23:00` in the board's time zone,

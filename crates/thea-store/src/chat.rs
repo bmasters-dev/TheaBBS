@@ -85,6 +85,18 @@ impl Store {
             .ok_or_else(|| StoreError::Refused("the room vanished".into()))
     }
 
+    /// Removes a chat room and the lines it kept (#62).
+    pub async fn remove_room(&self, id: i64) -> Result<(), StoreError> {
+        let done = sqlx::query("DELETE FROM chat_rooms WHERE id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(StoreError::Refused("there is no such room".into()));
+        }
+        Ok(())
+    }
+
     pub async fn rooms(&self) -> Result<Vec<Room>, StoreError> {
         let rows = sqlx::query(concat!(
             "SELECT id, name, title, topic, access, keep_log, sort_order FROM chat_rooms",

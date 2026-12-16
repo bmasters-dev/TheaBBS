@@ -245,6 +245,43 @@ pub fn pause_clicks(w: &impl IsA<gtk::Widget>) {
     });
 }
 
+/// A "Remove…" button (#62): `ask` says what would go with it (or why it
+/// can't go); the admin is asked, then `remove` runs and `then` follows.
+pub fn remove_button(
+    state: &Shared,
+    what: &str,
+    ask: impl Fn(&Board) -> Result<Option<String>, String> + 'static,
+    remove: impl Fn(&Board) -> Result<String, String> + 'static,
+    then: impl Fn() + 'static,
+) -> gtk::Button {
+    let button = gtk::Button::with_label("Remove…");
+    button.add_css_class("destructive-action");
+    let (remove, then) = (Rc::new(remove), Rc::new(then));
+    let (state2, what) = (state.clone(), what.to_string());
+    button.connect_clicked(move |_| {
+        let asked = state2.borrow().board.as_ref().map(&ask);
+        let detail = match asked {
+            None => return,
+            Some(Err(e)) => return state2.borrow().say(Err(e)),
+            Some(Ok(Some(q))) => q,
+            Some(Ok(None)) => "It can't be brought back.".to_string(),
+        };
+        let (state, remove, then) = (state2.clone(), remove.clone(), then.clone());
+        confirm(
+            &state2,
+            &format!("Remove {what}?"),
+            &detail,
+            "Remove",
+            move |yes| {
+                if yes && change(&state, |b| remove(b)) {
+                    then();
+                }
+            },
+        );
+    });
+    button
+}
+
 /// Asks before something hard to undo; `then` hears whether to go ahead.
 pub fn confirm(state: &Shared, message: &str, detail: &str, yes: &str, then: impl FnOnce(bool) + 'static) {
     let window = state.borrow().window.clone();

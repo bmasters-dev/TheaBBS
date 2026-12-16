@@ -187,6 +187,53 @@ impl Store {
             .ok_or_else(|| refused("the forum vanished"))
     }
 
+    /// What removing a forum would take with it: its topics, its messages
+    /// and its libraries (#62).
+    pub async fn forum_contents(&self, id: i64) -> Result<(i64, i64, i64), StoreError> {
+        Ok(sqlx::query_as(
+            "SELECT (SELECT count(*) FROM topics WHERE forum_id = ?1),
+                    (SELECT count(*) FROM messages m JOIN topics t ON t.id = m.topic_id
+                       WHERE t.forum_id = ?1 AND m.deleted = 0),
+                    (SELECT count(*) FROM libraries WHERE forum_id = ?1)",
+        )
+        .bind(id)
+        .fetch_one(&self.pool)
+        .await?)
+    }
+
+    /// Removes a forum with its topics and messages (#62). Refused while
+    /// it has libraries: they would go with it, files and all.
+    pub async fn remove_forum(&self, id: i64) -> Result<(), StoreError> {
+        let (_, _, libraries) = self.forum_contents(id).await?;
+        if libraries > 0 {
+            return Err(refused(
+                "it still has file libraries: move them to another forum or remove them first",
+            ));
+        }
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "DELETE FROM messages_fts WHERE rowid IN
+               (SELECT m.id FROM messages m JOIN topics t ON t.id = m.topic_id WHERE t.forum_id = ?)",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("DELETE FROM permissions WHERE scope = 'forum' AND scope_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        let done = sqlx::query("DELETE FROM forums WHERE id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(refused("there is no such forum"));
+        }
+        crate::templates::bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Every forum, in the admin's order.
     pub async fn forums(&self) -> Result<Vec<Forum>, StoreError> {
         let rows = sqlx::query("SELECT * FROM forums ORDER BY sort_order, id")

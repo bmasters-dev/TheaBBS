@@ -6,11 +6,47 @@
 use crate::board::Board;
 use thea_server::activity::Kind;
 use thea_server::amounts;
+use thea_server::remove_areas;
+use thea_server::words::count;
 use thea_store::permissions::{ADMIN_POWERS, AREA_PERMISSIONS, Scope, default_expression, is_permission};
 use thea_store::templates::{FlagDefinition, PERIODS, RATIOS, RESOURCES, Template, check_flag};
 
 fn words(e: thea_store::StoreError) -> String {
     e.to_string()
+}
+
+/// What removing a template would change; an error when the board needs
+/// it (#62).
+pub fn template_question(board: &Board, id: i64) -> Result<Option<String>, String> {
+    board.run(remove_areas::template_question(&board.store, id))
+}
+
+pub fn remove_template(board: &Board, id: i64) -> Result<String, String> {
+    let done = board.run(remove_areas::template(&board.store, id))?;
+    board.note(Kind::Setting, None, done.log);
+    Ok(done.text)
+}
+
+/// Who holds a flag now, to ask before removing it.
+pub fn flag_question(board: &Board, name: &str) -> Result<Option<String>, String> {
+    if name == thea_store::templates::ADMIN_FLAG {
+        return Err("The admin flag gives every admin power, so it stays.".into());
+    }
+    let (members, templates) = board.run(board.store.flag_holders(name)).map_err(words)?;
+    Ok((members + templates > 0).then(|| {
+        format!(
+            "{} and {} have it now, and nothing remembers which.",
+            count(members, "member", "members"),
+            count(templates, "template", "templates")
+        )
+    }))
+}
+
+/// Takes a flag off the board: definition, members and templates.
+pub fn remove_flag(board: &Board, name: &str) -> Result<String, String> {
+    let done = board.run(remove_areas::flag(&board.store, name))?;
+    board.note(Kind::Setting, None, done.log);
+    Ok(done.text)
 }
 
 /// The flags in `text` (`vip, beta` or `vip beta`; empty or `none` for
@@ -303,6 +339,28 @@ mod tests {
         assert!(flag_words("none").expect("none").is_empty());
         assert!(flag_words("1st").is_err());
         assert!(flag_words("and").is_err(), "a keyword");
+    }
+
+    #[test]
+    fn templates_and_flags_are_removed_after_saying_what_goes() {
+        let (_d, b) = fresh();
+        let guest = list(&b)
+            .expect("list")
+            .into_iter()
+            .find(|t| t.name == "guest")
+            .expect("guest");
+        assert!(template_question(&b, guest.id).is_err(), "the board keeps it");
+        let (id, _) = create(&b, "Gone", "").expect("create");
+        assert_eq!(template_question(&b, id), Ok(None), "nobody on it");
+        let said = remove_template(&b, id).expect("remove");
+        assert!(said.contains("Nobody was on it"), "{said}");
+        assert!(template(&b, id).is_err());
+
+        assert!(flag_question(&b, "admin").is_err());
+        assert_eq!(flag_question(&b, "games"), Ok(None));
+        let said = remove_flag(&b, "games").expect("remove");
+        assert!(said.starts_with("Removed the flag games."), "{said}");
+        assert!(definitions(&b).expect("defs").iter().all(|d| d.name != "games"));
     }
 
     #[test]

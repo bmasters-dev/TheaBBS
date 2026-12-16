@@ -315,6 +315,85 @@ impl Store {
             .find(|d| d.name == name))
     }
 
+    /// Removes a flag from the board (#62): its definition, and the flag
+    /// itself from every member and template. Gives how many members and
+    /// templates had it. The admin flag stays.
+    pub async fn remove_flag_everywhere(&self, name: &str) -> Result<(u64, u64), StoreError> {
+        let name = check_flag(name)?;
+        if name == ADMIN_FLAG {
+            return refuse_admin_flag("it cannot be removed");
+        }
+        let mut tx = self.pool.begin().await?;
+        let defined = sqlx::query("DELETE FROM flag_definitions WHERE name = ?")
+            .bind(&name)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        let members = sqlx::query("DELETE FROM user_flags WHERE flag = ?")
+            .bind(&name)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        let templates = sqlx::query("DELETE FROM template_flags WHERE flag = ?")
+            .bind(&name)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        if defined + members + templates == 0 {
+            return Err(StoreError::Refused(format!(
+                "no member, template or definition has the flag {name}"
+            )));
+        }
+        bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok((members, templates))
+    }
+
+    /// How many members and templates hold a flag themselves.
+    pub async fn flag_holders(&self, name: &str) -> Result<(i64, i64), StoreError> {
+        let name = check_flag(name)?;
+        Ok(sqlx::query_as(
+            "SELECT (SELECT count(*) FROM user_flags WHERE flag = ?1),
+                    (SELECT count(*) FROM template_flags WHERE flag = ?1)",
+        )
+        .bind(&name)
+        .fetch_one(&self.pool)
+        .await?)
+    }
+
+    /// How many members are on a template.
+    pub async fn template_members(&self, id: i64) -> Result<i64, StoreError> {
+        Ok(
+            sqlx::query_scalar("SELECT count(*) FROM users WHERE template_id = ?")
+                .bind(id)
+                .fetch_one(&self.pool)
+                .await?,
+        )
+    }
+
+    /// Removes a template (#62). Its members keep their own flags and
+    /// allowances but lose the template's; refused if that would leave the
+    /// board without an admin.
+    pub async fn remove_template(&self, id: i64) -> Result<(), StoreError> {
+        let mut tx = self.pool.begin().await?;
+        let before = admins(&mut tx).await?;
+        sqlx::query("UPDATE users SET template_id = NULL WHERE template_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        let done = sqlx::query("DELETE FROM templates WHERE id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(StoreError::Refused("there is no such template".into()));
+        }
+        keep_a_admin(&mut tx, &before).await?;
+        bump(&mut tx).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Makes a template with no flags and unlimited allowances.
     pub async fn create_template(&self, name: &str, description: &str) -> Result<Template, StoreError> {
         let name = name.trim();
