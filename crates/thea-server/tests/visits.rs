@@ -7738,3 +7738,53 @@ async fn persistent_screens_come_from_the_cache_on_a_later_visit() {
         .await;
     assert_eq!(again, main_hash);
 }
+
+#[tokio::test]
+async fn play_sound_names_the_sound_and_the_steps_after_it_run() {
+    use thea_proto::msg::DialogKind;
+    use thea_screen::resolve::AssetHash;
+    let b = board().await;
+    member(&b, "Pat").await;
+    let dir = b._dir.path().join("screens/main.screen");
+    std::fs::create_dir_all(dir.join("snd")).expect("snd");
+    let ding = b"OggS a short ding".to_vec();
+    std::fs::write(dir.join("snd/ding.ogg"), &ding).expect("ding");
+    let main = dir.join("screen.ron");
+    let text = std::fs::read_to_string(&main).expect("read");
+    let button = r#"    items: [
+        Button(rect: (0, 0, 10, 10), style: Hotspot, key: Some(Key("F9")),
+               actions: [PlaySound("snd/ding.ogg"), Message("After the ding.")]),
+"#;
+    let text = text.replacen("    items: [\n", button, 1);
+    std::fs::write(&main, text).expect("write");
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.sign_in_to_main("Pat", "correct horse battery").await;
+    let hash = t.hash.expect("main");
+    let control = t.button("F9");
+    t.send(ToServer::Pressed { hash, control }).await;
+    let sound = t
+        .until(|m| match m {
+            ToTerminal::PlaySound { hash } => Some(*hash),
+            _ => None,
+        })
+        .await;
+    assert_eq!(sound, AssetHash::of(&ding));
+    t.until(|m| match m {
+        ToTerminal::Dialog {
+            kind: DialogKind::Message(text),
+            ..
+        } if text == "After the ding." => Some(()),
+        _ => None,
+    })
+    .await;
+    // Not at hand: the terminal asks for it like a picture.
+    t.send(ToServer::GetAsset { hash: sound }).await;
+    let data = t
+        .until(|m| match m {
+            ToTerminal::Asset { hash, data, .. } if *hash == sound => Some(data.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(data, ding);
+}

@@ -98,6 +98,14 @@ player; `PlaySound` reaches the terminal and plays; a setting turns sounds off; 
 Files tab looks at a sound when it is added. `screen-format.md` §6.7, Try it and the guides
 stop saying sounds aren't played.
 
+*Done 2026-12-15:* `thea-term/src/sounds.rs` plays from memory (playbin with an app source,
+sound only), at most eight at once, a screen's sounds kept going while the same screen is drawn
+again (same title) and stopped by another; a bus watch loops `repeat` sounds by seeking to the
+start. The board resolves each `PlaySound` to one of the screen's assets (`Resolution.sounds`)
+and sends `PlaySound { hash }` to 1.2 terminals. The Files tab's look at sounds was already done
+in M10 (8d16703); the screen check now looks too. Try it in the builder still only says what a
+step would play: sound in the builder would need GStreamer there.
+
 ## 11.6 Smaller things
 
 - #2 named fill patterns: a bitmap of our own for each name.

@@ -8,6 +8,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
+- **Sounds** (#121): the terminal plays a screen's sounds (once, or looping with **Over and
+  over**) and the sounds of **Play a sound** steps, through GStreamer; **Terminal → Play sounds**
+  turns them off. A file in `snd/` that isn't really a sound is a problem when a screen is checked.
 - **Screens kept between visits** (#22): a screen marked `cache: Persistent` is shown from the
   terminal's cache on later visits instead of being sent again (protocol 1.2).
 - **Certificates checked by name** (#20, D-08): a board with a certificate for its name from an

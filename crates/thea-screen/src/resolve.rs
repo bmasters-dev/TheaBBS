@@ -435,6 +435,9 @@ pub struct Resolution {
     pub ids: BTreeMap<String, usize>,
     /// Every asset the screen uses, by hash.
     pub assets: BTreeMap<AssetHash, Arc<Vec<u8>>>,
+    /// The sounds its `PlaySound` steps name, by `src`: the server sends
+    /// the hash when one runs (#121).
+    pub sounds: BTreeMap<String, AssetHash>,
     /// Things that went wrong but did not stop the screen: missing assets,
     /// unknown placeholders, include cycles. The server logs them.
     pub warnings: Vec<String>,
@@ -471,6 +474,23 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
     for (id, item) in std::mem::take(&mut r.late) {
         r.push(id.as_deref(), item);
     }
+    let mut sounds = BTreeMap::new();
+    let mut named = Vec::new();
+    for c in &r.controls {
+        if let Control::Button { actions } | Control::MenuItem { actions } = c {
+            sound_steps(actions, &mut named);
+        }
+    }
+    for t in &s.timers {
+        sound_steps(&t.actions, &mut named);
+    }
+    for src in named {
+        if !sounds.contains_key(&src)
+            && let Some(h) = r.asset(pkg, &src)
+        {
+            sounds.insert(src, h);
+        }
+    }
     let title = r.text(&s.title);
     let mut unknown = std::mem::take(&mut r.unknown);
     unknown.sort();
@@ -496,6 +516,7 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
         timers: s.timers.clone(),
         ids: r.ids,
         assets: r.assets,
+        sounds,
         warnings: r.warnings,
         ticking: r.ticking,
     }
@@ -1020,6 +1041,25 @@ impl Resolver<'_> {
                     self.menu_entries(branch, out);
                 }
             }
+        }
+    }
+}
+
+/// The sounds `PlaySound` steps name, in any branch.
+fn sound_steps(actions: &[Action], out: &mut Vec<String>) {
+    for a in actions {
+        match a {
+            Action::PlaySound(src) => out.push(src.clone()),
+            Action::If { then, otherwise, .. } => {
+                sound_steps(then, out);
+                sound_steps(otherwise, out);
+            }
+            Action::Confirm { yes, no, .. } => {
+                sound_steps(yes, out);
+                sound_steps(no, out);
+            }
+            Action::Purchase { then, .. } => sound_steps(then, out),
+            _ => {}
         }
     }
 }

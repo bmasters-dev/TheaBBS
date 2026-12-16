@@ -32,7 +32,7 @@ const READ_AHEAD: u64 = 8 << 20;
 const BLOCK: u64 = 64 * 1024;
 
 /// GStreamer, started once; why not, if it cannot start.
-fn gstreamer() -> Result<(), String> {
+pub fn gstreamer() -> Result<(), String> {
     static INIT: OnceLock<Result<(), String>> = OnceLock::new();
     INIT.get_or_init(|| gst::init().map_err(|e| e.to_string()))
         .clone()

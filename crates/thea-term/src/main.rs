@@ -24,6 +24,7 @@ mod profile;
 mod reader;
 mod search;
 mod slots;
+mod sounds;
 mod spell;
 mod transfers;
 mod window;
@@ -117,6 +118,7 @@ fn main() -> glib::ExitCode {
             key_prompt: None,
             call,
             spell: spell::Spell::load(&config),
+            sounds: sounds::Sounds::load(&config),
             config: config.clone(),
             try_editor: None,
             quit_anyway: false,
@@ -321,6 +323,8 @@ struct App {
     /// A board to call at start, from the command line.
     call: Option<String>,
     spell: spell::Spell,
+    /// Screens' sounds, and whether they play (#121).
+    sounds: sounds::Sounds,
     /// The terminal's own folder (board list, keys, spelling).
     config: PathBuf,
     /// The "Try the editor" window.
@@ -638,8 +642,13 @@ impl App {
                         let data = Arc::new(data);
                         o.assets.insert(hash, data.clone());
                         self.view.borrow_mut().add_asset(hash, data);
+                        self.sounds.start(&o.assets);
                     }
                 }
+            }
+            ToTerminal::PlaySound { hash } => {
+                o.want(&self.cache, hash);
+                self.sounds.play(hash, &o.assets);
             }
             ToTerminal::AssetMissing { hash } => {
                 o.asked.remove(&hash);
@@ -840,6 +849,7 @@ impl App {
         let moved = o.hash != Some(hash);
         o.hash = Some(hash);
         o.dialog = None;
+        self.sounds.show(&screen, &o.assets);
         self.view.borrow_mut().set(screen, o.assets.clone(), moved);
     }
 
@@ -977,6 +987,26 @@ impl App {
             return;
         }
         self.hang_up();
+    }
+
+    /// Sounds end with the call, and stop while the line is down.
+    fn sound_check(&mut self) {
+        match &mut self.online {
+            None => self.sounds.reset(),
+            Some(o) if o.lost.is_some() => self.sounds.stop(),
+            Some(o) => {
+                if let Some(p) = self.sounds.problem.take() {
+                    o.status = p;
+                }
+            }
+        }
+        self.sounds.tick();
+    }
+
+    /// Terminal → Play sounds.
+    fn toggle_sounds(&mut self) {
+        let on = !self.sounds.on;
+        self.sounds.set_on(on);
     }
 
     fn toggle_do_not_disturb(&mut self) {
@@ -1304,6 +1334,7 @@ impl App {
     fn update(&mut self) {
         self.call_from_command_line();
         self.poll();
+        self.sound_check();
         self.slot_windows();
         self.try_editor_window();
         if let Some(o) = &mut self.online

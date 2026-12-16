@@ -21,7 +21,7 @@ pub fn describe(a: &Action) -> String {
         Action::Plugin { name, args } => format!("would start the add-on {name} ({args})"),
         Action::Purchase { item, price, .. } => format!("would offer {item} for {price} points"),
         Action::ApplyTemplate { id, .. } => format!("would apply the template {id}"),
-        Action::PlaySound(s) => format!("would play {s} (the terminal plays no sounds yet)"),
+        Action::PlaySound(s) => format!("would play the sound {s}"),
         Action::Submit { to } => format!("would send the form to {to}"),
         Action::Callback(name) => format!("would call back the add-on: {name}"),
         Action::SignOut => "would sign out".into(),

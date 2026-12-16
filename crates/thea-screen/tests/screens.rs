@@ -55,7 +55,13 @@ const BLANK: &str = r##"Screen(format: 1, background: Solid("black"))"##;
 fn pkg(source: &str, assets: &[&str]) -> Package {
     let mut p = Package::from_source(Path::new("test.screen"), source).unwrap_or_else(|e| panic!("{e}"));
     for a in assets {
-        p.assets.insert(a.to_string(), a.as_bytes().to_vec());
+        // A sound must look like one (#121); pictures are not opened.
+        let data = if a.starts_with("snd/") {
+            [b"OggS", a.as_bytes()].concat()
+        } else {
+            a.as_bytes().to_vec()
+        };
+        p.assets.insert(a.to_string(), data);
     }
     p
 }
@@ -984,4 +990,49 @@ fn a_screen_put_back_with_an_older_file_is_noticed() {
     // Put back by renaming: same name, size and time; only the file differs.
     std::fs::rename(back.join("welcome.screen"), dir.join("welcome.screen")).unwrap();
     assert_ne!(folder.fingerprint(), before);
+}
+
+#[test]
+fn play_sound_steps_are_resolved_to_their_sounds() {
+    let text = r#"Screen(format: 1, background: Solid("black"), timers: [Timer(after: 5, actions: [PlaySound("snd/tick.ogg")])],
+        items: [
+        Button(rect: (0, 0, 10, 10), style: Hotspot, actions: [
+            If(when: "true", then: [Confirm(text: "Sure?", yes: [PlaySound("snd/yes.wav")])]),
+            PlaySound("snd/gone.ogg"),
+        ]),
+    ])"#;
+    let mut p = pkg(text, &["snd/tick.ogg", "snd/yes.wav"]);
+    p.assets
+        .insert("snd/yes.wav".into(), b"RIFF\0\0\0\0WAVEfmt ".to_vec());
+    let p = Arc::new(p);
+    let visitor = Visitor {
+        flags: BTreeSet::new(),
+        lang: None,
+    };
+    let r = resolve("t", &p, &visitor, &NoLibrary);
+    let names: Vec<&str> = r.sounds.keys().map(String::as_str).collect();
+    assert_eq!(names, ["snd/tick.ogg", "snd/yes.wav"]);
+    for h in r.sounds.values() {
+        assert!(r.assets.contains_key(h), "a named sound is sent like any asset");
+    }
+    assert!(
+        r.warnings.iter().any(|w| w.contains("snd/gone.ogg")),
+        "{:?}",
+        r.warnings
+    );
+}
+
+#[test]
+fn a_file_that_is_not_a_sound_is_a_problem() {
+    let text = r#"Screen(format: 1, background: Solid("black"), items: [Sound(src: "snd/broken.wav")])"#;
+    let mut p = pkg(text, &[]);
+    p.assets.insert("snd/broken.wav".into(), b"twelve bytes".to_vec());
+    let problems: Vec<String> = check("t", &p, &TestBoard::with(&[]))
+        .into_iter()
+        .map(|p| p.to_string())
+        .collect();
+    assert!(
+        problems.iter().any(|p| p.contains("isn't a sound")),
+        "{problems:#?}"
+    );
 }

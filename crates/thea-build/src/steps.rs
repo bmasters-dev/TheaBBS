@@ -165,7 +165,7 @@ pub const KINDS: &[Kind] = &[
     kind(
         "Play a sound",
         SAY,
-        "One of the screen's sounds. (The terminal plays no sounds yet: the steps after it still run.)",
+        "One of the screen's sounds, played once; the steps after it run at once.",
         &[part("Sound", Slot::Name(Pick::Sound))],
     ),
     kind(

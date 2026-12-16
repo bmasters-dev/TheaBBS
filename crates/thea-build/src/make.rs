@@ -255,18 +255,11 @@ pub fn fresh_id(screen: &Screen, stem: &str) -> String {
         .unwrap_or_else(|| stem.to_string())
 }
 
+pub use thea_screen::check::is_sound;
+
 /// The item `tool` makes in `rect` (made the right way round first).
 /// Pictures get their `src` from [`set_picture`]; `Sound`, `Include` and
 /// `Condition` are made by their own functions.
-/// Whether `bytes` begin as an Ogg, WAV, MP3 or FLAC file does.
-pub fn is_sound(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"OggS")
-        || bytes.starts_with(b"fLaC")
-        || bytes.starts_with(b"ID3")
-        || (bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WAVE")
-        || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
-}
-
 pub fn make(tool: Tool, rect: Rect, screen: &Screen) -> Option<Item> {
     let (x, y, w, h) = crate::geom::normal(rect);
     let (w, h) = (w.max(4), h.max(4));

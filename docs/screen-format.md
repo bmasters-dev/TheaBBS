@@ -175,7 +175,9 @@ When the window's shape differs from the canvas, the canvas is scaled to fit and
 
 `Sound(src: "snd/welcome.ogg", repeat: false)`. Formats: Ogg Vorbis, WAV, MP3, FLAC. The file does not have to exist on the member's machine already: it is sent and cached like an image.
 
-**Not played yet:** the terminal doesn't play sounds so far. A screen's sounds travel with it, and `PlaySound` in a button is passed over (the steps after it run), until it does.
+The terminal plays a screen's sounds while it is shown, each once, or over and over with `repeat: true`; they stop when another screen comes. The same screen drawn again (a count on it changed) keeps them going rather than starting over. `PlaySound(src)` in a button, menu item or timer plays one of the screen's own sounds once and goes straight on to the next step. At most eight sounds play at once. A member can turn sounds off (**Terminal → Play sounds**), and terminals older than protocol 1.2 play none; the steps after a `PlaySound` run either way.
+
+A file in `snd/` must really be one of the four formats: one that isn't is a problem when the screen is checked.
 
 ## 7. Buttons and forms
 
@@ -337,7 +339,7 @@ Actions appear in buttons, menu items, timers and `If` blocks inside them.
 | `Upload(library)` | Open the upload dialog for a library |
 | `Callback(name)` | Hand the click back to the add-on that drew the item (add-on items only) |
 | `ApplyTemplate(id, Absolute \| Minimum)` | Apply a membership template; only templates the admin marked screen-applicable (**D-41**) |
-| `PlaySound(src)` | Play a sound (not played yet: §6.7) |
+| `PlaySound(src)` | Play one of the screen's sounds once (§6.7) |
 | `Submit(to)` | Send the form's fields to a handler |
 | `Select(id, on)`, `SetText(id, text)`, `Repaint` | Change the shown screen |
 | `SignOut` | Asks, then ends the session |

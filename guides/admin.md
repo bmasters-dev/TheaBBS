@@ -1274,8 +1274,10 @@ draft the board published at its set time.
   inside the screen, and land on the grid. Each is looked at first: a
   file that isn't really a picture or a sound is refused. (A screen's
   own fonts aren't drawn yet, so fonts are refused too; choose one of
-  the faces under **Typeface**. Sounds travel with the screen, but
-  the terminal doesn't play them yet.)
+  the faces under **Typeface**.) A sound put on the screen plays
+  while the screen is shown; tick **Over and over** for music that
+  loops. A button step **Play a sound** plays one once. Members who
+  turned sounds off hear neither.
 
 ### Arranging and changing
 

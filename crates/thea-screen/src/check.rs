@@ -130,6 +130,15 @@ pub fn asset_ref(src: &str) -> AssetRef<'_> {
     }
 }
 
+/// Whether `bytes` begin as an Ogg, WAV, MP3 or FLAC file does.
+pub fn is_sound(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"OggS")
+        || bytes.starts_with(b"fLaC")
+        || bytes.starts_with(b"ID3")
+        || (bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WAVE")
+        || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
+}
+
 /// Whether `name` is a valid screen name: lower-case parts of letters,
 /// digits, `-` and `_`, separated by `/`.
 pub fn valid_screen_name(name: &str) -> bool {
@@ -296,8 +305,13 @@ impl Checker<'_> {
                 {
                     self.problem(at, format!("{path:?} should be in {f}/"));
                 }
-                if !self.pkg.assets.contains_key(path) {
-                    self.problem(at, format!("{path:?} is not in the package"));
+                match self.pkg.assets.get(path) {
+                    None => self.problem(at, format!("{path:?} is not in the package")),
+                    Some(data) if folder == Some("snd") && !is_sound(data) => self.problem(
+                        at,
+                        format!("{path:?} isn't a sound the terminal can play (Ogg, WAV, MP3, FLAC)"),
+                    ),
+                    Some(_) => {}
                 }
             }
         }

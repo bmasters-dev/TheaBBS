@@ -934,8 +934,17 @@ impl Session {
                     // What the screen shows of the add-on may have changed.
                     changed = true;
                 }
-                // The terminal plays no sounds yet: the steps after it run.
-                Action::PlaySound(src) => debug!(%src, "PlaySound: the terminal plays no sounds yet"),
+                // A 1.1 terminal plays no sounds: the steps after it run.
+                Action::PlaySound(src) => {
+                    let hash = self.shown.as_ref().and_then(|s| s.res.sounds.get(&src)).copied();
+                    match hash {
+                        Some(hash) if self.visitor.minor >= 2 => {
+                            self.out.push((SCREEN, ToTerminal::PlaySound { hash }));
+                        }
+                        Some(_) => {}
+                        None => debug!(%src, "PlaySound: not a sound of the screen shown"),
+                    }
+                }
                 other => {
                     debug!(action = ?other, "not on this board yet");
                     self.message(NOT_YET);

@@ -386,6 +386,11 @@ pub enum ToTerminal {
     AssetMissing {
         hash: AssetHash,
     },
+    /// Protocol 1.2: a `PlaySound` step ran. The sound is one of the shown
+    /// screen's assets, fetched with `GetAsset` when not at hand (#121).
+    PlaySound {
+        hash: AssetHash,
+    },
     Dialog {
         id: u32,
         kind: DialogKind,

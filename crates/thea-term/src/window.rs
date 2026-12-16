@@ -119,6 +119,11 @@ impl MainUi {
             }
         }
         self.menus(app);
+        if let Some(a) = self.window.lookup_action("sounds")
+            && a.state().and_then(|v| v.get::<bool>()) != Some(app.sounds.on)
+        {
+            a.change_state(&app.sounds.on.to_variant());
+        }
         if app.online.is_none() {
             self.list.refresh(app);
         } else {
@@ -155,10 +160,15 @@ impl MainUi {
             return;
         }
         let bar = gio::Menu::new();
+        let terminal = gio::Menu::new();
         if facts.online {
-            let terminal = gio::Menu::new();
             terminal.append(Some("_Disconnect"), Some("win.disconnect"));
-            bar.append_submenu(Some("_Terminal"), &terminal);
+        }
+        let settings = gio::Menu::new();
+        settings.append(Some("Play _sounds"), Some("win.sounds"));
+        terminal.append_section(None, &settings);
+        bar.append_submenu(Some("_Terminal"), &terminal);
+        if facts.online {
             let go = gio::Menu::new();
             go.append(Some("_Back"), Some("win.back"));
             go.append(Some("_Forward"), Some("win.forward"));
@@ -314,6 +324,19 @@ fn actions(window: &gtk::ApplicationWindow) {
     plain("raise-all", |a| a.raise(None));
     plain("try-editor", App::open_try_editor);
     plain("keys", App::open_keys);
+    // A check in the menu: its state follows the setting (see refresh).
+    let sounds = gio::SimpleAction::new_stateful("sounds", None, &true.to_variant());
+    sounds.connect_activate(|a, _| {
+        let on = !a.state().and_then(|v| v.get::<bool>()).unwrap_or(true);
+        a.set_state(&on.to_variant());
+        act(App::toggle_sounds);
+    });
+    sounds.connect_change_state(|a, v| {
+        if let Some(v) = v {
+            a.set_state(v);
+        }
+    });
+    window.add_action(&sounds);
     let with_number = |name: &str, f: fn(&mut App, u32)| {
         let a = gio::SimpleAction::new(name, Some(glib::VariantTy::UINT32));
         a.connect_activate(move |_, v| {
