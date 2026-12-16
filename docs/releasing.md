@@ -34,8 +34,16 @@ on Debian 13, so it needs a Linux at least as new (glibc 2.41).
 
 From 0.8 on (D-86, D-87) a release also has **Debian packages**: `theabbs` (the board) and
 `theabbs-terminal` (which also carries the fonts, icons, the key and the package source), for
-amd64 and arm64, made by `scripts/build-debs.sh` and attached to the
-GitHub release. The same packages go to the **package source** on GitHub Pages
+amd64 (arm64 later, D-108), made by `scripts/build-debs.sh` and attached to the
+GitHub release. Each release also carries the **Cloud Nine demo** (D-108),
+`cloud-nine-demo-X.Y.Z.tar.gz`: the filled board folder `demo/cloud-nine/build.sh` makes, without
+its keys and TLS files (the server makes new ones when it first starts). Making it needs
+`demo/cloud-nine/raw/`, the ComfyUI art, which isn't in git; `scripts/release.sh demo` makes it
+alone.
+
+**Until the release key exists (D-110)**, releases are made with `THEABBS_NO_SOURCE=1`: the
+packages carry no key or package source, they install from the release page only, and
+nothing below about the package source happens. The same packages go to the **package source** on GitHub Pages
 (`https://bmasters-dev.github.io/TheaBBS/apt`, from the `gh-pages` branch), made by
 `scripts/apt-repo.sh`: it keeps the newest three versions of each package and signs the
 `Release` file with the release key's signing subkey. The main key stays offline. The
@@ -51,12 +59,13 @@ carries it: `apt-repo.sh` refuses if it isn't the signing key's. `install.sh` (f
 2. To release, set the version in `Cargo.toml` and `addons/Cargo.toml` (for example `0.6.0`), run
    `cargo build --workspace` to update `Cargo.lock`, and rename `## [Unreleased]` to
    `## [0.6.0]` with the date (`## [0.6.0] - 2026-12-20`). Commit and push.
-3. `scripts/release.sh publish`, with the signing subkey at hand: `THEABBS_SIGNING_KEY` set to
+3. `scripts/release.sh publish` (or `THEABBS_NO_SOURCE=1 scripts/release.sh publish`, D-110),
+   with the signing subkey at hand: `THEABBS_SIGNING_KEY` set to
    its fingerprint, and `THEABBS_GNUPGHOME` to the GnuPG folder holding it if that isn't
    `~/TheaBBS_Secrets/gnupg`. It refuses unless the tree is clean, on `main`, the same as on
    GitHub and not tagged yet; then it runs `scripts/check.sh`, builds and tries the tarball,
-   builds the packages for each of `DEB_ARCHES` (default `amd64 arm64`; arm64 needs the
-   cross compiler and the arm64 libraries) and checks them with `lintian`, tags, pushes the
+   builds the packages for each of `DEB_ARCHES` (default `amd64`; arm64 needs the
+   cross compiler and the arm64 libraries) and checks them with `lintian`, makes the demo, tags, pushes the
    tag, makes the GitHub release with everything attached, and publishes the package
    source.
 4. Set the next version in both files (`0.7.0-dev`, or `0.6.1` straight away for a fix), add a new empty

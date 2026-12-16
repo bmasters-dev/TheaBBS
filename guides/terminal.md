@@ -14,22 +14,19 @@ an icon beside each.
 
 ## 1. Getting the terminal
 
-On Debian 13, download `theabbs-terminal` (the `.deb` for your computer:
-`amd64` for an ordinary PC, `arm64` for a Raspberry Pi) from the
-[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest)
-and open it: your software center installs it. Or, on the command line:
+On Debian 13 (a 64-bit PC), download `theabbs-terminal_X_amd64.deb`
+from the [latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest)
+(under **Assets**), and install it from a terminal in your Downloads
+folder:
 
 ```
-curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash -s -- --terminal
+sudo apt install ./theabbs-terminal_0.11.0_amd64.deb
 ```
 
-Either way you get `thea-term`, the screen viewer `thea-view`, and
-**TheaBBS Terminal** in your menu. The package also adds the TheaBBS
-package source, so new versions of the terminal arrive with your
-system's other updates. (To stop that, put `Enabled: no` in
-`/etc/apt/sources.list.d/theabbs.sources`.) Videos play once the
-GStreamer plugins are installed, which the software center normally does
-for you.
+You get `thea-term`, the screen viewer `thea-view`, and **TheaBBS
+Terminal** in your menu. For a newer version, download its `.deb` and
+install it the same way. Videos play once the GStreamer plugins are
+installed, which a Debian desktop normally has.
 
 On other systems, ask your admin for the `thea-term` program, or build it
 from the TheaBBS source with `cargo build --release` (it ends up in

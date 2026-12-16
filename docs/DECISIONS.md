@@ -1088,3 +1088,16 @@ background picture a second time at another size, which looked doubled.
 - The terminal gets **Window → Full screen (F11)**: the screen alone, with no menu bar or
   status bar, so on a 16:9 display it fills edge to edge. F11 now belongs to the terminal and
   can't be a button key.
+
+### D-110 0.11.0 installs from the release page, without the package source (decided 2026-12-16)
+
+The signed package source needs the release key, which doesn't exist yet. The admin wants
+TheaBBS installable from GitHub now, without anything official: any Debian computer installs
+a downloaded `.deb`.
+- **Until the key exists**, releases are made with `THEABBS_NO_SOURCE=1`: the packages carry
+  no key and no `theabbs.sources`, nothing is signed, and GitHub Pages isn't touched. They
+  install with `sudo apt install ./theabbs-terminal_X_amd64.deb` (and `./theabbs_X_amd64.deb`
+  for a board), from the release page; a newer version installs the same way.
+- The README, the admin guide and the terminal guide say so; `install.sh` and the package
+  source come back in the docs once the key exists (docs/FOR-YOU.md).
+

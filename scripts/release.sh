@@ -5,8 +5,11 @@
 #   scripts/release.sh publish    build, tag vX.Y.Z, push the tag, make the GitHub release,
 #                                 and add the Debian packages to the package source
 #
-# The packages (D-86) are built for each of DEB_ARCHES (default "amd64 arm64")
+# The packages (D-86) are built for each of DEB_ARCHES (default amd64, D-108)
 # and signed for the package source with the release key (scripts/apt-repo.sh).
+# Until that key exists, THEABBS_NO_SOURCE=1 releases the packages without the
+# package source (D-110): they install from the release page, and update by
+# installing a newer one. Each release also carries the Cloud Nine demo board.
 #
 # The version is the one in Cargo.toml. docs/releasing.md has the whole routine.
 set -euo pipefail
@@ -76,6 +79,21 @@ TXT
     echo "== $TARBALL ($(du -h "$TARBALL" | cut -f1))"
 }
 
+# The Cloud Nine demo board (D-108), filled and ready, for the release page.
+# Its keys are left out, so each copy makes its own when it first starts.
+DEMO="$DIST/cloud-nine-demo-$VERSION.tar.gz"
+demo() {
+    [ -d demo/cloud-nine/raw ] || die "demo/cloud-nine/raw/ is missing: the demo's art is made with ComfyUI (demo/cloud-nine/README.md)"
+    local work="$DIST/demo"
+    rm -rf "$work" "$DEMO" "$DEMO.sha256"
+    mkdir -p "$work"
+    demo/cloud-nine/build.sh "$work/cloud-nine" 28930
+    rm -rf "$work/cloud-nine/tls" "$work/cloud-nine/keys" "$work/cloud-nine/thea-server.lock"
+    tar -C "$work" -czf "$DEMO" cloud-nine
+    (cd "$DIST" && sha256sum "$(basename "$DEMO")" > "$(basename "$DEMO").sha256")
+    echo "== $DEMO ($(du -h "$DEMO" | cut -f1))"
+}
+
 # The CHANGELOG section of this version, without its heading.
 notes() {
     awk -v v="## [$VERSION]" '
@@ -92,16 +110,22 @@ publish() {
     [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not the same as on GitHub: push first"
     git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && die "v$VERSION is already tagged"
     [ -n "$(notes | tr -d '[:space:]')" ] || die "CHANGELOG.md has no section ## [$VERSION]"
-    [ -n "${THEABBS_SIGNING_KEY:-}" ] || die "THEABBS_SIGNING_KEY is not set: the packages can't be signed"
+    if [ -n "${THEABBS_NO_SOURCE:-}" ]; then
+        echo "== THEABBS_NO_SOURCE: the packages go on the release page only, with no package source"
+        export THEABBS_NO_SOURCE
+    else
+        [ -n "${THEABBS_SIGNING_KEY:-}" ] || die "THEABBS_SIGNING_KEY is not set: the packages can't be signed (THEABBS_NO_SOURCE=1 releases them without the package source)"
+    fi
 
     scripts/check.sh
     build
     rm -rf "$DIST/debs"
     local arch
-    for arch in ${DEB_ARCHES:-amd64 arm64}; do
+    for arch in ${DEB_ARCHES:-amd64}; do
         scripts/build-debs.sh "$arch"
     done
     lintian --fail-on error,warning "$DIST"/debs/*.deb || die "lintian found problems in the packages"
+    demo
 
     local token
     token=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')
@@ -118,16 +142,17 @@ v, pre = sys.argv[1], sys.argv[1].startswith("0.")
 print(json.dumps({"tag_name": "v"+v, "name": "TheaBBS "+v, "body": sys.stdin.read().strip(), "prerelease": pre}))' "$VERSION")
     id=$(api -X POST "https://api.github.com/repos/$REPO/releases" -d "$body" \
         | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-    for f in "$TARBALL" "$TARBALL.sha256" "$DIST"/debs/*.deb; do
+    for f in "$TARBALL" "$TARBALL.sha256" "$DIST"/debs/*.deb "$DEMO" "$DEMO.sha256"; do
         api -X POST -H "Content-Type: application/octet-stream" --data-binary @"$f" \
             "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=$(basename "$f")" >/dev/null
     done
-    scripts/apt-repo.sh publish
+    [ -n "${THEABBS_NO_SOURCE:-}" ] || scripts/apt-repo.sh publish
     echo "== released: https://github.com/$REPO/releases/tag/v$VERSION"
 }
 
 case "${1:-}" in
     build) build ;;
+    demo) demo ;;
     publish) publish ;;
-    *) echo "usage: scripts/release.sh build|publish" >&2; exit 2 ;;
+    *) echo "usage: scripts/release.sh build|demo|publish" >&2; exit 2 ;;
 esac

@@ -3,7 +3,8 @@
 # downloaded .deb updates with the system's other packages (D-87). A
 # TheaBBS source already there, even one switched off, is left alone.
 set -e
-if [ "$1" = configure ]; then
+# A package built before the release key existed carries no source (D-110).
+if [ "$1" = configure ] && [ -f /usr/share/theabbs/apt/theabbs.sources ]; then
     if ! grep -rqs 'bmasters-dev\.github\.io/TheaBBS/apt' \
             /etc/apt/sources.list /etc/apt/sources.list.d/; then
         install -m 644 /usr/share/theabbs/apt/theabbs.sources \

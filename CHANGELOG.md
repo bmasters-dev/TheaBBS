@@ -4,7 +4,10 @@ What changed in each TheaBBS release. Versions are `0.MILESTONE.FIX` while TheaB
 (decision D-77): 0.6.0 is the end of milestone M6, 0.6.1 a fix to it, 0.7.0 the end of M7.
 The newest is first. While a version is being made, its notes collect under **Unreleased**.
 
-## [Unreleased]
+## [0.11.0] - 2026-12-16
+
+Milestones M8 to M11 (D-108): Debian packages, the board window, the screen builder and many
+loose ends, plus the Cloud Nine demo board. Versions 0.8 to 0.10 were never released.
 
 ### Added
 
@@ -148,6 +151,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Changed
 
+- **Installing** (D-110): the Debian packages install from the release page with
+  `sudo apt install ./theabbs-terminal_0.11.0_amd64.deb` (and `./theabbs_0.11.0_amd64.deb` for a
+  board). Until the release key exists they carry no package source, so a newer version is
+  installed the same way. amd64 only for now. The README's Install section says how, and
+  each release carries the Cloud Nine demo board, ready to open.
 - **Screen margins** (D-109): when the window's shape differs from the screen, a picture
   background carries its own edge colors out into the margins, instead of being drawn again
   at another size behind the screen.

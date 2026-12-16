@@ -82,6 +82,13 @@ async fn a_day_on_a_fast_clock_runs_each_nightly_job_once() {
     // A sealed file no letter names, older than a day by the fast clock.
     let stray = attachments.join("ab".repeat(32));
     fs::write(&stray, "sealed").expect("stray");
+    // Dated by the fast clock, not the real one, which reached this test's day.
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs((noon - 2 * 86_400) as u64);
+    fs::File::options()
+        .write(true)
+        .open(&stray)
+        .and_then(|f| f.set_modified(old))
+        .expect("date the stray");
 
     let runs = walk(&store, &config, noon, noon + 86_400).await;
     let expected: BTreeMap<&str, u32> = JOBS.iter().map(|j| (j.name, 1)).collect();

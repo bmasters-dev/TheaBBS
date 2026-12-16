@@ -52,13 +52,40 @@ Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcom
 
 ## Install
 
-From 0.8 on, on Debian 13 (amd64, or arm64 such as a Raspberry Pi 4 or 5). To run a board:
+TheaBBS 0.11 runs on **Debian 13** (64-bit PCs, amd64; Raspberry Pi comes later). Everything
+is on the [latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest) page,
+under **Assets**. Download the files there, then open a terminal in your Downloads folder.
 
-    curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash
+**To visit boards**, install the terminal:
 
-To visit boards, download `theabbs-terminal` from the
-[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest) and open it. Either
-way, TheaBBS then updates with your other packages. The admin guide, section 1, has the details.
+    sudo apt install ./theabbs-terminal_0.11.0_amd64.deb
+
+Then open **TheaBBS Terminal** from your menu, or type `thea-term`.
+
+**To run a board of your own**, install both packages, then make the board:
+
+    sudo apt install ./theabbs-terminal_0.11.0_amd64.deb ./theabbs_0.11.0_amd64.deb
+    sudo theabbs-setup
+
+The setup asks for the board's name, your username and password. Sign out and in again
+after it, then open **TheaBBS Board** from your menu: the board runs while its window is open.
+The [admin guide](guides/admin.md), section 1, has the details.
+
+**To try the Cloud Nine demo** (the board in the screenshots), install both packages as
+above, download `cloud-nine-demo-0.11.0.tar.gz` too, and:
+
+    tar -xzf cloud-nine-demo-0.11.0.tar.gz -C ~
+    thea-server ~/cloud-nine
+
+Leave that running, and in another terminal call it:
+
+    thea-term localhost:28930
+
+Sign in as `Skywatcher` (the admin) or `Visitor` (a member), both with the password
+`cloud nine demo`. Ctrl+C in the first terminal stops the board.
+
+**To update**, download the newer `.deb` files from the releases page and install them the
+same way. (Updates through your system's own updater come in a later release.)
 
 ## Build
 

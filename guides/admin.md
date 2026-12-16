@@ -31,43 +31,31 @@ too: an admin is also a member.
 | `thea-term` | The terminal members (and you) call the board with |
 | `thea-view` | A viewer for screens, so you can check them before members see them |
 
-### Installing with one command (Debian 13)
+### Installing on Debian 13
 
-From version 0.8 on, TheaBBS comes as Debian packages for 64-bit PCs
-(amd64) and 64-bit ARM computers such as a Raspberry Pi 4 or 5 (arm64).
-On the computer that will run the board:
-
-```
-curl -fsSL https://bmasters-dev.github.io/TheaBBS/install.sh | sudo bash
-```
-
-The script is short, and worth reading first if you like to know what you
-run as root: open the same address in a browser. It adds the signed
-TheaBBS package source, installs the `theabbs` package with apt, and then
-runs `theabbs-setup` to make the board (below). It starts nothing. From then on, TheaBBS
-updates with the rest of your system (`sudo apt upgrade`, or your
-desktop's updates).
-
-There are two packages:
+TheaBBS comes as two Debian packages for 64-bit PCs (amd64), on the
+[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest)
+page under **Assets**:
 
 | Package | What's in it |
 |---|---|
-| `theabbs` | The board: `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, `theabbs-board`, and the starter board. Installs the terminal too |
-| `theabbs-terminal` | For members: `thea-term`, `thea-view`, the fonts and icons, and the package source (see the terminal guide) |
+| `theabbs` | The board: `thea-server`, `thea-admin`, `thea-conf`, `theabbs-setup`, `theabbs-board`, and the starter board. Needs the terminal package |
+| `theabbs-terminal` | For members: `thea-term`, `thea-view`, the fonts and icons |
 
-If you'd rather not pipe a script into a shell, install the
-`theabbs-terminal` `.deb` from the
-[latest release](https://github.com/bmasters-dev/TheaBBS/releases/latest)
-first: it adds the package source itself. Then `sudo apt update`,
-`sudo apt install theabbs` and `sudo theabbs-setup`. On a computer that
-can't reach the package source, install both `.deb`s from the release
-page: `sudo apt install ./theabbs-terminal_0.8.0_amd64.deb
-./theabbs_0.8.0_amd64.deb`.
+Download both, open a terminal in your Downloads folder, and install
+them together:
+
+```
+sudo apt install ./theabbs-terminal_0.11.0_amd64.deb ./theabbs_0.11.0_amd64.deb
+```
+
+apt fetches the libraries they need. For a newer version, download its
+two `.deb`s and install them the same way: your board and its settings
+stay as they are.
 
 Installing `theabbs` adds a system user and group called `theabbs`
 and an empty board folder, `/var/lib/theabbs`. It doesn't start anything
-by itself; the install command runs the setup for you, or run it
-yourself with:
+by itself. Make the board with:
 
 ```
 sudo theabbs-setup
@@ -134,13 +122,14 @@ Change `192.168.1.0/24` to your own network.
 
 ### Updates
 
-TheaBBS updates come with your system's own updates (`sudo apt
-upgrade`, or your desktop's software updates); TheaBBS itself never
-looks for them. Before a new version is unpacked, the package makes a
+For now, a new version of TheaBBS is installed by hand: download its two
+`.deb`s from the releases page and install them as above. (Once the
+TheaBBS package source exists, updates will come with your system's own
+updates.) TheaBBS itself never looks for them. Before a new version is unpacked, the package makes a
 backup of the board (section 14), and refuses to go on if it can't.
 
 If the board is open during an update, it goes on with the old version.
-Within a minute it notices the new one and says, once, "TheaBBS 0.9.0
+Within a minute it notices the new one and says, once, "TheaBBS 0.12.0
 is installed: close the board and open it again to use it": in its
 window, to admins signed in, in the activity log, and as a bar at the
 top of `thea-conf`. Close the board's window and open it again when it
@@ -159,7 +148,8 @@ sudo theabbs-setup --undo-update
 ```
 
 With the board's window closed, that puts back the version you had
-before (the package source keeps the last three), restores the board
+before (from apt's cache, or later the package source, which keeps the
+last three), restores the board
 from the backup taken just before the update, and says what it did.
 What the restore replaced is kept in a `before-restore-<time>` folder,
 as with any restore (section 14). The version that failed isn't
@@ -169,11 +159,16 @@ is no package to go back to: the launcher's board window names the
 newest backup and the `thea-admin restore` command for it. Go back to
 the version you had first, then restore.
 
-**Turning updates off.** To keep TheaBBS where it is, put the line
-`Enabled: no` in `/etc/apt/sources.list.d/theabbs.sources` (don't
-delete the file: the package would add it again when next installed).
-A board in the walled garden (section 4) never looks for updates itself
-either.
+While TheaBBS is installed from downloaded `.deb`s, apt keeps no copy of
+the old version, so **keep the `.deb`s of the version you have** until
+the new one works. If the undo says it can't find the old version, put
+it back with `sudo apt install --allow-downgrades ./theabbs-terminal_OLD_amd64.deb
+./theabbs_OLD_amd64.deb` and restore the newest backup (section 14).
+
+**Turning updates off.** Installed from downloaded `.deb`s, TheaBBS
+changes only when you install a newer one. (With the package source,
+put the line `Enabled: no` in `/etc/apt/sources.list.d/theabbs.sources`;
+don't delete the file: the package would add it again.)
 
 ### Building from the source
 
