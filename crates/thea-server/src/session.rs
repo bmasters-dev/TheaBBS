@@ -2854,8 +2854,7 @@ impl Session {
                         "error"
                     };
                     if name == "missing" || name == "error" {
-                        return self
-                            .end("This board's screens are being worked on. Please call again later.");
+                        return self.end("This board's screens are being worked on. Please come back later.");
                     }
                     name = instead.to_string();
                 }

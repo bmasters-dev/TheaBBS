@@ -224,7 +224,7 @@ impl Session {
             return Err(format!("A reason is at most {MAX_REASON} characters."));
         }
         if Some(connection) == self.connection() {
-            return Err("That is your own call: use Disconnect in the Terminal menu.".into());
+            return Err("That is your own visit: use Disconnect in the Terminal menu.".into());
         }
         let Some(callee) = self.board.callee(connection) else {
             return Err(format!("Nobody is on connection {connection} now."));
@@ -486,7 +486,7 @@ impl Session {
                 if r.kind == expired {
                     return r.text.contains("refused at sign-in").then(|| {
                         format!(
-                            "{who} tried to call, but their account has expired. thea-conf, Members, Last day renews it."
+                            "{who} tried to sign in, but their account has expired. thea-conf, Members, Last day renews it."
                         )
                     });
                 }

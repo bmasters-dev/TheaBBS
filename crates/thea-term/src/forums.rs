@@ -1003,8 +1003,10 @@ impl View {
             }
             // The message Search found stays marked while the topic is open.
             let widget: gtk::Widget = if view.mark == Some(m.info.id) {
+                found_style();
                 let frame = gtk::Frame::new(None);
                 frame.add_css_class("view");
+                frame.add_css_class("retro-found");
                 pad(&b, 6);
                 frame.set_child(Some(&b));
                 frame.upcast()
@@ -1200,6 +1202,22 @@ fn order(messages: &[Message], tree: bool) -> Vec<usize> {
         }
     }
     out
+}
+
+/// The yellow frame around the message Search found (T9).
+fn found_style() {
+    thread_local!(static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if DONE.with(|d| d.replace(true)) {
+        return;
+    }
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(
+        "frame.retro-found { border: 3px solid #e5a50a; border-radius: 6px; \
+                             background: alpha(#f6d32d, 0.18); }\n",
+    );
+    if let Some(d) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(&d, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
 }
 
 #[cfg(test)]

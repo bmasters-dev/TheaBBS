@@ -248,7 +248,7 @@ impl View {
                     .map_or("never visited".to_string(), |t| format!("last visit {}", day(t)));
                 b.append(&label(
                     &format!(
-                        "member since {} \u{b7} {} call{} \u{b7} {last}",
+                        "member since {} \u{b7} {} visit{} \u{b7} {last}",
                         day(m.since),
                         m.visits,
                         if m.visits == 1 { "" } else { "s" }

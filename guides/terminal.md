@@ -92,7 +92,7 @@ The terminal opens on your **board list**.
 If the line drops during a visit, the terminal offers **Connect again**, or
 **Back to the board list**. A visit that comes back within about a minute
 carries on where it was, windows and all. Later, or after the board has
-restarted, you are back at the sign-in screen: the windows of the old call
+restarted, you are back at the sign-in screen: the windows of the old visit
 close, and you sign in again.
 
 ## 3. Signing in and joining
@@ -216,9 +216,10 @@ a club board. What happens after it is up to the board: you may be put
 back on what new members get, or be told at sign-in that the account has
 ended.
 
-## 5. Announcements and house rules
+## 5. News and house rules
 
-**Announcements** and **House rules** open as formatted documents in a
+**News** (the admin's announcements, in a window titled
+**Announcements**) and **House rules** open as formatted documents in a
 window: headings, bold, lists, pictures and links. Links to the web ask
 before they open your browser. Pressing the button again brings the
 open window to the front rather than opening another.
@@ -245,7 +246,7 @@ topic on the right.
 - Your own messages have **Change** (for a while after posting,
   15 minutes on the starter board) and **Delete**.
 - The board shows the forum screen's "N new messages since your last
-  call" on the way in.
+  visit" on the way in.
 
 ## 7. Files
 
@@ -316,7 +317,7 @@ the list: what had arrived is thrown away (and still counts against your
 allowance), so sending it again starts from the beginning. A transfer the
 board refused shows why, with **Retry** to try again (say, once the admin
 has given you more) and **Remove**; it waits for you, even at your next
-call. **Clear finished** tidies up. If the line drops, the queue is kept:
+visit. **Clear finished** tidies up. If the line drops, the queue is kept:
 the next visit carries on from where it stopped. Unfinished downloads wait
 in the same folder as hidden `.part` files. Sizes are counted in 1024s:
 the terminal's MB is the settings' MiB.
@@ -378,7 +379,8 @@ uploading.
 
 ## 8. Search
 
-**Search for a file** on the Files screen opens the **Search** window. Type
+**Search for a file** on the Files screen, or **Search the forums** on
+the Forums screen, opens the **Search** window. Type
 some words and press **Enter**. It finds files, forum messages, documents
 and members: only what you may see. Every word must be there, and the last
 may be the start of a word (`sun` finds "sunset"). Click a result to open
@@ -389,7 +391,7 @@ the message and framed in yellow, and a document in its window. At most
 **Members** are found by their username and by what they wrote about
 themselves (section 15): where they are, their line and the board's
 own profile fields. Each shows their picture, when they joined and
-last called, and those answers. Fields only the admin may see are not
+last visited, and those answers. Fields only the admin may see are not
 shown to you, and not searched. Guests don't get members.
 
 - **Write to …** starts a letter to them.
@@ -398,7 +400,8 @@ shown to you, and not searched. Guests don't get members.
   **Report**. The member isn't told who reported them. You can report a
   profile once. When enough members have, the board hides it until the
   admin has looked: you then see the username with "Hidden from members
-  after reports" and nothing else.
+  after reports", when they became a member and **Write to …**, and
+  nothing else.
 
 ## 9. Chat rooms
 
@@ -443,19 +446,19 @@ people you write to can open them: not the board, not even the admin.
 For this, the terminal makes **keys** for you on each board.
 
 **The first time** you sign in, the terminal makes your keys and asks you
-to choose a **key passphrase** (a few words). The passphrase locks a
+to choose a **key passphrase** (a few words, at least 12 characters). The passphrase locks a
 backup copy of your keys that the board keeps, so you can read your mail
 on another computer. The board never sees the passphrase, and nobody can
 reset it. Leave **Also make a recovery code** ticked: the terminal then
 shows a **recovery code** once, which also opens the backup. Write it
 down or print it, and keep it somewhere safe.
 
-**On later calls:**
+**On later visits:**
 
 - On a computer with a system keyring (most Linux desktops, Windows), the
   keys open by themselves.
 - Without a keyring, the terminal asks for your key passphrase once per
-  call (**Unlock**). **Later** skips it. You can still use the board, but
+  visit (**Unlock**). **Later** skips it. You can still use the board, but
   you can't read or send private messages until you unlock: **Window →
   Keys and safety numbers → Unlock my keys** brings the question back
   (or **Set up my keys**, if you chose **Not now** the first time).

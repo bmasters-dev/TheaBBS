@@ -1681,7 +1681,7 @@ impl EditorView {
             p.names.borrow_mut().clear();
             match &list {
                 _ if !env.online => p.list.append(&label(
-                    "Pictures come from a board: call one to choose from its pictures.",
+                    "Pictures come from a board: connect to one to choose from its pictures.",
                     &["dim-label"],
                 )),
                 None => p.list.append(&label(

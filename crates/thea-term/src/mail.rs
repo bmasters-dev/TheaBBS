@@ -350,7 +350,7 @@ impl MailWin {
                     problems.push(format!("There is no member called {asked}."))
                 }
                 (Some(n), Recipient::NoKeys) => problems.push(format!(
-                    "{n} has not set up private mail yet. They will at their next call."
+                    "{n} has not set up private mail yet. They will at their next visit."
                 )),
                 (Some(n), Recipient::Keys(_)) => {
                     if keys.is_changed(n) {

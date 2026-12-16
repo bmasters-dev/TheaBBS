@@ -941,12 +941,12 @@ async fn an_expired_account_gets_the_boards_template_or_is_refused() {
     );
     let heard = keeper
         .until(|m| match m {
-            ToTerminal::Notify(n) if n.text.contains("tried to call") => Some(n.text.clone()),
+            ToTerminal::Notify(n) if n.text.contains("tried to sign in") => Some(n.text.clone()),
             _ => None,
         })
         .await;
     assert!(
-        heard.starts_with("Night Owl tried to call, but their account has expired."),
+        heard.starts_with("Night Owl tried to sign in, but their account has expired."),
         "{heard}"
     );
 }
@@ -6636,7 +6636,7 @@ async fn the_admin_sees_whos_online_reads_the_log_and_disconnects() {
     .await;
     loop {
         if let AdminNews::Refused(why) = owl.admin_news().await {
-            assert!(why.contains("your own call"), "{why}");
+            assert!(why.contains("your own visit"), "{why}");
             break;
         }
     }

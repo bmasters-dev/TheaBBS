@@ -353,7 +353,7 @@ impl View {
                 let d = tool(
                     "call-stop-symbolic",
                     "Disconnect",
-                    "Ends their call; the reason typed above is shown to them",
+                    "Ends their visit; the reason typed above is shown to them",
                     move || h.run(|s| s.disconnect(connection)),
                 );
                 d.add_css_class("destructive-action");

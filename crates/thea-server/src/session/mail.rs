@@ -279,7 +279,7 @@ impl Session {
                         return self.refuse_mail(
                             channel,
                             &format!(
-                                "{} has not set up private mail yet. They will at their next call.",
+                                "{} has not set up private mail yet. They will at their next visit.",
                                 u.username
                             ),
                         );
