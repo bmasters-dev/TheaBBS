@@ -45,6 +45,8 @@ fn room(r: &SqliteRow) -> Room {
 }
 
 fn check_text(what: &str, s: &str, max: usize) -> Result<String, StoreError> {
+    // Direction marks and invisible characters are taken out (S4).
+    let s = crate::text::plain(s);
     let s = s.trim();
     if s.chars().count() > max || s.chars().any(char::is_control) {
         return Err(StoreError::Refused(format!(

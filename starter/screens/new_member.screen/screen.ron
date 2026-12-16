@@ -22,7 +22,7 @@ Screen(
             Text(rect: (500, 270, 920, 300), text: "This board is not taking new members just now. If you know the admin, ask them to make you an account.", font: Font(face: "sans", size: (0, 32), style: []), color: "black", wrap: true),
             Button(rect: (740, 860, 440, 64), style: Raised(caption: "&Back to sign in"), actions: [Goto("sign_in")]),
         ], else: [
-            Text(rect: (500, 255, 920, 80), text: "Pick a username: 2 to 24 letters, digits, spaces, _ - or ., starting with a letter. Only your username is required.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
+            Text(rect: (500, 255, 920, 80), text: "Pick a username: 2 to 24 letters A to Z (no accents), digits, spaces, _ - or ., starting with a letter. Only your username is required.", font: Font(face: "sans", size: (0, 26), style: []), color: "black", wrap: true),
             Text(rect: (500, 345, 440, 36), text: "Username", font: Font(face: "sans", size: (0, 28), style: []), color: "black"),
             Field(id: "handle", rect: (500, 385, 440, 52), kind: Text(max: 24), label: "Username", required: true),
             Text(rect: (980, 345, 440, 36), text: "Real name (optional)", font: Font(face: "sans", size: (0, 28), style: []), color: "black"),

@@ -24,6 +24,7 @@ pub mod removal;
 pub mod search;
 pub mod stats;
 pub mod templates;
+pub mod text;
 pub mod time;
 mod twostep;
 pub mod username;
@@ -646,8 +647,10 @@ impl Store {
     }
 
     /// Sets them; empty clears. Lengths are the member's to check.
+    /// Direction marks and invisible characters are taken out (S4).
     pub async fn set_profile(&self, user_id: i64, location: &str, about: &str) -> Result<(), StoreError> {
         let blank = |s: &str| {
+            let s = text::plain(s);
             let s = s.trim();
             (!s.is_empty()).then(|| s.to_string())
         };

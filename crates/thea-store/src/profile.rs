@@ -175,7 +175,9 @@ fn days_in(year: i64, month: i64) -> i64 {
 /// A value as typed for `f`, made tidy for storing: `Ok("")` clears it.
 /// The refusal names the field.
 pub fn check_value(f: &ProfileField, value: &str) -> Result<String, String> {
-    let v = value.trim();
+    // Direction marks and invisible characters are taken out (S4).
+    let v = crate::text::plain(value);
+    let v = v.trim();
     if v.is_empty() {
         return Ok(String::new());
     }

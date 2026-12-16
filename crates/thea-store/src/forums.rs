@@ -68,7 +68,9 @@ pub fn valid_forum_name(name: &str) -> bool {
 
 /// A title, trimmed: 1 to [`MAX_TITLE`] characters, no control characters.
 pub fn check_title(title: &str) -> Result<String, StoreError> {
-    let t = title.trim();
+    // Direction marks and invisible characters are taken out (S4).
+    let t = crate::text::plain(title);
+    let t = t.trim();
     if t.is_empty() || t.chars().count() > MAX_TITLE || t.chars().any(char::is_control) {
         return Err(StoreError::Refused(format!(
             "a title has 1 to {MAX_TITLE} characters and no line breaks"

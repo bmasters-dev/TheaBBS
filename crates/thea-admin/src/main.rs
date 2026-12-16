@@ -2280,6 +2280,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
         ["usernames"] => {
             let store = open(config.as_deref()).await?;
             println!("Nobody may join as: {}.", join::reserved(&store).await.join(", "));
+            println!("{}", always_kept_line());
             let held = store.held_usernames().await.map_err(words_of)?;
             if !held.is_empty() {
                 let board_tz = json_string(store.setting(TIME_ZONE).await.map_err(words_of)?.as_deref());
@@ -2289,7 +2290,7 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                     .map(|(h, until)| format!("{h} (until {})", thea_server::stats::date_words(*until, &tz)))
                     .collect();
                 println!("Held after removals: {}.", list.join(", "));
-                println!("`handles allow <handle>` lets one go early.");
+                println!("`usernames allow <username>` lets one go early.");
             }
             Ok(())
         }
@@ -2309,6 +2310,12 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
                 }
                 list.push(username.to_string());
             } else if list.len() == had {
+                if thea_store::username::speaks_for_board(username, &config_board_name(config.as_deref())) {
+                    return Err(format!(
+                        "{username} would pass for the board itself, so nobody may join with it. \
+                         You can still make such an account yourself with `user create`."
+                    ));
+                }
                 if store.release_username(username).await.map_err(words_of)? {
                     note(
                         &store,
@@ -3599,6 +3606,21 @@ fn words_of(e: StoreError) -> String {
 
 /// The board's settings file: `--config` (a file or a board folder), else
 /// `./thea-server.toml`, else the system one.
+/// The board's name, or nothing when its settings file cannot be read.
+fn config_board_name(given: Option<&str>) -> String {
+    thea_server::config::Config::load(&config_path(given))
+        .map(|c| c.board.name)
+        .unwrap_or_default()
+}
+
+/// The names nobody may join with whatever the list says (S3).
+fn always_kept_line() -> String {
+    format!(
+        "Always kept, as they would pass for the board itself: {}, the board's own name, and guests' names such as Guest 2.",
+        thea_store::username::BOARD_VOICE.join(", ")
+    )
+}
+
 fn config_path(given: Option<&str>) -> PathBuf {
     match given {
         Some(p) if Path::new(p).is_dir() => Path::new(p).join("thea-server.toml"),

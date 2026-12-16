@@ -93,8 +93,12 @@ when = "weekly on Sunday at 04:00"
   board replaces an installed add-on only with a newer version by the
   same author; anything else the admin must ask for.
 - **title** (at most 40 characters), **author** (60) and **about** (500)
-  are one line each: no line breaks or control characters. The admin
-  reads them before granting.
+  are one line each: no line breaks, control characters, direction marks
+  or zero-width characters. The admin reads them before granting. The
+  title signs your add-on's notices and messages, so it may not pass for
+  the board (`Board`, `The admin`, `System` and the like), and a board
+  refuses an add-on whose title is the board's own name or another
+  installed add-on's title.
 - **capabilities** lists what it asks to do (section 5). The board reads
   the component's imports when it loads it and refuses it if they ask
   for more than this list, so the list is always honest.

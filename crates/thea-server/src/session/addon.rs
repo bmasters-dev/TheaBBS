@@ -151,7 +151,14 @@ impl Session {
             .await;
         let said = match r {
             Some(Ok(())) => return,
-            Some(Err(Error::Said(why))) => why,
+            // Signed with its title, so it can't pass for the board (S21).
+            Some(Err(Error::Said(why))) => format!("{title}: {}", thea_store::text::plain(&why)),
+            // It stopped working on the way: its notice has said so
+            // already, and one message is enough (S21).
+            _ if self.board.addons.is_broken(name) => {
+                self.close_slot(channel);
+                return;
+            }
             _ => format!("{title} is not working just now. Please try again later."),
         };
         self.close_slot(channel);
@@ -541,7 +548,13 @@ impl Session {
             // changed (a poll's results, say).
             Some(Ok(Reply::Say(text))) => {
                 self.reshow().await;
-                self.message(&text);
+                // Signed with its title, so it can't pass for the board (S21).
+                let title = self
+                    .board
+                    .addons
+                    .title(addon)
+                    .unwrap_or_else(|| addon.to_string());
+                self.message(&format!("{title}: {}", thea_store::text::plain(&text)));
             }
             // A refusal is shown on the form, with what was typed kept.
             Some(Err(Error::Said(why))) => self.again(&why, &form).await,

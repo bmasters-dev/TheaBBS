@@ -98,7 +98,10 @@ pub fn check(res: &Resolution, fields: &[(u32, FieldValue)]) -> Result<Form, Ref
             }
             (kind, v) => {
                 let text = match v {
-                    Some(FieldValue::Text(t)) => t.clone(),
+                    // Member text loses direction marks and invisible
+                    // characters (S4); a password is taken as typed.
+                    Some(FieldValue::Text(t)) if *kind == FieldKind::Password => t.clone(),
+                    Some(FieldValue::Text(t)) => thea_store::text::plain(t),
                     _ => String::new(),
                 };
                 if text.chars().any(|c| c.is_control() && c != '\n' && c != '\t') {

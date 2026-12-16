@@ -16,6 +16,42 @@ pub const RESERVED: [&str; 9] = [
     "nobody",
 ];
 
+/// Names that would pass for the board's own voice (S3): the board's
+/// notices are titled "Board", a removed member's posts are by "a former
+/// member", and so on. Nobody may join with these, whatever the board's
+/// `board.reserved_usernames` says; the admin can still make such an
+/// account with `thea-admin`.
+pub const BOARD_VOICE: [&str; 14] = [
+    "board",
+    "the board",
+    "this board",
+    "a former member",
+    "former member",
+    "the admin",
+    "an admin",
+    "admins",
+    "moderator",
+    "the moderator",
+    "support",
+    "staff",
+    "everyone",
+    "a member",
+];
+
+/// Whether `username` would pass for the board's own voice: one of
+/// [`BOARD_VOICE`], the board's own name, or a guest's name ("Guest 4"),
+/// compared the way handles are.
+pub fn speaks_for_board(username: &str, board_name: &str) -> bool {
+    let k = key(username);
+    if BOARD_VOICE.iter().any(|r| key(r) == k) || (!board_name.trim().is_empty() && key(board_name) == k) {
+        return true;
+    }
+    // Guests are called "Guest 1", "Guest 2"… (with or without the space).
+    k.strip_prefix("guest")
+        .map(|rest| rest.trim_start_matches([' ', '_', '-', '.']))
+        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// Why a handle was refused, in words for the member.
 pub fn check(username: &str) -> Result<(), &'static str> {
     let n = username.chars().count();
@@ -29,7 +65,7 @@ pub fn check(username: &str) -> Result<(), &'static str> {
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-' | '.'))
     {
-        return Err("a username has only letters, digits, spaces, _ - and .");
+        return Err("a username has only the letters A to Z (no accents), digits, spaces, _ - and a dot");
     }
     if username.ends_with(' ') {
         return Err("a username does not end with a space");
@@ -94,5 +130,25 @@ mod tests {
         assert_eq!(key("NIGHT OWL"), "night owl");
         assert!(is_reserved("SysOp"));
         assert!(!is_reserved("Admin Jr"));
+    }
+
+    #[test]
+    fn the_boards_voice_is_kept() {
+        for name in [
+            "Board",
+            "a former member",
+            "A  Former Member",
+            "The Admin",
+            "STAFF",
+            "Guest 2",
+            "guest12",
+            "Night Owl BBS",
+        ] {
+            assert!(speaks_for_board(name, "Night Owl BBS"), "{name}");
+        }
+        for name in ["Boardwalk", "Guest Star", "Ann", "Guestly2", "Staffan"] {
+            assert!(!speaks_for_board(name, "Night Owl BBS"), "{name}");
+        }
+        assert!(!speaks_for_board("Ann", ""));
     }
 }

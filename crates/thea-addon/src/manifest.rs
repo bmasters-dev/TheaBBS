@@ -264,10 +264,48 @@ struct RawSetting {
 /// The flag no add-on may set or clear: it holds every admin power.
 pub const ADMIN_FLAG: &str = "admin";
 
-/// Whether `c` would change how text around it is shown: control
-/// characters, and the marks that turn text right to left.
+/// Whether `c` would change how text around it is shown, or is not seen:
+/// control characters, the marks that turn text right to left, and
+/// zero-width characters.
 fn unruly(c: char) -> bool {
-    c.is_control() || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    c.is_control()
+        || matches!(
+            c,
+            '\u{061c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{2069}'
+                | '\u{feff}'
+        )
+}
+
+/// Titles that would pass for the board itself or its people (S21): an
+/// add-on's notices are signed with its title.
+const BOARD_VOICE: [&str; 14] = [
+    "board",
+    "the board",
+    "this board",
+    "admin",
+    "the admin",
+    "administrator",
+    "sysop",
+    "system",
+    "moderator",
+    "staff",
+    "support",
+    "theabbs",
+    "thea",
+    "a former member",
+];
+
+/// Whether a title would pass for the board's own voice.
+pub fn speaks_for_board(title: &str) -> bool {
+    let t = title
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    BOARD_VOICE.contains(&t.as_str())
 }
 
 /// Text an add-on wrote, safe to print in a list an admin reads: one line,
@@ -383,6 +421,11 @@ impl Manifest {
             return Err("title is empty".into());
         }
         check_text("title", &title, 40)?;
+        if speaks_for_board(&title) {
+            return Err(format!(
+                "title: {title:?} would pass for the board itself; give the add-on a name of its own"
+            ));
+        }
         check_text("author", &raw.author, 60)?;
         check_text("about", &raw.about, 500)?;
         if raw.settings.len() > 40 {
@@ -648,6 +691,9 @@ mod tests {
             "name = \"x\"\nversion = \"1\"\nabout = \"a \\u202e reversed\"",
             "name = \"x\"\nversion = \"1\"\ncapabilities = [\"users.flags\"]\nflags = [\"admin\"]",
             "name = \"x\"\nversion = \"1\"\nflags = [\"winner\"]",
+            "name = \"x\"\nversion = \"1\"\ntitle = \"Board\"",
+            "name = \"x\"\nversion = \"1\"\ntitle = \"The  Admin\"",
+            "name = \"x\"\nversion = \"1\"\ntitle = \"Tri\\u200bvia\"",
         ];
         for text in bad {
             assert!(Manifest::parse(text).is_err(), "{text}");

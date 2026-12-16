@@ -1511,6 +1511,17 @@ async fn each_join_mode() {
         matches!(m, ToTerminal::SignedIn { .. }),
         "no longer reserved: {m:?}"
     );
+    // Names that pass for the board itself are kept whatever the list
+    // says (S3).
+    for name in ["Board", "a former member", "The  Admin", "Guest 2"] {
+        let (t, m) = try_join(&b, name, None).await;
+        assert!(!matches!(m, ToTerminal::SignedIn { .. }), "{name}: {m:?}");
+        assert!(
+            error_on(&t).contains("kept for the board"),
+            "{name}: {:?}",
+            t.texts()
+        );
+    }
 }
 
 #[tokio::test]
@@ -7400,7 +7411,7 @@ async fn addon_values_generated_items_and_forms() {
     .await;
     let got = t.sync().await;
     assert!(
-        got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s == "Hello, Ann.")),
+        got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s == "Hello: Hello, Ann.")),
         "{got:?}"
     );
 
@@ -7795,7 +7806,7 @@ async fn a_member_votes_in_the_poll() {
     t.submit("V", vec![("Your answer", text("Coffee"))]).await;
     let got = t.sync().await;
     assert!(
-        got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s == "Thank you for voting.")),
+        got.iter().any(|m| matches!(m, ToTerminal::Dialog { kind: thea_proto::msg::DialogKind::Message(s), .. } if s.ends_with(": Thank you for voting."))),
         "{got:?}"
     );
     let texts = t.texts();

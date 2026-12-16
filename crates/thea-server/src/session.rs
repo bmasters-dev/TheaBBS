@@ -1619,7 +1619,9 @@ impl Session {
             && thea_store::check_password(form.get("password")).is_ok();
         let refusal = if let Err(why) = username::check(&username) {
             Some(format!("{}{}.", why[..1].to_uppercase(), &why[1..]))
-        } else if username::is_reserved_in(&username, &reserved) {
+        } else if username::is_reserved_in(&username, &reserved)
+            || username::speaks_for_board(&username, &self.board.config.board.name)
+        {
             Some("That username is kept for the board. Please choose another.".into())
         } else if store.username_held(&username).await.unwrap_or(true) {
             // A removed member's, for a while (#62): said as taken, which

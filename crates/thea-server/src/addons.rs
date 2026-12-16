@@ -178,6 +178,38 @@ pub async fn install(
             return Err(e.into());
         }
     };
+    // Its title is what members see on its notices and windows: not the
+    // board's own name, nor another installed add-on's title (S21).
+    let same = |t: &str| {
+        t.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+            == manifest
+                .title
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase()
+    };
+    let clash = if same(&config.board.name) {
+        Some("the board's own name".to_string())
+    } else {
+        store
+            .addons()
+            .await
+            .unwrap_or_default()
+            .iter()
+            .filter(|r| r.name != manifest.name)
+            .filter_map(|r| Manifest::load(&dir.join(&r.name)).ok())
+            .find(|m| same(&m.title))
+            .map(|m| format!("the title of the add-on {}", m.name))
+    };
+    if let Some(what) = clash {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(format!(
+            "This add-on's title, {}, is {what}; members could not tell them apart.",
+            plain(&manifest.title, 40)
+        )
+        .into());
+    }
     let dest = dir.join(&manifest.name);
     let before = Manifest::load(&dest).ok();
     let other_author = before.as_ref().is_some_and(|b| b.author != manifest.author);
@@ -767,6 +799,12 @@ impl Runtime {
     /// A running add-on's title.
     pub fn title(&self, name: &str) -> Option<String> {
         lock(&self.running).get(name).map(|r| r.title.clone())
+    }
+
+    /// Whether an add-on has stopped working and waits to start again
+    /// (its members with a window open have been told).
+    pub fn is_broken(&self, name: &str) -> bool {
+        lock(&self.running).get(name).is_some_and(|r| r.broken.is_some())
     }
 
     /// The manifest of a running add-on that has `hook`.

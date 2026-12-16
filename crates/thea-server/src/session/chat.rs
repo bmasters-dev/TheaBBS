@@ -14,9 +14,10 @@ use tracing::{info, warn};
 const BACKLOG: i64 = 30;
 
 /// A line from a member: control characters become spaces, the ends are
-/// trimmed, and it is cut to [`MAX_LINE`] characters.
+/// trimmed, direction marks and invisible characters go (S4), and it is
+/// cut to [`MAX_LINE`] characters.
 fn clean(s: &str) -> String {
-    let s: String = s
+    let s: String = thea_store::text::plain(s)
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .take(MAX_LINE)

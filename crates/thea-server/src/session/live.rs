@@ -26,9 +26,10 @@ pub(super) struct ChatRequest {
 }
 
 /// A line of text from a member: control characters become spaces, the
-/// ends are trimmed, and it is cut to `max` characters.
+/// ends are trimmed, direction marks and invisible characters go (S4),
+/// and it is cut to `max` characters.
 fn line(s: &str, max: usize) -> String {
-    let s: String = s
+    let s: String = thea_store::text::plain(s)
         .chars()
         .map(|c| if c.is_control() && c != '\n' { ' ' } else { c })
         .take(max)
@@ -37,7 +38,7 @@ fn line(s: &str, max: usize) -> String {
 }
 
 /// Said when a member without keys tries to page someone.
-const NO_KEYS_TO_PAGE: &str = "Private chats need your keys for private messages. Set them up in Window, Keys and safety numbers, then page again.";
+const NO_KEYS_TO_PAGE: &str = "Private chats need your keys for private messages. Set them up in Window, Keys and safety numbers, then send the chat request again.";
 
 impl Session {
     /// Where other sessions leave this one's live events, once signed in.

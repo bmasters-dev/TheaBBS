@@ -88,7 +88,9 @@ impl Store {
     }
 
     pub async fn set_real_name(&self, user_id: i64, name: Option<&str>) -> Result<(), StoreError> {
-        let name = name.map(str::trim).filter(|n| !n.is_empty());
+        // Direction marks and invisible characters are taken out (S4).
+        let name = name.map(crate::text::plain);
+        let name = name.as_deref().map(str::trim).filter(|n| !n.is_empty());
         if name.is_some_and(|n| n.chars().count() > 60 || n.chars().any(char::is_control)) {
             return Err(StoreError::Refused("a real name has up to 60 characters".into()));
         }

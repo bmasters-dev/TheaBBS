@@ -386,6 +386,11 @@ Each command with no value after it shows the current setting.
   them grayed out ("after approval"); `hide` hides them.
 - **usernames**: names nobody may join with (`admin` and the like).
   `usernames reserve <username>` adds one; `usernames allow <username>` removes it.
+  Besides that list, nobody may ever join with a name that would pass for
+  the board itself: `Board`, `a former member`, `The admin`, `moderator`,
+  `staff`, `support` and the like, the board's own name, or a guest's
+  name such as `Guest 2`. `usernames` lists them. You can still make such
+  an account yourself with `user create`.
 
 ## 5. Members
 

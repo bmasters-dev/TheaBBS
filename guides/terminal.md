@@ -109,11 +109,16 @@ close, and you sign in again.
   The house rules are on the right; tick **I agree to the house rules**
   to join.
   - A **username** has 2 to 24 characters: it starts with a letter, and
-    may have letters, digits, spaces, `_`, `-` and `.`. Case doesn't
+    may have the letters A to Z (without accents), digits, spaces, `_`,
+    `-` and `.`. Names that would pass for the board itself (`Board`,
+    `The admin`, `Guest 2`, the board's name…) are kept for it. Case doesn't
     matter when you sign in (`ann` is `Ann`), and nobody else can take a
     username that differs from yours only in case.
   - A **password** has at least 10 characters. A few words make a good
     one.
+  - Your real name, and later **Where you are** and **A line about you**,
+    are kept as plain text: marks that turn text around and characters
+    that can't be seen are taken out.
   - If the board turns the form down for something else (a username
     already taken, say), your passwords stay filled in; if the passwords
     were the problem, type them again.
