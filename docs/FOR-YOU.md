@@ -6,6 +6,11 @@ Items are deleted as they're done (tell Claude, which keeps this file).
 
 ## To do
 
+- [ ] **Check the choices made while fixing the end-of-M11 findings (D-107).** The fix
+  agents took the safest option wherever a finding needed a decision; D-107 in
+  `docs/DECISIONS.md` lists them (music songs that don't fit aren't started, command-line
+  removals now need `--yes` in scripts, names like "staff" or "support" can't be joined with,
+  and so on). Say if any should go the other way.
 - [ ] **For M8: a key to sign the packages (D-86, question 2).** When
   you are at the machine, tell Claude and it walks you through it step
   by step: a new OpenPGP key for TheaBBS releases only, its main key

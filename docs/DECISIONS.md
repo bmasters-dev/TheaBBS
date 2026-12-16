@@ -1028,3 +1028,33 @@ light and dark modes too." Built in M11 as step 11.6d, asked one question at a t
   theme in use. Where the desktop's icon theme has a fitting standard icon it is used; the
   rest are drawn for TheaBBS, also symbolic, and ship inside the programs.
 
+### D-107 Choices made while fixing the end-of-M11 findings (2026-12-15, to be checked)
+
+Taken by the fix agents as the conservative option (#126–#145), logged for the admin to check
+in FOR-YOU:
+
+- **Sign-in**: a remembered board key is never replaced without the red warning, even by a
+  valid certificate (#126); wrong tries lock a username only from the address that tried it,
+  and an address after 20 tries over any names (#128, the admin's choice).
+- **Joining**: names that pass for the board's voice ("Board", "a former member", "The admin",
+  "moderator", "staff", "support", the board's own name, "Guest 2"…) are always refused at
+  joining; `user create` can still make one. Direction marks and invisible characters are
+  taken out of member text silently.
+- **Music**: a song that doesn't fit what is left of the allowance is not started (Download
+  keeps it instead); every play counts.
+- **Add-ons**: one replaced by another author's starts afresh, switched off, with nothing of
+  the old one's settings or notes; an add-on value on a screen whose add-on isn't running
+  shows blank; add-on titles may not pass for the board or repeat another's.
+- **Running a board**: every removal on the command line asks first, so scripts need `--yes`;
+  the only admin is let in after their last day under `refuse` (and the log says so); a
+  missing `tls/key.pem` or `cert.pem` stops the board with the file named, rather than making
+  a new key; a missing home screen or screens folder is a warning, not a refusal; admin
+  entries about a member are filed under the member; backups use the board's time zone.
+- **Builder**: at the set time the board publishes only what **Publish** would accept (the
+  set time is dropped otherwise); the earlier of two overlapping items takes the click, as the
+  format says; Select all and Delete skip locked items; a full snap box refuses drops; an empty
+  condition means `true`.
+- **Terminal**: on screens with typing fields, a letter key presses no button (Alt+letter
+  does); the News greeting names nobody; the Files window opens at 1200×760; F3 Mail is gray
+  unless approved and not a guest.
+
