@@ -62,7 +62,7 @@ pub fn fill_toolbox(app: &Shared, ui: &Ui) {
         h.add_css_class("dim-label");
         h.set_xalign(0.0);
         h.set_margin_start(10);
-        h.set_margin_top(8);
+        h.set_margin_top(4);
         ui.toolbox.append(&h);
         let flow = flow();
         for tool in tools.iter().copied() {
@@ -109,13 +109,14 @@ pub fn fill_toolbox(app: &Shared, ui: &Ui) {
     }
 }
 
-/// A row of square toolbox buttons, four across.
+/// A row of square toolbox buttons, four across or more.
 fn flow() -> gtk::FlowBox {
     let flow = gtk::FlowBox::new();
     flow.set_selection_mode(gtk::SelectionMode::None);
     flow.set_homogeneous(true);
     flow.set_min_children_per_line(4);
-    flow.set_max_children_per_line(4);
+    // More across when the dock is wide enough (#145 B25).
+    flow.set_max_children_per_line(6);
     flow.set_column_spacing(2);
     flow.set_row_spacing(2);
     flow.set_margin_start(8);
