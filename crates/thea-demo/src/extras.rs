@@ -1,7 +1,8 @@
 //! The rest of a lived-in board: reports waiting for the admin, a hidden
 //! profile, invitations, messages left for the admin, broadcasts, the
 //! board's own letters waiting in mailboxes, credits, a last day coming
-//! up, the sample add-ons with their history, and the documents.
+//! up, the sample add-ons with their history, the documents, and the
+//! starter bookmarks.
 
 use crate::files::credits;
 use crate::people::{ADMIN, DEMO, Role};
@@ -60,6 +61,7 @@ pub async fn fill(d: &mut Demo) -> R<()> {
     mail_log(d);
     addons(d).await?;
     documents(d)?;
+    bookmarks(d).await?;
     jobs(d).await?;
     admin_name(d)?;
     Ok(())
@@ -705,6 +707,45 @@ fn documents(d: &mut Demo) -> R<()> {
     }
     let _ = std::fs::remove_dir_all(&work);
     d.count("documents written", n);
+    Ok(())
+}
+
+/// The starter bookmarks (D-118), and a copy for every member made
+/// before them, so Visitor's sidebar shows something from the start.
+async fn bookmarks(d: &mut Demo) -> R<()> {
+    let store = &d.store;
+    let forum = |name: &'static str| async move {
+        let f = store.forum_by_name(name).await.map_err(st)?;
+        f.map(|f| f.id.to_string()).ok_or(format!("no forum {name}"))
+    };
+    let library = |name: &'static str| async move {
+        let l = store.library_by_name(name).await.map_err(st)?;
+        l.map(|l| l.id.to_string()).ok_or(format!("no library {name}"))
+    };
+    let favorites = store.add_category(None, "Favorites").await.map_err(st)?;
+    let reading = store.add_category(None, "Read and listen").await.map_err(st)?;
+    let marks = [
+        (favorites, "screen", "games".to_string(), "Games corner"),
+        (favorites, "screen", "daily_code".to_string(), "Daily Code"),
+        (favorites, "chat", "lobby".to_string(), "Lobby"),
+        (favorites, "forum", forum("main").await?, "General chat"),
+        (reading, "document", "announcements".to_string(), "News"),
+        (reading, "document", "rules".to_string(), "House rules"),
+        (reading, "document", "cloud-atlas".to_string(), "Cloud atlas"),
+        (reading, "library", library("songs").await?, "Songs"),
+        (reading, "library", library("gallery").await?, "Cloud pictures"),
+    ];
+    for (category, kind, target, label) in &marks {
+        store
+            .add_bookmark(None, Some(*category), kind, target, label)
+            .await
+            .map_err(st)?;
+    }
+    let ids: Vec<i64> = d.people.iter().map(|p| p.id).collect();
+    for id in &ids {
+        d.store.copy_bookmarks(None, Some(*id)).await.map_err(st)?;
+    }
+    d.count("starter bookmarks", marks.len() as i64);
     Ok(())
 }
 

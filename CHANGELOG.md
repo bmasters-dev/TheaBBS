@@ -29,6 +29,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **The Cloud Nine demo has all the sample games**: its Games corner now has Five Tricks and
   Daily Code beside Trivia and the poll, and Greeter welcomes anyone who joins. Daily Code
   has a screen of its own, where it plays in an add-on box beside how to play it.
+- **The Cloud Nine demo has starter bookmarks**: Favorites and Read and listen, which every
+  member, Visitor included, starts with, so the bookmarks sidebar shows what it is for.
 
 ## [0.12.0] - 2026-12-18
 

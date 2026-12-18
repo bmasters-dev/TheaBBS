@@ -66,6 +66,11 @@ that sets them up. So the first person to set up Visitor's mail keys gets the
 letters waiting for it, and the next people can't read those letters. On a fresh
 build nobody has set them up yet.
 
+Every member, Visitor included, starts with the board's starter bookmarks: a
+**Favorites** category (the Games corner, Daily Code, the Lobby and General
+chat) and **Read and listen** (the news, the house rules, the cloud atlas, Songs
+and Cloud pictures). Press **Ctrl+B** to show them.
+
 ## How the art was made
 
 The pictures, songs and videos were made on a local computer with ComfyUI. The
