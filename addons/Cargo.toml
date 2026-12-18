@@ -5,7 +5,7 @@ resolver = "3"
 members = ["theabbs-addon", "hello", "probe", "trivia", "poll", "tricks", "daily_code", "greeter"]
 
 [workspace.package]
-version = "0.14.0-dev"
+version = "0.13.1"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
