@@ -4543,7 +4543,7 @@ dependencies = [
 
 [[package]]
 name = "thea-addon"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "blake3",
  "serde",
@@ -4558,7 +4558,7 @@ dependencies = [
 
 [[package]]
 name = "thea-admin"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "jiff",
  "rpassword",
@@ -4575,7 +4575,7 @@ dependencies = [
 
 [[package]]
 name = "thea-build"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "gtk4",
  "image",
@@ -4595,7 +4595,7 @@ dependencies = [
 
 [[package]]
 name = "thea-canvas"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "gtk4",
  "thea-proto",
@@ -4606,7 +4606,7 @@ dependencies = [
 
 [[package]]
 name = "thea-conf"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "gtk4",
  "jiff",
@@ -4625,7 +4625,7 @@ dependencies = [
 
 [[package]]
 name = "thea-demo"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "getrandom 0.4.4",
  "image",
@@ -4642,7 +4642,7 @@ dependencies = [
 
 [[package]]
 name = "thea-e2e"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "age",
  "blake3",
@@ -4659,18 +4659,18 @@ dependencies = [
 
 [[package]]
 name = "thea-expr"
-version = "0.12.0"
+version = "0.13.0-dev"
 
 [[package]]
 name = "thea-icons"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "gtk4",
 ]
 
 [[package]]
 name = "thea-net"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "blake3",
  "rcgen",
@@ -4687,7 +4687,7 @@ dependencies = [
 
 [[package]]
 name = "thea-proto"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "ciborium",
  "serde",
@@ -4699,7 +4699,7 @@ dependencies = [
 
 [[package]]
 name = "thea-render"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "cosmic-text",
  "image",
@@ -4712,7 +4712,7 @@ dependencies = [
 
 [[package]]
 name = "thea-rtext"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "ciborium",
  "pulldown-cmark",
@@ -4724,7 +4724,7 @@ dependencies = [
 
 [[package]]
 name = "thea-screen"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "blake3",
  "regex",
@@ -4739,7 +4739,7 @@ dependencies = [
 
 [[package]]
 name = "thea-server"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -4781,11 +4781,11 @@ dependencies = [
 
 [[package]]
 name = "thea-spell"
-version = "0.12.0"
+version = "0.13.0-dev"
 
 [[package]]
 name = "thea-store"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -4801,7 +4801,7 @@ dependencies = [
 
 [[package]]
 name = "thea-term"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "blake3",
  "ciborium",
@@ -4833,7 +4833,7 @@ dependencies = [
 
 [[package]]
 name = "thea-update"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "gtk4",
  "rustls",
@@ -4845,7 +4845,7 @@ dependencies = [
 
 [[package]]
 name = "thea-view"
-version = "0.12.0"
+version = "0.13.0-dev"
 dependencies = [
  "gtk4",
  "tempfile",
