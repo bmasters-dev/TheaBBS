@@ -122,11 +122,22 @@ Change `192.168.1.0/24` to your own network.
 
 ### Updates
 
-For now, a new version of TheaBBS is installed by hand: download its two
-`.deb`s from the releases page and install them as above. (Once the
-TheaBBS package source exists, updates will come with your system's own
-updates.) TheaBBS itself never looks for them. Before a new version is unpacked, the package makes a
-backup of the board (section 14), and refuses to go on if it can't.
+**Check for updates…**, in the main menu (☰, at the right of the
+header bar) of TheaBBS Configuration and of the screen builder, asks
+GitHub whether a newer TheaBBS is out, and shows what's new in it. Its
+**Update** button downloads the new version's packages, checks that
+they arrived exactly as GitHub lists them, and installs them; your
+computer asks for your password. Then close the program and open it
+again (**Reopen now** does both). It updates all the TheaBBS packages
+on the computer, the terminal's included. TheaBBS only looks when you
+choose it, never by itself; on a walled-garden board (section 4) it
+doesn't look at all, and you install new versions by hand.
+
+By hand: download the new version's two `.deb`s from the releases page
+and install them as above. (Once the TheaBBS package source exists,
+updates will also come with your system's own updates.) Before a new
+version is unpacked, the package makes a backup of the board (section
+14), and refuses to go on if it can't.
 
 If the board is open during an update, it goes on with the old version.
 Within a minute it notices the new one and says, once, "TheaBBS 0.12.0
@@ -409,8 +420,9 @@ Each command with no value after it shows the current setting.
   Only you make accounts: nobody can join, invitation codes stop
   working and guests can't come in, whatever `join` and `guests` say.
   And the board never connects out to anything, updates included.
-  (Today it makes no outgoing connections anyway; every feature that
-  would, such as updates later on, checks the switch and stays off.)
+  (**Check for updates** in TheaBBS Configuration and the screen builder
+  says updates are off, and every later feature that would connect out
+  checks the switch too.)
   `off` brings joining and guests back exactly as they were. The
   activity log notes each change. Unlike `access local`, switching it on
   doesn't end visits: a guest already on stays until their visit ends.

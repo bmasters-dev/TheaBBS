@@ -20,6 +20,7 @@ thea-rtext = { path = "../thea-rtext" }
 thea-expr = { path = "../thea-expr" }
 thea-server = { path = "../thea-server" }
 thea-store = { path = "../thea-store" }
+thea-update = { path = "../thea-update" }
 tokio = { version = "1.54.2", features = ["rt"] }
 toml_edit = "0.25.21"
 

@@ -21,7 +21,10 @@ pub struct Version {
 
 impl Version {
     pub fn parse(text: &str) -> Option<Version> {
-        let text = text.trim();
+        // Debian writes `0.8.0-dev` as `0.8.0~dev`; a tag adds a `v`.
+        let text = text.trim().trim_start_matches('v');
+        let text = text.replace('~', "-");
+        let text = text.as_str();
         let (main, pre) = match text.split_once('-') {
             Some((m, p)) => (m, Some(p.to_string())),
             None => (text, None),
@@ -36,6 +39,17 @@ impl Version {
     /// Whether this is a version still being made (`-dev`).
     pub fn is_pre(&self) -> bool {
         self.pre.is_some()
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let numbers: Vec<String> = self.numbers.iter().map(u64::to_string).collect();
+        f.write_str(&numbers.join("."))?;
+        match &self.pre {
+            Some(p) => write!(f, "-{p}"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -295,6 +309,8 @@ mod tests {
         assert!(v("0.10.0") > v("0.9.0"));
         assert_eq!(v("0.8"), v("0.8.0"));
         assert!(Version::parse("soon").is_none());
+        assert_eq!(v("v0.11.2"), v("0.11.2"));
+        assert_eq!(v("0.8.0~dev"), v("0.8.0-dev"));
     }
 
     #[test]

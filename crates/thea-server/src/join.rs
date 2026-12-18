@@ -95,6 +95,29 @@ pub async fn walled_garden(store: &Store) -> bool {
     )
 }
 
+/// Whether the board whose settings file is `config` is a walled garden,
+/// for programs that don't otherwise open its database (the screen
+/// builder's **Check for updates**, D-114). A board that can't be read
+/// counts as one: nothing connects out on a guess.
+pub fn walled_garden_at(config: &std::path::Path) -> bool {
+    let Ok(c) = crate::config::Config::load(config) else {
+        return true;
+    };
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+        return true;
+    };
+    rt.block_on(async {
+        match Store::open(&c.path(&c.paths.database)).await {
+            Ok(store) => {
+                let on = walled_garden(&store).await;
+                store.close().await;
+                on
+            }
+            Err(_) => true,
+        }
+    })
+}
+
 pub async fn set_walled_garden(store: &Store, on: bool) -> Result<(), thea_store::StoreError> {
     store
         .set_setting(WALLED_GARDEN, if on { "true" } else { "false" })

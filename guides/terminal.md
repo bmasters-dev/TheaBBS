@@ -24,8 +24,12 @@ sudo apt install ./theabbs-terminal_0.11.0_amd64.deb
 ```
 
 You get `thea-term`, the screen viewer `thea-view`, and **TheaBBS
-Terminal** in your menu. For a newer version, download its `.deb` and
-install it the same way. Videos play once the GStreamer plugins are
+Terminal** in your menu. For a newer version, choose **Help → Check for
+updates…**: it asks GitHub (only then) whether one is out and shows
+what's new; **Update** downloads it, checks it, and installs it, asking
+for your computer's password; then **Reopen now** starts the new
+version (ending a visit, if you're on a board). Or download its `.deb`
+and install it the same way as the first. Videos play once the GStreamer plugins are
 installed, which a Debian desktop normally has.
 
 On other systems, ask your admin for the `thea-term` program, or build it

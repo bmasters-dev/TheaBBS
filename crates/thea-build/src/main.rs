@@ -304,7 +304,31 @@ fn build(app: &gtk::Application, dirs: Dirs, fonts: Fonts, start: Option<&str>) 
         }
         zoom.set_menu_model(Some(&menu));
     }
-    // The Publish button, rightmost, goes in once the app is made.
+    // The main menu, rightmost as on the desktop (D-114).
+    {
+        let menu = gio::Menu::new();
+        menu.append(Some("Check for updates…"), Some("win.check-updates"));
+        let main_menu = thea_icons::menu(
+            "open-menu-symbolic",
+            "Main menu",
+            "Checking for updates",
+            menu.upcast_ref(),
+        );
+        // F10 opens it, as the desktop's own apps do.
+        main_menu.set_primary(true);
+        header.pack_end(&main_menu);
+        // Asks GitHub only when chosen, and never for a walled garden.
+        let check = gio::SimpleAction::new("check-updates", None);
+        let w = window.clone();
+        let config = dirs.board.join("thea-server.toml");
+        check.connect_activate(move |_, _| {
+            let blocked =
+                thea_server::join::walled_garden_at(&config).then(|| thea_update::WALLED_GARDEN.to_string());
+            thea_update::check_for_updates(&w, "thea-build", blocked);
+        });
+        window.add_action(&check);
+    }
+    // The Publish button, next, goes in once the app is made.
     let publish_slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     header.pack_end(&publish_slot);
     header.pack_end(&zoom);

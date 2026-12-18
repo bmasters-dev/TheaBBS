@@ -229,6 +229,10 @@ impl MainUi {
         windows.prepend_section(None, &screen);
         bar.append_submenu(Some("_Window"), &windows);
         append_menus(&bar, &facts.screen, "win.screen-menu");
+        // Last, after the board's own menus, as Help usually is (D-114).
+        let help = gio::Menu::new();
+        help.append(Some("Check for _updates…"), Some("win.check-updates"));
+        bar.append_submenu(Some("_Help"), &help);
         // A new bar in place of the old one, not a new model for it: GTK
         // 4.18 keeps a pointer to the item under the mouse when the bar's
         // items are rebuilt, and crashed when the mouse then moved on (the
@@ -342,6 +346,13 @@ fn actions(window: &gtk::ApplicationWindow) {
     plain("raise-all", |a| a.raise(None));
     plain("try-editor", App::open_try_editor);
     plain("keys", App::open_keys);
+    {
+        // Asks GitHub only when chosen (D-114).
+        let a = gio::SimpleAction::new("check-updates", None);
+        let w = window.clone();
+        a.connect_activate(move |_, _| thea_update::check_for_updates(&w, "thea-term", None));
+        window.add_action(&a);
+    }
     // A check in the menu: its state follows the setting (see refresh).
     let sounds = gio::SimpleAction::new_stateful("sounds", None, &true.to_variant());
     sounds.connect_activate(|a, _| {

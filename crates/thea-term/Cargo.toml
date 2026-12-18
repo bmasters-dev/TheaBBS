@@ -24,6 +24,7 @@ thea-proto = { path = "../thea-proto" }
 thea-render = { path = "../thea-render" }
 thea-rtext = { path = "../thea-rtext" }
 thea-spell = { path = "../thea-spell" }
+thea-update = { path = "../thea-update" }
 thea-screen = { path = "../thea-screen" }
 ron = "0.12.3"
 serde = { version = "1", features = ["derive"] }

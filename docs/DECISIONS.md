@@ -1149,3 +1149,36 @@ video sent before it plays, asked that the screen hold only the thumbnail and th
 - Videos play on the main screen only; add-on windows show the poster.
 - Protocol 1.3. A 1.2 terminal gets the poster as an `Image` (or a dark `Rect`), keeping item
   order, so its controls still line up.
+
+### D-114 Check for updates, and update, from the apps (decided 2026-12-17)
+
+The user expected updating to work like this: **Help → Check for updates**, the update runs,
+close and reopen the app, and it's the new version; the terminal updated the same way, apart
+from the admin apps. TheaBBS had nothing of the kind: D-90 left updates to the system's own
+updater, which needs the package source, which waits for the signing key (D-110), so every
+update meant downloading `.deb`s by hand. Asked how hard it would be, then to go ahead.
+
+- **Check for updates…** is in the terminal's new **Help** menu and in a main menu (☰) at
+  the right of the admin app's and the screen builder's header bars (with What's new in the
+  admin app's). It asks GitHub's release list, only when chosen: nothing in the background,
+  so D-89 holds.
+- The newest release with `.deb`s for every TheaBBS package on this computer (as `dpkg` says)
+  is offered with its notes. Pre-releases count until 1.0, since every release is one.
+- **Update** downloads those `.deb`s to `~/.cache/theabbs/updates/`, checks each against the
+  SHA-256 GitHub lists for it, and installs them with PackageKit, the system's installer that
+  Discover and GNOME Software use, which asks for the computer's password. Without
+  PackageKit, `pkexec apt-get install`; without that, the window gives the `sudo apt install`
+  command. The package backs the board up first, as for any update.
+- Then "close and open it again", with **Reopen now**, which starts the program again and
+  ends this one. An open board still says the newer version is installed (D-90).
+- From the admin app and the builder it updates every TheaBBS package here (they come from
+  one release); from the terminal on a member's computer, just the terminal package there.
+- A copy not installed from the packages (the source folder, the tarball) is told a newer
+  version is out and where to get it, and changes nothing.
+- A walled-garden board (D-84) checks nothing from its admin app or builder: they say
+  updates are off for it. The terminal on members' computers isn't the board's (D-84).
+- **Trust**: until the signing key, an update is as trustworthy as GitHub's HTTPS and the
+  checksum it lists: the same as downloading by hand. Once the package source exists, the
+  same button is meant to update through it.
+- This replaces D-90's "TheaBBS never looks for updates itself", and D-11's "no
+  self-updater" for the terminal: it still never updates unasked.

@@ -7,7 +7,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 ## [0.11.1] - 2026-12-17
 
 Fixes to 0.11.0 (D-111), found by following the install steps on a fresh Debian 13, each
-program's own icon (D-112) and video boxes on screens (D-113).
+program's own icon (D-112), video boxes on screens (D-113) and checking for updates from the
+apps (D-114).
 
 ### Added
 
@@ -17,6 +18,13 @@ program's own icon (D-112) and video boxes on screens (D-113).
   the member's streaming allowance. A bar along the bottom plays, pauses, seeks and mutes;
   `autoplay`, `repeat`, `muted` and `no_controls` change how it starts. The screen builder's
   toolbox has a **Video** tool. Older terminals are sent the poster as a picture.
+
+- **Check for updates** (D-114): the terminal's new **Help** menu, and the main menu (☰) of
+  TheaBBS Configuration and the screen builder, ask GitHub for a newer TheaBBS when chosen and
+  show what's new. **Update** downloads its packages, checks them against GitHub's checksums,
+  installs them with the system's installer (asking for the password), and offers **Reopen
+  now**. Never in the background; off on a walled-garden board. What's new in TheaBBS
+  Configuration moved into the same menu.
 
 ### Fixed
 

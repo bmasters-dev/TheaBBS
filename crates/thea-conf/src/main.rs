@@ -122,12 +122,19 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
         "Open a board folder: the one holding thea-server.toml (Ctrl+O)",
     );
     header.pack_start(&open);
-    let news = thea_icons::tool(
-        "thea-whats-new-symbolic",
-        "What's new",
-        "What changed in this version of TheaBBS",
+    // The main menu (D-114): What's new, and Check for updates.
+    let menu = gio::Menu::new();
+    menu.append(Some("What's new"), Some("win.whats-new"));
+    menu.append(Some("Check for updates…"), Some("win.check-updates"));
+    let main_menu = thea_icons::menu(
+        "open-menu-symbolic",
+        "Main menu",
+        "What's new, and checking for updates",
+        menu.upcast_ref(),
     );
-    header.pack_end(&news);
+    // F10 opens it, as the desktop's own apps do.
+    main_menu.set_primary(true);
+    header.pack_end(&main_menu);
     window.set_titlebar(Some(&header));
 
     let stack = gtk::Stack::new();
@@ -194,8 +201,23 @@ fn build(app: &gtk::Application, start: Option<&Path>) {
         window.add_controller(keys);
     }
     {
-        let window = window.clone();
-        news.connect_clicked(move |_| show_news(&window, "What's new", &whats_new::this_version()));
+        let news = gio::SimpleAction::new("whats-new", None);
+        let w = window.clone();
+        news.connect_activate(move |_, _| show_news(&w, "What's new", &whats_new::this_version()));
+        window.add_action(&news);
+        // Asks GitHub only when chosen, and never for a walled garden (D-114).
+        let check = gio::SimpleAction::new("check-updates", None);
+        let (w, state) = (window.clone(), state.clone());
+        check.connect_activate(move |_, _| {
+            let walled = state.try_borrow().ok().is_some_and(|s| {
+                s.board
+                    .as_ref()
+                    .is_some_and(|b| b.run(thea_server::join::walled_garden(&b.store)))
+            });
+            let blocked = walled.then(|| thea_update::WALLED_GARDEN.to_string());
+            thea_update::check_for_updates(&w, "thea-conf", blocked);
+        });
+        window.add_action(&check);
     }
     match start {
         Some(dir) => open_board(&state, dir),

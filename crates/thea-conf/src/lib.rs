@@ -18,4 +18,4 @@ pub mod reports;
 pub mod settings;
 pub mod stats;
 pub mod templates;
-pub mod whats_new;
+pub use thea_update::whats_new;
