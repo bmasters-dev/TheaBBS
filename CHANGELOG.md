@@ -38,6 +38,9 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **The sample add-ons use `theabbs-addon`** (M12): hello, poll, trivia and the board's test
   add-on are written on the new crate, each with its own test on the pretend board; the bare
   `thea-addon-sdk` is gone. What they keep in their notes reads the same as before.
+- **The *Writing add-ons* guide is rewritten** (M12) for `theabbs-addon`: setting up with
+  `addon new`, the hooks as features, the screen builder, pictures and sounds, testing on the
+  pretend board, and trying and packing an add-on with `thea-admin`.
 - **A perpetual alpha, as is** (D-117): TheaBBS stays at `0.x` with no 1.0, and is offered
   without support; the README, CONTRIBUTING.md and SECURITY.md say so, and that forks are
   welcome. The planned plumbing for others' payment, age and legal add-ons is dropped.

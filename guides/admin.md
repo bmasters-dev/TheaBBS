@@ -1376,18 +1376,31 @@ thea-admin addon remove <name>
   what add-ons or you do (a flag you set with `thea-admin` is not an
   event), only members' own actions.
 - **A package** is at most 64 MB, and the board keeps only its
-  `addon.toml` and its component. Removing or installing an add-on
+  `addon.toml`, its component, and its own pictures (`img/`) and sounds
+  (`sound/`). Removing or installing an add-on
   checks the screens again, so a screen naming one that is gone shows
   its problem at once.
 - **Jobs**: an add-on can bring scheduled jobs of its own (section 17).
-- **The samples**: a new board comes with two add-ons installed but
+- **The samples**: a new board comes with five add-ons installed but
   off. **trivia** is a game for everyone on at once (it asks for
   `ui`, `users.credits` and `notify`; settings `questions`, `seconds`
   and `prize`). **poll** is a poll you set with the settings `question`
   and `answers` (two to eight, with `|` between them); it asks for
   nothing. A new question starts a new poll. Grant and turn them on, and
   members who have the games corner on find both on the main menu's
-  **Games corner** (the `games` screen).
+  **Games corner** (the `games` screen). **tricks** (Five Tricks) is a
+  card game for two to four with a pot of credits (it asks for `ui`,
+  `users.credits` and `notify`; settings `stake`, 0 to play for fun and
+  let guests play, and `seconds` a trick). **daily_code** (Daily Code)
+  is a four-digit lock with a new code every day, with streaks and
+  scores (it asks for `ui`; its job `daily_code.new_day` runs at
+  midnight). Neither has a button on the starter screens: add one with
+  `Plugin(name: "tricks")` or `Plugin(name: "daily_code")`, on the
+  `games` screen for instance. **greeter** has no window: it welcomes
+  each new member with a letter, credits (setting `bonus`) and the flag
+  `greeted`, tells everyone on, and says welcome back to a member away
+  longer than `welcome_back_days` (it asks for `events`, `mail.send`,
+  `users.credits`, `users.flags` and `notify`).
 - Writing your own: `guides/addons.md`.
 - `thea-conf` has an **Add-ons** page with the same.
 

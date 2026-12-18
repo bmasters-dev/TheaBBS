@@ -2,11 +2,11 @@
 
 Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md`.
 
-> **Written before M7.** This is the design as first planned. What was built differs in places
-> (add-ons are written against the WIT file directly, not an SDK that reads `addon.toml`; a
-> package holds only `addon.toml` and its component, with no screens or assets of its own).
-> For how add-ons work now, read `guides/addons.md` (the *Writing add-ons* guide) and
-> `addons/theabbs-addon/wit/addon.wit`.
+> **Written before M7.** This is the design as first planned. What was built differs in places:
+> add-ons are written with the `theabbs-addon` crate (M12), whose Cargo features choose the
+> hooks, rather than an SDK that reads `addon.toml`; and a package holds `addon.toml`, its
+> component and its own pictures and sounds, but no screens. For how add-ons work now, read
+> `guides/addons.md` (the *Writing add-ons* guide) and `addons/theabbs-addon/wit/addon.wit`.
 
 ## 1. What add-ons need
 
@@ -24,7 +24,7 @@ TheaBBS builds the most-wanted features in (forms, placeholders, clock, history,
 
 - **Sandboxed**: an add-on can do only what the host functions allow, and only what the admin granted it. A buggy add-on cannot crash the server or read the disk.
 - **Stable interface**: defined once in a WIT file (`theabbs:addon@1.1.0`) and versioned. Old add-ons keep working when the server changes: each 1.x only adds to the one before, and the board loads an add-on built against any of them (1.1, M12, added pictures and sounds; a 1.0 add-on runs unchanged).
-- **Any language** that compiles to WebAssembly components: Rust first (with an SDK crate), others possible.
+- **Any language** that compiles to WebAssembly components. TheaBBS gives Rust a crate, `theabbs-addon` (M12): one `Addon` trait, a hook per Cargo feature, the board's calls as plain modules, a screen builder, and a pretend board for `cargo test`. Other languages can use the WIT file directly.
 - **Hot reload**: drop in a new version and the server loads it after the current users of the old one finish. If the new manifest asks for **any capability the old one did not have**, it is not loaded until the admin grants the new list.
 - **Limits**: memory and CPU per call (fuel), so a runaway loop stops instead of stalling every member.
 
@@ -87,7 +87,7 @@ The interface is in `addons/theabbs-addon/wit/` (M7, `plan-m7.md`). Three rules 
 - **One exported interface per hook.** An add-on exports only the hooks it implements (`window`, `generator`, `values`, `form-handler`, `events`, `scheduled`, `upload-check`, `mail-filter`, `viewer`), plus `lifecycle` (`init` with the settings, `shutdown` before a reload).
 - **Screen items cross as RON text** (**D-35**), checked by the screen parser and the add-on item rule above.
 
-The SDK generates an add-on's world from its `addon.toml`, so the capabilities listed there and the imports always agree.
+The `theabbs-addon` crate imports every capability, and the build drops the imports an add-on never calls, so its component asks for exactly what its code uses. `thea-admin addon check` compares that with the capabilities `addon.toml` lists before a board does, and names any it lists but doesn't use.
 
 ## 5. Package
 
@@ -99,8 +99,9 @@ trivia/
   trivia.wasm       the component
   img/              its pictures, shown in its windows (interface 1.1)
   sound/            its sounds, played with ui.play-sound (interface 1.1)
-  README.md
 ```
+
+`thea-admin addon pack <project>` makes the archive from a built project (M12); `addon install` and `addon check` take the project's folder as it is, finding the component in its build folder. A board keeps nothing else in the package.
 
 An add-on's name is lower-case ASCII (`[a-z][a-z0-9_]*`) and may not be one of the reserved names of `expressions.md` §2 (`user`, `session`, `client`, `bbs`, `time`, `date`, `form`, `flag`, function names, keywords), because its values appear in expressions as `<name>.<value>`. The manifest also declares the **types** of the values and functions it provides, so expressions using them are checked when they load.
 

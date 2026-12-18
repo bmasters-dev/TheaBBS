@@ -5,60 +5,86 @@ a poll, a form, values to show on screens, a nightly job. It runs on the
 board's computer, in a sandbox: a WebAssembly component that can do only
 what the admin grants it, and never runs on a member's computer.
 
-This guide is for people who write add-ons, in Rust. The admin's side
-(installing, granting, settings) is in the admin guide, section 18. The
-interface itself, with every function, is
-`addons/theabbs-addon/wit/addon.wit`; the design is `docs/addons.md`.
+This guide is for people who write add-ons, in Rust, with the
+`theabbs-addon` crate. The admin's side (installing, granting, settings)
+is in the admin guide, section 18. The interface underneath, with every
+function, is `addons/theabbs-addon/wit/addon.wit`; the design is
+`docs/addons.md`.
 
-Three add-ons come with TheaBBS to read alongside this guide:
+The add-ons that come with TheaBBS are there to read alongside this
+guide, in `addons/`:
 
-- `addons/hello`: the smallest, which uses every hook but needs only a
-  window.
-- `addons/trivia`: a game for everyone on at once, with shared state,
-  the clock, credits and notices.
-- `addons/poll`: a poll, with settings, values, generated items and a
-  form handler.
+| Add-on | What it shows |
+|---|---|
+| `hello` | The smallest: a window, settings, a picture and two sounds |
+| `trivia` | A game for everyone on at once: shared state, the clock, credits, notices |
+| `poll` | Settings, values, generated items and a form handler; no window |
+| `tricks` | Five Tricks, a card game for two to four: the board's playing cards, clickable hotspots, a pot of credits, its own pictures and sounds |
+| `daily_code` | Daily Code, a puzzle a day: a scheduled job, the keyboard, members' notes, scores and streaks |
+| `greeter` | No window at all: events, mail, credits, flags and notices |
 
 ## 1. Setting up
 
-You need Rust (the version in `rust-toolchain.toml`) and its
-WebAssembly target:
+You need Rust (https://rustup.rs) and `thea-admin`, which comes with the
+`theabbs` package. Then:
 
 ```
-rustup target add wasm32-wasip2
+thea-admin addon new myaddon window values
+cd myaddon
+cargo test
 ```
 
-For now, write your add-on inside a copy of the TheaBBS repository, in
-its own folder under `addons/`, and add it to `members` in
-`addons/Cargo.toml`. The add-ons there build in a workspace of their own
-and find the interface at `../theabbs-addon/wit`. Start from a
-copy of `addons/hello`.
+`addon new <name> [<hook> ...]` makes a folder `<name>` with a project
+that builds and passes its own test: `Cargo.toml`, `addon.toml`,
+`src/lib.rs`, a `README.md`, a `.gitignore`, and two small files that
+set Rust up (`rust-toolchain.toml` asks for the WebAssembly target;
+`.cargo/config.toml` adds `cargo board`). The hooks are those of
+section 4 (`window` when none are named). The first build fetches
+`theabbs-addon` from GitHub, at the tag of your `thea-admin`'s version
+(`main` for a development build), and what it needs from crates.io.
 
 ```
-cd addons
-cargo build --release -p myaddon --target-dir ../target/addons
+cargo test                    # on the computer, on the pretend board (section 8)
+cargo board                   # for the board: target/wasm32-wasip2/release/myaddon.wasm
+thea-admin addon check .      # what a board would make of it
 ```
 
-The component is then
-`target/addons/wasm32-wasip2/release/myaddon.wasm`.
+`addon check` says in plain words what is wrong (not built yet, a
+capability it calls but doesn't ask for, a bad `addon.toml`), what it
+asks for, and what it asks for but never calls. It finds the `.wasm`
+beside `addon.toml`, in `target/wasm32-wasip2/release/`, or under
+`CARGO_TARGET_DIR`.
+
+**Inside the TheaBBS repository**, the samples are a workspace of their
+own in `addons/`. Build, lint and test them one at a time
+(`cargo build --release -p tricks`, `cargo test -p tricks --target
+x86_64-unknown-linux-gnu`): Cargo turns on the features of a crate once
+for everything in one command, so built together each add-on would get
+the hooks of every other, and the board refuses hooks an add-on doesn't
+mean to have. `scripts/build-addons.sh` builds them that way.
 
 ## 2. The folder
 
-An add-on is a folder, or a `.theaaddon` file (the folder, zipped):
+A project has, beside `Cargo.toml`:
 
 ```
 myaddon/
-  addon.toml
-  myaddon.wasm
+  addon.toml          what it is and asks for (section 3)
+  src/lib.rs          the code (section 4)
+  img/                pictures, if it has any: PNG, JPEG, GIF or WebP
+  sound/              sounds, if it has any: WAV, OGG, MP3 or FLAC
 ```
 
-The folder and the `.wasm` are named after the add-on (the board looks
-for `<name>.wasm`, with the name from `addon.toml`, whatever the folder
-is called, unless `wasm = "…"` says otherwise). Its name is at most 32
-lower-case letters, digits and `_`, starting with a letter, and can't be
-one of the names screens use for themselves (`user`, `session`, `bbs`,
-`form` and so on), because screens use it in front of its values:
-`{myaddon.score}`.
+What a board installs, and what `thea-admin addon pack .` zips into
+`myaddon-<version>.theaaddon`, is `addon.toml`, the built
+`myaddon.wasm`, `img/` and `sound/`. A board keeps nothing else.
+
+The add-on's name, in `addon.toml`, is at most 32 lower-case letters,
+digits and `_`, starting with a letter, and can't be one of the names
+screens use for themselves (`user`, `session`, `bbs`, `form` and so on),
+because screens use it in front of its values: `{myaddon.score}`. The
+board looks for `<name>.wasm` unless `wasm = "…"` in `addon.toml` names
+another file beside it.
 
 ## 3. `addon.toml`
 
@@ -116,52 +142,75 @@ when = "weekly on Sunday at 04:00"
 
 ## 4. The code
 
-The add-on names, in a small WIT world of its own, the capabilities it
-imports and the hooks it exports; `wit_bindgen` makes the Rust for them:
+An add-on is one type that implements `Addon`, named once with
+`export!`:
 
 ```rust
-thea_addon_sdk::wit_bindgen::generate!({
-    inline: "
-        package my:trivia;
-        world trivia {
-            include theabbs:addon/base@1.1.0;
-            import theabbs:addon/ui@1.1.0;
-            export theabbs:addon/window@1.1.0;
+use theabbs_addon::screen::Screen;
+use theabbs_addon::{Addon, Input, Session, Settings, Visitor, export, ui};
+
+pub struct Hello {
+    greeting: String,
+    clicks: u64,
+}
+
+impl Addon for Hello {
+    fn init(settings: &Settings) -> Result<Hello, String> {
+        Ok(Hello { greeting: settings.text("greeting", "Hello"), clicks: 0 })
+    }
+
+    fn open(&mut self, visitor: &Visitor, _args: &str) -> Result<(), String> {
+        self.draw(visitor.session, visitor.name())
+    }
+
+    fn input(&mut self, session: Session, input: Input) {
+        if input == Input::Click("again".into()) {
+            self.clicks += 1;
+            let _ = self.draw(session, "again");
         }
-    ",
-    path: "../theabbs-addon/wit",
-    world: "my:trivia/trivia",
-    runtime_path: "thea_addon_sdk::wit_bindgen::rt",
-    generate_all,
-});
+    }
+}
+
+impl Hello {
+    fn draw(&self, session: Session, name: &str) -> Result<(), String> {
+        let mut s = Screen::new("Hello", 640, 240);
+        s.text((20, 20, 600, 40), &format!("{}, {name}!", self.greeting), 28, "white");
+        s.button((20, 120, 200, 56), "&Again", "again");
+        ui::show(session, &s)
+    }
+}
+
+export!(Hello);
 ```
 
-`base` brings what every add-on has: the log, the clock, storage, and
-the `lifecycle` hook it must export (`init` with the settings, and
-`shutdown`). Then one `impl ... Guest for` your type per hook, and
-`export!(YourType);`.
-
-**One instance serves everybody.** The board loads the add-on once and
-calls it for every member, one call at a time, so its state is plain
-Rust data (a `thread_local!` holding a `RefCell`, as the samples do). A
-game is one value that every player's window shows. What must outlast a
-restart goes in storage.
+**One instance serves everybody.** The board starts the add-on once and
+calls it for every visitor, one call at a time, so `&mut self` is all the
+state there is: a game is one value that every player's window shows.
+What must outlast a restart goes in `storage` (it keeps any value `serde`
+can write: numbers, strings, your own structs with
+`#[derive(Serialize, Deserialize)]`).
 
 ### The hooks
 
-| Hook | Called | For |
-|---|---|---|
-| `lifecycle` | at start, with the settings; before it stops | every add-on |
-| `window` | `open` when a member presses a `Plugin(name: "trivia")` button; `on-input` for clicks and keys; `close`; `tick` once a second while any window is open | games, anything with its own window |
-| `values` | `get` for `{trivia.points}` and conditions; `call` for `trivia.rank("Bob")` | screens |
-| `generator` | `generate` for `Generated(plugin: "poll", args: "...")` | items made for each member |
-| `form-handler` | `submit` for `Submit(to: "poll")` | forms |
-| `events` | `happened` when members sign in or off, join, post, upload, download, get mail, chat, or have a flag or credits changed; needs `events` in `capabilities` | keeping track |
-| `scheduled` | `run` for each job when it is due | nightly work |
+A hook is a Cargo feature of `theabbs-addon`, turned on in your
+`Cargo.toml` (`features = ["window", "values"]`; `addon new` writes it).
+A hook's methods exist only with its feature, so a hook you write but
+forget to turn on doesn't build, rather than never being called.
 
-A visitor is a session number (their connection to the board) and,
-unless they are a guest, a member: number, username, and whether they
-are an admin.
+| Feature | Methods (required in bold) | Called |
+|---|---|---|
+| (always) | **`init(&Settings)`**, `shutdown()` | at start, with the settings; before it stops or is replaced |
+| `window` | **`open(&Visitor, args)`**, `input(Session, Input)`, `close(Session)`, `tick(now)` | `open` when a member presses a `Plugin(name: "myaddon")` button; `input` for `Callback` clicks and keys; `close`; `tick` once a second while any window is open |
+| `values` | `value(&Visitor, name)`, `call(&Visitor, name, &[Value])` | for `{myaddon.points}` and conditions; for `myaddon.rank("Bob")` |
+| `generator` | **`generate(&Visitor, args)`** | for `Generated(plugin: "poll", args: "...")` on a board's screen |
+| `form-handler` | **`submit(&Visitor, &Fields)`** | for `Submit(to: "poll")` |
+| `events` | `event(Event)` | when members sign in or out, join, post, upload, download, get mail, chat, or have a flag or credits changed; needs `events` in `capabilities` |
+| `scheduled` | **`job(name)`** | for each job of `addon.toml` when it is due |
+
+A `Visitor` is a session number (one visit to the board) and, unless
+they are a guest, a `Member`: `id`, `username`, and whether they are an
+admin. `visitor.name()` is the username or "guest", `visitor.id()` the
+number if it is a member.
 
 Events never carry what a letter or chat line says, or who sent a
 letter. Only members' own actions make them, never another add-on's or
@@ -169,38 +218,44 @@ the admin's (a flag set with `thea-admin` makes none).
 
 ### Details the samples show
 
-- **`Cargo.toml`**: copy `addons/hello/Cargo.toml` and change the name;
-  it builds a `cdylib` with `thea-addon-sdk`.
-- **The Rust names**: hooks are under `exports::theabbs::addon::…`
-  (`exports::theabbs::addon::window::Guest`), capabilities under
-  `theabbs::addon::…`, with `-` as `_`: `users.read` is
-  `theabbs::addon::users_read`.
-- **`wasm`** in `addon.toml` names the component when it isn't
-  `<name>.wasm`; it must be a file beside `addon.toml`.
-- **Settings** arrive in `init` as text: a number as digits, a yes-no
-  setting as `yes` or `no`, a choice as the word chosen. A `choice`
-  needs `choices = ["easy", "hard"]`; a `number` may have `min` and
-  `max`, which the board holds the admin to.
-- **`Plugin(name: "trivia", args: "...")`** passes `args` to
-  `window.open`; `Plugin(name: "trivia")` passes nothing.
-- **Keys** reach `on-input` by name: `Enter`, `Backspace`, `Space`,
-  `ArrowUp` and the other arrows, `F1` to `F12`, and letters and digits
-  as themselves (letters in capitals). A window may hold fields; what is
-  typed comes with the form, as for board screens.
-- **A package** (`.theaaddon`) is at most 64 MB.
+- **Settings** arrive in `init`: `settings.text(name, default)`,
+  `settings.number(name, default)`, `settings.yes_no(name, default)`. A
+  `choice` setting is the word chosen; a `number` may have `min` and
+  `max` in `addon.toml`, which the board holds the admin to. A changed
+  setting starts the add-on again.
+- **`Plugin(name: "trivia", args: "...")`** passes `args` to `open`;
+  `Plugin(name: "trivia")` passes "".
+- **Keys** reach `input` as `Input::Key(name)` on a screen with an
+  `any_key()` item: `Enter`, `Backspace`, `Space`, `F1` to `F24`, and
+  letters and digits as themselves (letters in capitals). Daily Code is
+  played this way.
+- **Errors**: board calls that can be refused return `Result` and say
+  why. A window's `ui::show` failing, or a note not kept, is worth a
+  `log::warn`, as the samples do; an error from `open` closes the window
+  and tells the member why.
+- **The board's time zone** is `clock::zone()`; `clock::now()` is UTC
+  seconds. Jobs run by the board's clock, so a job `"daily at 00:00"`
+  runs at the board's midnight. Hobby boards are often closed then:
+  Daily Code also turns the day over when the window is opened a day
+  late.
 
 ## 5. Capabilities
 
-| Capability | What it lets the add-on do |
-|---|---|
-| `log`, `clock`, `storage` | Always granted: write to the server log and the activity log; read the time and the board's time zone; keep notes, for the board and for each member |
-| `ui` | Draw in its own windows |
-| `users.read` | Look members up by number or username (`by-username`) |
-| `users.flags` | Read members' flags; set and clear the ones `flags` lists in `addon.toml`, never `admin` |
-| `users.credits` | Read balances; give or take credits, with a reason the member sees |
-| `mail.send` | Send board mail to a member, signed with the add-on's title |
-| `notify` | Show a notice to one visitor (a guest too), to a member who is on, or to everyone on |
-| `screens.navigate` | Send a member to a screen; `Goto`, `Back` and `Home` in its items |
+| Capability | Module | What it lets the add-on do |
+|---|---|---|
+| `log`, `clock`, `storage` | `log`, `clock`, `storage` | Always granted: write to the server log and the activity log; read the time and the board's time zone; keep notes, for the board and for each member |
+| `ui` | `ui` | Draw in its own windows |
+| `users.read` | `members` | Look members up by number or username (`members::by_username`) |
+| `users.flags` | `flags` | Read members' flags; set and clear the ones `flags` lists in `addon.toml`, never `admin` |
+| `users.credits` | `credits` | Read balances; give or take credits, with a reason the member sees |
+| `mail.send` | `mail` | Send board mail to a member, signed with the add-on's title |
+| `notify` | `notify` | Show a notice to one visitor (a guest too), to a member who is on, or to everyone on |
+| `screens.navigate` | `screens` | Send a member to a screen; `Goto`, `Back` and `Home` in its items |
+
+`addon.toml` asks for each one its code calls. The build keeps only the
+calls your code makes, and the board refuses an add-on that calls
+something it didn't ask for; `addon check` tells you before a board
+does. Events also need the `events` capability.
 
 The admin grants all of what an add-on asks for, or nothing. Ask for no
 more than you need: every capability is one more reason for an admin to
@@ -214,59 +269,70 @@ signed in.
 
 ## 6. Drawing
 
-`ui.show(session, screen)` shows a whole screen in that member's window,
-written in the board's screen format (`docs/screen-format.md`) as RON
-text:
+`ui::show(session, &screen)` shows a whole screen in that visitor's
+window. `theabbs_addon::screen` builds one:
 
 ```rust
-let screen = format!(
-    "Screen(format: 1, title: \"Trivia\", canvas: (800, 520), background: Solid(\"navy\"), items: [\
-     Text(rect: (30, 20, 740, 50), text: {line:?}, font: Font(face: \"sans\", size: (0, 40), style: []), color: \"gold\", wrap: true), \
-     Button(rect: (30, 240, 320, 60), style: Raised(caption: \"&Start\"), actions: [Callback(\"start\")])])"
-);
-ui::show(session, &screen)?;
+use theabbs_addon::screen::{Look, Screen};
+
+let mut s = Screen::new("Trivia", 800, 520);
+s.background("navy");
+s.text_with((30, 20, 740, 50), &question, &Look::new(40, "gold").bold().shadow());
+s.button((30, 240, 320, 60), "&Start", "start");
+ui::show(session, &s)?;
 ```
 
-The `canvas` is the drawing's own size in units (100 to 4000 each way):
-the window opens at 720 × 480 points, or the size the member last gave
-it, and the drawing is scaled to fit, keeping its shape. Rust's `{:?}`
-writes a string the way RON reads it. The board resolves
-the screen for each member, so placeholders such as `{user.username}` and
-`If` work in it.
+Rectangles are `(x, y, width, height)` in the drawing's own units. The
+`canvas` (`Screen::new`'s size, 100 to 4000 each way) is scaled to fit
+the window, keeping its shape: the window opens at 720 × 480 points, or
+the size the member last gave it. The builder has `text` and
+`text_with` (a `Look`: size, color, face, bold, italic, center, right,
+shadow, one line), `rect`, `round_rect`, `frame`, `line`, `image` and
+`image_contained`, `card` (the board's own playing cards: `"QH"`,
+`"10S"`, `"BACK1"`), `button`, `flat_button`, `picture_button`, `hotspot`
+(an invisible button over any rectangle: Five Tricks makes its cards
+clickable this way) and `any_key`. Anything else in the board's screen
+format (`docs/screen-format.md`) goes in with `raw`, as RON text;
+`screen::quote` writes a string the way RON reads it. The board resolves
+the screen for each member, so placeholders such as `{user.username}`
+and `If` work in it.
 
 **The item rule.** Buttons an add-on draws may only use `Callback(name)`,
-which hands the click back to `on-input`, and, with `screens.navigate`,
+which hands the click back to `input`, and, with `screens.navigate`,
 `Goto`, `Back` and `Home`. Anything else could hand out flags or credits
 through a button. Windows have no menus, timers (use `tick`), includes,
 generated items or `Sound` items, and no `Password` fields: a
-password box drawn by an add-on could pass for the board's own sign-in. A screen is at most 256 KB.
+password box drawn by an add-on could pass for the board's own sign-in. A
+screen is at most 256 KB.
 
-**Pictures and sounds.** Put pictures in an `img/` folder beside
-`addon.toml` and sounds in `sound/`, and name them by their path there:
-`Image(rect: (20, 20, 100, 140), src: "img/cards/ace.png")`, or a card
-to click, `Button(..., style: ImageButton(normal: "img/cards/ace.png"),
-actions: [Callback("play")])`. `ui::play_sound(session, "sound/deal.ogg")`
-plays a sound for a member whose window is open. The board checks the
-files when it installs the add-on (`docs/addons.md` §4 has the limits).
-`ui.show` says why it refused one; log it, as the samples do.
+**Pictures and sounds.** Put pictures in `img/` and sounds in `sound/`,
+and name them by their path there: `s.image((20, 20, 100, 140),
+"img/cards/ace.png")`, `s.background_picture("img/felt.png")`, or a
+picture to click, `s.picture_button(at, "img/ace.png", "play")`.
+`ui::play_sound(session, "sound/deal.wav")` plays a sound for a visitor
+whose window is open. A window may show only its own pictures; the board
+checks the files when it installs the add-on (`docs/addons.md` §4 has
+the limits), and the terminal fetches each once and keeps it.
 
 To show something to everyone, draw in every open window: that is how
-trivia shows a question to all its players at once.
+trivia and Five Tricks show the table to all their players at once.
 
 ## 7. On the board's own screens
 
 - **Values**: `{trivia.points}` in text, `trivia.points > 100` in
-  conditions. A value you have no answer for (`None`) is blank.
+  conditions, answered by `value`. A value you have no answer for
+  (`None`) is blank.
 - **Functions**: `trivia.rank(user.username)`.
 - **Generated items**: `Generated(plugin: "poll", args: "1030 270 780")`
-  puts the items `generate` returns (a RON list) on the screen. They
-  follow the item rule; each `Callback` comes back to your window hook's
-  `on-input`, and the screen is shown again after. They may also carry
+  puts the items `generate` returns (`screen::Items`, built like a
+  window's screen) on the screen. They
+  follow the item rule; each `Callback` comes back to your
+  window hook's `input`, and the screen is shown again after. They may also carry
   `Submit(to: "<your add-on>")`, so an add-on can make its own form (the
   poll does).
 - **Forms**: `Submit(to: "poll")` sends the form's fields to `submit`
   (check boxes as `yes` or `no`, a choice as the words picked). Reply
-  `goto` to move the member, `say` to show a message (the screen is shown
+  `Reply::Goto(screen)` to move the member, `Reply::Say(text)` to show a message (the screen is shown
   again first), or refuse with a reason, which the form shows as
   `{form.error}`. Until a form has been refused, `{form.error}` is shown
   as typed, so put it inside a condition, as the starter screens do:
@@ -282,7 +348,51 @@ board's footer. When your add-on is off, stopped or removed, its values
 are blank and its generated items are left out; a member's open page
 is drawn again at once.
 
-## 8. Limits
+## 8. Testing on the pretend board
+
+Built for the computer (`cargo test`), the same add-on runs on a pretend
+board, `theabbs_addon::pretend::Board`, with the same rules as a real
+one: a window must be open to draw in, pictures and sounds must be in
+your `img/` and `sound/`, notes keep the board's limits, credits never
+go below zero. A test drives it and looks at what happened:
+
+```rust
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use theabbs_addon::pretend::Board;
+
+    #[test]
+    fn says_hello_and_counts() {
+        let mut board = Board::<Hello>::start(&[("greeting", "Howdy")]).expect("starts");
+        let ann = board.member("Ann");
+        let visit = board.visit(&ann);
+        board.open(&visit, "").expect("opens");
+        assert!(board.screen(&visit).unwrap().contains("Howdy, Ann!"));
+        board.click(&visit, "again");
+        assert_eq!(board.addon().clicks, 1);
+    }
+}
+```
+
+- **Setting up**: `member`, `admin`, `visit` (a member's visit),
+  `guest`, `set_credits`, `set_flag`, `set_now`; the clock starts at
+  2026-01-01 00:00 UTC, in "America/Denver".
+- **Doing**: `open`, `click` (which fails the test if the screen has no
+  such button), `key`, `close`, `wait(seconds)` (ticks once a second
+  while any window is open), `value`, `call`, `generate`, `submit`,
+  `event`, `job`, and `stop` (runs `shutdown`).
+- **Looking**: `screen` (the last one shown, as text), `is_open`,
+  `sounds`, `went_to`, `credits`, `has_flag`, `letters`, `notices`,
+  `log`, `activity`, `note`, `member_note`, and `addon()` for your own
+  type.
+
+The samples' tests are good examples: Five Tricks plays a whole game
+with one player letting the clock lay their cards, and Daily Code
+solves a code, moves the clock to the next day and runs the midnight
+job.
+
+## 9. Limits
 
 - Each call may use 64 MB of memory and a fixed budget of work. An
   add-on that runs past either is stopped, the activity log says so, and
@@ -304,23 +414,25 @@ is drawn again at once.
   the running one, `shutdown` runs first: notes kept there are there for
   the next `init`.
 
-## 9. Trying it
+## 10. Trying it on a board
 
 On a test board (never one people use):
 
 ```
-cp target/addons/wasm32-wasip2/release/myaddon.wasm addons/myaddon/
-thea-admin addon install addons/myaddon
-thea-admin addon show myaddon
-thea-admin addon grant myaddon
-thea-admin addon on myaddon
+cargo board
+thea-admin --config ~/testboard addon install .
+thea-admin --config ~/testboard addon show myaddon
+thea-admin --config ~/testboard addon grant myaddon
+thea-admin --config ~/testboard addon on myaddon
 ```
 
-The folder needs the built `.wasm` beside `addon.toml` (the first line
-copies it there); the board keeps only those two files. A running board
-picks it up within a second, and a new version (a higher `version`) when
-you install it again (once nobody has its window open). `thea-admin addon
-list` says why one that is on isn't running. Put a button on a screen:
+Run these in your project's folder, naming the test board's folder with
+`--config` (or run them in the board's folder, with the project's path
+instead of `.`). A running
+board picks the add-on up within a second, and a new version (a higher
+`version`) when you install it again (once nobody has its window open).
+`thea-admin addon list` says why one that is on isn't running. Put a
+button on a screen:
 
 ```ron
 Button(rect: (300, 930, 260, 56), style: Flat(caption: "M&y add-on"), actions: [Plugin(name: "myaddon")]),
@@ -332,16 +444,8 @@ R, S and W are taken too), so this button uses **Y**. Two buttons with one
 key leave the second one to the mouse, and `screen check` doesn't warn
 about it.
 
-The add-on host's tests (`crates/thea-addon/tests/`) load add-ons
-without a board, with a pretend board behind the capabilities; that is
-the quickest way to try a game's rules. `crates/thea-addon/tests/samples.rs`
-does it for trivia and the poll.
-
-To hand it to an admin, zip the folder as `myaddon.theaaddon`. A fresh
-Debian has no `zip` program: `sudo apt install zip`, then
-`cd addons/myaddon && zip ../../myaddon.theaaddon addon.toml myaddon.wasm`;
-or, with nothing to install,
-`python3 -m zipfile -c myaddon.theaaddon addons/myaddon/addon.toml addons/myaddon/myaddon.wasm`.
-Add-ons
-aren't signed: the sandbox and the admin's grant are the protection, so
-say plainly in `about` what yours does.
+To hand it to an admin, `thea-admin addon pack .` makes
+`myaddon-<version>.theaaddon`, which `thea-conf`'s Add-ons page and
+`thea-admin addon install` take as it is. Add-ons aren't signed: the
+sandbox and the admin's grant are the protection, so say plainly in
+`about` what yours does.
