@@ -6,6 +6,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Security
+
+- **The add-on engine is wasmtime 51.0.2**, which fixes RUSTSEC-2026-0691, -0692 and -0693
+  (a guest add-on could make the board panic or, with the Winch compiler, corrupt memory).
+
 ## [0.13.0] - 2026-12-18
 
 ### Added
