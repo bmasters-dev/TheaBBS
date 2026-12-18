@@ -1208,3 +1208,18 @@ GitHub Pages, D-86/D-87, waiting for a signing key, D-110.)
   signature could be added later without a package source if it's ever wanted.
 - Replaces D-82's and D-87's package source, D-90's "only through the system's software
   updates", and D-110's waiting for the key.
+
+### D-116 M12 is only an add-on SDK; the plumbing waits as M13 (decided 2026-12-17)
+
+The admin: "Lets push anything 'plumbing' related to M13, and we may continue to push it
+back. I haven't decided if I even want to go to that level of support since this is a small
+time niche program. But I do want an SDK for what we already have."
+
+- **M12, An add-on SDK** (#149): a real SDK for the capabilities and hooks add-ons have now
+  (M7, the WIT package `theabbs:addon@1.0.0`): a typed crate over the interface, a pretend
+  board to test add-ons without one, `addon new` and `addon check`, teaching samples and an
+  author's guide. No new capabilities. #146 and #147 stay in M12.
+- **M13, Add-on plumbing (later)** (#110): D-102's five capabilities (outgoing http, opening a
+  link, secret settings, a joining hook, a template until a date). Postponed, and it may keep
+  sliding or never happen.
+- The user's hands-on testing follows M12 (D-102 said after M12; M12 is now the SDK).
