@@ -1,6 +1,7 @@
 # Security
 
-TheaBBS is alpha software. Please don't run a board you rely on yet without backups.
+TheaBBS is a perpetual alpha, offered as is, without support or warranty (D-117, and the
+Apache License 2.0's sections 7 and 8). Keep backups of any board you care about.
 
 ## Reporting a problem
 
@@ -9,8 +10,9 @@ in as someone else, or to make the server do something it shouldn't, please **do
 public issue**. Report it privately instead: on GitHub, open the repository's **Security** tab
 and choose **Report a vulnerability**.
 
-Say what you found, how to reproduce it, and which version (commit) you tried. You'll get an
-answer as soon as the maintainer can; this is a small project, so please be patient.
+Say what you found, how to reproduce it, and which version (commit) you tried. The
+maintainer will look when they can, but this is a hobby project and nothing is promised: no
+answer time and no fix.
 
 ## What counts
 

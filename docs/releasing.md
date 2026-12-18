@@ -6,8 +6,8 @@ How TheaBBS is numbered and released (decision D-77).
 
 - **The programs** share one version, set once in the top `Cargo.toml` (`[workspace.package]`).
   While TheaBBS is alpha it is `0.MILESTONE.FIX`: **0.6.0** is the end of milestone M6,
-  **0.6.1** a fix to it, **0.7.0** the end of M7. **1.0.0** comes when the admin calls
-  TheaBBS stable. Between releases the version ends in `-dev` (`0.6.0-dev` is on its way to
+  **0.6.1** a fix to it, **0.7.0** the end of M7. There is no **1.0.0**: TheaBBS
+  stays a perpetual alpha, offered as is (D-117). Between releases the version ends in `-dev` (`0.6.0-dev` is on its way to
   0.6.0). Every program answers `--version`, and the terminal tells the server its version
   when it calls.
 - **The protocol** has its own `(major, minor)` (`docs/protocol.md` §4), checked when a

@@ -19,7 +19,6 @@ TheaBBS is for **small hobby boards** run on the admin's own computer, not for c
 | M10 | **The screen builder** (D-22, D-88) | make and change the board's screens in a window, see them as members will, and publish them, without writing RON by hand | the designer, with labels for screen readers, drafts and history, previews as a member, a visitor or the admin; the questions are below, settled one at a time |
 | M11 | **Loose ends** (D-100) | use a board whose old known faults are fixed, hear a screen's sounds, and read specs that say what the program does | the old milestones' issues fixed, written down or closed with a reason; sounds on screens (#121); the builder's small things (#117); `plan-m11.md` |
 | M12 | **An add-on SDK** (D-116) | write add-ons for what TheaBBS already offers with a real SDK, test them without a board, and check them before installing | a typed crate over the add-on interface, a pretend board for tests, `addon new` and `addon check`, teaching samples, an author's guide; no new capabilities; #149 |
-| M13 | **Add-on plumbing** (D-102, postponed by D-116; may slide or never happen) | install add-ons others write for payments, age checks and legal duties | five general capabilities (outgoing http, opening a link, secret settings, a joining hook, a template until a date); #110 |
 
 From the end of M4, each milestone ends with its two guides (terminal and admin) brought up to date and a test session by the most capable model working from them (**D-46**).
 
@@ -90,14 +89,12 @@ Asked for on 2026-12-14. Before TheaBBS goes out widely, design eye-catching dem
 
 Decided 2026-12-14: a high-priority item on the to-do list (`FOR-YOU.md`), not a milestone. No milestone waits for it, and it is done whenever the user gets to it. When it comes: the terminal cross-compiled on Debian for Windows (`x86_64-pc-windows-gnu` with `mingw-w64`, bundling GTK, `terminal.md`), so development stays on Debian and a Windows guest in VirtualBox is needed only to try the result; an installer; and where its updates come from (it has no `.deb`, D-82). Until then nothing is built that would keep the terminal from Windows (D-27).
 
-### M12: add-on plumbing and an SDK (payments, age checks and legal tools by others)
+### M12: an add-on SDK
 
-Asked for on 2026-12-14 (D-85), narrowed on 2026-12-15 (**D-102**). **TheaBBS writes none of these add-ons**: no payment providers, no age checks, no "Legal Tools". Others write them, against general plumbing the board builds in and a good SDK.
-
-- **The plumbing, five general pieces**, each a capability the admin grants: outgoing `http` to the hosts the manifest lists (never in the walled garden, D-84); opening a link in the member's browser, after the terminal shows the address and asks; secret settings (API keys) that can't be read back; a joining hook that adds fields and may refuse; putting a member on a template until a date. An add-on keeps its own records in its storage and the activity log; the board keeps no payment, age or takedown ledgers of its own.
-- **The SDK**: the `addons/sdk` crate grown to cover every capability, documented function by function; a pretend board for `cargo test` (fake members, clock and http answers, and checks on what the add-on drew, logged or changed); `thea-admin addon new <name>` for a ready-to-build folder and `thea-admin addon check <file>` to explain what is wrong with one; and teaching samples against a pretend provider (a sandbox checkout that never takes money, an age question at joining), plainly not real payment or legal add-ons.
-- **The law stays with the admin.** The guides say plainly that duties such as COPPA's minimum age, the DMCA process, members' data requests and reporting child sexual abuse material bind the admin, whether or not anyone's add-on is installed, and how to meet each by hand. TheaBBS gives tools, not legal advice.
-- Questions for its plan, one at a time, when it starts (#110).
+Narrowed twice: D-102 (no payment, age or legal add-ons of ours), then D-116 (only an SDK for
+what add-ons can do now). The plan is `plan-m12.md` (#149). The plumbing for others' payment,
+age and legal add-ons (#110) is **not planned** (D-117): TheaBBS stays a perpetual alpha,
+offered as is.
 
 ### Later: the control panel from another computer
 

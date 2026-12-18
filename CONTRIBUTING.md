@@ -1,15 +1,17 @@
 # Contributing
 
-Thank you for looking! TheaBBS is alpha and still changes quickly, so for now:
+Thank you for looking! TheaBBS is a perpetual alpha, offered as is (D-117): it's shared for
+anyone who wants it, without support or promises. So:
 
 - **Questions, ideas and showing off your board** go in
   [Discussions](https://github.com/bmasters-dev/TheaBBS/discussions): Q&A for questions,
-  Ideas for wishes and suggestions, Show and tell for your board.
+  Ideas for wishes and suggestions, Show and tell for your board. Nobody is on duty to answer.
 - **Bug reports** go in [issues](https://github.com/bmasters-dev/TheaBBS/issues). Say what you
   did, what you expected and what happened, and include the version (`thea-term --version`)
   and your Linux distribution.
-- **Pull requests aren't being taken yet.** The design is still settling; an idea in
-  Discussions is the best way to suggest a change.
+- **Pull requests aren't taken.** To take TheaBBS somewhere new, **fork it**: the Apache
+  License 2.0 allows that, and you're welcome to. Ideas in Discussions may be read, with no
+  promise they're acted on.
 - **Security problems** go privately: see [SECURITY.md](SECURITY.md).
 
 ## Building and checking

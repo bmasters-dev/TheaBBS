@@ -2,7 +2,7 @@
 
 Status: **being planned** (questions asked one at a time, from 2026-12-17). Follows D-116
 (`roadmap.md`, M12; issue #149): a real SDK for the add-on features TheaBBS has, not the
-plumbing for payment, age and legal add-ons, which waits as M13 (#110). Builds on M7's add-on
+plumbing for payment, age and legal add-ons, which is not planned (#110, D-117). Builds on M7's add-on
 host (`crates/thea-addon`, the WIT package `theabbs:addon@1.0.0`, `docs/addons.md`) and its
 samples (`addons/hello`, `poll`, `trivia`).
 
@@ -12,7 +12,8 @@ it with `cargo test` without a board, checks it with `addon check`, installs it,
 with other members: all from the author's guide.
 
 Not in M12: new capabilities for reaching out of the board (outgoing http, links, secrets,
-joining hooks, templates until a date: M13); SDKs for languages other than Rust.
+joining hooks, templates until a date: not planned, D-117); SDKs for languages other than
+Rust.
 
 ## Answers
 

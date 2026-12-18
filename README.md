@@ -9,9 +9,11 @@ own. Inside are forums, mail, file libraries with a picture gallery, live chat,
 announcements, search and add-ons. Private mail and private chat are sealed end to
 end, so not even the admin can read them.
 
-> **Alpha.** TheaBBS works end to end and runs a real board, but it is young: formats and
-> the database can still change between versions, and there is no release yet. Try it, and
-> expect rough edges.
+> **Alpha, for good, and as is.** TheaBBS works end to end and runs a real board, but it stays
+> an alpha: formats and the database can still change between versions, and there will be no
+> "official" 1.0. It's offered as is, for anyone who wants it, without support: bug reports are
+> welcome, but nobody promises an answer or a fix. Anyone who wants to take it further is
+> welcome to fork it; the [Apache License 2.0](LICENSE) allows that.
 
 <p align="center"><img src="docs/images/main-menu.png" width="800" alt="The main menu of a TheaBBS board in the terminal: eight big buttons for forums, files, mail, chat, who's online, house rules, announcements and sign out"></p>
 
@@ -22,7 +24,7 @@ the <a href="demo/cloud-nine/">Cloud Nine demo</a>, restyled by its admin. More 
 <a href="screenshots/">screenshot gallery</a>.</i></p>
 
 The guides and specifications are also on the [wiki](https://github.com/bmasters-dev/TheaBBS/wiki).
-Licensed under the [Apache License 2.0](LICENSE). Questions and ideas are welcome in
+Licensed under the [Apache License 2.0](LICENSE). Questions and ideas can go in
 [Discussions](https://github.com/bmasters-dev/TheaBBS/discussions), bugs in issues; see
 [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
 
@@ -114,8 +116,8 @@ to try it.
 
 ## Versions and releases
 
-Versions are `0.MILESTONE.FIX` while TheaBBS is alpha: 0.6.0 ends milestone M6, 0.6.1 fixes
-it. Every program answers `--version`. [Releases](https://github.com/bmasters-dev/TheaBBS/releases)
+Versions are `0.MILESTONE.FIX`, and stay so: TheaBBS is a perpetual alpha (D-117). 0.6.0
+ends milestone M6, 0.6.1 fixes it. Every program answers `--version`. [Releases](https://github.com/bmasters-dev/TheaBBS/releases)
 come with a ready-to-run build for x86-64 Linux; what changed is in [CHANGELOG.md](CHANGELOG.md),
 and how a release is made in `docs/releasing.md`.
 

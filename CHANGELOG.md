@@ -6,6 +6,12 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Changed
+
+- **A perpetual alpha, as is** (D-117): TheaBBS stays at `0.x` with no 1.0, and is offered
+  without support; the README, CONTRIBUTING.md and SECURITY.md say so, and that forks are
+  welcome. The planned plumbing for others' payment, age and legal add-ons is dropped.
+
 ## [0.11.1] - 2026-12-17
 
 Fixes to 0.11.0 (D-111), found by following the install steps on a fresh Debian 13, each

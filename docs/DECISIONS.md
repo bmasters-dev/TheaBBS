@@ -1223,3 +1223,22 @@ time niche program. But I do want an SDK for what we already have."
   link, secret settings, a joining hook, a template until a date). Postponed, and it may keep
   sliding or never happen.
 - The user's hands-on testing follows M12 (D-102 said after M12; M12 is now the SDK).
+
+### D-117 A perpetual alpha, as is; the add-on plumbing is dropped (decided 2026-12-17)
+
+The admin: "I am going to keep the software in perpetual alpha. Never will go officially
+released. We are going to purge all M13 plans. We are not going to develop those tools. The
+board will be available to those who want it, we will never officially support it. As is.
+Anybody who wishes to take it further may fork it."
+
+- **Versions stay `0.x`.** There is no 1.0; releases go on as GitHub pre-releases, and
+  **Check for updates** keeps offering them (D-114).
+- **As is, no support.** The README, CONTRIBUTING.md and SECURITY.md say so: bug reports and
+  security reports are welcome, with no promise of an answer or a fix; pull requests aren't
+  taken; forking is welcome (the Apache License 2.0 allows it, and its sections 7 and 8
+  already disclaim warranty and liability).
+- **M13 is gone.** D-102's five capabilities (outgoing http, opening a link, secret settings,
+  a joining hook, a template until a date) won't be built: #110 is closed as not planned and
+  its milestone deleted. M12 (the add-on SDK, with pictures and sounds, #149) goes on.
+- Replaces D-77's "1.0.0 when the admin calls TheaBBS stable", and D-102 and D-116 as to the
+  plumbing.
