@@ -13,7 +13,9 @@ What it makes:
     bg-*.jpg            the six backgrounds cropped to 1920x1080, and bg-signin.jpg, the
                         welcome sky moved left to leave room for the sign-in form
     icon-*.png          the 18 glossy icons cut out of their white background (256x256), and
-                        three made here: icon-video, icon-upload and icon-cloud
+                        three made here: icon-video, icon-upload and icon-cloud; icon-tricks
+                        and icon-daily are the Five Tricks chip and the Daily Code lock, from
+                        those add-ons' own pictures (addons/*/img)
     tile-<icon>-n/h/p   menu tiles (240x290) for ImageButton: the icon on its own (normal),
                         on a glass bubble (hover) and pressed in; tile-<icon>-off is grayed
     mascot.png, mascot-wave.png   the cloud mascot cut out (the screens write on its sign)
@@ -730,6 +732,16 @@ def sized_pieces(screens, cuts, out):
     return len(wanted)
 
 
+def addon_icons(out):
+    """Icons for the games corner from the sample add-ons' own pictures, on a square."""
+    for name, src in [("tricks", "tricks/img/chip.png"), ("daily", "daily_code/img/lock.png")]:
+        im = Image.open(os.path.join(REPO, "addons", src)).convert("RGBA")
+        side = max(im.size)
+        sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+        sq.save(os.path.join(out, f"icon-{name}.png"), optimize=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--raw", default=os.path.join(HERE, "raw"))
@@ -749,6 +761,7 @@ def main():
     print("prepare_art: icons and tiles", flush=True)
     made = icons(a.raw, a.out)
     tiles(made, a.out)
+    addon_icons(a.out)
     print("prepare_art: the mascot", flush=True)
     mascots(a.raw, a.out)
     print("prepare_art: lettering", flush=True)

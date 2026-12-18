@@ -18,6 +18,8 @@ The newest is first. While a version is being made, its notes collect under **Un
 - **`screen check` reports a button or field that is off the screen**: one wholly outside
   the screen's canvas, which nobody can see or click, was passed as fine.
 - **"+1 credit from …"**: an add-on's credit notice said "+1 credits".
+- **The Cloud Nine demo has all the sample games**: its Games corner now has Five Tricks and
+  Daily Code beside Trivia and the poll, and Greeter welcomes anyone who joins.
 
 ## [0.12.0] - 2026-12-18
 

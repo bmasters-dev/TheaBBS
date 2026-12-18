@@ -63,10 +63,13 @@ step "Building thea-admin, thea-server and thea-demo"
 cargo build --quiet -p thea-admin -p thea-server -p thea-demo
 bin="$repo/target/debug"
 
-if [ ! -f starter/addons/trivia/trivia.wasm ] || [ ! -f starter/addons/poll/poll.wasm ]; then
-    step "Building the sample add-ons (trivia and the poll)"
-    scripts/build-addons.sh
-fi
+for a in trivia poll tricks daily_code greeter; do
+    if [ ! -f "starter/addons/$a/$a.wasm" ]; then
+        step "Building the sample add-ons"
+        scripts/build-addons.sh
+        break
+    fi
+done
 
 step "Preparing the screens' pictures"
 python3 -I "$here/prepare_art.py"

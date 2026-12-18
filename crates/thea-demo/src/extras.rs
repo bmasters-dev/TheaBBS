@@ -447,7 +447,7 @@ async fn addons(d: &mut Demo) -> R<()> {
         .next_moment(0, d.now - 75 * 86_400)
         .unwrap_or(d.now - 75 * 86_400);
     let mut on = 0;
-    for name in ["trivia", "poll"] {
+    for name in ["trivia", "poll", "tricks", "daily_code", "greeter"] {
         if d.store.addon(name).await.map_err(st)?.is_none() {
             eprintln!(
                 "thea-demo: the board has no {name} add-on (scripts/build-addons.sh makes the samples before `thea-admin init`): left out"
@@ -631,7 +631,8 @@ fn documents(d: &mut Demo) -> R<()> {
         "# News from {{bbs.name}}\n\n\
          *{{bbs.users:thousands}} members and counting. Thank you for looking up with us.*\n\n\
          ## {}: a poll and a game night\n\n\
-         The **Games corner** has a poll (which cloud is the best cloud?) and **Trivia** most Friday evenings. \
+         The **Games corner** has a poll (which cloud is the best cloud?), **Trivia** most Friday evenings, \
+         **Five Tricks** for a pot of credits, and **Daily Code**, a new lock to open every day. \
          The winner of each game gets credits. {}\n\n\
          ## {}: new songs in the Music Lounge\n\n\
          The **Songs** library under the Music Lounge plays right in your terminal: press **Play all** and get on with your day. \

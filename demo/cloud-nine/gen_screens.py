@@ -373,7 +373,7 @@ def main_menu():
                   tip="Announcements from the admin (key N)")
     items.append(If("flag.games",
                     tile(xs[2], r2, "games", "Games corner", ['Goto("games")'], key="G",
-                         tip="Trivia with the others on, and the board's poll (key G)"),
+                         tip="Trivia, cards, a daily puzzle and the board's poll (key G)"),
                     [If("session.guest", tile_off(xs[2], r2, "games", "Games corner", "for members"),
                         tile_off(xs[2], r2, "games", "Games corner", "turn it on in Settings"))]))
     items.append(If("not session.guest",
@@ -523,29 +523,52 @@ def whos_online():
 
 def games():
     items = [header("games", "Games corner")]
-    # Trivia on paper, on the left.
-    items += [paper(36, 140, 900, 840),
-              image((96, 196, 160, 160), "icon-trivia.png", alt=""),
-              text((280, 210, 600, 60), "Trivia", 48, HEAD, ("Bold",)),
-              text((280, 276, 600, 60), "Everyone plays together", 26, SOFT, ("Italic",)),
-              text((100, 390, 780, 180), "Everyone with the game open plays together: the same question to all, a "
-                   "clock, and points for being right and quick. The winner of a game with two players or more wins "
-                   "credits.", 27, INK, (), wrap=True),
-              If("trivia.playing != blank",
-                 [text((100, 600, 780, 44), "Playing now: {trivia.playing}", 30, HEAD, ("Bold",)),
-                  If("not session.guest", [text((100, 652, 780, 40), "Your points: {trivia.points} · games won: "
-                                                "{trivia.wins}", 27, INK)]),
-                  *glass(226, 760, 520, 88, "Play trivia", ['Plugin(name: "trivia")'], color="green", key="P",
-                         tip="Opens the game in its own window", size=34)],
-                 [text((100, 600, 780, 120), "Trivia is not running on this board just now. Once the admin starts "
-                       "it, you can play here.", 27, OFF, (), wrap=True)])]
+    # Three games on paper, on the left, one to a row: trivia, Five Tricks and Daily Code.
+    items += [paper(36, 140, 900, 840)]
+    rows = [
+        ("trivia", "icon-trivia.png", "Trivia", "Everyone plays together",
+         "The same question to all, a clock, and points for being right and quick.",
+         "trivia.playing != blank", "Playing now: {trivia.playing}",
+         "Your points: {trivia.points} · won {trivia.wins}", "Play trivia", "P"),
+        ("tricks", "icon-tricks.png", "Five Tricks", "Cards for two to four",
+         "Deal in for a stake of credits; highest card takes each trick, most tricks take the pot.",
+         "tricks.playing != blank", "At the table: {tricks.playing}",
+         "Games you won: {tricks.wins}", "Play Five Tricks", "V"),
+        ("daily_code", "icon-daily.png", "Daily Code", "A new lock every day",
+         "Eight tries at today's four-digit code, with clues after each. Days in a row build a streak.",
+         "daily_code.streak != blank", "",
+         "Your streak: {daily_code.streak} · points {daily_code.score}", "Try today's code", "D"),
+    ]
+    for i, (name, icon, title, sub, about, live, now, mine, play, key) in enumerate(rows):
+        y = 176 + i * 266
+        if i:
+            items.append(f'Line(points: [(96, {y - 22}), (876, {y - 22})], pen: Pen(color: "#c9d6e3", width: 2))')
+        items += [image((76, y + 6, 120, 120), icon, alt=""),
+                  text((220, y, 640, 52), title, 40, HEAD, ("Bold",)),
+                  text((220, y + 52, 640, 34), sub, 23, SOFT, ("Italic",)),
+                  text((220, y + 92, 640, 64), about, 22, INK, (), wrap=True)]
+        lines = [l for l in (now, mine) if l]
+        shown = [text((220, y + 166 + 30 * k, 400, 30), l, 21, HEAD if k == 0 and now else INK,
+                      ("Bold",) if k == 0 and now else ()) for k, l in enumerate(lines)]
+        if mine:
+            # A guest has no points of their own: only the first line, if it isn't theirs.
+            shown = [shown[0]] if now else []
+            shown.append(If("not session.guest", [text((220, y + 166 + (30 if now else 0), 400, 30), mine, 21,
+                                                       INK)]))
+        items.append(If(live,
+                        [*shown,
+                         *glass(630, y + 164, 250, 64, play, [f'Plugin(name: "{name}")'], color="green", key=key,
+                                tip="Opens the game in its own window", size=24)],
+                        [text((220, y + 166, 640, 60), f"{title} is not running on this board just now.", 22,
+                              OFF, (), wrap=True)]))
     # The poll on dark glass, on the right: the poll add-on draws in white.
     items += [darkglass(976, 140, 920, 840),
               image((1030, 190, 120, 120), "icon-poll.png", alt=""),
               text((1170, 210, 680, 60), "The poll", 46, "white", ("Bold",), shadow=(2, "#001a40")),
               text((1170, 270, 680, 40), "One vote each; results as they come in", 24, "#c0e4ff", ("Italic",)),
               'Generated(plugin: "poll", args: "1040 360 790")']
-    write("games", "The games corner: trivia and the poll, the sample add-ons. Members reach it from the main menu\n"
+    write("games", "The games corner: trivia, Five Tricks, Daily Code and the poll, the sample add-ons. Members\n"
+          "reach it from the main menu "
           "once they turn the games corner on in their settings.", "bg-meadow.jpg", items)
 
 
@@ -561,8 +584,8 @@ def settings():
     # Games
     x, y = A[0] + 60, A[1] + 44
     items += [paper(*A), *panel_head(x, y, "games", "Games"),
-              text((x, y + 92, 800, 80), "Turn it on for a Games corner on the main menu: trivia with whoever is on, "
-                   "and the board's poll.", 24, INK, (), wrap=True),
+              text((x, y + 92, 800, 80), "Turn it on for a Games corner on the main menu: trivia, cards and a daily "
+                   "puzzle, and the board's poll.", 24, INK, (), wrap=True),
               If("flag.games",
                  [text((x, y + 190, 400, 50), "Games corner: on", 34, OK, ("Bold",)),
                   *glass(x + 420, y + 182, 360, 66, "Turn games off", ['ClearFlag("games")'], key="G")],
