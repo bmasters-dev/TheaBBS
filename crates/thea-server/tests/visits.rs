@@ -7397,17 +7397,20 @@ async fn install_addon(b: &TestBoard, name: &str, settings: &[(&str, &str)]) {
     let root = BUILT.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let target = root.join("target/addons");
-        let status = std::process::Command::new(env!("CARGO"))
-            .args(["build", "--release", "--quiet"])
-            .args(["-p", "hello", "-p", "probe", "-p", "trivia", "-p", "poll"])
-            .arg("--target-dir")
-            .arg(&target)
-            .current_dir(root.join("addons"))
-            .env_remove("CARGO_TARGET_DIR")
-            .env_remove("RUSTFLAGS")
-            .status()
-            .expect("cargo");
-        assert!(status.success(), "building the test add-ons");
+        // One at a time: built together, cargo would give each the hooks
+        // (features) of every other.
+        for name in ["hello", "probe", "trivia", "poll"] {
+            let status = std::process::Command::new(env!("CARGO"))
+                .args(["build", "--release", "--quiet", "-p", name])
+                .arg("--target-dir")
+                .arg(&target)
+                .current_dir(root.join("addons"))
+                .env_remove("CARGO_TARGET_DIR")
+                .env_remove("RUSTFLAGS")
+                .status()
+                .expect("cargo");
+            assert!(status.success(), "building {name}");
+        }
         root
     });
     let pkg = tempfile::tempdir().expect("dir");

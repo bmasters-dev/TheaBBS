@@ -111,7 +111,7 @@ pub mod ui {
     /// [`Screen`](crate::screen::Screen), or the screen format's text.
     /// The board checks it first and says why it refused one; log that,
     /// or it goes unseen.
-    pub fn show(session: Session, screen: &impl std::fmt::Display) -> Result<(), String> {
+    pub fn show(session: Session, screen: &(impl std::fmt::Display + ?Sized)) -> Result<(), String> {
         sys::ui_show(session, &screen.to_string())
     }
 

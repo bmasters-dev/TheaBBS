@@ -13,24 +13,19 @@ fn built() -> &'static Path {
     BUILT.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let target = root.join("target/addons");
-        let status = Command::new(env!("CARGO"))
-            .args([
-                "build",
-                "--release",
-                "--quiet",
-                "-p",
-                "trivia",
-                "-p",
-                "poll",
-                "--target-dir",
-            ])
-            .arg(&target)
-            .current_dir(root.join("addons"))
-            .env_remove("CARGO_TARGET_DIR")
-            .env_remove("RUSTFLAGS")
-            .status()
-            .expect("cargo");
-        assert!(status.success(), "building the samples");
+        // One at a time: built together, cargo would give each the hooks
+        // (features) of every other.
+        for name in ["trivia", "poll"] {
+            let status = Command::new(env!("CARGO"))
+                .args(["build", "--release", "--quiet", "-p", name, "--target-dir"])
+                .arg(&target)
+                .current_dir(root.join("addons"))
+                .env_remove("CARGO_TARGET_DIR")
+                .env_remove("RUSTFLAGS")
+                .status()
+                .expect("cargo");
+            assert!(status.success(), "building {name}");
+        }
         target.join("wasm32-wasip2/release")
     })
 }

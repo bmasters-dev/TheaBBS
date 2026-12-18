@@ -12,186 +12,71 @@
 //! Ring button that plays its bell (`sound/bell.wav`); Wrong asks for a
 //! sound it does not have.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
+use theabbs_addon::screen::{Items, Screen};
+use theabbs_addon::{
+    Addon, Event, Fields, Input, Reply, Session, Settings, Value, Visitor, export, log, storage, ui,
+};
 
-thea_addon_sdk::wit_bindgen::generate!({
-    inline: "
-        package thea:hello;
-        world hello {
-            include theabbs:addon/base@1.1.0;
-            import theabbs:addon/ui@1.1.0;
-            export theabbs:addon/window@1.1.0;
-            export theabbs:addon/values@1.1.0;
-            export theabbs:addon/generator@1.1.0;
-            export theabbs:addon/form-handler@1.1.0;
-            export theabbs:addon/events@1.1.0;
-            export theabbs:addon/scheduled@1.1.0;
-        }
-    ",
-    path: "../theabbs-addon/wit",
-    world: "thea:hello/hello",
-    runtime_path: "thea_addon_sdk::wit_bindgen::rt",
-    generate_all,
-});
-
-use exports::theabbs::addon::events::Event;
-use exports::theabbs::addon::form_handler::Reply;
-use exports::theabbs::addon::{events, form_handler, generator, lifecycle, scheduled, values, window};
-use theabbs::addon::types::{Input, Value, Visitor};
-use theabbs::addon::{log, storage, ui};
-
-thread_local! {
-    static GREETING: RefCell<String> = RefCell::new(String::from("Hello"));
-    /// Who has the window open: session → handle.
-    static OPEN: RefCell<BTreeMap<u64, String>> = const { RefCell::new(BTreeMap::new()) };
+pub struct Hello {
+    greeting: String,
+    /// Who has the window open: session → username.
+    open: BTreeMap<Session, String>,
 }
 
-struct Hello;
-
-fn draw(session: u64, line: &str) {
-    let screen = format!(
-        "Screen(format: 1, title: \"Hello\", canvas: (640, 200), background: Solid(\"navy\"), items: [\
-         Text(rect: (20, 20, 600, 40), text: {line:?}, font: Font(face: \"sans\", size: (0, 28), style: []), color: \"white\"), \
-         Button(rect: (20, 100, 200, 56), style: Raised(caption: \"&Again\"), actions: [Callback(\"again\")])])"
-    );
-    if let Err(e) = ui::show(session, &screen) {
+/// Draws a window: the line, and Again.
+fn draw(session: Session, line: &str) {
+    let mut s = Screen::new("Hello", 640, 200);
+    s.background("navy")
+        .text((20, 20, 600, 40), line, 28, "white")
+        .button((20, 100, 200, 56), "&Again", "again");
+    if let Err(e) = ui::show(session, &s) {
         log::warn(&format!("hello could not draw: {e}"));
     }
 }
 
 /// Its picture, and a button that rings its bell (interface 1.1).
-fn draw_picture(session: u64) {
-    let screen = "Screen(format: 1, title: \"Hello\", canvas: (640, 200), background: Solid(\"navy\"), items: [\
-         Image(rect: (20, 20, 64, 64), src: \"img/wave.png\"), \
-         Button(rect: (20, 100, 200, 56), style: Raised(caption: \"&Ring\"), actions: [Callback(\"ring\")]), \
-         Button(rect: (240, 100, 200, 56), style: Raised(caption: \"&Wrong\"), actions: [Callback(\"wrong\")])])";
-    if let Err(e) = ui::show(session, screen) {
+fn draw_picture(session: Session) {
+    let mut s = Screen::new("Hello", 640, 200);
+    s.background("navy")
+        .image((20, 20, 64, 64), "img/wave.png")
+        .button((20, 100, 200, 56), "&Ring", "ring")
+        .button((240, 100, 200, 56), "&Wrong", "wrong");
+    if let Err(e) = ui::show(session, &s) {
         log::warn(&format!("hello could not draw: {e}"));
     }
 }
 
 fn clicks() -> u64 {
-    storage::get("clicks").and_then(|v| v.parse().ok()).unwrap_or(0)
+    storage::get("clicks").unwrap_or(0)
+}
+
+fn sign_ins() -> u64 {
+    storage::get("logins").unwrap_or(0)
 }
 
 /// Keeps a note; a refusal (too big, or the notes full) goes to the log.
-fn keep(key: &str, value: &str) {
+fn keep(key: &str, value: &impl serde::Serialize) {
     if let Err(e) = storage::set(key, value) {
         log::warn(&format!("hello could not keep {key}: {e}"));
     }
 }
 
-fn count() -> u64 {
-    let n = clicks() + 1;
-    if let Err(e) = storage::set("clicks", &n.to_string()) {
-        log::warn(&format!("hello could not keep the count: {e}"));
-    }
-    n
-}
-
-impl values::Guest for Hello {
-    fn get(_visitor: Visitor, name: String) -> Option<Value> {
-        match name.as_str() {
-            "clicks" => Some(Value::Number(clicks() as i64)),
-            "greeting" => Some(Value::Text(GREETING.with(|g| g.borrow().clone()))),
-            "sign_ins" => Some(Value::Number(sign_ins() as i64)),
-            "seen" => Some(Value::Text(storage::get("seen").unwrap_or_default())),
-            _ => None,
-        }
-    }
-
-    fn call(_visitor: Visitor, name: String, args: Vec<Value>) -> Result<Value, String> {
-        match (name.as_str(), args.as_slice()) {
-            ("shout", [Value::Text(t)]) => Ok(Value::Text(format!("{}!", t.to_uppercase()))),
-            _ => Err(format!("no function {name} for those values")),
-        }
-    }
-}
-
-fn sign_ins() -> u64 {
-    storage::get("logins").and_then(|v| v.parse().ok()).unwrap_or(0)
-}
-
-impl events::Guest for Hello {
-    fn happened(event: Event) {
-        let seen = match event {
-            Event::SignIn(m) => {
-                keep("logins", &(sign_ins() + 1).to_string());
-                format!("{} came in", m.username)
-            }
-            Event::SignOut(m) => format!("{} left", m.username),
-            Event::Joined(m) => format!("{} joined", m.username),
-            Event::Flag((m, flag, on)) => {
-                format!(
-                    "{}'s {flag} was {}",
-                    m.username,
-                    if on { "set" } else { "cleared" }
-                )
-            }
-            Event::Credits((m, by, left)) => format!("{} got {by} credits, {left} left", m.username),
-            Event::Upload((m, library, file)) => format!("{} sent {file} to {library}", m.username),
-            Event::Download((m, file)) => format!("{} fetched {file}", m.username),
-            Event::Post((m, forum, topic)) => {
-                format!("{} wrote in {forum}: {topic}", m.username)
-            }
-            Event::Mail(m) => format!("{} got mail", m.username),
-            Event::Chat((m, room)) => format!("{} talked in {room}", m.username),
-        };
-        keep("seen", &seen);
-    }
-}
-
-impl scheduled::Guest for Hello {
-    fn run(job: String) -> Result<String, String> {
-        match job.as_str() {
-            "report" => Ok(format!("{} clicks, {} sign-ins.", clicks(), sign_ins())),
-            _ => Err(format!("no job {job}")),
-        }
-    }
-}
-
-impl generator::Guest for Hello {
-    fn generate(_visitor: Visitor, args: String) -> Result<String, String> {
-        Ok(format!(
-            "[Button(rect: (20, 20, 260, 56), style: Raised(caption: \"&Again {args}\"), actions: [Callback(\"again\")])]"
-        ))
-    }
-}
-
-impl form_handler::Guest for Hello {
-    fn submit(_visitor: Visitor, fields: Vec<(String, String)>) -> Result<Reply, String> {
-        let name = fields
-            .iter()
-            .find(|(k, _)| k == "name")
-            .map(|(_, v)| v.trim().to_string())
-            .unwrap_or_default();
-        if name.is_empty() {
-            return Err("Say who you are.".into());
-        }
-        Ok(Reply::Say(format!("Hello, {name}.")))
-    }
-}
-
-impl lifecycle::Guest for Hello {
-    fn init(settings: Vec<(String, String)>) -> Result<(), String> {
-        for (k, v) in settings {
-            if k == "greeting" {
-                GREETING.with(|g| *g.borrow_mut() = v);
-            }
-        }
+impl Addon for Hello {
+    fn init(settings: &Settings) -> Result<Hello, String> {
         log::info("hello is ready");
-        Ok(())
+        Ok(Hello {
+            greeting: settings.text("greeting", "Hello"),
+            open: BTreeMap::new(),
+        })
     }
 
-    fn shutdown() {
+    fn shutdown(&mut self) {
         log::info("hello stops");
     }
-}
 
-impl window::Guest for Hello {
-    fn open(visitor: Visitor, args: String) -> Result<(), String> {
-        match args.as_str() {
+    fn open(&mut self, visitor: &Visitor, args: &str) -> Result<(), String> {
+        match args {
             "spin" => {
                 // black_box, or the optimizer sees through it.
                 let mut n: u64 = 0;
@@ -218,45 +103,143 @@ impl window::Guest for Hello {
                 Ok(())
             }
             _ => {
-                let who = visitor.member.map_or_else(|| "guest".to_string(), |m| m.username);
-                let greeting = GREETING.with(|g| g.borrow().clone());
-                draw(visitor.session, &format!("{greeting}, {who}!"));
-                OPEN.with(|o| o.borrow_mut().insert(visitor.session, who));
+                draw(
+                    visitor.session,
+                    &format!("{}, {}!", self.greeting, visitor.name()),
+                );
+                self.open.insert(visitor.session, visitor.name().to_string());
                 Ok(())
             }
         }
     }
 
-    fn on_input(session: u64, input: Input) {
-        if let Input::Callback(name) = &input {
-            let sound = match name.as_str() {
-                "ring" => Some("sound/bell.wav"),
-                "wrong" => Some("sound/none.ogg"),
-                _ => None,
-            };
-            if let Some(sound) = sound
-                && let Err(e) = ui::play_sound(session, sound)
-            {
-                log::warn(&format!("hello could not ring: {e}"));
-            }
-        }
-        if let Input::Callback(name) = input
-            && name == "again"
+    fn input(&mut self, session: Session, input: Input) {
+        let Input::Click(name) = input else { return };
+        let sound = match name.as_str() {
+            "ring" => Some("sound/bell.wav"),
+            "wrong" => Some("sound/none.ogg"),
+            _ => None,
+        };
+        if let Some(sound) = sound
+            && let Err(e) = ui::play_sound(session, sound)
         {
-            let n = count();
-            let open = OPEN.with(|o| o.borrow().clone());
-            let who = open.get(&session).cloned().unwrap_or_default();
-            for s in open.keys() {
+            log::warn(&format!("hello could not ring: {e}"));
+        }
+        if name == "again" {
+            let n = clicks() + 1;
+            keep("clicks", &n);
+            let who = self.open.get(&session).cloned().unwrap_or_default();
+            for s in self.open.keys() {
                 draw(*s, &format!("Clicked {n} times, last by {who}."));
             }
         }
     }
 
-    fn close(session: u64) {
-        OPEN.with(|o| o.borrow_mut().remove(&session));
+    fn close(&mut self, session: Session) {
+        self.open.remove(&session);
     }
 
-    fn tick(_now: i64) {}
+    fn value(&mut self, _visitor: &Visitor, name: &str) -> Option<Value> {
+        match name {
+            "clicks" => Some(Value::Number(clicks() as i64)),
+            "greeting" => Some(Value::Text(self.greeting.clone())),
+            "sign_ins" => Some(Value::Number(sign_ins() as i64)),
+            "seen" => Some(Value::Text(storage::get_text("seen").unwrap_or_default())),
+            _ => None,
+        }
+    }
+
+    fn call(&mut self, _visitor: &Visitor, name: &str, args: &[Value]) -> Result<Value, String> {
+        match (name, args) {
+            ("shout", [Value::Text(t)]) => Ok(Value::Text(format!("{}!", t.to_uppercase()))),
+            _ => Err(format!("no function {name} for those values")),
+        }
+    }
+
+    fn generate(&mut self, _visitor: &Visitor, args: &str) -> Result<Items, String> {
+        let mut items = Items::new();
+        items.button((20, 20, 260, 56), &format!("&Again {args}"), "again");
+        Ok(items)
+    }
+
+    fn submit(&mut self, _visitor: &Visitor, fields: &Fields) -> Result<Reply, String> {
+        let name = fields.get("name").unwrap_or("").trim();
+        if name.is_empty() {
+            return Err("Say who you are.".into());
+        }
+        Ok(Reply::Say(format!("Hello, {name}.")))
+    }
+
+    fn event(&mut self, event: Event) {
+        let seen = match event {
+            Event::SignIn(m) => {
+                keep("logins", &(sign_ins() + 1));
+                format!("{} came in", m.username)
+            }
+            Event::SignOut(m) => format!("{} left", m.username),
+            Event::Joined(m) => format!("{} joined", m.username),
+            Event::Flag { member, flag, on } => format!(
+                "{}'s {flag} was {}",
+                member.username,
+                if on { "set" } else { "cleared" }
+            ),
+            Event::Credits {
+                member,
+                change,
+                balance,
+            } => {
+                format!("{} got {change} credits, {balance} left", member.username)
+            }
+            Event::Upload {
+                member,
+                library,
+                file,
+            } => format!("{} sent {file} to {library}", member.username),
+            Event::Download { member, file } => format!("{} fetched {file}", member.username),
+            Event::Post { member, forum, topic } => format!("{} wrote in {forum}: {topic}", member.username),
+            Event::Mail(m) => format!("{} got mail", m.username),
+            Event::Chat { member, room } => format!("{} talked in {room}", member.username),
+        };
+        if let Err(e) = storage::set_text("seen", &seen) {
+            log::warn(&format!("hello could not keep seen: {e}"));
+        }
+    }
+
+    fn job(&mut self, job: &str) -> Result<String, String> {
+        match job {
+            "report" => Ok(format!("{} clicks, {} sign-ins.", clicks(), sign_ins())),
+            _ => Err(format!("no job {job}")),
+        }
+    }
 }
 
 export!(Hello);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use theabbs_addon::pretend::Board;
+
+    #[test]
+    fn says_hello_counts_and_rings() {
+        let mut board = Board::<Hello>::start(&[("greeting", "Howdy")]).expect("starts");
+        let bob = board.member("Bob");
+        let visit = board.visit(&bob);
+        board.open(&visit, "").expect("opens");
+        assert!(board.screen(&visit).expect("drawn").contains("Howdy, Bob!"));
+        board.click(&visit, "again");
+        assert!(
+            board
+                .screen(&visit)
+                .expect("drawn")
+                .contains("Clicked 1 times, last by Bob.")
+        );
+
+        let other = board.visit(&bob);
+        board.open(&other, "picture").expect("opens");
+        board.click(&other, "ring");
+        board.click(&other, "wrong");
+        assert_eq!(board.sounds(&other), ["sound/bell.wav"]);
+        assert!(board.log().iter().any(|l| l.contains("hello could not ring")));
+    }
+}

@@ -20,8 +20,12 @@ packaging/tests/undo-update.sh "${CARGO_TARGET_DIR:-target}/debug"
 
 step "add-ons: format, clippy (built for wasm32-wasip2)"
 cargo fmt --manifest-path addons/Cargo.toml --all --check
-cargo clippy --manifest-path addons/Cargo.toml --workspace --all-targets --locked \
-    --target-dir target/addons -- -D warnings
+# One add-on at a time: checked together, cargo would give each the hooks
+# (features of theabbs-addon) of every other.
+for pkg in $(sed -n '/^members = \[/,/\]/p' addons/Cargo.toml | grep -o '"[a-z_-]*"' | tr -d '"'); do
+    cargo clippy --manifest-path addons/Cargo.toml -p "$pkg" --all-targets --locked \
+        --target-dir target/addons -- -D warnings
+done
 # The add-on crate also builds for the computer, where its pretend board
 # runs an add-on's tests: checked and tested that way, every hook on.
 host=$(rustc -vV | sed -n 's/^host: //p')
@@ -29,6 +33,12 @@ cargo clippy --manifest-path addons/Cargo.toml -p theabbs-addon --all-targets --
     --locked --target "$host" --target-dir target/addons -- -D warnings
 cargo test --manifest-path addons/Cargo.toml -p theabbs-addon --all-features --locked \
     --target "$host" --target-dir target/addons
+# The samples' own tests, on the pretend board, one at a time as above.
+for pkg in $(sed -n '/^members = \[/,/\]/p' addons/Cargo.toml | grep -o '"[a-z_-]*"' | tr -d '"'); do
+    [ "$pkg" = theabbs-addon ] && continue
+    cargo test --manifest-path addons/Cargo.toml -p "$pkg" --locked --quiet \
+        --target "$host" --target-dir target/addons
+done
 
 step "security advisories"
 if command -v cargo-audit >/dev/null; then

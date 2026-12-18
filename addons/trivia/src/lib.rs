@@ -14,32 +14,12 @@
 
 mod questions;
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use questions::{ALL, Question};
-
-thea_addon_sdk::wit_bindgen::generate!({
-    inline: "
-        package thea:trivia;
-        world trivia {
-            include theabbs:addon/base@1.1.0;
-            import theabbs:addon/ui@1.1.0;
-            import theabbs:addon/users-credits@1.1.0;
-            import theabbs:addon/notify@1.1.0;
-            export theabbs:addon/window@1.1.0;
-            export theabbs:addon/values@1.1.0;
-        }
-    ",
-    path: "../theabbs-addon/wit",
-    world: "thea:trivia/trivia",
-    runtime_path: "thea_addon_sdk::wit_bindgen::rt",
-    generate_all,
-});
-
-use exports::theabbs::addon::{lifecycle, values, window};
-use theabbs::addon::types::{Input, Member, Value, Visitor};
-use theabbs::addon::{clock, log, notify, storage, ui, users_credits};
+use theabbs_addon::{
+    Addon, Input, Member, Session, Value, Visitor, clock, credits, export, log, notify, storage, ui,
+};
 
 /// Seconds the right answer stays up, and the final scores.
 const REVEAL: i64 = 5;
@@ -83,18 +63,6 @@ struct Game {
     /// question's answers, where 0 is the right one.
     shown: [usize; 4],
     seed: u64,
-}
-
-thread_local! {
-    static GAME: RefCell<Game> = const { RefCell::new(Game {
-        settings: Settings { questions: 5, seconds: 20, prize: 10 },
-        players: BTreeMap::new(),
-        phase: Phase::Idle,
-        order: Vec::new(),
-        at: 0,
-        shown: [0, 1, 2, 3],
-        seed: 1,
-    }) };
 }
 
 impl Game {
@@ -211,7 +179,7 @@ impl Game {
                 if let Some(m) = &w.member {
                     add(m.id, "wins", 1);
                     if prize > 0
-                        && let Err(e) = users_credits::give(m.id, prize, "won a game of trivia")
+                        && let Err(e) = credits::give(m.id, prize, "won a game of trivia")
                     {
                         log::warn(&format!("the prize for {}: {e}", m.username));
                     }
@@ -398,127 +366,137 @@ fn show(session: u64, screen: &str) {
 
 /// A member's kept number.
 fn get(member: i64, key: &str) -> i64 {
-    storage::get_member(member, key)
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
+    storage::get_member(member, key).unwrap_or(0)
 }
 
 fn add(member: i64, key: &str, by: i64) {
     if by != 0
-        && let Err(e) = storage::set_member(member, key, &(get(member, key) + by).to_string())
+        && let Err(e) = storage::set_member(member, key, &(get(member, key) + by))
     {
         log::warn(&format!("trivia could not keep {key}: {e}"));
     }
 }
 
-struct Trivia;
-
-impl lifecycle::Guest for Trivia {
-    fn init(settings: Vec<(String, String)>) -> Result<(), String> {
-        let number = |key: &str, default: i64| {
-            settings
-                .iter()
-                .find(|(k, _)| k == key)
-                .and_then(|(_, v)| v.parse::<i64>().ok())
-                .unwrap_or(default)
-        };
-        GAME.with(|g| {
-            let mut g = g.borrow_mut();
-            g.settings = Settings {
-                questions: number("questions", 5).clamp(1, 20) as usize,
-                seconds: number("seconds", 20).clamp(5, 60),
-                prize: number("prize", 10).clamp(0, 1000),
-            };
-            g.seed = clock::now() as u64 | 1;
-        });
-        Ok(())
-    }
-
-    fn shutdown() {}
+/// The add-on: the one game everyone with the window open plays.
+pub struct Trivia {
+    game: Game,
 }
 
-impl window::Guest for Trivia {
-    fn open(visitor: Visitor, _args: String) -> Result<(), String> {
+impl Addon for Trivia {
+    fn init(settings: &theabbs_addon::Settings) -> Result<Trivia, String> {
+        Ok(Trivia {
+            game: Game {
+                settings: Settings {
+                    questions: settings.number("questions", 5).clamp(1, 20) as usize,
+                    seconds: settings.number("seconds", 20).clamp(5, 60),
+                    prize: settings.number("prize", 10).clamp(0, 1000),
+                },
+                players: BTreeMap::new(),
+                phase: Phase::Idle,
+                order: Vec::new(),
+                at: 0,
+                shown: [0, 1, 2, 3],
+                seed: clock::now() as u64 | 1,
+            },
+        })
+    }
+
+    fn open(&mut self, visitor: &Visitor, _args: &str) -> Result<(), String> {
         let name = visitor
             .member
             .as_ref()
             .map_or_else(|| format!("Guest {}", visitor.session), |m| m.username.clone());
-        GAME.with(|g| {
-            let mut g = g.borrow_mut();
-            let asking = matches!(g.phase, Phase::Asking { .. });
-            g.players.insert(
-                visitor.session,
-                Player {
-                    member: visitor.member,
-                    name,
-                    score: 0,
-                    // A player who comes in during a question waits for the next.
-                    answer: asking.then_some((0, 0)),
-                },
-            );
-            g.draw_all(clock::now());
-        });
+        let g = &mut self.game;
+        let asking = matches!(g.phase, Phase::Asking { .. });
+        g.players.insert(
+            visitor.session,
+            Player {
+                member: visitor.member.clone(),
+                name,
+                score: 0,
+                // A player who comes in during a question waits for the next.
+                answer: asking.then_some((0, 0)),
+            },
+        );
+        g.draw_all(clock::now());
         Ok(())
     }
 
-    fn on_input(session: u64, input: Input) {
+    fn input(&mut self, session: Session, input: Input) {
         let now = clock::now();
-        let pressed = match input {
-            Input::Callback(name) => name,
-            Input::Key(_) => return,
-        };
-        GAME.with(|g| {
-            let mut g = g.borrow_mut();
-            match pressed.as_str() {
-                "start" if matches!(g.phase, Phase::Idle) => g.start(now),
-                a => match a.strip_prefix('a').and_then(|n| n.parse::<usize>().ok()) {
-                    Some(i) if i < 4 => g.answer(session, i, now),
-                    _ => return,
-                },
-            }
-            g.draw_all(now);
-        });
+        let Input::Click(pressed) = input else { return };
+        let g = &mut self.game;
+        match pressed.as_str() {
+            "start" if matches!(g.phase, Phase::Idle) => g.start(now),
+            a => match a.strip_prefix('a').and_then(|n| n.parse::<usize>().ok()) {
+                Some(i) if i < 4 => g.answer(session, i, now),
+                _ => return,
+            },
+        }
+        g.draw_all(now);
     }
 
-    fn close(session: u64) {
-        GAME.with(|g| {
-            let mut g = g.borrow_mut();
-            g.players.remove(&session);
-            if g.players.is_empty() {
-                // Everyone left: the game ends without a winner.
-                g.phase = Phase::Idle;
-            } else if matches!(g.phase, Phase::Asking { .. })
-                && g.players.values().all(|p| p.answer.is_some())
-            {
-                let now = clock::now();
-                g.reveal(now);
-            }
-            g.draw_all(clock::now());
-        });
+    fn close(&mut self, session: Session) {
+        let g = &mut self.game;
+        g.players.remove(&session);
+        if g.players.is_empty() {
+            // Everyone left: the game ends without a winner.
+            g.phase = Phase::Idle;
+        } else if matches!(g.phase, Phase::Asking { .. }) && g.players.values().all(|p| p.answer.is_some()) {
+            g.reveal(clock::now());
+        }
+        g.draw_all(clock::now());
     }
 
-    fn tick(now: i64) {
-        GAME.with(|g| {
-            let mut g = g.borrow_mut();
-            if g.tick(now) {
-                g.draw_all(now);
-            }
-        });
-    }
-}
-
-impl values::Guest for Trivia {
-    fn get(visitor: Visitor, name: String) -> Option<Value> {
-        match name.as_str() {
-            "playing" => Some(Value::Number(GAME.with(|g| g.borrow().players.len() as i64))),
-            "points" | "wins" => Some(Value::Number(visitor.member.map_or(0, |m| get(m.id, &name)))),
-            _ => None,
+    fn tick(&mut self, now: i64) {
+        if self.game.tick(now) {
+            self.game.draw_all(now);
         }
     }
 
-    fn call(_visitor: Visitor, name: String, _args: Vec<Value>) -> Result<Value, String> {
-        Err(format!("no function {name}"))
+    fn value(&mut self, visitor: &Visitor, name: &str) -> Option<Value> {
+        match name {
+            "playing" => Some(Value::Number(self.game.players.len() as i64)),
+            "points" | "wins" => Some(Value::Number(visitor.id().map_or(0, |m| get(m, name)))),
+            _ => None,
+        }
     }
 }
 
 export!(Trivia);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use theabbs_addon::pretend::Board;
+
+    #[test]
+    fn two_play_and_the_quicker_wins() {
+        let mut board =
+            Board::<Trivia>::start(&[("questions", "1"), ("seconds", "10"), ("prize", "6")]).expect("starts");
+        let (ann, bob) = (board.member("Ann"), board.member("Bob"));
+        let (a, b) = (board.visit(&ann), board.visit(&bob));
+        board.open(&a, "").expect("opens");
+        board.open(&b, "").expect("opens");
+        board.click(&a, "start");
+        // Ann answers right at once; Bob waits for the clock.
+        let right = board
+            .addon()
+            .game
+            .shown
+            .iter()
+            .position(|&x| x == 0)
+            .expect("right");
+        board.click(&a, &format!("a{right}"));
+        board.wait(10 + REVEAL as u32);
+        assert!(board.screen(&a).expect("drawn").contains("Game over"));
+        assert_eq!(board.credits(&ann), 6);
+        assert_eq!(board.member_note(&ann, "wins").as_deref(), Some("1"));
+        assert!(
+            board.notices()[0]
+                == theabbs_addon::pretend::Notice::Everyone(
+                    "Ann won a game of trivia with 20 points.".into()
+                )
+        );
+    }
+}
