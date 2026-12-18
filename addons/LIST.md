@@ -53,7 +53,6 @@ are in [README.md](README.md). Tracked in issue #156.
 | Form Keeper | `form_keeper` | Keeps what members send in a form (questionnaires, guestbooks, farewell notes), lists it on screens and tells the admin | M |
 | Classifieds | `classifieds` | Members post ads that expire after a while, optionally for credits and after the admin's look | M |
 | Board Calendar | `calendar` | A month of events: members suggest them, the admin approves, screens show what's coming up, and members get reminders | M |
-| Leaderboards | `leaderboards` | Top posters, uploaders, visitors and most-fetched files, by month and for all time, counted from the day it's turned on | M |
 | Member Polls | `member_polls` | Polls members make themselves, with write-in answers and results as bars | M |
 | Board Directory | `board_directory` | A list of other boards that members add to, rate and report | M |
 | Help Desk | `help_desk` | Members type a question; answers the admin keeps are matched to it, and unanswered questions go to the admin | M |

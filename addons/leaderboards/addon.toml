@@ -1,0 +1,56 @@
+name = "leaderboards"
+title = "Leaderboards"
+version = "2026.12.18"
+author = "TheaBBS"
+about = "Who posts, uploads, visits and chats most, and the most-fetched files: this month, last month and for all time, as lists and names for any screen. It counts from the day it is turned on."
+capabilities = ["events"]
+
+[settings.admins]
+kind = "yes-no"
+default = "yes"
+about = "Whether admins are counted with everyone else."
+
+[values.poster_month]
+kind = "text"
+about = "Who posted most this month."
+
+[values.poster_all]
+kind = "text"
+about = "Who posted most of all."
+
+[values.uploader_month]
+kind = "text"
+about = "Who uploaded most this month."
+
+[values.uploader_all]
+kind = "text"
+about = "Who uploaded most of all."
+
+[values.visitor_month]
+kind = "text"
+about = "Who signed in most this month."
+
+[values.visitor_all]
+kind = "text"
+about = "Who signed in most of all."
+
+[values.chatter_month]
+kind = "text"
+about = "Who said most in the chat rooms this month."
+
+[values.chatter_all]
+kind = "text"
+about = "Who said most in the chat rooms of all."
+
+[values.file_month]
+kind = "text"
+about = "The file fetched most this month."
+
+[values.file_all]
+kind = "text"
+about = "The file fetched most of all."
+
+[jobs.new_month]
+title = "A new month"
+about = "Makes this month's lists last month's, and starts this month's afresh."
+when = "monthly on day 1 at 00:00"

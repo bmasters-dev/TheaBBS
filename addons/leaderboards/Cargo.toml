@@ -1,0 +1,17 @@
+[package]
+name = "leaderboards"
+description = "Leaderboards: who posts, uploads, visits and chats most, and the most-fetched files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+theabbs-addon = { path = "../theabbs-addon", features = ["values", "generator", "events", "scheduled"] }
