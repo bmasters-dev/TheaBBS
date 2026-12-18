@@ -1101,3 +1101,20 @@ a downloaded `.deb`.
 - The README, the admin guide and the terminal guide say so; `install.sh` and the package
   source come back in the docs once the key exists (docs/FOR-YOU.md).
 
+### D-111 0.11.1: the packaged board opens for its admin, and the admin app says what's missing (decided 2026-12-17)
+
+The admin installed 0.11.0 on another computer by the README and TheaBBS Configuration couldn't
+find the board. Following the README on the clean test VM found why:
+- **A bug:** `thea-admin` finds the packaged board through the link
+  `/etc/theabbs/thea-server.toml`, and took the link's folder for the board's, so it looked
+  for `/etc/theabbs/board.db` and failed with "Permission denied". The settings file's folder is
+  now where the link points.
+- **No board yet, or not in the group yet:** with no board open, the admin app said to run
+  `TheaBBS.sh` or `thea-admin init`, which is right only in the source folder. It now says
+  which step is missing: `sudo theabbs-setup`, signing out and in after it, or joining the
+  `theabbs` group; and that the demo opens with Open board…. `thea-admin` says the same when
+  the board's group keeps it out.
+- The README says there are two packages, stresses signing out and in after the setup, and
+  says how to open the demo in the admin app.
+Released at once as 0.11.1, a fix to 0.11.0 (D-77).
+

@@ -338,10 +338,7 @@ pub fn open_board(state: &Shared, dir: &Path) {
 /// One page as the board is now, or a welcome without a board.
 fn build_page(state: &Shared, page: Page) -> gtk::Widget {
     if state.borrow().board.is_none() {
-        return ui::placeholder(
-            "No board open",
-            "Open a board folder with “Open board…”. Make a new board with TheaBBS.sh, or `thea-admin init <folder>`.",
-        );
+        return ui::placeholder("No board open", &board::no_board_hint());
     }
     match page {
         Page::Board => board_page::build(state),

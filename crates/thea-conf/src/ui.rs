@@ -20,6 +20,7 @@ pub fn placeholder(title: &str, text: &str) -> gtk::Widget {
     x.set_wrap(true);
     x.set_max_width_chars(60);
     x.set_justify(gtk::Justification::Center);
+    x.set_selectable(true);
     x.add_css_class("dim-label");
     b.append(&t);
     b.append(&x);

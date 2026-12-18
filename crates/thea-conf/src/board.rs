@@ -146,6 +146,45 @@ pub fn system_board() -> Option<PathBuf> {
     p.join(SETTINGS).is_file().then_some(p)
 }
 
+/// What to do when no board opened by itself: the packaged board's
+/// folder says which step is missing (D-111).
+pub fn no_board_hint() -> String {
+    let open = "Or open a board folder, the one holding thea-server.toml, with “Open board…” (Ctrl+O): the Cloud Nine demo's, say.";
+    let system = Path::new(SYSTEM_BOARD);
+    if !system.is_dir() {
+        return format!(
+            "{open} To make a new board, run `thea-admin init <folder>` (or TheaBBS.sh in the TheaBBS source folder)."
+        )
+        .replacen("Or open", "Open", 1);
+    }
+    match std::fs::read_dir(system) {
+        Ok(_) => format!(
+            "TheaBBS is installed, but this computer has no board yet. To make one, open a terminal and run:  sudo theabbs-setup\n\n{open}"
+        ),
+        Err(_) if in_group_file("theabbs") => format!(
+            "This computer has a board, and your account was added to its group, theabbs, after you signed in. Sign out and in again, then open TheaBBS Configuration again.\n\n{open}"
+        ),
+        Err(_) => format!(
+            "This computer has a board, but only accounts in the theabbs group may open it. To add yours, run  sudo usermod -aG theabbs $USER  in a terminal, then sign out and in again.\n\n{open}"
+        ),
+    }
+}
+
+/// Whether /etc/group lists this account in `group` (even if this session
+/// started before it was added).
+fn in_group_file(group: &str) -> bool {
+    let Some(me) = std::env::var_os("USER").and_then(|u| u.into_string().ok()) else {
+        return false;
+    };
+    let Ok(text) = std::fs::read_to_string("/etc/group") else {
+        return false;
+    };
+    text.lines().any(|l| {
+        let mut f = l.split(':');
+        f.next() == Some(group) && f.nth(2).is_some_and(|m| m.split(',').any(|u| u == me))
+    })
+}
+
 /// Remembers `dir` as the last board opened.
 pub fn remember(dir: &Path) {
     let Some(file) = last_file() else { return };

@@ -3876,10 +3876,22 @@ async fn open(given: Option<&str>) -> Result<Store, String> {
             path.display()
         ));
     }
-    let config = thea_server::config::Config::load(&path)?;
+    // The packaged board is its group's: say how to join it (D-111).
+    let hint = |e: String| {
+        if e.contains("Permission denied") {
+            format!(
+                "{e}\nThe packaged board opens only for accounts in the theabbs group. \
+                 If theabbs-setup added you just now, sign out and in again; \
+                 otherwise run `sudo usermod -aG theabbs $USER` first."
+            )
+        } else {
+            e
+        }
+    };
+    let config = thea_server::config::Config::load(&path).map_err(hint)?;
     Store::open(&config.path(&config.paths.database))
         .await
-        .map_err(|e| format!("database: {e}"))
+        .map_err(|e| hint(format!("database: {e}")))
 }
 
 /// Asks before a removal that takes something with it (`question` says

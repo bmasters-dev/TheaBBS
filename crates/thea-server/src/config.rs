@@ -257,7 +257,11 @@ impl Default for Paths {
 impl Config {
     pub fn load(path: &Path) -> Result<Config, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        // Relative paths are under the file's own folder: through a link
+        // (/etc/theabbs/thea-server.toml names the packaged board's), the
+        // folder the link points into.
+        let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let dir = real.parent().map(Path::to_path_buf).unwrap_or_default();
         Config::parse(&text, &dir).map_err(|e| format!("{}: {e}", path.display()))
     }
 
@@ -426,6 +430,20 @@ mod tests {
 
         std::fs::write(&p, "[board]\nname = \"x\"\nnmae = \"y\"\n").unwrap();
         assert!(Config::load(&p).unwrap_err().contains("nmae"));
+    }
+
+    #[test]
+    fn a_linked_settings_file_finds_the_board_where_it_points() {
+        // As /etc/theabbs/thea-server.toml does for the packaged board.
+        let board = tempfile::tempdir().unwrap();
+        let etc = tempfile::tempdir().unwrap();
+        let p = board.path().join("thea-server.toml");
+        std::fs::write(&p, template("Linked")).unwrap();
+        let link = etc.path().join("thea-server.toml");
+        std::os::unix::fs::symlink(&p, &link).unwrap();
+        let c = Config::load(&link).unwrap();
+        let real = std::fs::canonicalize(board.path()).unwrap();
+        assert_eq!(c.path(&c.paths.database), real.join("board.db"));
     }
 
     #[test]
