@@ -92,6 +92,12 @@ grep -q "^listen = \\[\"127.0.0.1:$port\"\\]" "$toml" || {
     exit 1
 }
 
+# Go Words is not a sample: one of TheaBBS's own add-ons (addons/README.md),
+# put on the demo's board here.
+step "Building and installing Go Words"
+(cd addons && env -u CARGO_TARGET_DIR -u RUSTFLAGS cargo build --release --locked --quiet -p go_words)
+"$bin/thea-admin" --config "$board" addon install addons/go_words >/dev/null
+
 step "Putting in the Cloud Nine screens"
 rm -rf "$board/screens"
 cp -r "$here/screens" "$board/screens"

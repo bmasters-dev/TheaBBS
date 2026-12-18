@@ -385,6 +385,9 @@ def main_menu():
                     [text((P[0] + 70, 888, P[2] - 140, 70),
                           "Welcome aboard! {bbs.admin} will look at your account soon; Files, Mail and Chat open then, "
                           "without signing in again.", 23, OFF, ("Bold",), "Center", wrap=True)]))
+    # Go Words: type "games", "rules" or "home" to jump straight there.
+    items.append(If("user.approved and not session.guest",
+                    ['Generated(plugin: "go_words", args: "box %d 900 760")' % (P[0] + 70)]))
     items.append(If("user.may.admin.settings",
                     glass(P[0] + P[2] - 330, 896, 270, 60, "Admin notes", ['Document(name: "admin", title: "Admin notes")'],
                           color="green", key="A", tip="Notes for the admin: running the board with thea-admin")))
@@ -393,7 +396,8 @@ def main_menu():
                        "{bbs.visits_today:count(visit)} today\n{bbs.users:count(member)} in all\n"
                        "{date.weekday}, {time.now}")
     items += mascot_sign(1500, 520, 400, "Hi, {user.username}!", 30)
-    write("main", "The main menu: ten glossy tiles on torn paper over the sky. Until the admin approves a new member\n"
+    write("main", "The main menu: ten glossy tiles on torn paper over the sky, and the Go Words box\n"
+          "(type a word such as games, files or home.com to jump there). Until the admin approves a new member\n"
           "(join mode approval), Files, Mail and Chat show grayed, or not at all if the admin hides locked\n"
           "things (thea-admin locked hide: bbs.hide_locked).", "bg-sky.jpg", [header("main", "Main menu"), items])
 

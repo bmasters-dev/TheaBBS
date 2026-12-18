@@ -1,0 +1,15 @@
+name = "go_words"
+title = "Go Words"
+version = "2026.12.18"
+author = "TheaBBS"
+about = "Type a word to go straight to a screen: \"games\", \"home\", \"home.com\". The admin keeps the words; members type one, or its first letters, in a box on any screen, or pick from the list."
+capabilities = ["ui", "screens.navigate"]
+
+[settings.words]
+kind = "text"
+default = "home=main; main=main; forums=forums; files=files; mail=mail; chat=chat; online=whos_online; games=games; settings=settings"
+about = "The words and the screens they go to: word=screen, with semicolons between, such as home=main; home.com=main. Words may hold letters, digits, spaces, dots, dashes and underscores. A screen can have several words."
+
+[values.count]
+kind = "number"
+about = "How many go words there are."

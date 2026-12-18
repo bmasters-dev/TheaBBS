@@ -14,8 +14,11 @@ The newest is first. While a version is being made, its notes collect under **Un
   credits, and each night one ticket wins the whole pot), **Strongbox** (turn three dials to
   find the combination; every try feeds the box, and whoever opens it takes everything),
   **Leaderboards** (who posts, uploads, visits and chats most, and the most-fetched files, by
-  month and for all time) and **In Between** (two cards are dealt; stake credits that the third
-  falls between them).
+  month and for all time), **In Between** (two cards are dealt; stake credits that the third
+  falls between them) and **Go Words** (type a word such as `home` or `home.com` to go straight
+  to the screen the admin linked it to).
+- **The Cloud Nine demo has Go Words**: a box under the main menu's tiles; try `chat`, `daily`
+  or `home.com`.
 
 ### Fixed
 

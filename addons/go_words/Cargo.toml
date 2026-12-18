@@ -1,0 +1,17 @@
+[package]
+name = "go_words"
+description = "Go Words: type a word to go straight to a screen."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+theabbs-addon = { path = "../theabbs-addon", features = ["window", "values", "generator", "form-handler"] }

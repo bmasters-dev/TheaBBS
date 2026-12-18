@@ -1,4 +1,5 @@
-// The main menu: ten glossy tiles on torn paper over the sky. Until the admin approves a new member
+// The main menu: ten glossy tiles on torn paper over the sky, and the Go Words box
+// (type a word such as games, files or home.com to jump there). Until the admin approves a new member
 // (join mode approval), Files, Mail and Chat show grayed, or not at all if the admin hides locked
 // things (thea-admin locked hide: bbs.hide_locked).
 Screen(
@@ -47,6 +48,7 @@ Screen(
         Button(rect: (1178, 590, 240, 290), style: ImageButton(normal: "shared:img/tile-signout-n.png", hover: Some("shared:img/tile-signout-h.png"), pressed: Some("shared:img/tile-signout-p.png")), key: Some(Key("S")), tip: "Leave the board (key S)", label: "Sign out", actions: [Goto("sign_out")]),
         Text(rect: (1138, 784, 320, 40), text: "Sign out", font: Font(face: "sans", size: (0, 29), style: [Bold]), color: "#0f3460", align: Center),
         If(when: "not user.approved", then: [ Text(rect: (106, 888, 1280, 70), text: "Welcome aboard! {bbs.admin} will look at your account soon; Files, Mail and Chat open then, without signing in again.", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "#9a3412", align: Center, wrap: true) ]),
+        If(when: "user.approved and not session.guest", then: [ Generated(plugin: "go_words", args: "box 106 900 760") ]),
         If(when: "user.may.admin.settings", then: [ Button(rect: (1126, 896, 270, 60), style: ImageButton(normal: "shared:img/glass-green-270-60-n.png", hover: Some("shared:img/glass-green-270-60-h.png"), pressed: Some("shared:img/glass-green-270-60-p.png")), key: Some(Key("A")), tip: "Notes for the admin: running the board with thea-admin", label: "Admin notes", actions: [Document(name: "admin", title: "Admin notes")]), Text(rect: (1132, 911, 258, 30), text: "Admin notes", font: Font(face: "sans", size: (0, 23), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))) ]),
         Image(rect: (1486, 132, 420, 390), src: "shared:img/note-420-390.png", alt: ""),
         Text(rect: (1530, 170, 320, 46), text: "Today", font: Font(face: "sans", size: (0, 34), style: [Bold]), color: "#7a4b00"),

@@ -449,7 +449,7 @@ async fn addons(d: &mut Demo) -> R<()> {
         .next_moment(0, d.now - 75 * 86_400)
         .unwrap_or(d.now - 75 * 86_400);
     let mut on = 0;
-    for name in ["trivia", "poll", "tricks", "daily_code", "greeter"] {
+    for name in ["trivia", "poll", "tricks", "daily_code", "greeter", "go_words"] {
         if d.store.addon(name).await.map_err(st)?.is_none() {
             eprintln!(
                 "thea-demo: the board has no {name} add-on (scripts/build-addons.sh makes the samples before `thea-admin init`): left out"
@@ -467,23 +467,33 @@ async fn addons(d: &mut Demo) -> R<()> {
                 format!("granted the add-on {name}: {} {BY_ADMIN}", list.join(", ")),
             );
         }
-        if name == "poll" {
-            for (key, value) in [
-                ("question", "Which cloud is the best cloud?"),
-                (
-                    "answers",
-                    "Cumulus | Cirrus | Lenticular | Cumulonimbus | Fog counts too",
-                ),
-            ] {
-                let v = thea_server::addons::set_setting(&d.store, &d.config, name, key, value).await?;
-                d.note(
-                    at + 30,
-                    Kind::Addon,
-                    None,
-                    None,
-                    format!("the add-on poll's setting {key} is {v:?} {BY_ADMIN}"),
-                );
-            }
+        let poll = [
+            ("question", "Which cloud is the best cloud?"),
+            (
+                "answers",
+                "Cumulus | Cirrus | Lenticular | Cumulonimbus | Fog counts too",
+            ),
+        ];
+        let go = [(
+            "words",
+            "home=main; home.com=main; cloud9.com=main; forums=forums; files=files; mail=mail; chat=chat; \
+             online=whos_online; who=whos_online; games=games; daily=daily_code; code=daily_code; \
+             settings=settings; bye=sign_out",
+        )];
+        let settings: &[(&str, &str)] = match name {
+            "poll" => &poll,
+            "go_words" => &go,
+            _ => &[],
+        };
+        for &(key, value) in settings {
+            let v = thea_server::addons::set_setting(&d.store, &d.config, name, key, value).await?;
+            d.note(
+                at + 30,
+                Kind::Addon,
+                None,
+                None,
+                format!("the add-on {name}'s setting {key} is {v:?} {BY_ADMIN}"),
+            );
         }
         d.store.set_addon_enabled(name, true).await.map_err(st)?;
         d.note(

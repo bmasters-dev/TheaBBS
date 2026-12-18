@@ -71,6 +71,11 @@ Every member, Visitor included, starts with the board's starter bookmarks: a
 chat) and **Read and listen** (the news, the house rules, the cloud atlas, Songs
 and Cloud pictures). Press **Ctrl+B** to show them.
 
+Under the main menu's tiles is a **Go word** box, from the Go Words add-on
+(`addons/go_words`, built and installed by `build.sh`): type `chat`, `games`,
+`daily`, `who`, `bye` or `home.com` and press Enter. Skywatcher can change the
+words with `thea-admin addon set go_words words "word=screen; ..."`.
+
 ## How the art was made
 
 The pictures, songs and videos were made on a local computer with ComfyUI. The

@@ -43,7 +43,6 @@ are in [README.md](README.md). Tracked in issue #156.
 | Doorbell | `doorbell` | Notices when someone signs in: members choose whom to hear about, and admins can hear of guests and new members | S |
 | Admin Hours | `admin_hours` | Admins set the hours they are usually around; screens can show them and test whether one is due now | S |
 | Area Lock | `area_lock` | A password or a personal PIN in front of part of the board: right answers set a flag and go on, wrong ones are counted | S |
-| Go Words | `go_words` | Type a word to go straight to a screen ("games", "help"), from a list the admin keeps | S |
 | Ticker | `ticker` | A box that shows the admin's news lines one after another | S |
 | Banner | `banner` | A box that shows the next of its pictures on each visit, counts views and clicks, and takes a click to a screen | S |
 | Hit Counter | `hit_counter` | Counts how often marked screens are seen, and shows the admin which parts of the board are used | S |
