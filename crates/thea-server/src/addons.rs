@@ -400,12 +400,21 @@ pub(crate) fn stage(from: &Path, staging: &Path) -> Result<Loaded, String> {
     let host = Host::new().map_err(|e| e.to_string())?;
     let loaded = host
         .load(staging, &Capability::ALL)
-        .map_err(|e| format!("This add-on: {e}."))?;
+        .map_err(|e| this_addon(&e.to_string()))?;
     for j in &loaded.manifest.jobs {
         thea_store::jobs::Timetable::parse(&j.when)
-            .map_err(|e| format!("This add-on: its job {}: {e}", j.name))?;
+            .map_err(|e| format!("This add-on's job {}: {e}", j.name))?;
     }
     Ok(loaded)
+}
+
+/// A loading error as a sentence about the add-on: the host's "it uses …"
+/// becomes "This add-on uses …".
+fn this_addon(e: &str) -> String {
+    match e.strip_prefix("it ") {
+        Some(rest) => format!("This add-on {rest}."),
+        None => format!("This add-on: {e}."),
+    }
 }
 
 /// An add-on's Rust project: its `addon.toml`, `img/` and `sound/`, and
@@ -1465,23 +1474,14 @@ impl Services for BoardServices {
             // What changed, not what was asked: a take stops at nothing (A18).
             let changed = n - before;
             if changed != 0 {
-                activity::log(
-                    &b.store,
-                    Entry::new(
-                        Kind::Credit,
-                        Some(member),
-                        format!("{changed:+} credits from {why}"),
-                    ),
-                )
-                .await;
-                // The member hears of it, with the reason (C12).
-                b.post_user(
-                    Some(member),
-                    &Live::Notice(Notice::new(
-                        NoticeKind::Board,
-                        format!("{changed:+} credits from {why}"),
-                    )),
+                let sign = if changed > 0 { "+" } else { "-" };
+                let what = format!(
+                    "{sign}{} from {why}",
+                    crate::words::count(changed.unsigned_abs(), "credit", "credits")
                 );
+                activity::log(&b.store, Entry::new(Kind::Credit, Some(member), what.clone())).await;
+                // The member hears of it, with the reason (C12).
+                b.post_user(Some(member), &Live::Notice(Notice::new(NoticeKind::Board, what)));
             }
             Ok(n)
         })

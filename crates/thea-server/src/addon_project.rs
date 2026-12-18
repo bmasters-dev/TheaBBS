@@ -274,7 +274,11 @@ impl {ty} {{
     fn input(&mut self, session: Session, input: Input) {
         if input == Input::Click("click".into()) {
             self.clicks += 1;
-            self.draw(session, &format!("Clicked {} times.", self.clicks));
+            let times = match self.clicks {
+                1 => "once".to_string(),
+                n => format!("{n} times"),
+            };
+            self.draw(session, &format!("Clicked {times}."));
         }
     }
 "#,
@@ -361,7 +365,7 @@ impl {ty} {{
         board.open(&visit, "").expect("opens");
         assert!(board.screen(&visit).expect("drawn").contains("Howdy, Bob!"));
         board.click(&visit, "click");
-        assert!(board.screen(&visit).expect("drawn").contains("Clicked 1 times."));
+        assert!(board.screen(&visit).expect("drawn").contains("Clicked once."));
     }}
 "#
         )

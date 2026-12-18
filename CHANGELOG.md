@@ -6,6 +6,19 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Changed
+
+- **The pretend board holds an add-on to its `addon.toml`**: in `cargo test`, a call that
+  needs a capability the add-on doesn't ask for fails the test and names the capability to
+  add, as a board would refuse the add-on, and only the flags it lists may be set. Before,
+  only `thea-admin addon check` found that.
+- **Kinder words from `addon check` and `addon install`**: "This add-on uses users.credits,
+  which its addon.toml does not ask for", not "This add-on: it uses …". A new project's
+  window says "Clicked once." rather than "Clicked 1 times."
+- **`screen check` reports a button or field that is off the screen**: one wholly outside
+  the screen's canvas, which nobody can see or click, was passed as fine.
+- **"+1 credit from …"**: an add-on's credit notice said "+1 credits".
+
 ## [0.12.0] - 2026-12-18
 
 ### Added

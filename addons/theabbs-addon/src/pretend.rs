@@ -21,8 +21,10 @@
 //!
 //! It keeps the board's rules where they matter to an add-on: a window
 //! must be open to be drawn in, pictures and sounds must be in the
-//! add-on's `img/` and `sound/` folders, notes have the board's limits, and
-//! credits cannot go below zero. It is close to a board, not one: try the
+//! add-on's `img/` and `sound/` folders, notes have the board's limits,
+//! credits cannot go below zero, and, when the project has an `addon.toml`,
+//! a call that needs a capability it doesn't ask for fails the test (a
+//! board would refuse the add-on) and only the flags it lists may be set. It is close to a board, not one: try the
 //! add-on on a real board too (`guides/addons.md`).
 //!
 //! Each test thread has a board of its own, so tests run side by side.
@@ -67,7 +69,19 @@ struct World {
     went: BTreeMap<Session, String>,
     /// The add-on's pictures and sounds, from its folder.
     files: BTreeSet<String>,
+    /// What its addon.toml asks for; None when the project has none.
+    asks: Option<Asks>,
     sessions: Session,
+}
+
+/// What an add-on's `addon.toml` asks for: its capabilities, and the flags
+/// it may set.
+#[derive(Debug, Default, serde::Deserialize)]
+struct Asks {
+    #[serde(default)]
+    capabilities: BTreeSet<String>,
+    #[serde(default)]
+    flags: Vec<String>,
 }
 
 thread_local! {
@@ -83,6 +97,21 @@ fn world<R>(f: impl FnOnce(&mut World) -> R) -> R {
 pub mod sys {
     use super::{Letter, Notice, world};
     use crate::{Member, Session};
+
+    /// Fails the test when addon.toml doesn't ask for `capability`: a board
+    /// refuses an add-on that calls what it didn't ask for.
+    pub(super) fn need(capability: &str, call: &str) {
+        let missing = world(|w| {
+            w.asks
+                .as_ref()
+                .is_some_and(|a| !a.capabilities.contains(capability))
+        });
+        assert!(
+            !missing,
+            "the add-on calls {call}, which needs \"{capability}\" in addon.toml's capabilities; \
+             a board would refuse the add-on until it asks for it"
+        );
+    }
 
     pub(crate) fn log_info(text: &str) {
         world(|w| w.log.push(format!("info: {text}")));
@@ -136,6 +165,7 @@ pub mod sys {
         })
     }
     pub(crate) fn ui_show(session: Session, screen: &str) -> Result<(), String> {
+        need("ui", "ui::show");
         world(|w| {
             if !w.windows.contains_key(&session) {
                 return Err(format!("session {session} has no window of this add-on open"));
@@ -153,6 +183,7 @@ pub mod sys {
         })
     }
     pub(crate) fn ui_play_sound(session: Session, name: &str) -> Result<(), String> {
+        need("ui", "ui::play_sound");
         world(|w| {
             if !(name.starts_with("sound/") && w.files.contains(name)) {
                 return Err(format!(
@@ -167,12 +198,15 @@ pub mod sys {
         })
     }
     pub(crate) fn ui_close(session: Session) {
+        need("ui", "ui::close");
         world(|w| w.windows.remove(&session));
     }
     pub(crate) fn member_by_id(id: i64) -> Option<Member> {
+        need("users.read", "members::by_id");
         world(|w| w.members.iter().find(|m| m.id == id).cloned())
     }
     pub(crate) fn member_by_username(username: &str) -> Option<Member> {
+        need("users.read", "members::by_username");
         world(|w| {
             w.members
                 .iter()
@@ -188,11 +222,24 @@ pub mod sys {
         }
     }
     pub(crate) fn flag_has(m: i64, flag: &str) -> bool {
+        need("users.flags", "flags::has");
         world(|w| w.flags.contains(&(m, flag.to_string())))
     }
     pub(crate) fn flag_set(m: i64, flag: &str, on: bool) -> Result<(), String> {
+        need("users.flags", "flags::set");
         world(|w| {
             known(w, m)?;
+            let flag = flag.trim().to_ascii_lowercase();
+            if let Some(asks) = &w.asks
+                && !asks.flags.iter().any(|f| f.eq_ignore_ascii_case(&flag))
+            {
+                return Err(if asks.flags.is_empty() {
+                    "it lists no flags in addon.toml, so it may set none".to_string()
+                } else {
+                    format!("it may set only the flags it lists: {}", asks.flags.join(", "))
+                });
+            }
+            let flag = flag.as_str();
             if on {
                 w.flags.insert((m, flag.to_string()));
             } else {
@@ -202,9 +249,11 @@ pub mod sys {
         })
     }
     pub(crate) fn credits_balance(m: i64) -> i64 {
+        need("users.credits", "credits::balance");
         world(|w| w.credits.get(&m).copied().unwrap_or(0))
     }
     pub(crate) fn credits_give(m: i64, amount: i64, reason: &str) -> Result<i64, String> {
+        need("users.credits", "credits::give");
         world(|w| {
             known(w, m)?;
             if reason.trim().is_empty() {
@@ -220,6 +269,7 @@ pub mod sys {
         })
     }
     pub(crate) fn mail_send(m: i64, subject: &str, body: &str) -> Result<(), String> {
+        need("mail.send", "mail::send");
         world(|w| {
             known(w, m)?;
             let to = w.members.iter().find(|x| x.id == m).cloned().ok_or("no member")?;
@@ -232,9 +282,11 @@ pub mod sys {
         })
     }
     pub(crate) fn notify_visitor(session: Session, text: &str) {
+        need("notify", "notify::visitor");
         world(|w| w.notices.push(Notice::Visitor(session, text.into())));
     }
     pub(crate) fn notify_member(m: i64, text: &str) {
+        need("notify", "notify::member");
         world(|w| {
             if let Some(to) = w.members.iter().find(|x| x.id == m).cloned() {
                 w.notices.push(Notice::Member(to, text.into()));
@@ -242,9 +294,11 @@ pub mod sys {
         });
     }
     pub(crate) fn notify_everyone(text: &str) {
+        need("notify", "notify::everyone");
         world(|w| w.notices.push(Notice::Everyone(text.into())));
     }
     pub(crate) fn screens_goto(session: Session, screen: &str) -> Result<(), String> {
+        need("screens.navigate", "screens::goto");
         world(|w| {
             w.went.insert(session, screen.to_string());
             Ok(())
@@ -286,6 +340,13 @@ fn files() -> BTreeSet<String> {
     found
 }
 
+/// The project's `addon.toml`, if it has one beside its `Cargo.toml`.
+fn asks() -> Option<Asks> {
+    let dir = std::env::var("CARGO_MANIFEST_DIR").ok()?;
+    let text = std::fs::read_to_string(PathBuf::from(dir).join("addon.toml")).ok()?;
+    Some(toml::from_str(&text).unwrap_or_else(|e| panic!("addon.toml does not read: {e}")))
+}
+
 /// A pretend board running one add-on. Make one per test.
 pub struct Board<A: Addon> {
     addon: A,
@@ -300,6 +361,7 @@ impl<A: Addon> Board<A> {
                 now: 1_767_225_600,
                 zone: "America/Denver".into(),
                 files: files(),
+                asks: asks(),
                 ..World::default()
             }
         });
@@ -555,6 +617,7 @@ impl<A: Addon> Board<A> {
 impl<A: Addon> Board<A> {
     /// Something happens on the board.
     pub fn event(&mut self, event: crate::Event) {
+        sys::need("events", "events (the events hook)");
         self.addon.event(event);
     }
 }

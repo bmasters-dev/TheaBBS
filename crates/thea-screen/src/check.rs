@@ -469,6 +469,23 @@ impl Checker<'_> {
         }
     }
 
+    /// A button or field wholly off the canvas can't be seen or clicked.
+    fn reachable(&mut self, at: &str, r: &Rect) {
+        let (w, h) = self.pkg.screen.canvas();
+        let (w, h) = (i64::from(w), i64::from(h));
+        let (x, y, rw, rh) = (i64::from(r.0), i64::from(r.1), i64::from(r.2), i64::from(r.3));
+        // A negative size is reported already.
+        if rw < 0 || rh < 0 {
+            return;
+        }
+        if x >= w || y >= h || x + rw <= 0 || y + rh <= 0 {
+            self.problem(
+                at,
+                format!("it is off the screen, whose canvas is {w} × {h}, so nobody can see or click it"),
+            );
+        }
+    }
+
     fn pen(&mut self, at: &str, p: &Pen) {
         self.color(&format!("{at}.color"), &p.color);
     }
@@ -664,6 +681,7 @@ impl Checker<'_> {
                 icon,
                 ..
             } => {
+                self.reachable(at, rect);
                 if let Some(i) = icon {
                     self.icon(&format!("{at}.icon"), i, style);
                 }
@@ -708,6 +726,7 @@ impl Checker<'_> {
                 rect, kind, pattern, ..
             } => {
                 self.rect(at, rect);
+                self.reachable(at, rect);
                 match kind {
                     FieldKind::Number { min, max } if min > max => {
                         self.problem(at, "Number: min is above max");

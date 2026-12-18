@@ -354,7 +354,10 @@ Built for the computer (`cargo test`), the same add-on runs on a pretend
 board, `theabbs_addon::pretend::Board`, with the same rules as a real
 one: a window must be open to draw in, pictures and sounds must be in
 your `img/` and `sound/`, notes keep the board's limits, credits never
-go below zero. A test drives it and looks at what happened:
+go below zero. It reads your `addon.toml` too: a call that needs a
+capability you didn't ask for fails the test, naming the capability to
+add, as a board would refuse the add-on; and only the flags `flags`
+lists may be set. A test drives it and looks at what happened:
 
 ```rust
 #[cfg(test)]
@@ -438,7 +441,10 @@ button on a screen:
 Button(rect: (300, 930, 260, 56), style: Flat(caption: "M&y add-on"), actions: [Plugin(name: "myaddon")]),
 ```
 
-`&` marks the hot key. Pick a letter the screen doesn't use yet: on the
+The rectangle fits the starter screens, whose canvas is 1920 × 1080;
+on a screen of another size, place it inside that screen's `canvas`
+(`screen check` reports a button that is off the screen). `&` marks the
+hot key. Pick a letter the screen doesn't use yet: on the
 starter main menu, **M** is already Mail (and A, B, C, E, F, G, I, N, O,
 R, S and W are taken too), so this button uses **Y**. Two buttons with one
 key leave the second one to the mouse, and `screen check` doesn't warn

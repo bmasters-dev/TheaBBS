@@ -26,5 +26,10 @@ scheduled = []
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# The pretend board reads the project's addon.toml, to hold the add-on to
+# what it asks for.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wit-bindgen = { workspace = true }

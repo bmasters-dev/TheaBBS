@@ -340,6 +340,8 @@ fn broken_screens_give_the_right_problems() {
         If(when: "user.username > 5", then: []),
         Text(rect: (0,0,1,1), text: "{bbs.users:count(membr} {bbs.users:thousnds} {bbs.users:count(member)}", font: Font(face: "sans", size: (0, 9)), color: "white"),
         Image(rect: (0,0,1,1), src: "generated:totp_qr"),
+        Button(rect: (300, 1100, 260, 56), style: Flat(caption: "Lost"), actions: [Back]),
+        Button(rect: (1900, 1060, 260, 56), style: Flat(caption: "Half in"), actions: [Back]),
     ])"##;
     let got = messages(src, &[], &board);
     let expect = [
@@ -363,6 +365,7 @@ fn broken_screens_give_the_right_problems() {
         "{bbs.users:count(membr}: unknown format",
         "{bbs.users:thousnds}: unknown format",
         "items[11]: \"generated:totp_qr\": generated: images come only from the server",
+        "items[12]: it is off the screen, whose canvas is 1920 × 1080",
         "items[1].actions[0]: no item has id \"ghost\"",
     ];
     for e in expect {
