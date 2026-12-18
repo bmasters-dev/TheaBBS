@@ -120,6 +120,7 @@ fn items(
             }
             Item::Include(_) => return Err("add-on windows cannot include other screens".into()),
             Item::Generated { .. } => return Err("add-on windows cannot hold generated items".into()),
+            Item::AddOn { .. } => return Err("add-ons cannot put add-on boxes in what they draw".into()),
             // A window's pictures are checked by `pictures`.
             Item::Image { .. } if files.is_some() => {}
             Item::Image { .. } => return Err("pictures show only in an add-on's own window".into()),
@@ -257,6 +258,9 @@ mod tests {
         );
         assert!(check(&hidden, true).is_err(), "inside If too");
         assert!(check(&screen("Include(\"footer\")"), true).is_err());
+        let boxed = "AddOn(rect: (0, 0, 300, 200), name: \"trivia\")";
+        assert!(check(&screen(boxed), true).is_err(), "no add-on boxes");
+        assert!(check_generated(&format!("[{boxed}]"), "game", true).is_err());
         assert!(
             check(
                 "Screen(format: 1, background: Solid(\"navy\"), timers: [Timer(after: 1, actions: [Back])])",

@@ -10,7 +10,7 @@ use thea_screen::resolve::{AssetHash, ResolvedScreen};
 use thiserror::Error;
 
 /// This build's protocol version, `(major, minor)`.
-pub const PROTOCOL: (u16, u16) = (1, 4);
+pub const PROTOCOL: (u16, u16) = (1, 5);
 
 /// Session control.
 pub const CONTROL: u32 = 0;
@@ -213,6 +213,12 @@ pub enum ToServer {
     CloseSlot {
         channel: u32,
     },
+    /// Protocol 1.5: the member takes an add-on's window out of its box on
+    /// the screen into a window of its own (D-119). Answered by
+    /// `PlaceSlot { place: None }`.
+    PopOut {
+        channel: u32,
+    },
     /// The board's pictures, for the editor's picture picker; answered by
     /// `PictureList` on channel 0.
     ListPictures,
@@ -327,6 +333,10 @@ pub enum ToTerminal {
         kind: SlotKind,
         #[serde(default)]
         title: String,
+        /// Protocol 1.5: an add-on's window opened in its box on the screen
+        /// shown, by the add-on's name (D-119); `None`, a window of its own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<String>,
     },
     CloseSlot {
         channel: u32,
@@ -448,6 +458,14 @@ pub enum ToTerminal {
     Bookmarks(Vec<crate::bookmarks::Category>),
     /// Protocol 1.4: a screen's `Bookmarks` step: show the bookmarks.
     ShowBookmarks,
+    /// Protocol 1.5: where an add-on's window shows (D-119), on channel 0:
+    /// `Some(name)`, in the box for the add-on `name` on the screen shown;
+    /// `None`, in a desktop window of its own. A slot is in a window until
+    /// placed.
+    PlaceSlot {
+        channel: u32,
+        place: Option<String>,
+    },
 }
 
 #[derive(Debug, Error)]

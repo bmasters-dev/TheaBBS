@@ -305,6 +305,7 @@ pub fn move_item(item: &mut Item, dx: i32, dy: i32) {
         | Item::Text { rect, .. }
         | Item::Image { rect, .. }
         | Item::Video { rect, .. }
+        | Item::AddOn { rect, .. }
         | Item::Card { rect, .. }
         | Item::Button { rect, .. }
         | Item::Field { rect, .. } => {
@@ -356,6 +357,7 @@ pub fn fit_item(item: &mut Item, from: Rect, to: Rect) {
         | Item::Text { rect, .. }
         | Item::Image { rect, .. }
         | Item::Video { rect, .. }
+        | Item::AddOn { rect, .. }
         | Item::Card { rect, .. }
         | Item::Button { rect, .. }
         | Item::Field { rect, .. } => *rect = scaled(*rect, from, to),

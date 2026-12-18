@@ -13,6 +13,7 @@ pub enum Tool {
     Text,
     Picture,
     Video,
+    AddOnBox,
     Card,
     Raised,
     Flat,
@@ -53,7 +54,10 @@ pub enum How {
 impl Tool {
     /// The toolbox, in its groups.
     pub const GROUPS: [(&'static str, &'static [Tool]); 5] = [
-        ("Basics", &[Tool::Text, Tool::Picture, Tool::Video, Tool::Card]),
+        (
+            "Basics",
+            &[Tool::Text, Tool::Picture, Tool::Video, Tool::AddOnBox, Tool::Card],
+        ),
         (
             "Buttons",
             &[Tool::Raised, Tool::Flat, Tool::PictureButton, Tool::Hotspot],
@@ -101,6 +105,7 @@ impl Tool {
             Tool::Text => "Text",
             Tool::Picture => "Picture",
             Tool::Video => "Video",
+            Tool::AddOnBox => "Add-on box",
             Tool::Card => "Playing card",
             Tool::Raised => "Raised button",
             Tool::Flat => "Flat button",
@@ -135,6 +140,7 @@ impl Tool {
             Tool::Text => "text",
             Tool::Picture => "a picture",
             Tool::Video => "a video",
+            Tool::AddOnBox => "an add-on box",
             Tool::Card => "a card",
             Tool::Raised => "a raised button",
             Tool::Flat => "a flat button",
@@ -169,6 +175,9 @@ impl Tool {
             Tool::Picture => "A picture from a file, added to the screen",
             Tool::Video => {
                 "A video from one of the board's libraries, played in a box; its poster shows until it plays"
+            }
+            Tool::AddOnBox => {
+                "An add-on's window, live, in a box on the screen: a game members play right here"
             }
             Tool::Card => "A playing card",
             Tool::Raised => "A button with a caption, raised like a key",
@@ -218,6 +227,7 @@ impl Tool {
             Tool::Text => (400, 60),
             Tool::Picture => (400, 300),
             Tool::Video => (640, 360),
+            Tool::AddOnBox => (720, 480),
             Tool::Card => (140, 190),
             Tool::Raised | Tool::Flat | Tool::PictureButton => (300, 80),
             Tool::Hotspot => (300, 200),
@@ -288,6 +298,7 @@ pub fn make(tool: Tool, rect: Rect, screen: &Screen) -> Option<Item> {
         }
         Tool::Picture => format!(r#"Image({at}, src: "img/new.png", fit: Contain)"#),
         Tool::Video => format!(r#"Video({at}, file: "library/video.mp4", fit: Contain)"#),
+        Tool::AddOnBox => format!(r#"AddOn({at}, name: "addon")"#),
         Tool::Card => format!(r#"Card({at}, card: "AS")"#),
         Tool::Raised => format!(r#"Button({at}, style: Raised(caption: "Button"), actions: [])"#),
         Tool::Flat => format!(r#"Button({at}, style: Flat(caption: "Button"), actions: [])"#),
@@ -522,6 +533,7 @@ pub fn set_id(item: &mut Item, to: String) {
         | Item::Text { id, .. }
         | Item::Image { id, .. }
         | Item::Video { id, .. }
+        | Item::AddOn { id, .. }
         | Item::Card { id, .. }
         | Item::Button { id, .. }
         | Item::Sound { id, .. } => *id = (!to.is_empty()).then_some(to),

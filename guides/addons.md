@@ -330,6 +330,12 @@ trivia and Five Tricks show the table to all their players at once.
   window hook's `input`, and the screen is shown again after. They may also carry
   `Submit(to: "<your add-on>")`, so an add-on can make its own form (the
   poll does).
+- **Boxes**: `AddOn(rect: (980, 160, 880, 600), name: "myaddon")` on a
+  board's screen runs your window right there, scaled into the box,
+  instead of in a window of its own. Nothing changes for your add-on: it
+  is the member's window, opened (`open`, with the box's `args`) when they
+  come to the screen and closed when they leave it. Draw for any size:
+  the box keeps your canvas's shape and centers it.
 - **Forms**: `Submit(to: "poll")` sends the form's fields to `submit`
   (check boxes as `yes` or `no`, a choice as the words picked). Reply
   `Reply::Goto(screen)` to move the member, `Reply::Say(text)` to show a message (the screen is shown

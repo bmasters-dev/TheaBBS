@@ -87,6 +87,7 @@ fn every_message_round_trips() {
         ToServer::GetAsset { hash: h(7) },
         ToServer::Answer { dialog: 4, yes: true },
         ToServer::CloseSlot { channel: 5 },
+        ToServer::PopOut { channel: 5 },
     ];
     for m in &to_server {
         trip(
@@ -120,6 +121,17 @@ fn every_message_round_trips() {
             channel: 1,
             kind: SlotKind::Screen,
             title: "Castle BBS".into(),
+            place: None,
+        },
+        ToTerminal::OpenSlot {
+            channel: 5,
+            kind: SlotKind::AddOn,
+            title: "Trivia".into(),
+            place: Some("trivia".into()),
+        },
+        ToTerminal::PlaceSlot {
+            channel: 5,
+            place: None,
         },
         ToTerminal::CloseSlot { channel: 4 },
         ToTerminal::ShowScreen {
@@ -183,7 +195,7 @@ enum FutureToServer {
 fn evolution_rules_hold() {
     // New fields are ignored and missing ones take their defaults.
     let newer = FutureToServer::Hello {
-        protocol: (1, 4),
+        protocol: (1, 5),
         terminal: "thea-term 9".into(),
         window: (800, 600),
         color_depth: 24,
@@ -196,7 +208,7 @@ fn evolution_rules_hold() {
             languages,
             ..
         } => {
-            assert_eq!(protocol, (1, 4));
+            assert_eq!(protocol, (1, 5));
             assert_eq!(scale, 1.0);
             assert!(token.is_none() && languages.is_empty());
             assert!(compatible(protocol));

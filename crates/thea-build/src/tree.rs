@@ -199,6 +199,7 @@ pub fn title(item: &Item) -> String {
         Item::If { when, .. } => Some(when.clone()),
         Item::Include(name) => Some(name.clone()),
         Item::Generated { plugin, .. } => Some(plugin.clone()),
+        Item::AddOn { name, .. } => Some(name.clone()),
         Item::Sound { src, .. } => Some(src.clone()),
         Item::Card { card, .. } => Some(card.clone()),
         _ => item.id().map(str::to_string),
@@ -208,6 +209,7 @@ pub fn title(item: &Item) -> String {
         Item::RoundRect { .. } => "Rounded rectangle",
         Item::Rect { .. } => "Rectangle",
         Item::Image { .. } => "Picture",
+        Item::AddOn { .. } => "Add-on box",
         // As the toolbox calls them (#117 C8).
         Item::Bezier { .. } => "Curve",
         Item::Button {

@@ -1266,3 +1266,31 @@ server, `Navigate { Bookmark | Bookmarks }`) but never built. Their answers:
    Guests have none.
 5. **The admin's part:** a starter set, kept in `thea-conf`, which each new member begins with
    a copy of; existing members are untouched.
+
+### D-119 Add-on boxes: an add-on's window on a screen (decided 2026-12-18)
+
+The admin asked whether an add-on could show inside a screen rather than only in a window of
+its own, and said yes to building it. Values and `Generated` items could already put an
+add-on's words and buttons on a screen, but drawn only when the screen is shown, so a game's
+clock or a trivia countdown couldn't run there. Decided, as recommended while the admin was
+away:
+
+1. **A screen item, `AddOn(rect, name, args)`**, runs the add-on's window live in that box:
+   the same screen the add-on draws in a window, scaled into the box, with its clicks, keys,
+   sounds and once-a-second ticks. Add-ons need no change.
+2. **The box is the member's window for that add-on.** The board knows one window per add-on
+   per member, so a game is never open twice: arriving at a screen with a box moves an open
+   window into it, and leaving for a screen without one closes it, as closing the window
+   does.
+3. **Taken out:** a small button on the box moves the running game into a window of its own,
+   which stays open whatever screen comes; it goes back into the box when the member next
+   comes to that screen (not when the same screen is only drawn again).
+4. **Quiet when off:** an add-on that isn't running leaves its box an empty panel and says
+   nothing; the screen can show something else with `If`, as for its values.
+5. Add-ons can't put boxes in what they draw. Protocol 1.5: `OpenSlot` carries the box,
+   `PlaceSlot` moves a window in or out, `PopOut` is the button; a 1.4 terminal gets the
+   empty panel and nothing opens.
+
+Also asked: whether a member can move a game aside and go on using the terminal. They could
+already: add-on windows are desktop windows of their own (D-28) and stay open while the main
+window goes from screen to screen, so tabs weren't needed.

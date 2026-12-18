@@ -721,7 +721,12 @@ impl App {
                 o.dialog = Some((id, kind));
             }
             ToTerminal::OpenSlot { channel: SCREEN, .. } => {}
-            ToTerminal::OpenSlot { channel, kind, title } => {
+            ToTerminal::OpenSlot {
+                channel,
+                kind,
+                title,
+                place,
+            } => {
                 // Opened again on resume: keep what it shows until the update.
                 let mut w = o
                     .slots
@@ -729,6 +734,7 @@ impl App {
                     .unwrap_or_else(|| SlotWin::new(kind, title.clone()));
                 w.kind = kind;
                 w.title = title;
+                w.place = place;
                 if kind == SlotKind::Chat && w.chat.is_none() {
                     w.chat = Some(chat::ChatWin::default());
                 }
@@ -777,6 +783,13 @@ impl App {
                     && let Some(t) = &mut o.transfers
                 {
                     t.interrupted(true);
+                }
+            }
+            ToTerminal::PlaceSlot { channel, place } => {
+                if let Some(w) = o.slots.get_mut(&channel) {
+                    // Taken out of its box, it comes to the front.
+                    w.focus = place.is_none();
+                    w.place = place;
                 }
             }
             ToTerminal::FocusSlot { channel } => {
@@ -1013,6 +1026,15 @@ impl App {
             .is_none_or(|o| o.dialog.is_some() || o.lost.is_some() || o.leaving.is_some());
         if !busy {
             self.input(inputs);
+        }
+    }
+
+    /// The pop-out button of an add-on in a box on the screen (D-119).
+    pub fn pop_out(&mut self, channel: u32) {
+        if let Some(o) = &self.online
+            && o.lost.is_none()
+        {
+            o.link.send(CONTROL, ToServer::PopOut { channel });
         }
     }
 

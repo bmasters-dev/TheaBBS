@@ -96,6 +96,18 @@ pub fn draw(cr: &Context, icon: Icon, size: f64, rgba: (f64, f64, f64, f64)) {
                 cr.close_path();
                 fill(cr);
             }
+            Tool::AddOnBox => {
+                // A window with a title bar, and a puzzle piece's knob in it.
+                round(cr, 2.5, 4.5, 19.0, 15.0, 2.0);
+                stroke(cr);
+                cr.move_to(2.5, 8.5);
+                cr.line_to(21.5, 8.5);
+                stroke(cr);
+                cr.rectangle(8.0, 11.0, 8.0, 6.0);
+                fill(cr);
+                cr.arc(12.0, 11.0, 2.0, 0.0, std::f64::consts::TAU);
+                fill(cr);
+            }
             Tool::Card => {
                 round(cr, 6.0, 2.5, 12.0, 19.0, 2.0);
                 stroke(cr);

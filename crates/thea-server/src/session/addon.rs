@@ -129,17 +129,74 @@ impl Session {
             self.out.push((CONTROL, ToTerminal::FocusSlot { channel }));
             return;
         }
+        self.start_addon(name, args, false).await;
+    }
+
+    /// The add-on boxes of the screen just shown (D-119): a box the new
+    /// screen hasn't closes; a window the member has open on an add-on
+    /// with a box here moves into it when the member has just `arrived`;
+    /// the others open in theirs. An add-on that isn't running leaves its
+    /// box empty, without a word.
+    pub(super) async fn place_boxes(&mut self, boxes: &[(String, String)], arrived: bool) {
+        let gone: Vec<u32> = self
+            .slots
+            .iter()
+            .filter(|(_, s)| s.boxed && !boxes.iter().any(|(n, _)| s.addon.as_deref() == Some(n)))
+            .map(|(c, _)| *c)
+            .collect();
+        for channel in gone {
+            self.close_slot(channel);
+        }
+        for (name, args) in boxes {
+            match self.addon_channel(name) {
+                Some(channel) => {
+                    if arrived
+                        && let Some(slot) = self.slots.get_mut(&channel)
+                        && !slot.boxed
+                    {
+                        slot.boxed = true;
+                        let place = Some(name.clone());
+                        self.out.push((CONTROL, ToTerminal::PlaceSlot { channel, place }));
+                    }
+                }
+                None => self.start_addon(name, args, true).await,
+            }
+        }
+    }
+
+    /// The member takes a boxed add-on out into its own window (D-119): it
+    /// stays open when they leave the screen.
+    pub(super) fn pop_out(&mut self, channel: u32) {
+        if let Some(slot) = self.slots.get_mut(&channel)
+            && slot.boxed
+        {
+            slot.boxed = false;
+            self.out
+                .push((CONTROL, ToTerminal::PlaceSlot { channel, place: None }));
+        }
+    }
+
+    /// Opens an add-on's window: in its box on the screen when `boxed`.
+    async fn start_addon(&mut self, name: &str, args: &str, boxed: bool) {
         let Some(visitor) = self.addon_visitor() else {
             return;
         };
         let Some(title) = self.board.addons.window_title(name) else {
+            if boxed {
+                debug!(
+                    addon = name,
+                    "an add-on box for an add-on that is not running or has no window"
+                );
+                return;
+            }
             warn!(
                 addon = name,
                 "a Plugin action for an add-on that is not running or has no window"
             );
             return self.message("That is not running on this board just now.");
         };
-        let Some(channel) = self.open_slot(SlotKind::AddOn, &title) else {
+        let place = boxed.then(|| name.to_string());
+        let Some(channel) = self.open_slot_at(SlotKind::AddOn, &title, place) else {
             return;
         };
         if let Some(slot) = self.slots.get_mut(&channel) {

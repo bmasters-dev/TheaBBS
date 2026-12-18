@@ -6,6 +6,14 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Added
+
+- **Add-on boxes** (D-119, protocol 1.5): `AddOn(rect, name, args)` on a screen runs an
+  add-on's window live in a box there, so a game is played right on the screen. It opens
+  when the member comes to the screen and closes when they leave; a button on it takes it
+  out into a window of its own that stays open. The screen builder has an **Add-on box**
+  tool. Add-ons need no change.
+
 ### Changed
 
 - **The pretend board holds an add-on to its `addon.toml`**: in `cargo test`, a call that

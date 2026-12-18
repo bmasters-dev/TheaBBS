@@ -592,6 +592,20 @@ pub enum Item {
         #[serde(default, skip_serializing_if = "is_default")]
         alt: Option<String>,
     },
+    /// An add-on's window, live, in a box on the screen: the member's
+    /// window for that add-on while the screen shows (D-119).
+    AddOn {
+        #[serde(default, skip_serializing_if = "is_default")]
+        id: Option<String>,
+        #[serde(default, skip_serializing_if = "is_default")]
+        note: Option<String>,
+        rect: Rect,
+        /// The add-on, by its name in `addon.toml`.
+        name: String,
+        /// Handed to the add-on's `open`, as `Plugin(name, args)` does.
+        #[serde(default, skip_serializing_if = "is_default")]
+        args: String,
+    },
     Card {
         #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
@@ -693,6 +707,7 @@ impl Item {
             | Item::Text { id, .. }
             | Item::Image { id, .. }
             | Item::Video { id, .. }
+            | Item::AddOn { id, .. }
             | Item::Card { id, .. }
             | Item::Button { id, .. }
             | Item::Sound { id, .. } => id.as_deref(),
@@ -717,6 +732,7 @@ impl Item {
             Item::Text { .. } => "Text",
             Item::Image { .. } => "Image",
             Item::Video { .. } => "Video",
+            Item::AddOn { .. } => "AddOn",
             Item::Card { .. } => "Card",
             Item::Button { .. } => "Button",
             Item::Field { .. } => "Field",

@@ -2447,6 +2447,7 @@ impl Term {
                     channel,
                     kind: SlotKind::Document,
                     title,
+                    ..
                 } => Some((*channel, title.clone())),
                 _ => None,
             })
@@ -7501,6 +7502,7 @@ impl Term {
                     channel: c,
                     kind,
                     title,
+                    ..
                 } => {
                     assert_eq!(kind, thea_proto::msg::SlotKind::AddOn);
                     assert!(["Hello", "Trivia"].contains(&title.as_str()), "{title}");
@@ -7556,6 +7558,101 @@ impl Term {
             }
         }
     }
+}
+
+/// An add-on box on a screen (D-119): it opens with the screen, takes
+/// clicks, closes when the member leaves, comes out into a window that
+/// stays, and goes back into its box when the member comes back.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_addon_box_opens_with_its_screen() {
+    let b = board().await;
+    let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        AddOn(rect: (100, 100, 640, 360), name: "hello"),
+        Button(rect: (0, 600, 300, 60), style: Raised(caption: "&Go"), actions: [Goto("other")]),
+    ])"#;
+    let other = r#"Screen(format: 1, title: "Other", background: Solid("navy"), items: [
+        Button(rect: (0, 600, 300, 60), style: Raised(caption: "&Back"), actions: [Back]),
+    ])"#;
+    put_screen(&b, "welcome", welcome).await;
+    put_screen(&b, "other", other).await;
+    install_hello(&b).await;
+    let windows = || b.running.board.addons.running()[0].windows;
+
+    let (mut t, _) = Term::dial(b.port, None, None).await;
+    t.screen().await;
+    t.sign_in("Night Owl", "correct horse battery", false).await;
+    assert_eq!(t.screen().await, "Welcome");
+    assert!(
+        t.shown()
+            .items
+            .iter()
+            .any(|i| matches!(i, RItem::AddOn { name, .. } if name == "hello"))
+    );
+    // It opens in its box, and the add-on draws in it.
+    let boxed = loop {
+        if let ToTerminal::OpenSlot { channel, place, .. } = t.next().await {
+            assert_eq!(place.as_deref(), Some("hello"));
+            break channel;
+        }
+    };
+    assert_eq!(t.slot_redrawn(boxed).await, ["Hello, Night Owl!"]);
+    t.press_in(boxed, "A").await;
+    assert_eq!(
+        t.slot_redrawn(boxed).await,
+        ["Clicked 1 times, last by Night Owl."]
+    );
+
+    // Leaving the screen closes it.
+    assert_eq!(t.press("G").await, "Other");
+    let said = t.sync().await;
+    assert!(
+        said.iter()
+            .any(|m| matches!(m, ToTerminal::CloseSlot { channel } if *channel == boxed)),
+        "{said:?}"
+    );
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    while windows() != 0 {
+        assert!(std::time::Instant::now() < end, "the box stayed open");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    // Back again: a new box; taken out, it stays open on the next screen.
+    assert_eq!(t.press("B").await, "Welcome");
+    let again = loop {
+        if let ToTerminal::OpenSlot { channel, place, .. } = t.next().await {
+            assert_eq!(place.as_deref(), Some("hello"));
+            break channel;
+        }
+    };
+    t.slot_redrawn(again).await;
+    t.conn
+        .send(CONTROL, &ToServer::PopOut { channel: again }, false)
+        .await
+        .expect("pop out");
+    let said = t.sync().await;
+    assert!(
+        said.iter()
+            .any(|m| matches!(m, ToTerminal::PlaceSlot { channel, place: None } if *channel == again)),
+        "{said:?}"
+    );
+    assert_eq!(t.press("G").await, "Other");
+    let said = t.sync().await;
+    assert!(
+        !said.iter().any(|m| matches!(m, ToTerminal::CloseSlot { .. })),
+        "a window taken out closed: {said:?}"
+    );
+    assert_eq!(windows(), 1);
+    // Coming back to the screen puts it back in its box, still open.
+    assert_eq!(t.press("B").await, "Welcome");
+    let said = t.sync().await;
+    assert!(
+        said.iter().any(|m| matches!(
+            m,
+            ToTerminal::PlaceSlot { channel, place: Some(p) } if *channel == again && p == "hello"
+        )),
+        "{said:?}"
+    );
+    assert!(!said.iter().any(|m| matches!(m, ToTerminal::OpenSlot { .. })));
 }
 
 #[tokio::test(flavor = "multi_thread")]

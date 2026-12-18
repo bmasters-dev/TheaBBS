@@ -1087,7 +1087,11 @@ copy from.
   check says so); `thea-admin addon show <name>` lists them.
   `Generated(plugin: "poll", args: "...")` puts items the add-on makes
   for each member on the screen, and `Submit(to: "poll")` sends a form
-  to it. The board's check (above) reports an add-on that isn't
+  to it. `AddOn(rect: (...), name: "daily_code")` runs the add-on's
+  window live in a box on the screen, so a game is played right there:
+  it opens when the member comes to the screen and closes when they
+  leave, and a button on it takes it out into a window of its own. An
+  add-on that isn't running leaves the box an empty panel, quietly. The board's check (above) reports an add-on that isn't
   installed, and a value it doesn't have. An add-on that is off leaves
   its values blank and its generated items out; its buttons say it isn't
   running. A screen shows the values as they were when it was drawn: a
@@ -1516,6 +1520,10 @@ current value beside the icon. Boxes that ask first keep their words.
   first frame until then), so a screen full of them needn't all move
   at once. The builder's canvas shows their first frame while you
   work; **Play** shows them moving.
+- **Add-on boxes**: choose **Add-on box** in the toolbox, drag out its
+  box, and type the add-on's name under **Add-on** (`daily_code`); its
+  window runs there, live, for members on the screen. **Add-on's
+  words** are handed to it as a `Plugin` button's would be.
 - **Videos** don't travel inside the screen: they stay in one of the
   board's file libraries and stream from there when a member plays
   them, so a long one costs the screen nothing. Choose **Video** in

@@ -82,6 +82,7 @@ The optional `transition_ms` sets the duration. Without it the terminal uses its
 | `Text` | Text, plain or styled, with per-language variants (6.3) |
 | `Image` | A picture from the assets (6.4) |
 | `Video` | A video from one of the board's file libraries, in a box, with a poster (6.8) |
+| `AddOn` | An add-on's window, live, in a box on the screen (6.9) |
 | `Card` | A playing card (6.6) |
 | `Button` | A clickable area with actions (7) |
 | `If` | Conditional group (9.1) |
@@ -200,6 +201,29 @@ A video in a box (D-113). The video itself is **not in the screen**: `file` name
 - `alt`: what a screen reader says for it (D-95).
 
 One video plays at a time: starting another stops the one before (the board streams one file at a time). Videos play on the main screen; in an add-on's window they show their poster. Terminals older than protocol 1.3 are sent the poster as a plain picture, or a dark box where there is none.
+
+
+### 6.9 Add-on boxes
+
+```ron
+AddOn(rect: (980, 160, 880, 600), name: "daily_code", args: "")
+```
+
+An add-on's window, running in a box on the screen (D-119): what the add-on draws in its
+window is drawn here instead, scaled to fit the box and centered, with its clicks, keys,
+sounds and ticks, so a game is played right on the screen. `args` goes to the add-on's
+`open`, as `Plugin(name, args)` does.
+
+- The box is the member's window for that add-on: one is never open twice. Coming to the
+  screen opens it, or moves a window the member already has open into it; going to a screen
+  without that box closes it.
+- A small button in its top right corner takes it out into a window of its own, which stays
+  open on any screen and comes back into the box the next time the member comes to this one.
+- An add-on that isn't installed, isn't running or has no window leaves the box an empty,
+  shaded panel, without a message. Show something else in its place with `If` on one of its
+  values, which are blank then (`If(when: "daily_code.streak != blank", ...)`).
+- One box per add-on on a screen: a second for the same add-on is left out. Add-ons can't
+  put boxes in what they draw, and terminals before protocol 1.5 show the empty panel.
 
 ## 7. Buttons and forms
 

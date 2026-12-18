@@ -371,6 +371,13 @@ pub enum RItem {
         #[serde(default)]
         alt: Option<String>,
     },
+    /// Protocol 1.5: an add-on's window in a box (D-119). The board opens
+    /// it and sends it on a slot channel of its own, placed here
+    /// (`PlaceSlot`); until then, or if it isn't running, an empty panel.
+    AddOn {
+        rect: Rect,
+        name: String,
+    },
     Button {
         control: u32,
         rect: Rect,
@@ -466,6 +473,9 @@ pub struct Resolution {
     /// on): position in `screen.items` and the text as written, to fill in
     /// again each minute (#57).
     pub ticking: Vec<(usize, String)>,
+    /// The add-on boxes shown (D-119): each add-on's name and the args for
+    /// its `open`, in screen order; the board opens them.
+    pub boxes: Vec<(String, String)>,
 }
 
 /// Resolves a screen for one member.
@@ -484,6 +494,7 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
         ticking: Vec::new(),
         generating: 0,
         late: Vec::new(),
+        boxes: Vec::new(),
     };
     let background = r
         .background(pkg, &s.background)
@@ -540,6 +551,7 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
         sounds,
         warnings: r.warnings,
         ticking: r.ticking,
+        boxes: r.boxes,
     }
 }
 
@@ -571,6 +583,7 @@ struct Resolver<'a> {
     /// Buttons an add-on generated, put after the screen's own items so
     /// the board's buttons win where they overlap (the guide test's A21).
     late: Vec<(Option<String>, RItem)>,
+    boxes: Vec<(String, String)>,
 }
 
 impl Resolver<'_> {
@@ -879,6 +892,18 @@ impl Resolver<'_> {
                     muted: *muted,
                     controls: !*no_controls,
                     alt: alt.as_ref().map(|a| self.text(a)),
+                }
+            }
+            Item::AddOn { rect, name, args, .. } => {
+                let name = name.trim();
+                // Never from an add-on's own items, and one box per add-on.
+                if self.generating > 0 || name.is_empty() || self.boxes.iter().any(|(n, _)| n == name) {
+                    return;
+                }
+                self.boxes.push((name.to_string(), args.clone()));
+                RItem::AddOn {
+                    rect: *rect,
+                    name: name.to_string(),
                 }
             }
             Item::Sound { src, repeat, .. } => {

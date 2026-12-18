@@ -647,6 +647,7 @@ fn note_mut(item: &mut Item) -> Option<&mut Option<String>> {
         | Item::Text { note, .. }
         | Item::Image { note, .. }
         | Item::Video { note, .. }
+        | Item::AddOn { note, .. }
         | Item::Card { note, .. }
         | Item::Button { note, .. }
         | Item::Field { note, .. }
@@ -827,6 +828,8 @@ pub fn get(item: &Item, key: &str) -> Option<String> {
             (Item::Include(name), "screen") => name.clone(),
             (Item::Generated { plugin, .. }, "plugin") => plugin.clone(),
             (Item::Generated { args, .. }, "args") => args.clone(),
+            (Item::AddOn { name, .. }, "plugin") => name.clone(),
+            (Item::AddOn { args, .. }, "args") => args.clone(),
             (Item::Video { file, .. }, "video") => file.clone(),
             (Item::Video { poster, .. }, "poster") => poster.clone().unwrap_or_default(),
             (Item::Video { fit, .. }, "fit") => word(fit),
@@ -1133,6 +1136,8 @@ pub fn set(item: &mut Item, key: &str, value: &str) -> Result<(), String> {
         (Item::Include(name), "screen") => *name = need(value, "a screen")?,
         (Item::Generated { plugin, .. }, "plugin") => *plugin = need(value, "an add-on")?,
         (Item::Generated { args, .. }, "args") => *args = value.to_string(),
+        (Item::AddOn { name, .. }, "plugin") => *name = need(value, "an add-on")?,
+        (Item::AddOn { args, .. }, "args") => *args = value.to_string(),
         (Item::Video { file, .. }, "video") => {
             let v = need(value, "a video, as library/file name")?;
             if thea_screen::resolve::video_file(&v).is_none() {

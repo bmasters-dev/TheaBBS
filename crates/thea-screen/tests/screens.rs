@@ -342,6 +342,7 @@ fn broken_screens_give_the_right_problems() {
         Image(rect: (0,0,1,1), src: "generated:totp_qr"),
         Button(rect: (300, 1100, 260, 56), style: Flat(caption: "Lost"), actions: [Back]),
         Button(rect: (1900, 1060, 260, 56), style: Flat(caption: "Half in"), actions: [Back]),
+        AddOn(rect: (0, 0, 640, 480), name: "Not An Addon"),
     ])"##;
     let got = messages(src, &[], &board);
     let expect = [
@@ -366,6 +367,7 @@ fn broken_screens_give_the_right_problems() {
         "{bbs.users:thousnds}: unknown format",
         "items[11]: \"generated:totp_qr\": generated: images come only from the server",
         "items[12]: it is off the screen, whose canvas is 1920 × 1080",
+        "items[14]: \"Not An Addon\" is not a valid add-on name",
         "items[1].actions[0]: no item has id \"ghost\"",
     ];
     for e in expect {

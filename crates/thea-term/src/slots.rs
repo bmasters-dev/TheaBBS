@@ -55,8 +55,55 @@ pub struct SlotWin {
     /// and the note to send with it.
     pub page: Option<u32>,
     pub note: String,
+    /// For `AddOn`, protocol 1.5: shown in the box for this add-on on the
+    /// main screen (D-119) rather than in a window of its own.
+    pub place: Option<String>,
+    /// That box's contents, once shown there.
+    boxed: Option<Boxed>,
     /// Its desktop window, once shown.
     frame: Option<Frame>,
+}
+
+/// An add-on's window shown in its box on the main screen (D-119): its
+/// view, with a button that takes it out into a window of its own.
+struct Boxed {
+    holder: gtk::Overlay,
+    view: AddOnView,
+}
+
+impl std::fmt::Debug for Boxed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Boxed").field("view", &self.view).finish()
+    }
+}
+
+impl Boxed {
+    fn new(channel: u32, title: &str) -> Option<Boxed> {
+        let view = AddOnView::new(channel)?;
+        let holder = gtk::Overlay::builder()
+            .child(&view.area.widget)
+            .halign(gtk::Align::Start)
+            .valign(gtk::Align::Start)
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        let out = gtk::Button::builder()
+            .icon_name("window-new-symbolic")
+            .tooltip_text(format!("Open {title} in a window of its own"))
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .margin_top(4)
+            .margin_end(4)
+            .focusable(false)
+            .build();
+        out.add_css_class("osd");
+        out.add_css_class("circular");
+        out.update_property(&[gtk::accessible::Property::Label(&format!(
+            "Open {title} in its own window"
+        ))]);
+        out.connect_clicked(move |_| act(|a| a.pop_out(channel)));
+        holder.add_overlay(&out);
+        Some(Boxed { holder, view })
+    }
 }
 
 /// A slot's desktop window and what is in it.
@@ -93,6 +140,11 @@ impl Drop for SlotWin {
         if let Some(f) = self.frame.take() {
             f.window.destroy();
         }
+        if let Some(b) = self.boxed.take()
+            && let Some(parent) = b.holder.parent().and_downcast::<gtk::Overlay>()
+        {
+            parent.remove_overlay(&b.holder);
+        }
     }
 }
 
@@ -123,8 +175,46 @@ impl SlotWin {
             pictures: BTreeMap::new(),
             page: None,
             note: String::new(),
+            place: None,
+            boxed: None,
             frame: None,
         }
+    }
+
+    /// For an add-on shown in a box on the main screen: the add-on's name
+    /// and the box's contents, to lay over the screen there.
+    pub fn boxed(&self) -> Option<(&str, &gtk::Widget)> {
+        let name = self.place.as_deref()?;
+        Some((name, self.boxed.as_ref()?.holder.upcast_ref()))
+    }
+
+    /// Brings a boxed add-on up to date (D-119), in place of a window: a
+    /// window it had closes, and a box it had goes when it is taken out.
+    /// Whether it is boxed.
+    fn show_boxed(&mut self, channel: u32) -> bool {
+        if self.place.is_none() || self.kind != SlotKind::AddOn {
+            if let Some(b) = self.boxed.take()
+                && let Some(parent) = b.holder.parent().and_downcast::<gtk::Overlay>()
+            {
+                parent.remove_overlay(&b.holder);
+            }
+            return false;
+        }
+        if let Some(f) = self.frame.take() {
+            f.window.destroy();
+        }
+        if self.boxed.is_none() {
+            self.boxed = Boxed::new(channel, &self.title);
+        }
+        if let (Some(b), Some((hash, screen))) = (&mut self.boxed, &self.addon) {
+            b.view.refresh(*hash, screen, &self.pictures);
+        }
+        if std::mem::take(&mut self.focus)
+            && let Some(b) = &self.boxed
+        {
+            b.view.area.widget.grab_focus();
+        }
+        true
     }
 
     /// Shows the window (opening it the first time at `size`) and brings
@@ -141,6 +231,9 @@ impl SlotWin {
         let mut keys = keys;
         if let Some(p) = &mut self.private {
             p.tick(env, keys.as_deref_mut());
+        }
+        if self.show_boxed(channel) {
+            return None;
         }
         let frame = self.frame.get_or_insert_with(|| Frame::new(channel, size));
         if frame.window.title().as_deref() != Some(title) {

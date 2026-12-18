@@ -279,6 +279,7 @@ pub fn item_words(item: &Item) -> String {
         Item::Dots { .. } => named("row of dots"),
         Item::Card { .. } => named("card"),
         Item::Generated { .. } => named("generated part"),
+        Item::AddOn { name, .. } => format!("the add-on box {:?}", short(name)),
     }
 }
 
@@ -781,6 +782,15 @@ impl Checker<'_> {
                 }
             }
             Item::Sound { src, .. } => self.asset(at, src, Some("snd")),
+            Item::AddOn { rect, name, .. } => {
+                self.rect(at, rect);
+                self.reachable(at, rect);
+                if !valid_addon_name(name) {
+                    self.problem(at, format!("{name:?} is not a valid add-on name"));
+                } else {
+                    self.named(at, Named::AddOn, name);
+                }
+            }
         }
     }
 

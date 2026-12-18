@@ -108,6 +108,8 @@ const DARK: Rgba = Rgba(0x80, 0x80, 0x80, 0xff);
 const BLACK: Rgba = Rgba(0, 0, 0, 0xff);
 const WHITE: Rgba = Rgba(0xff, 0xff, 0xff, 0xff);
 /// Behind a video with no poster, and around one that doesn't fill its box.
+/// An add-on box before its window shows: a translucent shade.
+const ADDON_BOX: Rgba = Rgba(0x10, 0x18, 0x28, 0x60);
 const VIDEO_BOX: Rgba = Rgba(0x12, 0x14, 0x1a, 0xff);
 
 /// The sign in the middle of a video's box (D-113): a play sign, or a pause
@@ -501,6 +503,13 @@ impl Renderer {
                 }
                 video_sign(&mut c.pm, c.t, r, false);
                 Self::hit(c, *control, rect, Cursor::Hand);
+            }
+            RItem::AddOn { rect, .. } => {
+                // A quiet panel: the terminal lays the add-on's window over
+                // it (D-119), so it shows only while that opens, or when
+                // the add-on isn't running.
+                let r = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+                Self::fill_rect(c, r.0, r.1, r.2, r.3, ADDON_BOX);
             }
             RItem::Button {
                 control,

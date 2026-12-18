@@ -19,7 +19,7 @@ use thea_canvas::gtk_view::{ScreenArea, append_menus};
 use thea_canvas::{Input, ScreenView};
 use thea_proto::msg::{DialogKind, Nav};
 use thea_render::Renderer;
-use thea_screen::resolve::RMenu;
+use thea_screen::resolve::{RItem, RMenu};
 
 /// The main window's widgets.
 pub struct MainUi {
@@ -43,6 +43,10 @@ pub struct MainUi {
     overlay: gtk::Overlay,
     peek: Rc<Peek>,
     style_drawn: Option<crate::bookmarks::Style>,
+    /// The screen, with add-ons' windows laid over their boxes (D-119).
+    screen_layer: gtk::Overlay,
+    /// The boxed add-ons laid over it now.
+    boxes: Vec<gtk::Widget>,
 }
 
 /// Auto-hide: the sidebar comes out when the pointer reaches the strip at
@@ -127,7 +131,8 @@ impl MainUi {
         let menubar = gtk::PopoverMenuBar::from_model(None::<&gio::MenuModel>);
         let status = StatusBar::new();
         let toasts = toast_box();
-        let overlay = gtk::Overlay::builder().child(&area.widget).build();
+        let screen_layer = gtk::Overlay::builder().child(&area.widget).build();
+        let overlay = gtk::Overlay::builder().child(&screen_layer).build();
         overlay.add_overlay(&toasts);
         // The bookmarks on the left; the screen shrinks beside them.
         let sidebar = crate::bookmarks::Sidebar::new();
@@ -225,6 +230,8 @@ impl MainUi {
             overlay,
             peek,
             style_drawn: None,
+            screen_layer,
+            boxes: Vec::new(),
         }
     }
 
@@ -257,11 +264,65 @@ impl MainUi {
             self.toasts(app);
         }
         self.area.refresh();
+        self.place_boxes(app);
         self.questions(app);
         let parent: gtk::Window = self.window.clone().upcast();
         match &mut app.online {
             Some(o) => self.keys.refresh(o.keys.as_mut(), &o.board_name, &parent),
             None => self.keys.refresh(None, "", &parent),
+        }
+    }
+
+    /// Lays each boxed add-on's window over its box on the screen (D-119),
+    /// scaled as the screen is; one whose box isn't on the screen shown
+    /// waits hidden (the board closes it, or the screen is on its way).
+    fn place_boxes(&mut self, app: &App) {
+        let wanted: Vec<(String, gtk::Widget)> = app
+            .online
+            .as_ref()
+            .map(|o| {
+                o.slots
+                    .values()
+                    .filter_map(|w| w.boxed().map(|(n, b)| (n.to_string(), b.clone())))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for old in std::mem::take(&mut self.boxes) {
+            if !wanted.iter().any(|(_, w)| *w == old)
+                && old
+                    .parent()
+                    .is_some_and(|p| p == *self.screen_layer.upcast_ref::<gtk::Widget>())
+            {
+                self.screen_layer.remove_overlay(&old);
+            }
+        }
+        let view = self.area.view.borrow();
+        let screen = view.screen();
+        let (ww, wh) = (self.area.widget.width() as f32, self.area.widget.height() as f32);
+        for (name, widget) in wanted {
+            if widget.parent().is_none() {
+                self.screen_layer.add_overlay(&widget);
+            }
+            let rect = screen.and_then(|s| {
+                s.items.iter().find_map(|i| match i {
+                    RItem::AddOn { rect, name: n } if *n == name => Some((s.canvas, *rect)),
+                    _ => None,
+                })
+            });
+            match rect {
+                Some((canvas, r)) if ww > 0.0 && wh > 0.0 => {
+                    let (cw, ch) = (canvas.0.max(1) as f32, canvas.1.max(1) as f32);
+                    let scale = (ww / cw).min(wh / ch);
+                    let (ox, oy) = ((ww - cw * scale) / 2.0, (wh - ch * scale) / 2.0);
+                    let px = |v: i32| (v as f32 * scale).round() as i32;
+                    widget.set_margin_start((ox.round() as i32) + px(r.0));
+                    widget.set_margin_top((oy.round() as i32) + px(r.1));
+                    widget.set_size_request(px(r.2).max(1), px(r.3).max(1));
+                    widget.set_visible(true);
+                }
+                _ => widget.set_visible(false),
+            }
+            self.boxes.push(widget);
         }
     }
 

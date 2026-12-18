@@ -208,6 +208,9 @@ struct Slot {
     libraries: Option<Vec<thea_proto::files::LibraryInfo>>,
     /// A Chat window was told its room keeps a log (T18).
     logged: bool,
+    /// An add-on's window in its box on the screen shown (D-119): it
+    /// closes when a screen without that box goes up.
+    boxed: bool,
 }
 
 #[derive(Debug)]
@@ -382,6 +385,7 @@ impl Session {
                 channel: SCREEN,
                 kind: SlotKind::Screen,
                 title: self.board.config.board.name.clone(),
+                place: None,
             },
         ));
         if let Some(t) = token {
@@ -460,6 +464,7 @@ impl Session {
                 channel: SCREEN,
                 kind: SlotKind::Screen,
                 title: self.board.config.board.name.clone(),
+                place: None,
             },
         ));
         self.reshow().await;
@@ -470,6 +475,7 @@ impl Session {
                     channel,
                     kind: slot.kind,
                     title: slot.title,
+                    place: slot.addon.filter(|_| slot.boxed),
                 },
             ));
             self.fill_slot(channel);
@@ -712,6 +718,7 @@ impl Session {
             ToServer::DoNotDisturb(on) if self.user().is_some() => self.set_busy(on),
             ToServer::DoNotDisturb(_) => self.hostile("do not disturb before signing in"),
             ToServer::CloseSlot { channel: SCREEN } => self.end("Goodbye."),
+            ToServer::PopOut { channel } => self.pop_out(channel),
             ToServer::CloseSlot { channel } => {
                 if let Some(slot) = self.slots.remove(&channel) {
                     if slot.kind == SlotKind::Chat {
@@ -1176,6 +1183,9 @@ impl Session {
         if self.visitor.minor < 3 {
             older_videos(&mut res.screen.items);
         }
+        if self.visitor.minor < 5 {
+            older_boxes(&mut res);
+        }
         // Text that ticks (the clock, minutes on, time left) moves on by
         // itself and is patched each minute: compare it as first sent, or a
         // refresh just after the minute turns sends the whole screen again.
@@ -1298,6 +1308,12 @@ impl Session {
     /// Opens a slot window, or brings the open one forward for a kind
     /// with one window a session. `None` if the session has too many.
     fn open_slot(&mut self, kind: SlotKind, title: &str) -> Option<u32> {
+        self.open_slot_at(kind, title, None)
+    }
+
+    /// Opens a slot; an add-on's in its box on the screen when `place`
+    /// names the add-on (D-119).
+    fn open_slot_at(&mut self, kind: SlotKind, title: &str, place: Option<String>) -> Option<u32> {
         if kind.single()
             && let Some((&channel, _)) = self.slots.iter().find(|(_, s)| s.kind == kind)
         {
@@ -1329,6 +1345,7 @@ impl Session {
                 earlier: Default::default(),
                 libraries: None,
                 logged: false,
+                boxed: place.is_some(),
             },
         );
         self.out.push((
@@ -1337,6 +1354,7 @@ impl Session {
                 channel,
                 kind,
                 title: title.to_string(),
+                place,
             },
         ));
         self.tell_who();
@@ -2913,6 +2931,9 @@ impl Session {
         if self.visitor.minor < 3 {
             older_videos(&mut res.screen.items);
         }
+        if self.visitor.minor < 5 {
+            older_boxes(&mut res);
+        }
         for w in &res.warnings {
             if !w.starts_with("unknown placeholder") {
                 warn!(screen = %name, "{w}");
@@ -2995,12 +3016,17 @@ impl Session {
         if let Some(o) = &self.online {
             o.at(&name);
         }
+        let boxes = res.boxes.clone();
+        // A window moves into its box when the member comes to the screen,
+        // not when the same screen is drawn again (one taken out stays out).
+        let arrived = self.shown.as_ref().is_none_or(|s| s.name != name);
         self.shown = Some(Shown {
             name,
             res,
             hash,
             form,
         });
+        self.place_boxes(&boxes, arrived).await;
     }
 
     pub fn screen_name(&self) -> Option<&str> {
@@ -3161,6 +3187,22 @@ fn older_media(news: &mut FileNews) {
             f.media = None;
         }
     }
+}
+
+/// A 1.4 terminal knows no add-on boxes (D-119): each becomes its empty
+/// panel (in its place, so the items after it keep their numbers), and
+/// nothing opens in it.
+fn older_boxes(res: &mut thea_screen::resolve::Resolution) {
+    for item in &mut res.screen.items {
+        if let RItem::AddOn { rect, .. } = item {
+            *item = RItem::Rect {
+                rect: *rect,
+                pen: None,
+                fill: thea_screen::resolve::RFill::Solid(thea_screen::Rgba(0x10, 0x18, 0x28, 0x60)),
+            };
+        }
+    }
+    res.boxes.clear();
 }
 
 /// A 1.2 terminal knows no `Video` items (D-113): each becomes its poster,
