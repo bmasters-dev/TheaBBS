@@ -16,10 +16,10 @@ thea_addon_sdk::wit_bindgen::generate!({
     inline: "
         package thea:poll;
         world poll {
-            include theabbs:addon/base@1.0.0;
-            export theabbs:addon/values@1.0.0;
-            export theabbs:addon/generator@1.0.0;
-            export theabbs:addon/form-handler@1.0.0;
+            include theabbs:addon/base@1.1.0;
+            export theabbs:addon/values@1.1.0;
+            export theabbs:addon/generator@1.1.0;
+            export theabbs:addon/form-handler@1.1.0;
         }
     ",
     path: "../../crates/thea-addon/wit",

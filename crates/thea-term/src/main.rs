@@ -596,8 +596,20 @@ impl App {
             }
             ToTerminal::ShowScreen { hash, screen } if channel != SCREEN => {
                 // An add-on's window (addons.md §4); never cached.
-                if let Some(w) = o.slots.get_mut(&channel).filter(|w| w.kind == SlotKind::AddOn) {
-                    w.addon = Some((hash, *screen));
+                if o.slots.get(&channel).is_some_and(|w| w.kind == SlotKind::AddOn) {
+                    // Its pictures: at hand, cached, or asked for.
+                    let wanted = screen.asset_hashes();
+                    for h in &wanted {
+                        o.want(&self.cache, *h);
+                    }
+                    let pictures = wanted
+                        .iter()
+                        .filter_map(|h| o.assets.get(h).map(|d| (*h, d.clone())))
+                        .collect();
+                    if let Some(w) = o.slots.get_mut(&channel) {
+                        w.pictures = pictures;
+                        w.addon = Some((hash, *screen));
+                    }
                 }
             }
             ToTerminal::ShowScreen { hash, screen } => {
@@ -668,6 +680,15 @@ impl App {
                         self.cache.put_asset(&hash, &data);
                         let data = Arc::new(data);
                         o.assets.insert(hash, data.clone());
+                        // An add-on window waiting for it.
+                        for w in o.slots.values_mut() {
+                            if w.addon
+                                .as_ref()
+                                .is_some_and(|(_, s)| s.asset_hashes().contains(&hash))
+                            {
+                                w.pictures.insert(hash, data.clone());
+                            }
+                        }
                         self.view.borrow_mut().add_asset(hash, data);
                         self.sounds.start(&o.assets);
                     }

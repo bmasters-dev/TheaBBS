@@ -771,6 +771,14 @@ impl Session {
         }
     }
 
+    /// Keeps assets for `GetAsset`; past the limit the old ones go.
+    pub(super) fn remember_assets(&mut self, found: Vec<(AssetHash, Arc<Vec<u8>>)>) {
+        if self.assets.len() + found.len() > ASSET_LIMIT {
+            self.assets.clear();
+        }
+        self.assets.extend(found);
+    }
+
     /// The board's pictures for the editor's picker (logged-in members).
     async fn list_pictures(&mut self) {
         let mut pictures = Vec::new();

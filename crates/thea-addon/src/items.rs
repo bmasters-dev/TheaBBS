@@ -7,8 +7,9 @@
 //! to the add-on that made them (`Submit(to: "<itself>")`), so a poll can
 //! make its own voting form.
 
+use crate::files::Files;
 use std::path::Path;
-use thea_screen::types::{Action, FieldKind, Item, Screen};
+use thea_screen::types::{Action, Background, ButtonStyle, FieldKind, Item, Screen};
 
 /// The most an add-on's screen may be, as text.
 pub const MAX_TEXT: usize = 256 * 1024;
@@ -16,7 +17,14 @@ pub const MAX_TEXT: usize = 256 * 1024;
 pub const MAX_ITEMS: usize = 2000;
 
 /// Reads an add-on's screen and checks it against the rule; says why not.
+/// For an add-on with no pictures of its own.
 pub fn check(text: &str, navigate: bool) -> Result<Screen, String> {
+    check_with(text, navigate, &Files::default())
+}
+
+/// [`check`] for an add-on whose own pictures are `files` (interface 1.1):
+/// `Image` items and image backgrounds may show those, and nothing else.
+pub fn check_with(text: &str, navigate: bool, files: &Files) -> Result<Screen, String> {
     if text.len() > MAX_TEXT {
         return Err("the screen is larger than 256 KB".into());
     }
@@ -32,8 +40,11 @@ pub fn check(text: &str, navigate: bool) -> Result<Screen, String> {
     {
         return Err("a window's canvas is 100 to 4000 units each way".into());
     }
+    for src in pictures(&screen) {
+        picture(src, files)?;
+    }
     let mut count = 0;
-    items(&screen.items, navigate, None, &mut count)?;
+    items(&screen.items, navigate, None, Some(files), &mut count)?;
     Ok(screen)
 }
 
@@ -49,7 +60,7 @@ pub fn check_generated(text: &str, addon: &str, navigate: bool) -> Result<Vec<It
     let screen =
         thea_screen::package::parse(Path::new("generated items"), &wrapped).map_err(|e| e.to_string())?;
     let mut count = 0;
-    items(&screen.items, navigate, Some(addon), &mut count)?;
+    items(&screen.items, navigate, Some(addon), None, &mut count)?;
     let mut list = screen.items;
     tag(&mut list, addon);
     Ok(list)
@@ -76,7 +87,14 @@ fn tag(list: &mut [Item], addon: &str) {
 }
 
 /// `own`: the add-on's name, for items generated on a board's screen.
-fn items(list: &[Item], navigate: bool, own: Option<&str>, count: &mut usize) -> Result<(), String> {
+/// `files`: its pictures, for a window; none on a board's screen.
+fn items(
+    list: &[Item],
+    navigate: bool,
+    own: Option<&str>,
+    files: Option<&Files>,
+    count: &mut usize,
+) -> Result<(), String> {
     for item in list {
         *count += 1;
         if *count > MAX_ITEMS {
@@ -89,8 +107,8 @@ fn items(list: &[Item], navigate: bool, own: Option<&str>, count: &mut usize) ->
                 }
             }
             Item::If { then, otherwise, .. } => {
-                items(then, navigate, own, count)?;
-                items(otherwise, navigate, own, count)?;
+                items(then, navigate, own, files, count)?;
+                items(otherwise, navigate, own, files, count)?;
             }
             Item::Field {
                 kind: FieldKind::Password,
@@ -102,13 +120,68 @@ fn items(list: &[Item], navigate: bool, own: Option<&str>, count: &mut usize) ->
             }
             Item::Include(_) => return Err("add-on windows cannot include other screens".into()),
             Item::Generated { .. } => return Err("add-on windows cannot hold generated items".into()),
-            Item::Image { .. } | Item::Sound { .. } => {
-                return Err("add-on windows cannot show pictures or play sounds yet".into());
+            // A window's pictures are checked by `pictures`.
+            Item::Image { .. } if files.is_some() => {}
+            Item::Image { .. } => return Err("pictures show only in an add-on's own window".into()),
+            Item::Sound { .. } => {
+                return Err("add-ons play sounds with ui.play-sound, not Sound items".into());
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// The pictures a screen names: its background's and margin's, its
+/// `Image` items', and its buttons' pictures and icons, inside `If` too.
+pub fn pictures(screen: &Screen) -> Vec<&str> {
+    fn walk<'a>(list: &'a [Item], found: &mut Vec<&'a str>) {
+        for i in list {
+            match i {
+                Item::Image { src, .. } => found.push(src),
+                Item::Button { style, icon, .. } => {
+                    if let ButtonStyle::ImageButton {
+                        normal,
+                        hover,
+                        pressed,
+                        ..
+                    } = style
+                    {
+                        found.push(normal);
+                        found.extend(hover.as_deref());
+                        found.extend(pressed.as_deref());
+                    }
+                    found.extend(icon.as_ref().map(|i| i.src.as_str()));
+                }
+                Item::If { then, otherwise, .. } => {
+                    walk(then, found);
+                    walk(otherwise, found);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for b in std::iter::once(&screen.background).chain(&screen.margin) {
+        if let Background::Image { src, .. } = b {
+            found.push(src.as_str());
+        }
+    }
+    walk(&screen.items, &mut found);
+    found
+}
+
+/// `src` names one of the add-on's own pictures.
+fn picture(src: &str, files: &Files) -> Result<(), String> {
+    if files.picture(src) {
+        Ok(())
+    } else if src.starts_with("img/") {
+        Err(format!("{src:?} is not in the add-on's img folder"))
+    } else {
+        Err(format!(
+            "{src:?}: an add-on shows only its own pictures, named like \"img/cards/ace.png\""
+        ))
+    }
 }
 
 fn action(a: &Action, navigate: bool, own: Option<&str>) -> Result<(), String> {
@@ -217,6 +290,48 @@ mod tests {
         assert!(
             check(&screen_with(&submit("poll")), false).is_err(),
             "not in windows"
+        );
+    }
+
+    #[test]
+    fn only_its_own_pictures() {
+        let mut map = std::collections::BTreeMap::new();
+        map.insert("img/ace.png".to_string(), b"\x89PNG\r\n\x1a\n".to_vec());
+        map.insert("sound/deal.ogg".to_string(), b"OggS".to_vec());
+        let files = Files::from_map(map);
+        let image = |src: &str| format!(r#"Image(rect: (0, 0, 100, 140), src: "{src}")"#);
+        assert!(check_with(&screen(&image("img/ace.png")), false, &files).is_ok());
+        for src in [
+            "img/king.png",
+            "sound/deal.ogg",
+            "shared:img/logo.png",
+            "generated:totp_qr",
+        ] {
+            assert!(check_with(&screen(&image(src)), false, &files).is_err(), "{src}");
+        }
+        assert!(
+            check(&screen(&image("img/ace.png")), false)
+                .expect_err("no files")
+                .contains("img folder")
+        );
+        let back =
+            r#"Screen(format: 1, canvas: (800, 600), background: Image(src: "img/ace.png"), items: [])"#;
+        assert!(check_with(back, false, &files).is_ok());
+        assert!(check(back, false).is_err());
+        // On a board's screen, generated items show no pictures.
+        assert!(check_generated(&format!("[{}]", image("img/ace.png")), "game", false).is_err());
+        let card = |src: &str| {
+            format!(
+                r#"Button(rect: (0, 0, 100, 140), style: ImageButton(normal: "{src}"), actions: [Callback("play")])"#
+            )
+        };
+        assert!(check_with(&screen(&card("img/ace.png")), false, &files).is_ok());
+        assert!(check_with(&screen(&card("img/king.png")), false, &files).is_err());
+        let sound = r#"Sound(src: "sound/deal.ogg")"#;
+        assert!(
+            check_with(&screen(sound), false, &files)
+                .expect_err("refused")
+                .contains("play-sound")
         );
     }
 }

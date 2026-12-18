@@ -49,6 +49,8 @@ pub struct SlotWin {
     pub admin: Option<crate::admin::AdminWin>,
     /// For `AddOn`: the screen it shows, once drawn.
     pub addon: Option<(thea_proto::msg::ScreenHash, thea_screen::resolve::ResolvedScreen)>,
+    /// For `AddOn`: the pictures it shows, as they come (interface 1.1).
+    pub pictures: BTreeMap<thea_screen::resolve::AssetHash, std::sync::Arc<Vec<u8>>>,
     /// For `WhosOnline`: the connection to page, once a Page button is pressed,
     /// and the note to send with it.
     pub page: Option<u32>,
@@ -118,6 +120,7 @@ impl SlotWin {
             profile: None,
             admin: None,
             addon: None,
+            pictures: BTreeMap::new(),
             page: None,
             note: String::new(),
             frame: None,
@@ -313,7 +316,7 @@ impl SlotWin {
                         }
                     }
                     if let Body::AddOn(v) = &mut frame.body {
-                        v.refresh(*hash, screen);
+                        v.refresh(*hash, screen, &self.pictures);
                     }
                 }
                 None => frame.words("Opening\u{2026}"),
@@ -396,6 +399,8 @@ impl Frame {
 struct AddOnView {
     area: thea_canvas::gtk_view::ScreenArea,
     drawn: Option<thea_proto::msg::ScreenHash>,
+    /// How many of its pictures it has drawn with.
+    pictures: usize,
 }
 
 impl std::fmt::Debug for AddOnView {
@@ -411,11 +416,32 @@ impl AddOnView {
         let area = thea_canvas::gtk_view::ScreenArea::new(view, move |inputs| {
             act(|a| a.addon_input(channel, inputs));
         });
-        Some(AddOnView { area, drawn: None })
+        Some(AddOnView {
+            area,
+            drawn: None,
+            pictures: 0,
+        })
     }
 
-    fn refresh(&mut self, hash: thea_proto::msg::ScreenHash, screen: &thea_screen::resolve::ResolvedScreen) {
+    fn refresh(
+        &mut self,
+        hash: thea_proto::msg::ScreenHash,
+        screen: &thea_screen::resolve::ResolvedScreen,
+        pictures: &BTreeMap<thea_screen::resolve::AssetHash, std::sync::Arc<Vec<u8>>>,
+    ) {
         if self.drawn == Some(hash) {
+            // Pictures that came since: drawn in.
+            if self.pictures != pictures.len() {
+                let mut view = self.area.view.borrow_mut();
+                for (h, data) in pictures {
+                    if !view.has_asset(h) {
+                        view.add_asset(*h, data.clone());
+                    }
+                }
+                drop(view);
+                self.pictures = pictures.len();
+                self.area.refresh();
+            }
             return;
         }
         // The same window drawn again keeps what was typed in it.
@@ -423,8 +449,9 @@ impl AddOnView {
         self.area
             .view
             .borrow_mut()
-            .set(screen.clone(), BTreeMap::new(), first);
+            .set(screen.clone(), pictures.clone(), first);
         self.drawn = Some(hash);
+        self.pictures = pictures.len();
         self.area.refresh();
         if first {
             self.area.widget.grab_focus();

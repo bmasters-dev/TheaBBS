@@ -23,12 +23,12 @@ thea_addon_sdk::wit_bindgen::generate!({
     inline: "
         package thea:trivia;
         world trivia {
-            include theabbs:addon/base@1.0.0;
-            import theabbs:addon/ui@1.0.0;
-            import theabbs:addon/users-credits@1.0.0;
-            import theabbs:addon/notify@1.0.0;
-            export theabbs:addon/window@1.0.0;
-            export theabbs:addon/values@1.0.0;
+            include theabbs:addon/base@1.1.0;
+            import theabbs:addon/ui@1.1.0;
+            import theabbs:addon/users-credits@1.1.0;
+            import theabbs:addon/notify@1.1.0;
+            export theabbs:addon/window@1.1.0;
+            export theabbs:addon/values@1.1.0;
         }
     ",
     path: "../../crates/thea-addon/wit",

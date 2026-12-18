@@ -9,6 +9,7 @@
 //! arguments, and output that goes nowhere.
 
 use crate::capability::Capability;
+use crate::files::Files;
 use crate::manifest::Manifest;
 use std::collections::HashMap;
 use std::path::Path;
@@ -133,6 +134,12 @@ pub enum Out {
     Close {
         session: u64,
     },
+    /// Play one of its sounds (`sound/deal.ogg`, checked) for a member
+    /// whose window is open.
+    PlaySound {
+        session: u64,
+        name: String,
+    },
     Goto {
         session: u64,
         screen: String,
@@ -233,6 +240,8 @@ struct State {
     out: Vec<Out>,
     /// Granted `screens.navigate`: its buttons may go to screens.
     navigate: bool,
+    /// Its pictures and sounds.
+    files: Arc<Files>,
 }
 
 impl WasiView for State {
@@ -265,6 +274,8 @@ impl std::fmt::Debug for Host {
 /// An add-on compiled and checked, ready to start.
 pub struct Loaded {
     pub manifest: Manifest,
+    /// Its pictures and sounds (`img/`, `sound/`).
+    pub files: Arc<Files>,
     /// The capabilities it uses, beyond those every add-on has.
     pub uses: Vec<Capability>,
     pub hooks: Vec<Hook>,
@@ -351,11 +362,15 @@ impl Host {
         let file = dir.join(&manifest.wasm);
         let bytes = std::fs::read(&file).map_err(|e| Error::Load(format!("{}: {e}", file.display())))?;
         let component = self.compile(&bytes)?;
+        let files = Arc::new(Files::load(dir).map_err(Error::Load)?);
 
         let mut uses = Vec::new();
         for (name, _) in component.component_type().imports(&self.engine) {
-            if name.starts_with("wasi:") || name == format!("{}/types@{}", crate::PACKAGE, crate::WIT_VERSION)
-            {
+            let types = name
+                .strip_prefix(crate::PACKAGE)
+                .and_then(|r| r.strip_prefix("/types@"))
+                .is_some_and(crate::capability::known_version);
+            if name.starts_with("wasi:") || types {
                 continue;
             }
             match Capability::of_import(name) {
@@ -434,6 +449,7 @@ impl Host {
         }
         Ok(Loaded {
             manifest,
+            files,
             uses,
             hooks,
             pre,
@@ -534,6 +550,7 @@ impl Instance {
             services,
             out: Vec::new(),
             navigate: loaded.uses.contains(&Capability::ScreensNavigate),
+            files: loaded.files.clone(),
         };
         let mut store = Store::new(&host.engine, state);
         store.limiter(|s| &mut s.limits);
@@ -847,7 +864,7 @@ impl ab::storage::Host for State {
 
 impl ab::ui::Host for State {
     fn show(&mut self, session: u64, screen: String) -> Result<(), String> {
-        crate::items::check(&screen, self.navigate)?;
+        crate::items::check_with(&screen, self.navigate, &self.files)?;
         if !self.services.window_open(session) {
             return Err(format!("session {session} has no window of this add-on open"));
         }
@@ -856,6 +873,18 @@ impl ab::ui::Host for State {
     }
     fn close(&mut self, session: u64) {
         self.out.push(Out::Close { session });
+    }
+    fn play_sound(&mut self, session: u64, name: String) -> Result<(), String> {
+        if !self.files.sound(&name) {
+            return Err(format!(
+                "{name:?} is not one of the add-on's sounds, named like \"sound/deal.ogg\""
+            ));
+        }
+        if !self.services.window_open(session) {
+            return Err(format!("session {session} has no window of this add-on open"));
+        }
+        self.out.push(Out::PlaySound { session, name });
+        Ok(())
     }
 }
 

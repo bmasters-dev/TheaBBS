@@ -8,7 +8,9 @@
 //! has a job, `report`, that says how things stand.
 //! The add-on host's tests use it, so it also misbehaves on request: the
 //! arguments "spin" (a loop that never ends) and "grow" (memory without
-//! end).
+//! end). The argument "picture" shows its picture (`img/wave.png`) and a
+//! Ring button that plays its bell (`sound/bell.wav`); Wrong asks for a
+//! sound it does not have.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -17,14 +19,14 @@ thea_addon_sdk::wit_bindgen::generate!({
     inline: "
         package thea:hello;
         world hello {
-            include theabbs:addon/base@1.0.0;
-            import theabbs:addon/ui@1.0.0;
-            export theabbs:addon/window@1.0.0;
-            export theabbs:addon/values@1.0.0;
-            export theabbs:addon/generator@1.0.0;
-            export theabbs:addon/form-handler@1.0.0;
-            export theabbs:addon/events@1.0.0;
-            export theabbs:addon/scheduled@1.0.0;
+            include theabbs:addon/base@1.1.0;
+            import theabbs:addon/ui@1.1.0;
+            export theabbs:addon/window@1.1.0;
+            export theabbs:addon/values@1.1.0;
+            export theabbs:addon/generator@1.1.0;
+            export theabbs:addon/form-handler@1.1.0;
+            export theabbs:addon/events@1.1.0;
+            export theabbs:addon/scheduled@1.1.0;
         }
     ",
     path: "../../crates/thea-addon/wit",
@@ -54,6 +56,17 @@ fn draw(session: u64, line: &str) {
          Button(rect: (20, 100, 200, 56), style: Raised(caption: \"&Again\"), actions: [Callback(\"again\")])])"
     );
     if let Err(e) = ui::show(session, &screen) {
+        log::warn(&format!("hello could not draw: {e}"));
+    }
+}
+
+/// Its picture, and a button that rings its bell (interface 1.1).
+fn draw_picture(session: u64) {
+    let screen = "Screen(format: 1, title: \"Hello\", canvas: (640, 200), background: Solid(\"navy\"), items: [\
+         Image(rect: (20, 20, 64, 64), src: \"img/wave.png\"), \
+         Button(rect: (20, 100, 200, 56), style: Raised(caption: \"&Ring\"), actions: [Callback(\"ring\")]), \
+         Button(rect: (240, 100, 200, 56), style: Raised(caption: \"&Wrong\"), actions: [Callback(\"wrong\")])])";
+    if let Err(e) = ui::show(session, screen) {
         log::warn(&format!("hello could not draw: {e}"));
     }
 }
@@ -200,6 +213,10 @@ impl window::Guest for Hello {
                 }
             }
             "refuse" => Err("not today".into()),
+            "picture" => {
+                draw_picture(visitor.session);
+                Ok(())
+            }
             _ => {
                 let who = visitor.member.map_or_else(|| "guest".to_string(), |m| m.username);
                 let greeting = GREETING.with(|g| g.borrow().clone());
@@ -211,6 +228,18 @@ impl window::Guest for Hello {
     }
 
     fn on_input(session: u64, input: Input) {
+        if let Input::Callback(name) = &input {
+            let sound = match name.as_str() {
+                "ring" => Some("sound/bell.wav"),
+                "wrong" => Some("sound/none.ogg"),
+                _ => None,
+            };
+            if let Some(sound) = sound
+                && let Err(e) = ui::play_sound(session, sound)
+            {
+                log::warn(&format!("hello could not ring: {e}"));
+            }
+        }
         if let Input::Callback(name) = input
             && name == "again"
         {

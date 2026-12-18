@@ -7419,6 +7419,16 @@ async fn install_addon(b: &TestBoard, name: &str, settings: &[(&str, &str)]) {
         pkg.path().join(&wasm),
     )
     .expect("wasm");
+    // Its pictures and sounds (interface 1.1).
+    for folder in ["img", "sound"] {
+        let Ok(list) = std::fs::read_dir(source.join(folder)) else {
+            continue;
+        };
+        std::fs::create_dir(pkg.path().join(folder)).expect("dir");
+        for e in list.flatten() {
+            std::fs::copy(e.path(), pkg.path().join(folder).join(e.file_name())).expect("copy");
+        }
+    }
     let board = &b.running.board;
     let (store, config) = (&board.store, &board.config);
     thea_server::addons::install(store, config, pkg.path(), false)
@@ -7738,6 +7748,72 @@ async fn addon_values_generated_items_and_forms() {
         assert!(std::time::Instant::now() < end, "never heard the sign-out");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+/// Interface 1.1: an add-on's window shows its own picture, fetched by
+/// hash like a screen's, and plays its own sound.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_addon_window_shows_pictures_and_plays_sounds() {
+    let b = board().await;
+    let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Hello"), actions: [Plugin(name: "hello", args: "picture")]),
+    ])"#;
+    put_screen(&b, "welcome", welcome).await;
+    install_hello(&b).await;
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../addons/hello");
+    let wave = std::fs::read(source.join("img/wave.png")).expect("picture");
+    let bell = std::fs::read(source.join("sound/bell.wav")).expect("sound");
+
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
+    assert_eq!(owl.screen().await, "Welcome");
+    let at = owl.open_addon("H").await;
+    let picture = owl.slots[&at]
+        .1
+        .items
+        .iter()
+        .find_map(|i| match i {
+            RItem::Image { asset, .. } => Some(*asset),
+            _ => None,
+        })
+        .expect("the picture is drawn");
+    assert_eq!(picture, thea_screen::AssetHash::of(&wave));
+    owl.send(ToServer::GetAsset { hash: picture }).await;
+    let data = owl
+        .until(|m| match m {
+            ToTerminal::Asset { hash, data, .. } if *hash == picture => Some(data.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(data, wave);
+
+    // Ring: its bell plays, and is fetched the same way.
+    owl.press_in(at, "R").await;
+    let sound = owl
+        .until(|m| match m {
+            ToTerminal::PlaySound { hash } => Some(*hash),
+            _ => None,
+        })
+        .await;
+    assert_eq!(sound, thea_screen::AssetHash::of(&bell));
+    owl.send(ToServer::GetAsset { hash: sound }).await;
+    let data = owl
+        .until(|m| match m {
+            ToTerminal::Asset { hash, data, .. } if *hash == sound => Some(data.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(data, bell);
+
+    // A sound it does not have plays nothing.
+    owl.press_in(at, "W").await;
+    assert!(
+        !owl.sync()
+            .await
+            .iter()
+            .any(|m| matches!(m, ToTerminal::PlaySound { .. }))
+    );
 }
 
 /// Runs one of `probe`'s commands for the member on `session`; what it

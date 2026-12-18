@@ -1,0 +1,37 @@
+name = "hello"
+title = "Hello"
+version = "0.1.0"
+author = "TheaBBS"
+about = "Says hello in a window, and counts the clicks."
+capabilities = ["ui", "events"]
+
+[settings.greeting]
+kind = "text"
+default = "Hello"
+about = "What it says first."
+
+[values.clicks]
+kind = "number"
+about = "How many times Again was clicked, ever."
+
+[values.sign_ins]
+kind = "number"
+about = "How many times members have signed in since it was installed."
+
+[values.seen]
+kind = "text"
+about = "The last thing a member did that it heard of."
+
+[values.greeting]
+kind = "text"
+about = "The greeting setting."
+
+[functions.shout]
+args = ["text"]
+returns = "text"
+about = "The text in capitals, with a bang."
+
+[jobs.report]
+title = "Report"
+about = "Says how many clicks and sign-ins there have been."
+when = "daily at 04:30"

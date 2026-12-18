@@ -23,7 +23,7 @@ TheaBBS builds the most-wanted features in (forms, placeholders, clock, history,
 **Format: WebAssembly components** (**D-23**), run by Wasmtime:
 
 - **Sandboxed**: an add-on can do only what the host functions allow, and only what the admin granted it. A buggy add-on cannot crash the server or read the disk.
-- **Stable interface**: defined once in a WIT file (`theabbs:addon@1.0.0`) and versioned. Old add-ons keep working when the server changes.
+- **Stable interface**: defined once in a WIT file (`theabbs:addon@1.1.0`) and versioned. Old add-ons keep working when the server changes: each 1.x only adds to the one before, and the board loads an add-on built against any of them (1.1, M12, added pictures and sounds; a 1.0 add-on runs unchanged).
 - **Any language** that compiles to WebAssembly components: Rust first (with an SDK crate), others possible.
 - **Hot reload**: drop in a new version and the server loads it after the current users of the old one finish. If the new manifest asks for **any capability the old one did not have**, it is not loaded until the admin grants the new list.
 - **Limits**: memory and CPU per call (fuel), so a runaway loop stops instead of stalling every member.
@@ -75,7 +75,9 @@ There is no general file system or network access.
 
 **Items an add-on draws** (in its window or through `Generated`) carry only `Callback(name)` actions, which hand the click back to the add-on, plus `Goto`, `Back` and `Home` if it holds `screens.navigate`. The server rejects any other action in add-on items, with one exception: items generated for a board's screen may carry `Submit(to: "<the same add-on>")`, so an add-on can make its own form (M7 step 7.6, for the poll). An add-on that wants to set a flag or apply a template calls the host function, and the capability check applies there. Without this rule an add-on could hand out flags through a button.
 
-**Windows** (M7 step 7.2): a member's window on an add-on is an `AddOn` slot (`protocol.md` §6). The add-on knows each member by a session number (their connection) and draws a whole screen in the board's format with `ui.show(session, screen)`; the screen is checked against the rule above when drawn, then resolved for that member like any screen (placeholders and `If` see the member's facts). Menus, timers, `Include`, `Generated`, pictures and sounds are refused for now; the add-on's `tick`, once a second while any window is open, takes the place of timers. Since one instance serves everybody, drawing in another member's window is how a game shows a move to the other players.
+**Windows** (M7 step 7.2): a member's window on an add-on is an `AddOn` slot (`protocol.md` §6). The add-on knows each member by a session number (their connection) and draws a whole screen in the board's format with `ui.show(session, screen)`; the screen is checked against the rule above when drawn, then resolved for that member like any screen (placeholders and `If` see the member's facts). Menus, timers, `Include`, `Generated` and `Sound` items are refused; the add-on's `tick`, once a second while any window is open, takes the place of timers. Since one instance serves everybody, drawing in another member's window is how a game shows a move to the other players.
+
+**Pictures and sounds** (interface 1.1, M12): a window may show the add-on's own pictures, the files in its package's `img/` folder, named by their path there: `Image(src: "img/cards/ace.png")`, an image background, an `ImageButton`'s pictures (a card to click) and button icons. Nothing else is allowed: no `shared:` or `generated:` pictures, and nothing the add-on doesn't carry. `ui.play-sound(session, "sound/deal.ogg")` plays one of the files in its `sound/` folder for a member whose window is open; there are no `Sound` items, as a window's sounds come when the add-on says. The board reads both folders when the add-on loads (PNG, JPEG, GIF or WebP pictures; Ogg, WAV, MP3 or FLAC sounds; at most 8 MB a file, 2,000 files and 64 MB in all; names of letters, digits, `-`, `_` and `.`; no links), and refuses the add-on, saying which file, if one is wrong. The terminal fetches each by hash and caches it, as for screens. Items generated for a board's screen show no pictures of the add-on's.
 
 ### 4.1 Interface draft
 
@@ -95,8 +97,8 @@ An add-on is a directory or a `.theaaddon` archive (a zip of the directory, D-80
 trivia/
   addon.toml        name, version, author, description, capabilities, settings schema, hooks
   trivia.wasm       the component
-  screens/          screens it ships (installed under screens/addons/trivia/)
-  assets/           images, sounds
+  img/              its pictures, shown in its windows (interface 1.1)
+  sound/            its sounds, played with ui.play-sound (interface 1.1)
   README.md
 ```
 

@@ -6,6 +6,14 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Added
+
+- **Pictures and sounds in add-on windows** (M12, add-on interface 1.1, #149): an add-on's
+  package may carry `img/` and `sound/` folders. Its windows show its own pictures (`Image`
+  items, image backgrounds, `ImageButton` cards, button icons), and `ui.play-sound` plays one
+  of its sounds for a member. The terminal fetches and caches them by hash, like a screen's.
+  Add-ons built against interface 1.0 load and run unchanged.
+
 ### Changed
 
 - **A perpetual alpha, as is** (D-117): TheaBBS stays at `0.x` with no 1.0, and is offered

@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime};
 pub use thea_addon::manifest::{SettingKind, plain};
-use thea_addon::{Capability, Hook, Host, Instance, Level, Loaded, Manifest, Member, Out, Services};
+use thea_addon::{Capability, Files, Hook, Host, Instance, Level, Loaded, Manifest, Member, Out, Services};
 use thea_proto::live::{Notice, NoticeKind};
 use thea_store::Store;
 use tokio::sync::oneshot;
@@ -164,11 +164,13 @@ pub async fn install(
                 m.wasm
             ));
         }
-        // Only what the board runs is kept: the manifest and the
-        // component (add-ons read no files of their own).
+        // Only what the board runs is kept: the manifest, the component,
+        // and its pictures and sounds (interface 1.1); add-ons read no
+        // other files of their own.
         for entry in std::fs::read_dir(&staging2).map_err(|e| e.to_string())?.flatten() {
             let name = entry.file_name();
-            if name != thea_addon::manifest::MANIFEST && *name != *m.wasm {
+            if name != thea_addon::manifest::MANIFEST && *name != *m.wasm && name != "img" && name != "sound"
+            {
                 let p = entry.path();
                 let _ = if p.is_dir() {
                     std::fs::remove_dir_all(&p)
@@ -579,6 +581,8 @@ struct Running {
     /// What it does beyond starting and stopping.
     hooks: Vec<Hook>,
     manifest: Arc<Manifest>,
+    /// Its pictures and sounds.
+    files: Arc<Files>,
     /// Members with its window open.
     windows: BTreeSet<u64>,
     /// A tick is under way: the next waits for it.
@@ -823,6 +827,11 @@ impl Runtime {
         lock(&self.running).get(name).map(|r| r.title.clone())
     }
 
+    /// A running add-on's pictures and sounds.
+    pub fn files(&self, name: &str) -> Option<Arc<Files>> {
+        lock(&self.running).get(name).map(|r| r.files.clone())
+    }
+
     /// Whether an add-on has stopped working and waits to start again
     /// (its members with a window open have been told).
     pub fn is_broken(&self, name: &str) -> bool {
@@ -1000,6 +1009,7 @@ impl Runtime {
             let started = match self.load(host, &dir, &row.granted).await {
                 Err(e) => Err(e),
                 Ok(loaded) => {
+                    let files = loaded.1.files.clone();
                     let old = lock(&self.running).remove(&row.name);
                     let windows = old.as_ref().map(|r| r.windows.clone()).unwrap_or_default();
                     if let Some(old) = old {
@@ -1008,11 +1018,11 @@ impl Runtime {
                     }
                     self.start(board, &row.name, loaded, &settings)
                         .await
-                        .map(|(m, h, w, d)| (m, h, w, d, windows))
+                        .map(|(m, h, w, d)| (m, h, w, d, windows, files))
                 }
             };
             match started {
-                Ok((manifest, hooks, worker, done, windows)) => {
+                Ok((manifest, hooks, worker, done, windows, files)) => {
                     let (title, version) = (manifest.title.clone(), manifest.version.clone());
                     lock(&self.failed).remove(&row.name);
                     lock(&self.running).insert(
@@ -1024,6 +1034,7 @@ impl Runtime {
                             worker: Arc::new(worker),
                             hooks,
                             manifest: Arc::new(manifest),
+                            files,
                             windows,
                             ticking: Arc::new(AtomicBool::new(false)),
                             broken: None,
@@ -1152,7 +1163,10 @@ fn dispatch(board: &Board, name: &str, out: Vec<Out>) {
             }
         }
         match o {
-            Out::Show { session, .. } | Out::Close { session } | Out::Goto { session, .. } => {
+            Out::Show { session, .. }
+            | Out::Close { session }
+            | Out::Goto { session, .. }
+            | Out::PlaySound { session, .. } => {
                 board.post(
                     session as u32,
                     Live::AddOn {

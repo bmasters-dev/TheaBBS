@@ -5,7 +5,15 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// The version of the interface this board offers.
-pub const WIT_VERSION: &str = "1.0.0";
+pub const WIT_VERSION: &str = "1.1.0";
+/// The older versions it still loads: each 1.x only adds to the one
+/// before, so an add-on built against any of them runs unchanged.
+pub const WIT_OLDER: &[&str] = &["1.0.0"];
+
+/// Whether an add-on built against `version` can load here.
+pub fn known_version(version: &str) -> bool {
+    version == WIT_VERSION || WIT_OLDER.contains(&version)
+}
 /// The interfaces' package.
 pub const PACKAGE: &str = "theabbs:addon";
 
@@ -110,7 +118,7 @@ impl Capability {
     pub fn of_import(import: &str) -> Option<Capability> {
         let rest = import.strip_prefix(PACKAGE)?.strip_prefix('/')?;
         let (iface, version) = rest.split_once('@').unwrap_or((rest, ""));
-        if !version.is_empty() && version != WIT_VERSION {
+        if !version.is_empty() && !known_version(version) {
             return None;
         }
         Capability::ALL
@@ -141,6 +149,11 @@ mod tests {
         }
         assert_eq!(Capability::parse("users.everything"), None);
         assert_eq!(Capability::of_import("theabbs:addon/ui@2.0.0"), None);
+        assert_eq!(Capability::of_import("theabbs:addon/ui@1.2.0"), None);
+        assert_eq!(
+            Capability::of_import("theabbs:addon/ui@1.0.0"),
+            Some(Capability::Ui)
+        );
         assert_eq!(Capability::of_import("wasi:cli/environment@0.2.6"), None);
         assert_eq!(Capability::of_import("theabbs:addon/types@1.0.0"), None);
     }

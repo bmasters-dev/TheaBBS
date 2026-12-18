@@ -124,9 +124,9 @@ thea_addon_sdk::wit_bindgen::generate!({
     inline: "
         package my:trivia;
         world trivia {
-            include theabbs:addon/base@1.0.0;
-            import theabbs:addon/ui@1.0.0;
-            export theabbs:addon/window@1.0.0;
+            include theabbs:addon/base@1.1.0;
+            import theabbs:addon/ui@1.1.0;
+            export theabbs:addon/window@1.1.0;
         }
     ",
     path: "../../crates/thea-addon/wit",
@@ -238,8 +238,16 @@ the screen for each member, so placeholders such as `{user.username}` and
 which hands the click back to `on-input`, and, with `screens.navigate`,
 `Goto`, `Back` and `Home`. Anything else could hand out flags or credits
 through a button. Windows have no menus, timers (use `tick`), includes,
-generated items, pictures or sounds yet, and no `Password` fields: a
+generated items or `Sound` items, and no `Password` fields: a
 password box drawn by an add-on could pass for the board's own sign-in. A screen is at most 256 KB.
+
+**Pictures and sounds.** Put pictures in an `img/` folder beside
+`addon.toml` and sounds in `sound/`, and name them by their path there:
+`Image(rect: (20, 20, 100, 140), src: "img/cards/ace.png")`, or a card
+to click, `Button(..., style: ImageButton(normal: "img/cards/ace.png"),
+actions: [Callback("play")])`. `ui::play_sound(session, "sound/deal.ogg")`
+plays a sound for a member whose window is open. The board checks the
+files when it installs the add-on (`docs/addons.md` §4 has the limits).
 `ui.show` says why it refused one; log it, as the samples do.
 
 To show something to everyone, draw in every open window: that is how

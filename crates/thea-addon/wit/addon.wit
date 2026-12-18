@@ -3,7 +3,7 @@
 /// An add-on imports one interface per capability it uses, and the board
 /// refuses to load it unless the admin granted every one. It exports one
 /// interface per hook it implements, and `lifecycle`.
-package theabbs:addon@1.0.0;
+package theabbs:addon@1.1.0;
 
 /// What the other interfaces share.
 interface types {
@@ -85,10 +85,17 @@ interface ui {
     /// title. Buttons
     /// may carry only `Callback` actions, and `Goto`, `Back` and `Home`
     /// with `screens.navigate`; no menus, timers, includes, generated
-    /// items, pictures or sounds. Says why when the screen is refused.
+    /// items or sounds. Since 1.1, `Image` items and image backgrounds
+    /// may show the add-on's own pictures, named by their path in its
+    /// package: `img/cards/ace.png`. Says why when the screen is refused.
     show: func(session: session, screen: string) -> result<_, string>;
     /// Closes the visitor's window.
     close: func(session: session);
+    /// Since 1.1: plays one of the add-on's own sounds for the visitor,
+    /// named by its path in the package: `sound/deal.ogg`. Says why when
+    /// there is no such sound; a terminal that plays no sounds stays quiet.
+    @since(version = 1.1.0)
+    play-sound: func(session: session, name: string) -> result<_, string>;
 }
 
 /// Looking members up. `users.read`.

@@ -33,6 +33,11 @@ fn folder(manifest: &str) -> tempfile::TempDir {
     let d = tempfile::tempdir().expect("dir");
     std::fs::write(d.path().join("addon.toml"), manifest).expect("manifest");
     std::fs::copy(built().join("hello.wasm"), d.path().join("hello.wasm")).expect("wasm");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../addons/hello");
+    for (folder, file) in [("img", "wave.png"), ("sound", "bell.wav")] {
+        std::fs::create_dir(d.path().join(folder)).expect("dir");
+        std::fs::copy(source.join(folder).join(file), d.path().join(folder).join(file)).expect("copy");
+    }
     d
 }
 
@@ -247,4 +252,53 @@ fn stops_a_loop_and_a_memory_hog() {
         "it used more memory than add-ons may (64 MB) and was stopped"
     );
     assert!(i.broken().is_some());
+}
+
+/// An add-on built against interface 1.0, before pictures and sounds,
+/// loads and runs unchanged on a 1.1 board (`tests/data`, kept as built).
+#[test]
+fn a_1_0_addon_still_runs() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let d = tempfile::tempdir().expect("dir");
+    std::fs::copy(data.join("hello-1.0.toml"), d.path().join("addon.toml")).expect("manifest");
+    std::fs::copy(data.join("hello-1.0.wasm"), d.path().join("hello.wasm")).expect("wasm");
+    let host = Host::new().expect("host");
+    let loaded = host
+        .load(d.path(), &[Capability::Ui, Capability::Events])
+        .expect("a 1.0 add-on loads");
+    assert_eq!(loaded.uses, vec![Capability::Ui]);
+    assert!(loaded.hooks.contains(&Hook::Window));
+    assert!(loaded.files.is_empty());
+    let seen = Seen::default();
+    let mut i = Instance::start(&host, &loaded, Box::new(seen), &[]).expect("start");
+    i.open(&bob(), "").expect("open");
+    assert_eq!(shown(&i.take_out()).len(), 1);
+}
+
+/// Interface 1.1: its own picture in its window, and its sound played;
+/// a sound it does not have is refused, saying why.
+#[test]
+fn shows_pictures_and_plays_sounds() {
+    let d = hello();
+    let host = Host::new().expect("host");
+    let loaded = host
+        .load(d.path(), &[Capability::Ui, Capability::Events])
+        .expect("load");
+    assert!(loaded.files.picture("img/wave.png"));
+    assert!(loaded.files.sound("sound/bell.wav"));
+    let seen = Seen::default();
+    let mut i = Instance::start(&host, &loaded, Box::new(seen.clone()), &[]).expect("start");
+    i.open(&bob(), "picture").expect("open");
+    let out = i.take_out();
+    assert!(shown(&out)[0].contains("img/wave.png"), "{out:?}");
+
+    i.input(7, &Input::Callback("ring".into())).expect("ring");
+    assert!(matches!(&i.take_out()[..], [Out::PlaySound { session: 7, name }] if name == "sound/bell.wav"));
+    i.input(7, &Input::Callback("wrong".into())).expect("wrong");
+    assert!(i.take_out().is_empty());
+    let log = seen.log.lock().expect("log").join("\n");
+    assert!(
+        log.contains("\"sound/none.ogg\" is not one of the add-on's sounds"),
+        "{log}"
+    );
 }

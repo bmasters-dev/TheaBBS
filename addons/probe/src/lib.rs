@@ -14,15 +14,15 @@ thea_addon_sdk::wit_bindgen::generate!({
     inline: "
         package thea:probe;
         world probe {
-            include theabbs:addon/base@1.0.0;
-            import theabbs:addon/ui@1.0.0;
-            import theabbs:addon/users-read@1.0.0;
-            import theabbs:addon/users-flags@1.0.0;
-            import theabbs:addon/users-credits@1.0.0;
-            import theabbs:addon/mail-send@1.0.0;
-            import theabbs:addon/notify@1.0.0;
-            import theabbs:addon/screens-navigate@1.0.0;
-            export theabbs:addon/values@1.0.0;
+            include theabbs:addon/base@1.1.0;
+            import theabbs:addon/ui@1.1.0;
+            import theabbs:addon/users-read@1.1.0;
+            import theabbs:addon/users-flags@1.1.0;
+            import theabbs:addon/users-credits@1.1.0;
+            import theabbs:addon/mail-send@1.1.0;
+            import theabbs:addon/notify@1.1.0;
+            import theabbs:addon/screens-navigate@1.1.0;
+            export theabbs:addon/values@1.1.0;
         }
     ",
     path: "../../crates/thea-addon/wit",

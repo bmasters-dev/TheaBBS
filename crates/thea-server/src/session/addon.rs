@@ -13,11 +13,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use thea_addon::{Capability, Error, Hook, Input, Member, Out, Reply, Visitor};
 use thea_expr::Expression;
-use thea_proto::msg::{self, CONTROL, ScreenHash, SlotKind, ToTerminal};
+use thea_proto::msg::{self, CONTROL, SCREEN, ScreenHash, SlotKind, ToTerminal};
 use thea_screen::package::Package;
-use thea_screen::resolve::{Control, RItem, RKey, Resolution, resolve};
+use thea_screen::resolve::{AssetHash, Control, RItem, RKey, Resolution, resolve};
 use thea_screen::types::{Action, Screen};
-use tracing::warn;
+use tracing::{debug, warn};
 
 /// The most add-on values, function calls and generated items one screen
 /// asks for; past this the rest stay blank.
@@ -195,6 +195,7 @@ impl Session {
             };
             match out {
                 Out::Show { screen, .. } => self.draw_addon(channel, &addon, screen).await,
+                Out::PlaySound { name, .. } => self.addon_sound(&addon, &name),
                 Out::Close { .. } => {
                     // The add-on closed it: it knows, so it is not told.
                     if let Some(session) = self.addon_session() {
@@ -251,10 +252,20 @@ impl Session {
             Ok(s) => s,
             Err(e) => return warn!(addon, "{e}"),
         };
+        // Its own pictures the screen shows (interface 1.1): checked by
+        // the item rule, so each is one of its files.
+        let mut assets = std::collections::BTreeMap::new();
+        if let Some(files) = self.board.addons.files(addon) {
+            for src in thea_addon::items::pictures(&screen) {
+                if let Some(data) = files.get(src) {
+                    assets.insert(src.to_string(), data.to_vec());
+                }
+            }
+        }
         let package = Arc::new(Package {
             screen,
             source,
-            assets: Default::default(),
+            assets,
             builder: None,
         });
         let mut table = self.table().await;
@@ -271,8 +282,24 @@ impl Session {
             return;
         }
         let screen = Box::new(res.screen.clone());
+        let pictures: Vec<_> = res.assets.iter().map(|(h, d)| (*h, d.clone())).collect();
         slot.drawn = Some(Arc::new(Drawn { hash, res }));
+        self.remember_assets(pictures);
         self.out.push((channel, ToTerminal::ShowScreen { hash, screen }));
+    }
+
+    /// Plays one of an add-on's sounds for this member (interface 1.1).
+    /// A terminal before protocol 1.2 plays none.
+    fn addon_sound(&mut self, addon: &str, name: &str) {
+        let Some(data) = self.board.addons.files(addon).and_then(|f| f.get(name).cloned()) else {
+            return debug!(addon, name, "PlaySound: no such sound");
+        };
+        if self.visitor.minor < 2 {
+            return;
+        }
+        let hash = AssetHash::of(&data);
+        self.remember_assets(vec![(hash, data)]);
+        self.out.push((SCREEN, ToTerminal::PlaySound { hash }));
     }
 
     /// Sends an add-on window's screen again (a resumed session).
