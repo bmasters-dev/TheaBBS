@@ -207,9 +207,42 @@ fn name_of(a: &Action) -> String {
     text.split(['(', ' ', '{']).next().unwrap_or("").to_string()
 }
 
+/// The SDK's screen builder (`addons/theabbs-addon`), so its tests can
+/// check that every helper writes items the board takes.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../addons/theabbs-addon/src/screen.rs"]
+mod sdk_screen;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sdk_helpers_write_what_the_board_reads() {
+        use super::sdk_screen::{Look, Screen};
+        let mut s = Screen::new("Every helper", 800, 600);
+        s.background("#102030");
+        s.text((10, 10, 300, 30), "Plain", 20, "white")
+            .text_with(
+                (10, 50, 300, 30),
+                "Styled",
+                &Look::new(20, "gold").bold().italic().center().shadow().one_line(),
+            )
+            .rect((10, 90, 50, 50), "red")
+            .round_rect((70, 90, 50, 50), 8, "green")
+            .frame((130, 90, 50, 50), "white", 3)
+            .line((10, 160), (200, 160), "yellow", 4)
+            .card((10, 180, 80, 112), "QH")
+            .button((100, 180, 120, 40), "Go", "go")
+            .flat_button((100, 230, 120, 40), "Flat", "flat")
+            .hotspot((10, 180, 80, 112), "card")
+            .any_key();
+        let text = s.to_string();
+        if let Err(e) = check(&text, false) {
+            panic!("{e}\n{text}");
+        }
+    }
 
     /// A window's screen holding the items of a RON list.
     fn screen_with(list: &str) -> String {

@@ -213,7 +213,7 @@ impl Items {
     /// A line from one point to another.
     pub fn line(&mut self, from: (i32, i32), to: (i32, i32), color: &str, width: u32) -> &mut Items {
         self.raw(format!(
-            "Line(points: [({}, {}), ({}, {})], pen: Some(Pen(color: {}, width: {width})))",
+            "Line(points: [({}, {}), ({}, {})], pen: Pen(color: {}, width: {width}))",
             from.0,
             from.1,
             to.0,

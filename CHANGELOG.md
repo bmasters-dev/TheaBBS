@@ -15,13 +15,17 @@ The newest is first. While a version is being made, its notes collect under **Un
   find the combination; every try feeds the box, and whoever opens it takes everything),
   **Leaderboards** (who posts, uploads, visits and chats most, and the most-fetched files, by
   month and for all time), **In Between** (two cards are dealt; stake credits that the third
-  falls between them) and **Go Words** (type a word such as `home` or `home.com` to go straight
-  to the screen the admin linked it to).
+  falls between them), **Go Words** (type a word such as `home` or `home.com` to go straight
+  to the screen the admin linked it to) and **Frontiers** (two to four members take turns
+  claiming the regions of a map, live or a turn a day, with a lobby and "your turn" notices).
 - **The Cloud Nine demo has Go Words**: a box under the main menu's tiles; try `chat`, `daily`
   or `home.com`.
 
 ### Fixed
 
+- **The SDK's `line()` drew nothing**: it wrote a line's pen as `Some(Pen(...))`, which the
+  board refuses, so the add-on's whole screen failed to show. It writes `Pen(...)` now, and a
+  test runs every SDK drawing helper through the board's own screen check.
 - **`addon install` and `addon check` find a project built in a cargo workspace**: they looked
   only in the project's own `target/` folder, so an add-on inside `addons/` seemed not built.
 

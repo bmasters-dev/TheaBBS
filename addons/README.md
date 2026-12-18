@@ -15,6 +15,7 @@ the older on the release page and on a board.
 | [Leaderboards](leaderboards/README.md) | 2026-12-18 | Who posts, uploads, visits and chats most, and the most-fetched files, by month and for all time |
 | [In Between](in_between/README.md) | 2026-12-18 | Two cards are dealt; stake credits that the third falls between them |
 | [Go Words](go_words/README.md) | 2026-12-18 | Type a word such as home or games to go straight to that screen; the admin keeps the words |
+| [Frontiers](frontiers/README.md) | 2026-12-18 | Two to four members take turns claiming the regions of a map, live or a turn a day |
 
 Still to make: [LIST.md](LIST.md).
 

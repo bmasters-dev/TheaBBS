@@ -1,0 +1,49 @@
+name = "frontiers"
+title = "Frontiers"
+version = "2026.12.18"
+author = "TheaBBS"
+about = "Two to four members take turns claiming the sixteen regions of a map: place new camps, march on your neighbors, and hold the most land. Games can be played live or a turn a day, with a lobby of open games and a notice when it's your turn."
+capabilities = ["ui", "notify", "mail.send", "users.credits"]
+
+[settings.rounds]
+kind = "number"
+default = "20"
+min = 5
+max = 100
+about = "Rounds before a game ends; then whoever holds the most regions wins."
+
+[settings.days]
+kind = "number"
+default = "3"
+min = 1
+max = 30
+about = "Days a player has for a turn before it is skipped; three skips and they are out."
+
+[settings.letters]
+kind = "yes-no"
+default = "yes"
+about = "Whether a player gets a letter when it's their turn, as well as a notice if they are on."
+
+[settings.prize]
+kind = "number"
+default = "0"
+min = 0
+max = 100000
+about = "Credits the winner of a game gets; 0 gives none."
+
+[values.my_turns]
+kind = "number"
+about = "Games where it's the member's turn."
+
+[values.open_games]
+kind = "number"
+about = "Games waiting for players to join."
+
+[values.wins]
+kind = "number"
+about = "Games the member has won."
+
+[jobs.slow_turns]
+title = "Slow turns"
+about = "Skips the turn of a player who hasn't moved in the days the settings give, puts out a player skipped three times, and clears away games finished more than a week ago."
+when = "daily at 03:00"

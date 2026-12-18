@@ -1,0 +1,18 @@
+[package]
+name = "frontiers"
+description = "Frontiers: two to four members take turns claiming the regions of a map."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+theabbs-addon = { path = "../theabbs-addon", features = ["window", "values", "scheduled"] }
+serde = { version = "1", features = ["derive"] }

@@ -28,7 +28,6 @@ are in [README.md](README.md). Tracked in issue #156.
 | Backgammon | `backgammon` | The old race game for two members, live or a move a day, with "your move" notices and an optional board player | M |
 | Echo Pads | `echo_pads` | Four colored pads light up in a growing pattern to repeat; the longest pattern is the record | M |
 | Tilewright | `tilewright` | A word game with letter tiles on a board of its own design: two to four members, live or a turn a day, onlookers welcome, the admin can allow or ban words | L |
-| Frontiers | `frontiers` | Two to four members take turns claiming the regions of a map of our own, with a lobby of open games and "your turn" notices | L |
 | Realm of Days | `realm_of_days` | A fantasy adventure with daily turns: fights in the arena, a bank, shops and news, and letters between players | L |
 | Starholds | `starholds` | A slow strategy game for the whole board: each member builds a star empire, a turn each day | L |
 
