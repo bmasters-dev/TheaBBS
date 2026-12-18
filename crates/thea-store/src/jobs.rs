@@ -364,7 +364,7 @@ impl Cleared {
 impl Store {
     /// Takes away records nothing needs any more: see [`Cleared`].
     pub async fn clear_expired(&self, now: i64, attempts_before: i64) -> Result<Cleared, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let mut run = async |sql: &'static str, t: i64| -> Result<u64, StoreError> {
             Ok(sqlx::query(sql).bind(t).execute(&mut *tx).await?.rows_affected())
         };

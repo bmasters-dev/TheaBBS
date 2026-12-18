@@ -87,7 +87,7 @@ impl Store {
         attachments: &[(i64, Vec<u8>)],
     ) -> Result<i64, StoreError> {
         let t = now();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let id: i64 = sqlx::query_scalar(concat!(
             "INSERT INTO mail (sender_id, sender_username, sent_at, size, envelope, from_system)",
             " VALUES (?, ?, ?, ?, ?, ?) RETURNING id"
@@ -209,7 +209,7 @@ impl Store {
     /// Takes away uploads for letters never sent, started before `before`;
     /// returns the hashes no longer needed, whose files can go.
     pub async fn clear_unsent_attachments(&self, before: i64) -> Result<Vec<Vec<u8>>, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let gone: Vec<Vec<u8>> =
             sqlx::query_scalar("DELETE FROM attachment_uploads WHERE created_at < ? RETURNING hash")
                 .bind(before)
@@ -223,7 +223,7 @@ impl Store {
     /// Of these attachment hashes, the ones no letter and no upload in
     /// progress needs: their files can go.
     pub async fn unused_attachments(&self, hashes: Vec<Vec<u8>>) -> Result<Vec<Vec<u8>>, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let unused = unused_hashes(&mut tx, hashes).await?;
         tx.commit().await?;
         Ok(unused)
@@ -323,7 +323,7 @@ impl Store {
     /// Returns the hashes of sealed files nothing needs any more, whose
     /// files can go.
     pub async fn delete_mail(&self, user: i64, copy: i64) -> Result<Vec<Vec<u8>>, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let mail: Option<i64> =
             sqlx::query_scalar("DELETE FROM mail_boxes WHERE id = ? AND user_id = ? RETURNING mail_id")
                 .bind(copy)

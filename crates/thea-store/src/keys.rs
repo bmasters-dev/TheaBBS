@@ -30,7 +30,7 @@ impl Store {
         {
             return Ok(false);
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let t = now();
         sqlx::query("UPDATE user_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
             .bind(t)

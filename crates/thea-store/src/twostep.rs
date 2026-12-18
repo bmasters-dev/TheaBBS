@@ -22,7 +22,7 @@ impl Store {
         user_id: i64,
         sealed: Option<(&[u8], i64)>,
     ) -> Result<bool, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let changed = sqlx::query("UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ?")
             .bind(sealed.map(|s| s.0))
             .bind(sealed.map(|s| s.1))

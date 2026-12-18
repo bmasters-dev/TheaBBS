@@ -304,7 +304,7 @@ impl Store {
     /// Adds a field at the end.
     pub async fn add_profile_field(&self, f: &ProfileField) -> Result<(), StoreError> {
         check_field(f).map_err(refused)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let (n, last): (i64, Option<i64>) =
             sqlx::query_as("SELECT count(*), max(position) FROM profile_fields")
                 .fetch_one(&mut *tx)
@@ -346,7 +346,7 @@ impl Store {
     /// left with an answer the board refuses. Says how many were cleared.
     pub async fn update_profile_field(&self, f: &ProfileField) -> Result<u64, StoreError> {
         check_field(f).map_err(refused)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = sqlx::query(
             "UPDATE profile_fields SET label = ?, kind = ?, choices = ?, help = ?, shown_to = ? WHERE key = ?",
         )
@@ -413,7 +413,7 @@ impl Store {
     /// Removes a field and every member's value for it; says how many
     /// values went.
     pub async fn remove_profile_field(&self, key: &str) -> Result<u64, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let r = sqlx::query("DELETE FROM profile_fields WHERE key = ?")
             .bind(key)
             .execute(&mut *tx)
@@ -444,7 +444,7 @@ impl Store {
         let Some(j) = j else { return Ok(()) };
         let mut order: Vec<&str> = fields.iter().map(|f| f.key.as_str()).collect();
         order.swap(i, j);
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for (n, k) in order.iter().enumerate() {
             sqlx::query("UPDATE profile_fields SET position = ? WHERE key = ?")
                 .bind(i64::try_from(n).unwrap_or(0) + 1)
@@ -473,7 +473,7 @@ impl Store {
                 .ok_or_else(|| refused(format!("This board has no field called {k}.")))?;
             tidy.push((k.clone(), check_value(f, v).map_err(refused)?));
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for (k, v) in tidy {
             if v.is_empty() {
                 sqlx::query("DELETE FROM user_fields WHERE user_id = ? AND key = ?")

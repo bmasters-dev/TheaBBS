@@ -31,7 +31,7 @@ impl Store {
     /// thirty rows, and the sums every period needs, "ever" too, stay the
     /// same. Says how many rows went.
     pub async fn fold_time(&self, before: i64) -> Result<u64, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let old: i64 = sqlx::query_scalar("SELECT count(*) FROM time_used WHERE at < ?")
             .bind(before)
             .fetch_one(&mut *tx)

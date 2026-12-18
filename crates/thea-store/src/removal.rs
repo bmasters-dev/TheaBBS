@@ -116,7 +116,7 @@ impl Store {
 
     /// Removes the member `user`. Refused for the board's only admin.
     pub async fn remove_user(&self, user: i64, how: How) -> Result<Removed, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let row: Option<(String, String)> =
             sqlx::query_as("SELECT username, username_key FROM users WHERE id = ?")
                 .bind(user)

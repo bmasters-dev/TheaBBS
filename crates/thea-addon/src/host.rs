@@ -10,7 +10,9 @@
 
 use crate::capability::Capability;
 use crate::manifest::Manifest;
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use wasmtime::component::{Component, HasSelf, InstancePre, Linker, ResourceTable};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder, Trap};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
@@ -247,6 +249,11 @@ impl WasiView for State {
 pub struct Host {
     engine: Engine,
     fuel: u64,
+    /// Add-ons compiled, by their file's hash: a restart (after a runaway
+    /// was stopped, every 30 seconds if it keeps running away) reuses the
+    /// code instead of compiling it again, which left memory behind each
+    /// time (#146, S26).
+    compiled: Arc<Mutex<HashMap<[u8; 32], Component>>>,
 }
 
 impl std::fmt::Debug for Host {
@@ -309,7 +316,32 @@ impl Host {
         let mut config = Config::new();
         config.consume_fuel(true);
         let engine = Engine::new(&config).map_err(load_err)?;
-        Ok(Host { engine, fuel })
+        Ok(Host {
+            engine,
+            fuel,
+            compiled: Arc::default(),
+        })
+    }
+
+    /// The component in `bytes`, compiled once per content: an add-on
+    /// replaced by another version is compiled anew, and the old code goes
+    /// when nothing uses it.
+    fn compile(&self, bytes: &[u8]) -> Result<Component, Error> {
+        let key = *blake3::hash(bytes).as_bytes();
+        let mut compiled = self
+            .compiled
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(c) = compiled.get(&key) {
+            return Ok(c.clone());
+        }
+        let component = Component::new(&self.engine, bytes).map_err(load_err)?;
+        // Keep only what's in use: a few add-ons, a version or two each.
+        if compiled.len() >= 32 {
+            compiled.clear();
+        }
+        compiled.insert(key, component.clone());
+        Ok(component)
     }
 
     /// Reads, compiles and checks the add-on in `dir`, with the
@@ -318,7 +350,7 @@ impl Host {
         let manifest = Manifest::load(dir).map_err(Error::Manifest)?;
         let file = dir.join(&manifest.wasm);
         let bytes = std::fs::read(&file).map_err(|e| Error::Load(format!("{}: {e}", file.display())))?;
-        let component = Component::new(&self.engine, &bytes).map_err(load_err)?;
+        let component = self.compile(&bytes)?;
 
         let mut uses = Vec::new();
         for (name, _) in component.component_type().imports(&self.engine) {

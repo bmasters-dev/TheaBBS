@@ -103,7 +103,7 @@ impl Store {
         )
         .fetch_all(&self.pool)
         .await?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for r in &rows {
             let body: Vec<u8> = r.get("body");
             sqlx::query("INSERT INTO messages_fts (rowid, title, body) VALUES (?, ?, ?)")

@@ -12,6 +12,14 @@ The newest is first. While a version is being made, its notes collect under **Un
   without support; the README, CONTRIBUTING.md and SECURITY.md say so, and that forks are
   welcome. The planned plumbing for others' payment, age and legal add-ons is dropped.
 
+### Fixed
+
+- **"database is locked" now and then** (#147): every database transaction takes the write
+  lock as it starts, so one that read first and wrote later waits for another writer instead
+  of failing.
+- **An add-on that keeps running away no longer costs memory each restart** (#146, S26): its
+  compiled code is kept and reused instead of compiled again.
+
 ## [0.11.1] - 2026-12-17
 
 Fixes to 0.11.0 (D-111), found by following the install steps on a fresh Debian 13, each

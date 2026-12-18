@@ -113,7 +113,7 @@ impl Store {
     /// Says whether there was one. Announced like an account change, so
     /// screens showing it are drawn again.
     pub async fn remove_picture(&self, user: i64) -> Result<bool, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let gone = sqlx::query("DELETE FROM user_pictures WHERE user_id = ?")
             .bind(user)
             .execute(&mut *tx)
@@ -130,7 +130,7 @@ impl Store {
     /// a Settings screen still showing the old words is drawn again and
     /// can't save them back (the guide test's A12).
     pub async fn clear_profile(&self, user: i64) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for sql in [
             // Only the profile's fields: screens keep fields of their own
             // in the same table.

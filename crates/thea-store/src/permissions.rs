@@ -209,7 +209,7 @@ impl Store {
     /// store does not know the expression language).
     pub async fn set_permission(&self, scope: Scope, p: &str, expression: &str) -> Result<(), StoreError> {
         check(scope, p)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query(
             "DELETE FROM permissions
              WHERE scope = ? AND ifnull(scope_id, 0) = ifnull(?, 0) AND permission = ?",
@@ -235,7 +235,7 @@ impl Store {
     /// decides. False if it was not set there.
     pub async fn clear_permission(&self, scope: Scope, p: &str) -> Result<bool, StoreError> {
         check(scope, p)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let gone = sqlx::query(
             "DELETE FROM permissions
              WHERE scope = ? AND ifnull(scope_id, 0) = ifnull(?, 0) AND permission = ?",

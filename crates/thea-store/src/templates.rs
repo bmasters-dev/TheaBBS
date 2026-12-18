@@ -197,7 +197,7 @@ impl Store {
     /// changes what screens show (`locked gray` / `hide`), so open screens
     /// are drawn again (#73).
     pub async fn bump_accounts_version(&self) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         bump(&mut tx).await?;
         tx.commit().await?;
         Ok(())
@@ -230,7 +230,7 @@ impl Store {
     /// Gives a user a flag; false if they already had it themselves.
     pub async fn add_flag(&self, user_id: i64, flag: &str) -> Result<bool, StoreError> {
         let flag = check_flag(flag)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let n = sqlx::query("INSERT OR IGNORE INTO user_flags (user_id, flag) VALUES (?, ?)")
             .bind(user_id)
             .bind(&flag)
@@ -248,7 +248,7 @@ impl Store {
     /// themselves. A flag from their template stays (data-model.md §3.4).
     pub async fn remove_flag(&self, user_id: i64, flag: &str) -> Result<bool, StoreError> {
         let flag = check_flag(flag)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let before = admins(&mut tx).await?;
         let n = sqlx::query("DELETE FROM user_flags WHERE user_id = ? AND flag = ?")
             .bind(user_id)
@@ -273,7 +273,7 @@ impl Store {
         if name == ADMIN_FLAG && d.screen_settable {
             return refuse_admin_flag("screens may not set it");
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query(
             "INSERT INTO flag_definitions (name, description, granted_to_all, screen_settable) VALUES (?, ?, ?, ?)
              ON CONFLICT (name) DO UPDATE SET description = excluded.description,
@@ -324,7 +324,7 @@ impl Store {
         if name == ADMIN_FLAG {
             return refuse_admin_flag("it cannot be removed");
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let defined = sqlx::query("DELETE FROM flag_definitions WHERE name = ?")
             .bind(&name)
             .execute(&mut *tx)
@@ -376,7 +376,7 @@ impl Store {
     /// allowances but lose the template's; refused if that would leave the
     /// board without an admin.
     pub async fn remove_template(&self, id: i64) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let before = admins(&mut tx).await?;
         sqlx::query("UPDATE users SET template_id = NULL WHERE template_id = ?")
             .bind(id)
@@ -408,7 +408,7 @@ impl Store {
                 "there is already a template called {name:?}"
             )));
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("INSERT INTO templates (name, description) VALUES (?, ?)")
             .bind(name)
             .bind(description)
@@ -496,7 +496,7 @@ impl Store {
         {
             return refuse_admin_flag("a template screens may apply cannot give it");
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let before = admins(&mut tx).await?;
         sqlx::query("DELETE FROM template_flags WHERE template_id = ?")
             .bind(id)
@@ -525,7 +525,7 @@ impl Store {
     ) -> Result<(), StoreError> {
         let period = modern_period(period);
         check_allowance(resource, period)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query(
             "INSERT INTO template_allowances (template_id, resource, period, amount) VALUES (?, ?, ?, ?)
              ON CONFLICT (template_id, resource, period) DO UPDATE SET amount = excluded.amount",
@@ -551,7 +551,7 @@ impl Store {
         {
             return refuse_admin_flag("screens may not apply a template that gives it");
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("UPDATE templates SET screen_applicable = ? WHERE id = ?")
             .bind(on)
             .bind(id)
@@ -604,7 +604,7 @@ impl Store {
             .await?
             .ok_or_else(|| StoreError::Refused("no such template".into()))?;
         let before = self.allowances(user_id).await?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let admins_before = admins(&mut tx).await?;
         match how {
             Apply::Absolute => {

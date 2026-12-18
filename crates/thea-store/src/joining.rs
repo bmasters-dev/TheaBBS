@@ -43,7 +43,7 @@ fn hash(code: &str) -> Vec<u8> {
 impl Store {
     /// Marks an account as waiting for (or no longer waiting for) approval.
     pub async fn set_awaiting_approval(&self, user_id: i64, waiting: bool) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let before = crate::templates::admins(&mut tx).await?;
         sqlx::query("UPDATE users SET awaiting_approval = ? WHERE id = ?")
             .bind(waiting)

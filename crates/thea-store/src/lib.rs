@@ -252,6 +252,10 @@ impl Store {
             // What is deleted is overwritten, not left in free pages: an
             // erased member's words must not stay in the file (A11).
             .pragma("secure_delete", "ON")
+            // Waits for another writer. Transactions all start with BEGIN
+            // IMMEDIATE, so this wait covers them too: one that read first
+            // and wrote later would fail at once if another connection wrote
+            // in between (SQLITE_BUSY_SNAPSHOT, #147).
             .busy_timeout(std::time::Duration::from_secs(5));
         let pool = SqlitePoolOptions::new()
             .max_connections(8)
@@ -284,7 +288,7 @@ impl Store {
         username::check(username).map_err(|e| StoreError::Refused(e.into()))?;
         check_password(password)?;
         let hash = hash_password(password)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let id = sqlx::query(
             "INSERT INTO users (username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
         )
@@ -497,7 +501,7 @@ impl Store {
 
     /// Sets when an account expires (`None`: never), accounts.md §5.
     pub async fn set_expires(&self, user_id: i64, at: Option<i64>) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("UPDATE users SET expires_at = ? WHERE id = ?")
             .bind(at)
             .bind(user_id)

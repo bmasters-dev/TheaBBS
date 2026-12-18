@@ -212,7 +212,7 @@ impl Store {
                 "it still has file libraries: move them to another forum or remove them first",
             ));
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query(
             "DELETE FROM messages_fts WHERE rowid IN
                (SELECT m.id FROM messages m JOIN topics t ON t.id = m.topic_id WHERE t.forum_id = ?)",
@@ -284,7 +284,7 @@ impl Store {
     /// Puts the forums in this order; ones not named keep their
     /// places after them.
     pub async fn order_forums(&self, names: &[&str]) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for (i, name) in names.iter().enumerate() {
             let done = sqlx::query("UPDATE forums SET sort_order = ? WHERE name = ?")
                 .bind(i as i64 - names.len() as i64 - 1_000_000)
@@ -346,7 +346,7 @@ impl Store {
     ) -> Result<(i64, i64), StoreError> {
         let title = check_title(title)?;
         let t = now();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let topic = sqlx::query(
             "INSERT INTO topics (forum_id, title, created_by, created_at, last_post_at)
              VALUES (?, ?, ?, ?, ?)",
@@ -374,7 +374,7 @@ impl Store {
         to: Option<i64>,
     ) -> Result<i64, StoreError> {
         let t = now();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         if let Some(p) = parent {
             let same: Option<i64> = sqlx::query_scalar("SELECT topic_id FROM messages WHERE id = ?")
                 .bind(p)
@@ -411,7 +411,7 @@ impl Store {
 
     pub async fn rename_topic(&self, topic: i64, title: &str) -> Result<(), StoreError> {
         let title = check_title(title)?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("UPDATE topics SET title = ? WHERE id = ?")
             .bind(&title)
             .bind(topic)
@@ -453,7 +453,7 @@ impl Store {
     }
 
     pub async fn edit_message(&self, id: i64, body: &[u8]) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let changed = sqlx::query("UPDATE messages SET body = ?, edited_at = ? WHERE id = ? AND deleted = 0")
             .bind(body)
             .bind(now())
@@ -475,7 +475,7 @@ impl Store {
     /// Deletes a message: its place in the reply tree stays, its words go.
     /// A topic left with no messages goes too. Returns whether the topic went.
     pub async fn delete_message(&self, id: i64) -> Result<bool, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let topic: Option<i64> = sqlx::query_scalar("SELECT topic_id FROM messages WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut *tx)

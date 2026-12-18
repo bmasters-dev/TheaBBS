@@ -89,7 +89,7 @@ impl Store {
         reason: &str,
     ) -> Result<Filed, StoreError> {
         let limit = self.report_limit().await?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let at = now();
         let new = sqlx::query(
             "INSERT OR IGNORE INTO reports (what, target, reporter, reason, at) VALUES (?, ?, ?, ?, ?)",
@@ -203,7 +203,7 @@ impl Store {
     /// The admin has looked: the reports go and it is shown again. Says
     /// how many reports there were.
     pub async fn clear_reports(&self, what: What, target: i64) -> Result<u64, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let n = sqlx::query("DELETE FROM reports WHERE what = ? AND target = ?")
             .bind(what.name())
             .bind(target)

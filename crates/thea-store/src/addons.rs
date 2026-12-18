@@ -111,7 +111,7 @@ impl Store {
     /// (S5): off, nothing granted, and none of the old one's settings or
     /// notes (the board's or members').
     pub async fn start_addon_afresh(&self, name: &str) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         for sql in [
             "DELETE FROM addon_settings WHERE addon = ?",
             "DELETE FROM addon_notes WHERE addon = ?",

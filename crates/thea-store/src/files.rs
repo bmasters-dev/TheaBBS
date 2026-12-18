@@ -392,7 +392,7 @@ impl Store {
 
     /// Forgets a library and its file records; the folder is not touched.
     pub async fn remove_library(&self, id: i64) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("DELETE FROM files_fts WHERE rowid IN (SELECT id FROM files WHERE library_id = ?)")
             .bind(id)
             .execute(&mut *tx)
@@ -424,7 +424,7 @@ impl Store {
         if f.title.chars().count() > MAX_TITLE {
             return Err(refused(format!("a title has at most {MAX_TITLE} characters")));
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO files (library_id, name, title, description, size, hash, file_date, uploaded_at,
              uploaded_by, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
@@ -546,7 +546,7 @@ impl Store {
         bonus: i64,
         letter: Option<(&str, &[u8])>,
     ) -> Result<bool, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let done = sqlx::query("UPDATE files SET status = 'approved' WHERE id = ? AND status = 'pending'")
             .bind(id)
             .execute(&mut *tx)
@@ -577,7 +577,7 @@ impl Store {
     /// the uploader `letter`. The bytes on disk are the member's to remove.
     /// Returns whether it was pending.
     pub async fn reject_file(&self, id: i64, letter: Option<(&str, &[u8])>) -> Result<bool, StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let status: Option<String> = sqlx::query_scalar("SELECT status FROM files WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut *tx)
@@ -616,7 +616,7 @@ impl Store {
         if percent == 0 || cap == 0 {
             return Ok(None);
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let row: Option<(Option<i64>, i64, String)> =
             sqlx::query_as("SELECT uploaded_by, size, status FROM files WHERE id = ?")
                 .bind(file)
@@ -720,7 +720,7 @@ impl Store {
         if title.chars().count() > MAX_TITLE {
             return Err(refused(format!("a title has at most {MAX_TITLE} characters")));
         }
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let done = sqlx::query("UPDATE files SET title = ?, description = ? WHERE id = ?")
             .bind(title)
             .bind(description)
@@ -743,7 +743,7 @@ impl Store {
     /// Forgets a file's record (the bytes on disk are the member's to
     /// remove).
     pub async fn remove_file(&self, id: i64) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("DELETE FROM files_fts WHERE rowid = ?")
             .bind(id)
             .execute(&mut *tx)
@@ -989,7 +989,7 @@ impl Store {
         file: i64,
         offset: i64,
     ) -> Result<(i64, i64), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let before: i64 =
             sqlx::query_scalar("SELECT confirmed FROM transfer_progress WHERE user_id = ? AND file_id = ?")
                 .bind(user)
@@ -1061,7 +1061,7 @@ impl Store {
     /// The last byte was confirmed: the file counts once, and a later
     /// download of it starts afresh.
     pub async fn finish_download(&self, row: i64, user: i64, file: i64) -> Result<(), StoreError> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         sqlx::query("UPDATE file_downloads SET whole = 1 WHERE id = ?")
             .bind(row)
             .execute(&mut *tx)
