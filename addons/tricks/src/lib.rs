@@ -79,6 +79,15 @@ pub struct Tricks {
     seed: u64,
 }
 
+/// "1 trick", "3 tricks".
+fn tricks(n: u32) -> String {
+    if n == 1 {
+        "1 trick".into()
+    } else {
+        format!("{n} tricks")
+    }
+}
+
 fn show(session: Session, screen: &Screen) {
     if let Err(e) = ui::show(session, screen) {
         log::warn(&format!("tricks could not draw: {e}"));
@@ -255,7 +264,7 @@ impl Tricks {
             .seats
             .values()
             .filter(|s| s.playing)
-            .map(|s| format!("{}: {} tricks", s.name, s.tricks))
+            .map(|s| format!("{}: {}", s.name, tricks(s.tricks)))
             .collect();
         if winners.is_empty() {
             lines.push("Nobody took a trick: the pot waits for the next game.".into());
@@ -427,7 +436,7 @@ impl Tricks {
                     let x = 30 + 215 * i as i32;
                     s.text(
                         (x, 140, 200, 30),
-                        &format!("{} · {} tricks", seat.name, seat.tricks),
+                        &format!("{} · {}", seat.name, tricks(seat.tricks)),
                         20,
                         if *k == session { "gold" } else { "white" },
                     );

@@ -7819,6 +7819,63 @@ async fn an_addon_window_shows_pictures_and_plays_sounds() {
     );
 }
 
+/// A click made on an add-on window's screen just before the next one
+/// arrived still counts, and older ones are let go without ending the
+/// visit (games redraw every second).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_click_on_the_window_just_before_still_counts() {
+    let b = board().await;
+    let welcome = r#"Screen(format: 1, title: "Welcome", background: Solid("navy"), items: [
+        Button(rect: (0, 100, 300, 60), style: Raised(caption: "&Hello"), actions: [Plugin(name: "hello")]),
+    ])"#;
+    put_screen(&b, "welcome", welcome).await;
+    install_hello(&b).await;
+
+    let (mut owl, _) = Term::dial(b.port, None, None).await;
+    owl.screen().await;
+    owl.sign_in("Night Owl", "correct horse battery", false).await;
+    assert_eq!(owl.screen().await, "Welcome");
+    let at = owl.open_addon("H").await;
+    let (first, screen) = owl.slots[&at].clone();
+    let again = screen
+        .items
+        .iter()
+        .find_map(|i| match i {
+            RItem::Button {
+                control,
+                key: Some(RKey::Key(k)),
+                ..
+            } if k == "A" => Some(*control),
+            _ => None,
+        })
+        .expect("Again");
+    owl.press_in(at, "A").await;
+    let shown = owl.slot_redrawn(at).await;
+    assert!(shown.iter().any(|t| t.contains("Clicked 1 times")), "{shown:?}");
+
+    // The same button on the first screen, now one back: it counts.
+    let m = ToServer::Pressed {
+        hash: first,
+        control: again,
+    };
+    owl.conn.send(at, &m, true).await.expect("send");
+    let shown = owl.slot_redrawn(at).await;
+    assert!(shown.iter().any(|t| t.contains("Clicked 2 times")), "{shown:?}");
+
+    // Presses on screens it no longer keeps are let go, however many.
+    let gone: ScreenHash = thea_screen::AssetHash::of(b"a screen long gone");
+    for _ in 0..30 {
+        let m = ToServer::Pressed {
+            hash: gone,
+            control: again,
+        };
+        owl.conn.send(at, &m, true).await.expect("send");
+    }
+    owl.press_in(at, "A").await;
+    let shown = owl.slot_redrawn(at).await;
+    assert!(shown.iter().any(|t| t.contains("Clicked 3 times")), "{shown:?}");
+}
+
 /// Runs one of `probe`'s commands for the member on `session`; what it
 /// said, or why not.
 async fn probe(

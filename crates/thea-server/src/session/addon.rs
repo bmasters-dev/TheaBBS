@@ -19,6 +19,9 @@ use thea_screen::resolve::{AssetHash, Control, RItem, RKey, Resolution, resolve}
 use thea_screen::types::{Action, Screen};
 use tracing::{debug, warn};
 
+/// How many of an add-on window's earlier screens still take input.
+const EARLIER: usize = 4;
+
 /// The most add-on values, function calls and generated items one screen
 /// asks for; past this the rest stay blank.
 const MAX_ASKS: usize = 64;
@@ -283,7 +286,10 @@ impl Session {
         }
         let screen = Box::new(res.screen.clone());
         let pictures: Vec<_> = res.assets.iter().map(|(h, d)| (*h, d.clone())).collect();
-        slot.drawn = Some(Arc::new(Drawn { hash, res }));
+        if let Some(before) = slot.drawn.replace(Arc::new(Drawn { hash, res })) {
+            slot.earlier.push_front(before);
+            slot.earlier.truncate(EARLIER);
+        }
         self.remember_assets(pictures);
         self.out.push((channel, ToTerminal::ShowScreen { hash, screen }));
     }
@@ -314,7 +320,7 @@ impl Session {
     /// A button pressed in an add-on's window.
     pub(super) async fn addon_pressed(&mut self, channel: u32, hash: ScreenHash, control: u32) {
         let Some((addon, drawn)) = self.addon_window(channel, hash) else {
-            return self.hostile(&format!("a press on channel {channel}, not a window on show"));
+            return self.not_on_show(channel, "a press");
         };
         let actions = match drawn.res.controls.get(control as usize) {
             Some(Control::Button { actions }) => actions.clone(),
@@ -331,7 +337,7 @@ impl Session {
     /// handed to the add-on when it has an `AnyKey` button.
     pub(super) async fn addon_key(&mut self, channel: u32, hash: ScreenHash, key: &str) {
         let Some((addon, drawn)) = self.addon_window(channel, hash) else {
-            return self.hostile(&format!("a key on channel {channel}, not a window on show"));
+            return self.not_on_show(channel, "a key");
         };
         let mut any = false;
         for item in &drawn.res.screen.items {
@@ -358,10 +364,28 @@ impl Session {
         }
     }
 
+    /// The add-on window on `channel` and the screen `hash` names: the
+    /// one on show or one just before it.
     fn addon_window(&self, channel: u32, hash: ScreenHash) -> Option<(String, Arc<Drawn>)> {
         let slot = self.slots.get(&channel)?;
-        let drawn = slot.drawn.clone().filter(|d| d.hash == hash)?;
+        let drawn = slot
+            .drawn
+            .iter()
+            .chain(slot.earlier.iter())
+            .find(|d| d.hash == hash)
+            .cloned()?;
         Some((slot.addon.clone()?, drawn))
+    }
+
+    /// Input for a screen no longer kept: for an add-on window, a click
+    /// made long before the window changed (a slow line), so it is let
+    /// go; for no add-on window at all, it made no sense.
+    fn not_on_show(&mut self, channel: u32, what: &str) {
+        if self.slots.get(&channel).is_some_and(|s| s.addon.is_some()) {
+            debug!(channel, "{what} on an add-on's screen no longer on show: let go");
+        } else {
+            self.hostile(&format!("{what} on channel {channel}, not an add-on window"));
+        }
     }
 
     /// A button's actions: only those the add-on item rule lets through

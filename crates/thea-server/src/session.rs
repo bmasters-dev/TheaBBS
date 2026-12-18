@@ -197,6 +197,10 @@ struct Slot {
     /// An add-on window's add-on, and what it shows.
     addon: Option<String>,
     drawn: Option<Arc<addon::Drawn>>,
+    /// The add-on window's screens just before, newest first: a click or
+    /// key the member made on one of them, before the next arrived, still
+    /// counts (games redraw every second).
+    earlier: std::collections::VecDeque<Arc<addon::Drawn>>,
     /// A Files window's library list as last sent, so a change is sent
     /// once and nothing else is (#73).
     libraries: Option<Vec<thea_proto::files::LibraryInfo>>,
@@ -1312,6 +1316,7 @@ impl Session {
                 searched: None,
                 addon: None,
                 drawn: None,
+                earlier: Default::default(),
                 libraries: None,
                 logged: false,
             },
