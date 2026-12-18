@@ -848,6 +848,9 @@ struct Upload {
 /// `FilesWin` each update.
 pub struct View {
     here: Here<FilesWin>,
+    /// Bookmarks the library shown, and the file whose details are open (D-118).
+    mark_library: crate::bookmarks::MarkButton,
+    mark_file: crate::bookmarks::MarkButton,
     stack: gtk::Stack,
     find: gtk::SearchEntry,
     upload: gtk::Button,
@@ -989,6 +992,9 @@ impl View {
             })
         };
         top.append(&upload);
+        let mark_library =
+            crate::bookmarks::MarkButton::new("Bookmark this library", "Keep the library in your bookmarks");
+        top.append(&mark_library.button);
         top.append(&{
             let here = here.clone();
             tool("view-refresh-symbolic", "Refresh", "", move || {
@@ -1204,6 +1210,9 @@ impl View {
             )
         };
         head.append(&d_download);
+        let mark_file =
+            crate::bookmarks::MarkButton::new("Bookmark this file", "Keep the file in your bookmarks");
+        head.append(&mark_file.button);
         head.append(&{
             let here = here.clone();
             tool("window-close-symbolic", "Close", "", move || {
@@ -1267,6 +1276,8 @@ impl View {
                 stack,
                 find,
                 upload,
+                mark_library,
+                mark_file,
                 about,
                 notice,
                 libs,
@@ -1331,6 +1342,16 @@ impl View {
         }
         gtk_ui::set_text(&self.find, &f.filter);
         let in_library = matches!(f.showing, Showing::Library(_));
+        self.mark_library.set(match f.showing {
+            Showing::Library(id) => Some(thea_proto::bookmarks::Place::Library(id)),
+            _ => None,
+        });
+        self.mark_file.set(
+            f.details
+                .as_ref()
+                .filter(|d| !d.file.pending)
+                .map(|d| thea_proto::bookmarks::Place::File(d.file.id)),
+        );
         self.upload.set_visible(in_library);
         self.upload.set_sensitive(f.rights.upload);
         let tip = if f.rights.upload {

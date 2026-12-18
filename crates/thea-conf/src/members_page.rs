@@ -42,8 +42,14 @@ pub fn build(state: &Shared) -> gtk::Widget {
     under.set_margin_end(12);
     under.set_margin_top(6);
     under.set_margin_bottom(12);
+    let starter = thea_icons::tool(
+        "user-bookmarks-symbolic",
+        "Starter bookmarks…",
+        "The bookmarks each new member begins with",
+    );
     under.append(&fields);
     under.append(&reported);
+    under.append(&starter);
     left.append(&under);
 
     let detail = gtk::ScrolledWindow::builder()
@@ -68,6 +74,13 @@ pub fn build(state: &Shared) -> gtk::Widget {
         reported.connect_clicked(move |_| {
             list.unselect_all();
             crate::reports_page::show(&state, &detail);
+        });
+    }
+    {
+        let (state, detail, list) = (state.clone(), detail.clone(), list.clone());
+        starter.connect_clicked(move |_| {
+            list.unselect_all();
+            crate::starter_bookmarks_page::show(&state, &detail);
         });
     }
 

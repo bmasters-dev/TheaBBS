@@ -76,10 +76,13 @@ pub fn next_id() -> u64 {
 #[derive(Debug)]
 pub struct ReaderView {
     doc: DocArea,
+    mark: gtk::Button,
 }
 
 impl ReaderView {
-    pub fn new() -> (ReaderView, gtk::Widget) {
+    /// A document window's view; `channel` is the window's, for its
+    /// Bookmark button (D-118), which sits in the top right corner.
+    pub fn new(channel: u32) -> (ReaderView, gtk::Widget) {
         let doc = DocArea::new(Theme::default());
         let scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
@@ -87,10 +90,26 @@ impl ReaderView {
             .vexpand(true)
             .hexpand(true)
             .build();
-        (ReaderView { doc }, scroll.upcast())
+        let over = gtk::Overlay::builder().child(&scroll).build();
+        let mark = crate::bookmarks::window_button(
+            channel,
+            "Bookmark this document",
+            "Keep the document in your bookmarks",
+        );
+        mark.set_halign(gtk::Align::End);
+        mark.set_valign(gtk::Align::Start);
+        mark.set_margin_top(8);
+        mark.set_margin_end(18);
+        mark.add_css_class("osd");
+        over.add_overlay(&mark);
+        (ReaderView { doc, mark }, over.upcast())
     }
 
     pub fn refresh(&mut self, r: &Reader, renderer: &mut Renderer, assets: &Assets) {
+        let show = crate::bookmarks::available();
+        if self.mark.is_visible() != show {
+            self.mark.set_visible(show);
+        }
         self.doc.refresh(r.id, &r.doc, &r.pictures, renderer, assets);
     }
 }

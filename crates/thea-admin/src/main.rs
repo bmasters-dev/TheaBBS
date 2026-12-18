@@ -64,6 +64,15 @@ usage:
   thea-admin [--config <file or board folder>] user picture <username> <file> | remove
       Gives a member a picture (made square and small, like theirs), or
       removes theirs.
+  thea-admin [--config <file or board folder>] bookmarks starter [list]
+      The starter bookmarks each new member begins with, by number.
+  thea-admin [--config <file or board folder>] bookmarks starter from <username>
+      Puts a copy of a member's bookmarks in place of the starter set
+      (arrange your own in the terminal, then copy them).
+  thea-admin [--config <file or board folder>] bookmarks starter clear
+      Empties it: new members begin with no bookmarks.
+  thea-admin [--config <file or board folder>] bookmarks starter rename|remove <number> [<name>]
+      Renames or removes one starter bookmark.
   thea-admin [--config <file or board folder>] report list
       Profiles members reported, with their reasons, and what is hidden.
   thea-admin [--config <file or board folder>] report fine|hide <username>
@@ -2854,11 +2863,88 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             Ok(())
         }
         ["report", rest @ ..] => report(config.as_deref(), rest).await,
+        ["bookmarks", "starter", rest @ ..] => starter_bookmarks(config.as_deref(), rest).await,
         ["activity", rest @ ..] => {
             activity(config.as_deref(), rest, days.as_deref(), kind, top.as_deref()).await
         }
         [] => Err(USAGE.into()),
         [first, ..] => Err(not_understood(&words, first)),
+    }
+}
+
+/// The starter bookmarks (D-118).
+async fn starter_bookmarks(config: Option<&str>, words: &[&str]) -> Result<(), String> {
+    let store = open(config).await?;
+    let said = |text: String| async {
+        note(&store, Kind::Setting, None, text).await;
+    };
+    match words {
+        [] | ["list"] => {
+            let m = store.bookmarks(None).await.map_err(words_of)?;
+            if m.marks.is_empty() && m.categories.is_empty() {
+                println!("There are no starter bookmarks: new members begin with none.");
+            }
+            let groups = std::iter::once((None, "Unsorted".to_string()))
+                .chain(m.categories.iter().map(|c| (Some(c.id), c.name.clone())));
+            for (id, name) in groups {
+                let here: Vec<_> = m.marks.iter().filter(|b| b.category == id).collect();
+                if id.is_none() && here.is_empty() {
+                    continue;
+                }
+                println!("{name}:");
+                for b in here {
+                    println!("  {:>4}  {}  ({} {})", b.id, b.label, b.kind, b.target);
+                }
+            }
+            Ok(())
+        }
+        ["from", username] => {
+            let u = find_user(&store, username).await?;
+            store.copy_bookmarks(Some(u.id), None).await.map_err(words_of)?;
+            said(format!("made the starter bookmarks from {}'s", u.username)).await;
+            println!("New members now begin with a copy of {}'s bookmarks.", u.username);
+            Ok(())
+        }
+        ["clear"] => {
+            let m = store.bookmarks(None).await.map_err(words_of)?;
+            for c in &m.categories {
+                store.remove_category(None, c.id).await.map_err(words_of)?;
+            }
+            for b in &m.marks {
+                store.remove_bookmark(None, b.id).await.map_err(words_of)?;
+            }
+            said("emptied the starter bookmarks".into()).await;
+            println!("The starter bookmarks are empty: new members begin with none.");
+            Ok(())
+        }
+        ["rename", n, name @ ..] if !name.is_empty() => {
+            let id: i64 = n
+                .parse()
+                .map_err(|_| format!("{n} is not a bookmark's number (see bookmarks starter list)"))?;
+            let name = name.join(" ");
+            store.rename_bookmark(None, id, &name).await.map_err(words_of)?;
+            said(format!("renamed a starter bookmark {name:?}")).await;
+            println!("Renamed.");
+            Ok(())
+        }
+        ["remove", n] => {
+            let id: i64 = n
+                .parse()
+                .map_err(|_| format!("{n} is not a bookmark's number (see bookmarks starter list)"))?;
+            let m = store.bookmarks(None).await.map_err(words_of)?;
+            if !m.marks.iter().any(|b| b.id == id) {
+                return Err(format!("there is no starter bookmark number {id}"));
+            }
+            store.remove_bookmark(None, id).await.map_err(words_of)?;
+            said("removed a starter bookmark".into()).await;
+            println!("Removed.");
+            Ok(())
+        }
+        _ => Err(
+            "bookmarks starter takes list, from <username>, clear, rename <number> <name> \
+                  or remove <number>"
+                .into(),
+        ),
     }
 }
 

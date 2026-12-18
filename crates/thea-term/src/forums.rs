@@ -383,6 +383,8 @@ pub struct View {
     new_topic: gtk::Button,
     next_unread: gtk::Button,
     mark_read: gtk::Button,
+    /// Bookmarks the forum shown (D-118).
+    bookmark: crate::bookmarks::MarkButton,
     tree: gtk::CheckButton,
     description: gtk::Label,
     notice: gtk::Label,
@@ -483,7 +485,9 @@ impl View {
                 move || here.run(ForumWin::refresh_all),
             )
         };
-        for b in [&new_topic, &next_unread, &mark_read, &refresh] {
+        let bookmark =
+            crate::bookmarks::MarkButton::new("Bookmark this forum", "Keep the forum in your bookmarks");
+        for b in [&new_topic, &next_unread, &mark_read, &refresh, &bookmark.button] {
             top.append(b);
         }
         let tree = gtk::CheckButton::with_label("Replies under what they answer");
@@ -618,6 +622,7 @@ impl View {
             new_topic,
             next_unread,
             mark_read,
+            bookmark,
             tree,
             description,
             notice,
@@ -701,6 +706,11 @@ impl View {
             .set_sensitive(chosen && f.rights.add_topic && !busy);
         self.next_unread.set_sensitive(chosen && !busy);
         self.mark_read.set_sensitive(chosen && !busy);
+        self.bookmark.set(
+            f.forum
+                .as_ref()
+                .map(|c| thea_proto::bookmarks::Place::Forum(c.id)),
+        );
         if self.tree.is_active() != f.tree {
             self.tree.set_active(f.tree);
         }
@@ -850,6 +860,11 @@ impl View {
         };
         reply.set_sensitive(rights.write);
         self.topic_buttons.append(&reply);
+        self.topic_buttons.append(&crate::bookmarks::MarkButton::fixed(
+            "Bookmark this topic",
+            "Keep the topic in your bookmarks",
+            thea_proto::bookmarks::Place::Topic(info.id),
+        ));
         if !rights.moderate {
             return;
         }
@@ -972,6 +987,13 @@ impl View {
                 );
                 quote.set_sensitive(rights.write && alive && m.body.is_ok());
                 actions.append(&quote);
+                if alive {
+                    actions.append(&crate::bookmarks::MarkButton::fixed(
+                        "Bookmark this message",
+                        "Keep this one message in your bookmarks",
+                        thea_proto::bookmarks::Place::Message(id),
+                    ));
+                }
                 if m.info.editable && m.body.is_ok() {
                     let here = self.here.clone();
                     actions.append(&tool(

@@ -402,10 +402,12 @@ pub struct View {
     people: gtk::Box,
     drawn_people: Vec<String>,
     input: SpellEntry,
+    /// Bookmarks the room (D-118).
+    mark: gtk::Button,
 }
 
 impl View {
-    pub fn new(here: Here<ChatWin>) -> (View, gtk::Widget) {
+    pub fn new(here: Here<ChatWin>, channel: u32) -> (View, gtk::Widget) {
         use crate::gtk_ui::{column, label, line, pad, row, tool};
         let root = column(6);
         pad(&root, 10);
@@ -417,6 +419,9 @@ impl View {
         top.append(&title);
         top.append(&topic);
         top.append(&logged);
+        let mark =
+            crate::bookmarks::window_button(channel, "Bookmark this room", "Keep the room in your bookmarks");
+        top.append(&mark);
         root.append(&top);
         root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         let lines = Lines::new();
@@ -470,11 +475,16 @@ impl View {
             people,
             drawn_people: Vec::new(),
             input,
+            mark,
         };
         (v, root.upcast())
     }
 
     pub fn refresh(&mut self, c: &mut ChatWin, env: &mut Env) {
+        let show = crate::bookmarks::available();
+        if self.mark.is_visible() != show {
+            self.mark.set_visible(show);
+        }
         crate::gtk_ui::set_label(&self.title, &c.title);
         let topic = if c.topic.is_empty() {
             String::new()

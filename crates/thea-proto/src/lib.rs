@@ -5,6 +5,7 @@
 //! tested without a network.
 
 pub mod admin;
+pub mod bookmarks;
 pub mod chat;
 pub mod files;
 pub mod forum;

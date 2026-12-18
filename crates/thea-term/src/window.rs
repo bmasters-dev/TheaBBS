@@ -12,7 +12,9 @@ use crate::{App, Entry, ago, board_problem};
 use gtk::prelude::*;
 use gtk::{gio, glib};
 use gtk4 as gtk;
+use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use thea_canvas::gtk_view::{ScreenArea, append_menus};
 use thea_canvas::{Input, ScreenView};
 use thea_proto::msg::{DialogKind, Nav};
@@ -34,6 +36,50 @@ pub struct MainUi {
     /// Question windows now open, by what they ask.
     questions: BTreeMap<String, gtk::Window>,
     keys: crate::keys::KeysUi,
+    /// The bookmarks sidebar (D-118), in a revealer that sits beside the
+    /// screen or over it.
+    sidebar: crate::bookmarks::Sidebar,
+    sides: gtk::Paned,
+    overlay: gtk::Overlay,
+    peek: Rc<Peek>,
+    style_drawn: Option<crate::bookmarks::Style>,
+}
+
+/// Auto-hide: the sidebar comes out when the pointer reaches the strip at
+/// the window's left edge, and goes when the pointer leaves it.
+struct Peek {
+    out: Cell<bool>,
+    auto: Cell<bool>,
+    holder: gtk::Revealer,
+    edge: gtk::Box,
+    motion: gtk::EventControllerMotion,
+}
+
+impl Peek {
+    fn set(&self, out: bool) {
+        self.out.set(out);
+        self.holder.set_reveal_child(out);
+        // Hidden, it takes no clicks from the screen under it.
+        self.holder.set_can_target(out);
+        self.edge.set_visible(!out);
+    }
+
+    /// Hides it a moment after the pointer left, if it is still away and
+    /// no menu of the sidebar is open.
+    fn hide_soon(self: &Rc<Self>) {
+        let me = Rc::downgrade(self);
+        glib::timeout_add_local_once(std::time::Duration::from_millis(350), move || {
+            let Some(me) = me.upgrade() else { return };
+            if !me.auto.get() || !me.out.get() || me.motion.contains_pointer() {
+                return;
+            }
+            if crate::bookmarks::menu_open() {
+                me.hide_soon();
+            } else {
+                me.set(false);
+            }
+        });
+    }
 }
 
 /// What the menu bar shows, to rebuild it only when that changes.
@@ -44,6 +90,7 @@ struct MenuFacts {
     windows: Vec<(u32, String)>,
     keys: bool,
     admin: Vec<thea_proto::admin::AdminPage>,
+    bookmarks: bool,
 }
 
 impl MainUi {
@@ -82,8 +129,65 @@ impl MainUi {
         let toasts = toast_box();
         let overlay = gtk::Overlay::builder().child(&area.widget).build();
         overlay.add_overlay(&toasts);
+        // The bookmarks on the left; the screen shrinks beside them.
+        let sidebar = crate::bookmarks::Sidebar::new();
+        let framed = row(0);
+        sidebar.widget.add_css_class("background");
+        framed.append(&sidebar.widget);
+        framed.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        let holder = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideRight)
+            .transition_duration(150)
+            .reveal_child(true)
+            .child(&framed)
+            .visible(false)
+            .build();
+        let edge = row(0);
+        edge.set_width_request(6);
+        edge.set_halign(gtk::Align::Start);
+        edge.set_visible(false);
+        overlay.add_overlay(&edge);
+        let motion = gtk::EventControllerMotion::new();
+        framed.add_controller(motion.clone());
+        let peek = Rc::new(Peek {
+            out: Cell::new(false),
+            auto: Cell::new(false),
+            holder: holder.clone(),
+            edge: edge.clone(),
+            motion: motion.clone(),
+        });
+        {
+            let p = Rc::downgrade(&peek);
+            let reach = gtk::EventControllerMotion::new();
+            reach.connect_enter(move |_, _, _| {
+                if let Some(p) = p.upgrade()
+                    && p.auto.get()
+                {
+                    p.set(true);
+                }
+            });
+            edge.add_controller(reach);
+        }
+        {
+            let p = Rc::downgrade(&peek);
+            motion.connect_leave(move |_| {
+                if let Some(p) = p.upgrade() {
+                    p.hide_soon();
+                }
+            });
+        }
+        let sides = gtk::Paned::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .start_child(&holder)
+            .end_child(&overlay)
+            .resize_start_child(false)
+            .shrink_start_child(false)
+            .shrink_end_child(false)
+            .position(240)
+            .vexpand(true)
+            .build();
         let online = column(0);
-        online.append(&overlay);
+        online.append(&sides);
         online.append(&status.bar);
         let stack = gtk::Stack::builder().vexpand(true).build();
         stack.add_named(&list.page, Some("list"));
@@ -116,6 +220,11 @@ impl MainUi {
             drawn_toasts: Vec::new(),
             questions: BTreeMap::new(),
             keys: crate::keys::KeysUi::default(),
+            sidebar,
+            sides,
+            overlay,
+            peek,
+            style_drawn: None,
         }
     }
 
@@ -138,6 +247,9 @@ impl MainUi {
         {
             a.change_state(&app.sounds.on.to_variant());
         }
+        self.sidebar
+            .refresh(app.online.as_ref().and_then(|o| o.bookmarks.as_ref()));
+        self.place_sidebar(app);
         if app.online.is_none() {
             self.list.refresh(app);
         } else {
@@ -153,6 +265,72 @@ impl MainUi {
         }
     }
 
+    /// Puts the sidebar beside the screen or over it, shown or not.
+    fn place_sidebar(&mut self, app: &mut App) {
+        use crate::bookmarks::Style;
+        let prefs = app.bookmarks;
+        if let Some(a) = self.window.lookup_action("bookmarks")
+            && a.state().and_then(|v| v.get::<bool>()) != Some(prefs.shown)
+        {
+            a.change_state(&prefs.shown.to_variant());
+        }
+        if let Some(a) = self.window.lookup_action("bookmarks-style")
+            && a.state().and_then(|v| v.get::<String>()).as_deref() != Some(prefs.style.id())
+        {
+            a.change_state(&prefs.style.id().to_variant());
+        }
+        let holder = self.peek.holder.clone();
+        if self.style_drawn != Some(prefs.style) {
+            let beside = prefs.style == Style::Beside;
+            let in_pane = holder
+                .parent()
+                .is_some_and(|p| p == *self.sides.upcast_ref::<gtk::Widget>());
+            if beside && !in_pane {
+                self.overlay.remove_overlay(&holder);
+                if let Some(c) = holder.child() {
+                    c.set_width_request(-1);
+                }
+                holder.set_halign(gtk::Align::Fill);
+                self.sides.set_start_child(Some(&holder));
+            } else if !beside && in_pane {
+                self.sides.set_start_child(None::<&gtk::Widget>);
+                holder.set_halign(gtk::Align::Start);
+                // As wide over the screen as it starts beside it.
+                if let Some(c) = holder.child() {
+                    c.set_width_request(self.sides.position().max(200));
+                }
+                self.overlay.add_overlay(&holder);
+            }
+            self.peek.auto.set(prefs.style == Style::AutoHide);
+            self.peek.set(false);
+            self.style_drawn = Some(prefs.style);
+        }
+        let there = app.has_bookmarks() && !self.window.is_fullscreen();
+        match prefs.style {
+            Style::Beside => {
+                holder.set_reveal_child(true);
+                holder.set_can_target(true);
+                self.peek.edge.set_visible(false);
+                set_visible(&holder, there && prefs.shown);
+            }
+            Style::Over => {
+                self.peek.edge.set_visible(false);
+                set_visible(&holder, there);
+                if holder.reveals_child() != prefs.shown {
+                    holder.set_reveal_child(prefs.shown);
+                    holder.set_can_target(prefs.shown);
+                }
+            }
+            Style::AutoHide => {
+                if let Some(out) = app.peek_bookmarks.take() {
+                    self.peek.set(out);
+                }
+                set_visible(&holder, there);
+                set_visible(&self.peek.edge, there && !self.peek.out.get());
+            }
+        }
+    }
+
     fn menus(&mut self, app: &App) {
         let facts = match &app.online {
             Some(o) => MenuFacts {
@@ -161,6 +339,7 @@ impl MainUi {
                 windows: o.slots.iter().map(|(c, w)| (*c, w.title.clone())).collect(),
                 keys: o.keys.is_some(),
                 admin: app.admin_pages(),
+                bookmarks: o.bookmarks.is_some(),
             },
             None => MenuFacts {
                 online: false,
@@ -168,6 +347,7 @@ impl MainUi {
                 windows: Vec::new(),
                 keys: false,
                 admin: Vec::new(),
+                bookmarks: false,
             },
         };
         if self.drawn_menus.as_ref() == Some(&facts) {
@@ -180,6 +360,13 @@ impl MainUi {
         }
         let settings = gio::Menu::new();
         settings.append(Some("Play _sounds"), Some("win.sounds"));
+        let styles = gio::Menu::new();
+        for s in crate::bookmarks::Style::ALL {
+            let item = gio::MenuItem::new(Some(s.words()), None);
+            item.set_action_and_target_value(Some("win.bookmarks-style"), Some(&s.id().to_variant()));
+            styles.append_item(&item);
+        }
+        settings.append_submenu(Some("_Bookmarks sidebar"), &styles);
         terminal.append_section(None, &settings);
         bar.append_submenu(Some("_Terminal"), &terminal);
         if facts.online {
@@ -187,6 +374,12 @@ impl MainUi {
             go.append(Some("_Back"), Some("win.back"));
             go.append(Some("_Forward"), Some("win.forward"));
             go.append(Some("_Home"), Some("win.home"));
+            if facts.bookmarks {
+                let marks = gio::Menu::new();
+                marks.append(Some("Bookmark this _screen"), Some("win.bookmark"));
+                marks.append(Some("Book_marks"), Some("win.bookmarks"));
+                go.append_section(None, &marks);
+            }
             bar.append_submenu(Some("_Go"), &go);
         }
         if !facts.admin.is_empty() {
@@ -329,6 +522,13 @@ impl MainUi {
     }
 }
 
+/// Shows or hides `w`, only when that changes.
+fn set_visible(w: &impl IsA<gtk::Widget>, on: bool) {
+    if w.is_visible() != on {
+        w.set_visible(on);
+    }
+}
+
 /// Opens a question's window over the window in use.
 type MakeWindow = Box<dyn FnOnce(&gtk::Window) -> gtk::Window>;
 
@@ -344,6 +544,20 @@ fn actions(window: &gtk::ApplicationWindow) {
     plain("forward", |a| a.navigate(Nav::Forward));
     plain("home", |a| a.navigate(Nav::Home));
     plain("raise-all", |a| a.raise(None));
+    plain("bookmark", |a| {
+        a.bookmarks(thea_proto::bookmarks::BookmarkAsk::Here)
+    });
+    {
+        // A check in the menu: its state follows the setting (see refresh).
+        let a = gio::SimpleAction::new_stateful("bookmarks", None, &true.to_variant());
+        a.connect_activate(|_, _| act(App::toggle_bookmarks));
+        a.connect_change_state(|a, v| {
+            if let Some(v) = v {
+                a.set_state(v);
+            }
+        });
+        window.add_action(&a);
+    }
     plain("try-editor", App::open_try_editor);
     plain("keys", App::open_keys);
     {
@@ -366,6 +580,27 @@ fn actions(window: &gtk::ApplicationWindow) {
         }
     });
     window.add_action(&sounds);
+    // Terminal → Bookmarks sidebar: a choice of three; its state follows
+    // the setting (see place_sidebar).
+    let style = gio::SimpleAction::new_stateful(
+        "bookmarks-style",
+        Some(glib::VariantTy::STRING),
+        &crate::bookmarks::Style::Beside.id().to_variant(),
+    );
+    style.connect_activate(|_, v| {
+        if let Some(s) = v
+            .and_then(|v| v.get::<String>())
+            .and_then(|id| crate::bookmarks::Style::from_id(&id))
+        {
+            act(|a| a.bookmarks_style(s));
+        }
+    });
+    style.connect_change_state(|a, v| {
+        if let Some(v) = v {
+            a.set_state(v);
+        }
+    });
+    window.add_action(&style);
     // F11: the board's screen fills the whole display, and back.
     let full = gio::SimpleAction::new_stateful("full-screen", None, &false.to_variant());
     {

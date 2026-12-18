@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 use thea_net::{Connection, connect};
+use thea_proto::bookmarks::{BookmarkAsk, Place};
 use thea_proto::files::{FileAsk, FileInfo, FileNews, LibraryInfo};
 use thea_proto::msg::{CONTROL, FieldValue, Nav, PROTOCOL, Patch, SCREEN, ScreenHash, ToServer, ToTerminal};
 use thea_proto::transfer::{TransferAsk, TransferNews};
@@ -427,15 +428,48 @@ async fn sign_in_click_through_and_sign_out() {
     assert_eq!(t.press("W").await, "Who's online");
     assert_eq!(t.press("F2").await, "Main menu");
 
-    // Something M2 does not do.
-    t.send(ToServer::Navigate(Nav::Bookmarks)).await;
+    // Bookmarks (D-118): this screen, kept in a category, opened again
+    // from elsewhere.
+    let marks = |got: Vec<ToTerminal>| {
+        got.into_iter()
+            .rev()
+            .find_map(|m| match m {
+                ToTerminal::Bookmarks(c) => Some(c),
+                _ => None,
+            })
+            .expect("bookmarks")
+    };
+    t.send(ToServer::Navigate(Nav::Bookmark)).await;
+    let got = marks(t.sync().await);
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].id, None, "Unsorted comes first");
+    assert_eq!(got[0].bookmarks.len(), 1);
+    assert_eq!(got[0].bookmarks[0].label, "Main menu");
+    let id = got[0].bookmarks[0].id;
+    t.send(ToServer::Navigate(Nav::Bookmark)).await;
     t.sync().await;
-    assert!(
-        t.dialogs
-            .last()
-            .expect("dialog")
-            .contains("not on this board yet")
-    );
+    assert!(t.dialogs.last().expect("dialog").contains("already"));
+    t.control(ToServer::Bookmarks(BookmarkAsk::NewCategory("Places".into())))
+        .await;
+    let places = marks(t.sync().await)[1].id;
+    t.control(ToServer::Bookmarks(BookmarkAsk::Move {
+        id,
+        category: places,
+        index: 0,
+    }))
+    .await;
+    let got = marks(t.sync().await);
+    assert!(got[0].bookmarks.is_empty());
+    assert_eq!(got[1].name, "Places");
+    assert_eq!(got[1].bookmarks[0].place, Place::Screen("main".into()));
+    assert_eq!(t.press("W").await, "Who's online");
+    t.control(ToServer::Bookmarks(BookmarkAsk::Open(id))).await;
+    assert_eq!(t.screen().await, "Main menu");
+    t.send(ToServer::Navigate(Nav::Bookmarks)).await;
+    assert!(t.sync().await.contains(&ToTerminal::ShowBookmarks));
+    // Someone else's bookmark is not theirs to open.
+    t.control(ToServer::Bookmarks(BookmarkAsk::Open(id + 1000))).await;
+    assert!(marks(t.sync().await)[1].bookmarks.len() == 1);
 
     assert_eq!(t.press("F10").await, "Sign out");
     let control = t.button("S");

@@ -6,6 +6,7 @@
 
 pub mod activity;
 pub mod addons;
+pub mod bookmarks;
 pub mod chat;
 pub mod credits;
 pub mod files;
@@ -311,6 +312,8 @@ impl Store {
                 .execute(&mut *tx)
                 .await?;
         }
+        // Each new member begins with the admin's starter bookmarks (D-118).
+        bookmarks::copy(&mut tx, None, Some(id)).await?;
         tx.commit().await?;
         self.user(id)
             .await?

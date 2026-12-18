@@ -1242,3 +1242,27 @@ Anybody who wishes to take it further may fork it."
   its milestone deleted. M12 (the add-on SDK, with pictures and sounds, #149) goes on.
 - Replaces D-77's "1.0.0 when the admin calls TheaBBS stable", and D-102 and D-116 as to the
   plumbing.
+
+### D-118 A bookmarks sidebar in the terminal (decided 2026-12-18)
+
+The admin asked for a bookmarks sidebar in the terminal, after the add-on SDK, and wrote down
+how it should work. Bookmarks were designed early (`data-model.md`, `protocol.md`: kept on the
+server, `Navigate { Bookmark | Bookmarks }`) but never built. Their answers:
+
+1. **What:** almost everything: a board screen, a forum, a topic, a single forum message, a
+   file library, a file, a document and a chat room, each opening where it was. Not mail:
+   letters are private, and a bookmark's name would tell the board what the letter is about.
+2. **Where:** a sidebar on the left of the main window, shown or hidden with Ctrl+B or
+   **Go → Bookmarks**, remembered; hidden in full screen. The member chooses how it sits
+   (**Terminal → Bookmarks sidebar**, asked for while it was built): beside the screen, which
+   shrinks; over the screen, which keeps its size; or hidden until the pointer reaches the
+   window's left edge, going again when the pointer leaves it.
+3. **Arranged:** in categories the member makes, renames and orders, shown accordion style: a
+   click on a category opens it to show its bookmarks, and several may be open at once.
+   Bookmarks are dragged between categories and renamed; each shows an icon for its kind. A
+   bookmark made before a category is chosen goes in **Unsorted**.
+4. **Each board its own:** kept on the board's server, under the member's account: they go at
+   sign-out and come back at sign-in, on any computer, and another board shows its own.
+   Guests have none.
+5. **The admin's part:** a starter set, kept in `thea-conf`, which each new member begins with
+   a copy of; existing members are untouched.

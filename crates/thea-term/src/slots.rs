@@ -206,7 +206,7 @@ impl SlotWin {
                 Some(c) => {
                     if !matches!(frame.body, Body::Chat(_)) {
                         let here = crate::App::slot_part(channel, |w| w.chat.as_mut());
-                        let (view, root) = crate::chat::View::new(here);
+                        let (view, root) = crate::chat::View::new(here, channel);
                         frame.overlay.set_child(Some(&root));
                         frame.body = Body::Chat(view);
                     }
@@ -277,7 +277,7 @@ impl SlotWin {
             SlotKind::Document => match (&self.reader, &self.broken) {
                 (Some(r), _) => {
                     if !matches!(frame.body, Body::Document(_)) {
-                        let (view, root) = crate::reader::ReaderView::new();
+                        let (view, root) = crate::reader::ReaderView::new(channel);
                         frame.overlay.set_child(Some(&root));
                         frame.body = Body::Document(view);
                     }

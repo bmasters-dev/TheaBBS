@@ -119,6 +119,16 @@ Under the list:
   every reason and what the member wrote, and **Looks fine** (shown
   again, reports cleared), **Hide**, **Remove picture** and **Clear
   words** (where they are, their line and their fields).
+- **Starter bookmarks…** opens the bookmarks each new member's sidebar
+  begins with (the terminal guide, section 4); members who joined before
+  keep their own. The easy way to make them: arrange your own bookmarks
+  in the terminal, then type your username under **Copy a member's
+  bookmarks** and press **Copy…** (it asks first, and replaces the set).
+  Then tidy them: each bookmark has its name (change it and press Enter),
+  **Move up**, **Move down**, **Move to** another category and **Remove**;
+  each category its name, place and **Remove the category** (its
+  bookmarks go to Unsorted). **New category** adds one; **Start again**
+  empties the set.
 
 ## 4. Templates and flags
 

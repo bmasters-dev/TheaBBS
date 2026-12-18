@@ -15,7 +15,7 @@ use thea_store::files::FileStatus;
 use thea_store::search::terms;
 use tracing::warn;
 
-const GONE: &str = "That is no longer on the board, or not open to you.";
+pub(super) const GONE: &str = "That is no longer on the board, or not open to you.";
 
 /// `text` with its line breaks and runs of spaces made single spaces.
 fn one_line(text: &str) -> String {
@@ -255,13 +255,7 @@ impl Session {
         let store = self.board.store.clone();
         let f = store.file(id).await.ok().flatten().ok_or(GONE)?;
         let library = store.library(f.library_id).await.ok().flatten().ok_or(GONE)?;
-        let table = self.table().await;
-        let who = files::Who {
-            user: user.id,
-            guest: self.guest,
-            table: &table,
-        };
-        let may = files::may(&store, &who, &library).await;
+        let may = self.may_files(&library).await;
         let shown = f.uploaded_by == Some(user.id)
             || if f.status == FileStatus::Pending {
                 may.view_new
@@ -271,6 +265,36 @@ impl Session {
         if !shown {
             return Err(GONE);
         }
+        self.show_library(&library, Some(id)).await
+    }
+
+    /// A library in a Files window (a bookmark, D-118).
+    pub(super) async fn open_library(&mut self, id: i64) -> Result<(), &'static str> {
+        let library = self.board.store.library(id).await.ok().flatten().ok_or(GONE)?;
+        if !self.may_files(&library).await.view {
+            return Err(GONE);
+        }
+        self.show_library(&library, None).await
+    }
+
+    /// What the member may do in `library`.
+    pub(super) async fn may_files(&self, library: &thea_store::files::Library) -> files::May {
+        let user = self.user().map_or(0, |u| u.id);
+        let table = self.table().await;
+        let who = files::Who {
+            user,
+            guest: self.guest,
+            table: &table,
+        };
+        files::may(&self.board.store, &who, library).await
+    }
+
+    async fn show_library(
+        &mut self,
+        library: &thea_store::files::Library,
+        file: Option<i64>,
+    ) -> Result<(), &'static str> {
+        let store = self.board.store.clone();
         let forum = store.forum(library.forum_id).await.ok().flatten().ok_or(GONE)?;
         let channel = match self.slot_on(SlotKind::Libraries, forum.id) {
             Some(channel) => {
@@ -290,24 +314,27 @@ impl Session {
         };
         self.files_answer(channel, FileAsk::Library { library: library.id })
             .await;
-        self.files_answer(channel, FileAsk::Details { file: id }).await;
+        if let Some(file) = file {
+            self.files_answer(channel, FileAsk::Details { file }).await;
+        }
         Ok(())
     }
 
     /// The message's topic in a Forums window, at the message.
-    async fn open_found_message(&mut self, id: i64) -> Result<(), &'static str> {
-        let user = self.user().cloned().ok_or(GONE)?;
-        let store = self.board.store.clone();
-        let m = store.message(id).await.ok().flatten().ok_or(GONE)?;
+    pub(super) async fn open_found_message(&mut self, id: i64) -> Result<(), &'static str> {
+        let m = self.board.store.message(id).await.ok().flatten().ok_or(GONE)?;
         if m.deleted {
             return Err(GONE);
         }
-        let topic = store
-            .topic(m.topic_id, user.id)
-            .await
-            .ok()
-            .flatten()
-            .ok_or(GONE)?;
+        self.open_topic(m.topic_id, Some(id)).await
+    }
+
+    /// A topic in a Forums window (one already open on its forum, or a new
+    /// one), at the message `at`, or where the member left off.
+    pub(super) async fn open_topic(&mut self, id: i64, at: Option<i64>) -> Result<(), &'static str> {
+        let user = self.user().cloned().ok_or(GONE)?;
+        let store = self.board.store.clone();
+        let topic = store.topic(id, user.id).await.ok().flatten().ok_or(GONE)?;
         let forum = store.forum(topic.forum_id).await.ok().flatten().ok_or(GONE)?;
         let table = self.table().await;
         let who = forums::Who {
@@ -327,9 +354,11 @@ impl Session {
         let shown = forums::answer(&store, &who, ForumAsk::Topic { topic: topic.id }, &mut out).await;
         let mut news = forums::opening(&store, &who, forum.id).await;
         news.extend(shown);
-        for n in &mut news {
-            if let ForumNews::Topic { at, .. } = n {
-                *at = Some(id);
+        if at.is_some() {
+            for n in &mut news {
+                if let ForumNews::Topic { at: shown_at, .. } = n {
+                    *shown_at = at;
+                }
             }
         }
         let channel = match self.slot_on(SlotKind::Forums, forum.id) {
@@ -365,7 +394,7 @@ impl Session {
         }
     }
 
-    async fn open_found_document(&mut self, name: &str) -> Result<(), &'static str> {
+    pub(super) async fn open_found_document(&mut self, name: &str) -> Result<(), &'static str> {
         if self.board.config.search.hides(name) || !documents::valid_name(name) {
             return Err(GONE);
         }

@@ -16,6 +16,7 @@ pub mod pages;
 pub mod profile_fields;
 pub mod reports;
 pub mod settings;
+pub mod starter_bookmarks;
 pub mod stats;
 pub mod templates;
 pub use thea_update::whats_new;

@@ -16,6 +16,7 @@ use crate::twostep;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
+use thea_proto::bookmarks::BookmarkAsk;
 use thea_proto::files::{FileAsk, FileNews};
 use thea_proto::forum::{ForumAsk, ForumNews};
 use thea_proto::live::{Notice, NoticeKind};
@@ -63,6 +64,7 @@ const FORGOTTEN: &str = "This computer no longer remembers you: it was forgotten
 
 mod addon;
 mod admin;
+mod bookmarks;
 mod chat;
 pub(crate) mod clock;
 mod credits;
@@ -451,6 +453,7 @@ impl Session {
         self.out.push((CONTROL, ToTerminal::Resumed { resume }));
         self.powers_sent = None;
         self.send_powers().await;
+        self.send_bookmarks().await;
         self.out.push((
             CONTROL,
             ToTerminal::OpenSlot {
@@ -601,7 +604,9 @@ impl Session {
                 Nav::Back => self.back().await,
                 Nav::Forward => self.forward().await,
                 Nav::Home => self.home().await,
-                _ => self.message(NOT_YET),
+                Nav::Bookmark => self.bookmark_ask(SCREEN, BookmarkAsk::Here).await,
+                Nav::Bookmarks => self.show_bookmarks(),
+                Nav::Jump(_) => self.message(NOT_YET),
             },
             ToServer::Resize { width, height, .. } => {
                 self.visitor.window = (width.min(16_384), height.min(16_384));
@@ -672,6 +677,7 @@ impl Session {
                 }
                 self.admin_ask(channel, ask).await;
             }
+            ToServer::Bookmarks(ask) => self.bookmark_ask(channel, ask).await,
             ToServer::OpenTransfers => self.open_transfers(),
             ToServer::Transfer(ask) => {
                 if self.slots.get(&channel).map(|s| s.kind) != Some(SlotKind::Transfers) {
@@ -949,6 +955,10 @@ impl Session {
                     self.open_forums(&forum, &title).await;
                 }
                 Action::Transfers if self.user().is_some() => self.open_transfers(),
+                Action::Bookmark if self.user().is_some() => {
+                    self.bookmark_ask(SCREEN, BookmarkAsk::Here).await;
+                }
+                Action::Bookmarks if self.user().is_some() => self.show_bookmarks(),
                 Action::Search if self.user().is_some() => self.open_search(),
                 Action::Profile if self.user().is_some() => self.open_profile().await,
                 Action::Upload(library) if self.user().is_some() => self.upload_here(&library).await,
@@ -2310,6 +2320,7 @@ impl Session {
         }
         self.stage = Stage::In(user);
         self.send_powers().await;
+        self.send_bookmarks().await;
         let from = format!("from {}", self.visitor.address);
         self.log(activity::Kind::SignIn, from, None).await;
         if let Some(m) = self.me_member() {

@@ -174,7 +174,7 @@ Entries made with `thea-admin` end "(by the admin, with thea-admin)". Which kind
 
 ### 3.12 Navigation
 
-`bookmarks(user_id, screen, label, created_at)`, kept on the server so they follow the member to any terminal. Screen history is per session and not stored.
+(0037, D-118.) `bookmark_categories(id, user_id, name, sort_order)` and `bookmarks(id, user_id, category_id, kind, target, label, sort_order, created_at)`, kept on the server so they follow the member to any terminal. `kind` is what a bookmark opens (`screen`, `forum`, `topic`, `message`, `library`, `file`, `document`, `chat`) and `target` its name or id, as text; a bookmark with no category is in Unsorted. Rows with no `user_id` are the admin's starter set, which `create_user` copies to each new account. A member's bookmarks go with the account; a category removed sends its bookmarks to Unsorted. At most 500 bookmarks and 50 categories a member. Screen history is per session and not stored.
 
 ### 3.13 Chat
 

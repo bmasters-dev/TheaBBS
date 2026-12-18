@@ -608,6 +608,29 @@ thea-admin user picture <username> <file> | remove
   **Clear what they wrote** as well. Every report, hiding and answer is
   in the activity log.
 
+**Starter bookmarks** (D-118). Each member keeps bookmarks on the board,
+in a sidebar in their terminal (the terminal guide, section 4). A new
+member begins with a copy of the starter set; members who joined before
+keep their own.
+
+```
+thea-admin bookmarks starter [list]
+thea-admin bookmarks starter from <username>
+thea-admin bookmarks starter clear
+thea-admin bookmarks starter rename <number> <name>
+thea-admin bookmarks starter remove <number>
+```
+
+- Arrange your own bookmarks in the terminal, in categories, then
+  `bookmarks starter from <your username>` copies them as the starter
+  set, in place of the one before. **list** shows it, each bookmark with
+  its number; **rename** and **remove** take that number; **clear**
+  empties it. `thea-conf` does the same on the Members page (**Starter
+  bookmarks…**), with moving too.
+- A starter bookmark to something a new member may not see (a forum
+  only moderators read, say) stays in their sidebar but says it isn't
+  open to them when they click it.
+
 ## 6. Templates and flags
 
 A **template** is a bundle of flags and allowances that accounts are put

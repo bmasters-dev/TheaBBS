@@ -90,7 +90,7 @@ pub fn page_for(command: &[&str]) -> Option<Page> {
     Some(match *command.first()? {
         "init" | "access" | "expired" | "guests" | "usernames" | "invite" | "join" | "locked"
         | "camera-notes" | "chat-hours" | "time-zone" | "two-step" | "walled-garden" => Page::Board,
-        "user" | "credits" | "profile-field" | "report" => Page::Members,
+        "user" | "credits" | "profile-field" | "report" | "bookmarks" => Page::Members,
         "template" | "flag" | "permission" => Page::Templates,
         "forum" | "library" | "file" | "room" => Page::Areas,
         "broadcast" | "admin-messages" => Page::Messages,

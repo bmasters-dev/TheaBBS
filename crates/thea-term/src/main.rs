@@ -6,6 +6,7 @@
 
 mod admin;
 mod boards;
+mod bookmarks;
 mod cache;
 mod camera;
 mod chat;
@@ -95,6 +96,8 @@ fn main() -> glib::ExitCode {
     gapp.set_accels_for_action("win.forward", &["<Alt>Right"]);
     gapp.set_accels_for_action("win.home", &["<Alt>Home"]);
     gapp.set_accels_for_action("win.full-screen", &["F11"]);
+    gapp.set_accels_for_action("win.bookmark", &["<Ctrl>d"]);
+    gapp.set_accels_for_action("win.bookmarks", &["<Ctrl>b"]);
     let parts = RefCell::new(Some((boards, sizes, fonts, config, cache, args.first().cloned())));
     gapp.connect_activate(move |gapp| {
         thea_canvas::gtk_view::use_mascot_icon("theabbs");
@@ -125,6 +128,8 @@ fn main() -> glib::ExitCode {
             call,
             spell: spell::Spell::load(&config),
             sounds: sounds::Sounds::load(&config),
+            bookmarks: bookmarks::Prefs::load(&config),
+            peek_bookmarks: None,
             videos: screen_video::ScreenVideos::default(),
             config: config.clone(),
             try_editor: None,
@@ -260,6 +265,9 @@ struct Online {
     remembered: bool,
     /// The protocol minor version both sides speak (from `Welcome`).
     minor: u16,
+    /// The member's bookmarks on this board, once the board sent them
+    /// (D-118): none for guests and older boards.
+    bookmarks: Option<Vec<thea_proto::bookmarks::Category>>,
 }
 
 /// A way of leaving that would throw away a letter or message.
@@ -301,6 +309,7 @@ impl Online {
         // again after signing in (S9, A24).
         self.powers.clear();
         self.unread_mail = 0;
+        self.bookmarks = None;
         self.pictures = None;
         self.live = live::Live::default();
         self.status = "The board did not keep your place: sign in again".into();
@@ -335,6 +344,11 @@ struct App {
     spell: spell::Spell,
     /// Screens' sounds, and whether they play (#121).
     sounds: sounds::Sounds,
+    /// The bookmarks sidebar: shown, and how (D-118).
+    bookmarks: bookmarks::Prefs,
+    /// Auto-hide's sidebar asked to come out (`true`) or go (`false`) by
+    /// Ctrl+B or its own button; the window takes it.
+    peek_bookmarks: Option<bool>,
     /// Screens' videos (D-113).
     videos: screen_video::ScreenVideos,
     /// The terminal's own folder (board list, keys, spelling).
@@ -429,6 +443,7 @@ impl App {
             powers: Vec::new(),
             remembered,
             minor: 0,
+            bookmarks: None,
         });
     }
 
@@ -812,6 +827,15 @@ impl App {
                 }
             }
             ToTerminal::Powers(p) => o.powers = p,
+            ToTerminal::Bookmarks(list) => o.bookmarks = Some(list),
+            ToTerminal::ShowBookmarks => {
+                if !self.bookmarks.shown {
+                    self.bookmarks.shown = true;
+                    self.bookmarks.save(&self.config);
+                }
+                // Auto-hide brings it out until the pointer leaves it.
+                self.peek_bookmarks = Some(true);
+            }
             ToTerminal::Admin(n) => {
                 if let Some(s) = o.slots.get_mut(&channel).and_then(|w| w.admin.as_mut()) {
                     s.news(n);
@@ -1345,6 +1369,71 @@ impl App {
         }
     }
 
+    /// Asks the board about the member's bookmarks (D-118).
+    fn bookmarks(&mut self, ask: thea_proto::bookmarks::BookmarkAsk) {
+        if let Some(o) = &self.online
+            && o.lost.is_none()
+            && o.bookmarks.is_some()
+        {
+            let channel = if ask == thea_proto::bookmarks::BookmarkAsk::Here {
+                SCREEN
+            } else {
+                CONTROL
+            };
+            o.link.send(channel, ToServer::Bookmarks(ask));
+        }
+    }
+
+    /// A window's Bookmark button: what it shows, on its own channel.
+    fn bookmark_window(&mut self, channel: u32) {
+        if let Some(o) = &self.online
+            && o.lost.is_none()
+            && o.bookmarks.is_some()
+        {
+            o.link.send(
+                channel,
+                ToServer::Bookmarks(thea_proto::bookmarks::BookmarkAsk::Here),
+            );
+        }
+    }
+
+    /// Ctrl+B, Go → Bookmarks: shows or hides the sidebar.
+    fn toggle_bookmarks(&mut self) {
+        if self.bookmarks.style == bookmarks::Style::AutoHide {
+            // Auto-hide: out now, away when the pointer leaves it.
+            self.peek_bookmarks = Some(true);
+            return;
+        }
+        self.bookmarks.shown = !self.bookmarks.shown;
+        self.bookmarks.save(&self.config);
+    }
+
+    /// The sidebar's own Hide button.
+    fn hide_bookmarks(&mut self) {
+        if self.bookmarks.style == bookmarks::Style::AutoHide {
+            self.peek_bookmarks = Some(false);
+        } else if self.bookmarks.shown {
+            self.toggle_bookmarks();
+        }
+    }
+
+    /// Terminal → Bookmarks sidebar: beside the screen, over it, or hidden.
+    fn bookmarks_style(&mut self, style: bookmarks::Style) {
+        self.bookmarks.style = style;
+        self.bookmarks.shown = true;
+        self.bookmarks.save(&self.config);
+    }
+
+    /// Whether this call keeps bookmarks.
+    fn has_bookmarks(&self) -> bool {
+        self.online.as_ref().is_some_and(|o| o.bookmarks.is_some())
+    }
+
+    /// The main window, for dialogs over it.
+    fn main_window(&self) -> Option<gtk::Window> {
+        self.ui.as_ref().map(|u| u.window.clone().upcast())
+    }
+
     /// The Admin windows on offer, for the menu.
     fn admin_pages(&self) -> Vec<thea_proto::admin::AdminPage> {
         self.online.as_ref().map(|o| o.powers.clone()).unwrap_or_default()
@@ -1410,6 +1499,7 @@ impl App {
         self.poll();
         self.sound_check();
         self.video_check();
+        bookmarks::set_available(self.has_bookmarks());
         self.slot_windows();
         self.try_editor_window();
         if let Some(o) = &mut self.online

@@ -15,6 +15,7 @@ mod messages_page;
 mod profile_fields_page;
 mod reports_page;
 mod split;
+mod starter_bookmarks_page;
 mod stats_page;
 mod templates_page;
 mod ui;

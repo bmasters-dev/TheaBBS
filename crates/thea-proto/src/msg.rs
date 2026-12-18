@@ -10,7 +10,7 @@ use thea_screen::resolve::{AssetHash, ResolvedScreen};
 use thiserror::Error;
 
 /// This build's protocol version, `(major, minor)`.
-pub const PROTOCOL: (u16, u16) = (1, 3);
+pub const PROTOCOL: (u16, u16) = (1, 4);
 
 /// Session control.
 pub const CONTROL: u32 = 0;
@@ -284,6 +284,9 @@ pub enum ToServer {
     GetScreen {
         hash: ScreenHash,
     },
+    /// Protocol 1.4: the member's bookmarks (D-118), on channel 0 (or a
+    /// window's own, for `Here`); answered by `Bookmarks`.
+    Bookmarks(crate::bookmarks::BookmarkAsk),
 }
 
 fn one() -> f32 {
@@ -440,6 +443,11 @@ pub enum ToTerminal {
     /// A Admin window's news, on its channel.
     #[serde(rename = "Sysop")]
     Admin(crate::admin::AdminNews),
+    /// Protocol 1.4: the member's bookmarks, whole (D-118), on channel 0:
+    /// after sign-in and after every change. Unsorted comes first.
+    Bookmarks(Vec<crate::bookmarks::Category>),
+    /// Protocol 1.4: a screen's `Bookmarks` step: show the bookmarks.
+    ShowBookmarks,
 }
 
 #[derive(Debug, Error)]

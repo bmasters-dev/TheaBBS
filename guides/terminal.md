@@ -171,7 +171,10 @@ the admin to turn it off for you: you can't turn it off yourself.
     turns the boards' sounds on or off (on at first); the terminal
     remembers it, and you can set it before you connect.
   - **Go → Back, Forward, Home** (Alt+Left, Alt+Right, Alt+Home) move
-    between screens like a web browser.
+    between screens like a web browser. **Go → Bookmark this screen**
+    (Ctrl+D) and **Go → Bookmarks** (Ctrl+B) are below them.
+  - **Terminal → Bookmarks sidebar** chooses where the bookmarks sit (see
+    Bookmarks, below).
   - **Window → Full screen** (F11) gives the whole display to the board's
     screen, with no menu bar and no status bar; F11 again brings them back.
     On a wide (16:9) display the screen then fills it edge to edge.
@@ -208,6 +211,43 @@ the admin to turn it off for you: you can't turn it off yourself.
   from an add-on start with its name ("Trivia: Bob won …"), and when one
   gives or takes credits you get a notice with the reason. Add-on windows need this
   version of the terminal or later; an older one is told to update.
+
+**Bookmarks.** Members (not guests) keep bookmarks on each board, in a
+sidebar on the left of the main window. They are kept by the board, under
+your account: they go when you sign out and come back when you sign in,
+on any computer, and every board has its own.
+
+- **What you can bookmark:** a screen (**Go → Bookmark this screen**,
+  Ctrl+D, or the bookmark button at the top of the sidebar), and in their
+  windows a forum, a topic, one forum message, a file library, a file, a
+  document or a chat room: each has a **Bookmark** button (a page with a
+  plus). The board names the bookmark after what it is; you can rename
+  it. Letters in Mail are private and can't be bookmarked.
+- **Using them:** click a bookmark to go there: a screen in the main
+  window, the rest in their own windows, where you left them (a message's
+  topic opens at the message). Something taken away, or no longer open
+  to you, says so.
+- **Categories:** **New category** (the folder button) makes one. Click a
+  category's name to open or close it; several can be open at once.
+  Bookmarks made outside a category go in **Unsorted**, which shows when
+  it holds any. Drag a bookmark onto a category's name to put it there,
+  or onto another bookmark to put it above or below it; drag a category
+  onto another to change their order.
+- **Right-click** a bookmark (or press the Menu key on it) for **Open**,
+  **Rename…**, **Move to** and **Remove**; a category for **Rename…**,
+  **Move up**, **Move down** and **Remove the category** (its bookmarks go
+  to Unsorted).
+- **Showing it:** **Go → Bookmarks** (Ctrl+B) shows or hides the sidebar,
+  and so does the sidebar's own close button; the terminal remembers it.
+  Full screen hides it. **Terminal → Bookmarks sidebar** chooses how it
+  sits: **Beside the screen** (the screen shrinks to make room; the
+  border between them can be dragged), **Over the screen** (the screen
+  keeps its size and the sidebar covers its left part), or **Hidden until
+  the pointer is at the left edge** (push the pointer against the
+  window's left edge and the sidebar slides out; it slides away when the
+  pointer leaves it, and Ctrl+B brings it out too).
+- A board's new members may start with a few bookmarks its admin chose.
+- Bookmarks need a board and terminal from TheaBBS 0.12 or later.
 
 **Time on the board.** A board can limit how long you are on: per visit,
 day, week, month or ever. The bar at the bottom of the starter screens
