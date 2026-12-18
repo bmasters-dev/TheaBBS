@@ -15,7 +15,7 @@ a link to its folder.
 
 | Add-on | Folder | What it does | Size | Status |
 |---|---|---|---|---|
-| Lucky Draw | `lucky_draw` | Members buy tickets with credits; a draw each night pays the pot to one ticket, tells the winner and shows the last draw and the pot on any screen | S | to make |
+| [Lucky Draw](lucky_draw/) | `lucky_draw` | Members buy tickets with credits; a draw each night pays the pot to one ticket, tells the winner and shows the last draw and the pot on any screen | S | 2026-12-18 |
 | Strongbox | `strongbox` | Guess a three-number combination with "warmer/colder" hints; every try puts credits into one shared box that grows until someone opens it; a few tries a day | S | to make |
 | Four Up | `four_up` | Drop discs to get four in a row, against another member or the board | S | to make |
 | Crosses | `crosses` | Three in a row on a 3 × 3 grid, against another member or the board | S | to make |

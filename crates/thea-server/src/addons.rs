@@ -418,7 +418,8 @@ fn this_addon(e: &str) -> String {
 }
 
 /// An add-on's Rust project: its `addon.toml`, `img/` and `sound/`, and
-/// its component, beside `addon.toml` or where cargo builds it.
+/// its component, beside `addon.toml` or where cargo builds it (in the
+/// project, or in the workspace that holds it).
 fn copy_project(from: &Path, to: &Path) -> Result<(), String> {
     let toml = from.join(thea_addon::manifest::MANIFEST);
     let text = std::fs::read_to_string(&toml).map_err(|e| format!("{}: {e}", toml.display()))?;
@@ -426,6 +427,9 @@ fn copy_project(from: &Path, to: &Path) -> Result<(), String> {
     let mut built = vec![
         from.join(&m.wasm),
         from.join("target/wasm32-wasip2/release").join(&m.wasm),
+        // A project in a cargo workspace (as in TheaBBS's own addons/)
+        // is built into the workspace's target folder.
+        from.join("../target/wasm32-wasip2/release").join(&m.wasm),
     ];
     if let Some(t) = std::env::var_os("CARGO_TARGET_DIR") {
         built.push(PathBuf::from(t).join("wasm32-wasip2/release").join(&m.wasm));

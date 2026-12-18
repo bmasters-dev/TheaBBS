@@ -6,6 +6,17 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [Unreleased]
 
+### Added
+
+- **Lucky Draw** (`addons/lucky_draw`), the first of TheaBBS's own add-ons from
+  `addons/LIST.md` (D-120): members buy tickets with credits, and each night one ticket wins the
+  whole pot. These add-ons carry their release date as their version.
+
+### Fixed
+
+- **`addon install` and `addon check` find a project built in a cargo workspace**: they looked
+  only in the project's own `target/` folder, so an add-on inside `addons/` seemed not built.
+
 ## [0.13.1] - 2026-12-18
 
 ### Security

@@ -1,0 +1,52 @@
+name = "lucky_draw"
+title = "Lucky Draw"
+version = "2026.12.18"
+author = "TheaBBS"
+about = "Members buy tickets with credits; each night one ticket is drawn and wins the whole pot. With no tickets sold, the pot waits for the next draw."
+capabilities = ["ui", "users.credits", "notify", "mail.send"]
+
+[settings.price]
+kind = "number"
+default = "10"
+min = 1
+max = 100000
+about = "Credits a ticket costs; all of it goes into the pot."
+
+[settings.most]
+kind = "number"
+default = "10"
+min = 1
+max = 1000
+about = "The most tickets one member can hold in a draw."
+
+[settings.boost]
+kind = "number"
+default = "0"
+min = 0
+max = 100000
+about = "Credits the board puts into each new pot, so it never starts empty; 0 puts in none."
+
+[values.pot]
+kind = "number"
+about = "The credits in the pot now."
+
+[values.tickets]
+kind = "number"
+about = "The member's tickets in the coming draw."
+
+[values.sold]
+kind = "number"
+about = "Tickets sold for the coming draw."
+
+[values.last_winner]
+kind = "text"
+about = "Who won the last draw; blank if nobody has won yet."
+
+[values.last_prize]
+kind = "number"
+about = "What the last winner won."
+
+[jobs.draw]
+title = "The draw"
+about = "Draws one ticket and pays it the pot; with no tickets, the pot waits for the next draw."
+when = "daily at 20:00"
