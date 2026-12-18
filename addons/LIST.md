@@ -18,7 +18,6 @@ are in [README.md](README.md). Tracked in issue #156.
 | Four Up | `four_up` | Drop discs to get four in a row, against another member or the board | S |
 | Crosses | `crosses` | Three in a row on a 3 × 3 grid, against another member or the board | S |
 | High or Low | `high_low` | Say whether the next card is higher or lower; a run of right calls multiplies the credits staked | S |
-| In Between | `in_between` | Two cards are dealt; stake credits that the third falls between them | S |
 | Slide Puzzle | `slide_puzzle` | A sliding tile picture puzzle with the same start for everyone each day, and the day's fewest moves | S |
 | Hidden Mines | `hidden_mines` | Clear a grid without hitting the hidden mines, from number clues; one shared board a day, best times kept | S |
 | Letter Race | `letter_race` | Everyone in the window sees the same jumbled word; the first to type it scores | S |

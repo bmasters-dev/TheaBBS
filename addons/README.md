@@ -13,6 +13,7 @@ the older on the release page and on a board.
 | [Lucky Draw](lucky_draw/README.md) | 2026-12-18 | Members buy tickets with credits; each night one ticket wins the whole pot |
 | [Strongbox](strongbox/README.md) | 2026-12-18 | Turn three dials to find the combination; every try puts credits in the box, and whoever opens it takes everything |
 | [Leaderboards](leaderboards/README.md) | 2026-12-18 | Who posts, uploads, visits and chats most, and the most-fetched files, by month and for all time |
+| [In Between](in_between/README.md) | 2026-12-18 | Two cards are dealt; stake credits that the third falls between them |
 
 Still to make: [LIST.md](LIST.md).
 

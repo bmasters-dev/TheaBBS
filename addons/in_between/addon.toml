@@ -1,0 +1,27 @@
+name = "in_between"
+title = "In Between"
+version = "2026.12.18"
+author = "TheaBBS"
+about = "Two cards are dealt face up; stake credits that the third falls between them. A narrow gap pays more than a wide one, and matching an end card costs double."
+capabilities = ["ui", "users.credits"]
+
+[settings.stakes]
+kind = "text"
+default = "5 10 25"
+about = "The stakes members can choose, in credits, with spaces between."
+
+[values.hands]
+kind = "number"
+about = "Hands the member has staked on."
+
+[values.net]
+kind = "number"
+about = "What the member has won, less what they have lost."
+
+[values.best]
+kind = "number"
+about = "The biggest win on the board."
+
+[values.best_by]
+kind = "text"
+about = "Who won it."
