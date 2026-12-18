@@ -30,6 +30,8 @@ program's own icon (D-112) and video boxes on screens (D-113).
 - **Each program has its own icon** (D-112): Thea on the program's own color with a badge (a
   gear for the admin app, a pencil for the screen builder, a power sign for the board, an eye
   for the viewer), so the menu and the panel tell them apart. The terminal keeps the plain one.
+- **Seeking in a video lands where you click.** It snapped to the nearest key frame, which in
+  a short clip can be ten seconds away.
 - **The README's install steps** say there are two packages, that signing out and in after the
   setup matters, and how to open the demo in the admin app.
 

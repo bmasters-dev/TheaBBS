@@ -474,11 +474,13 @@ impl Player {
         });
     }
 
+    /// To this many seconds in, exactly: a short clip may have a key frame
+    /// only every ten seconds, so snapping to one would jump far off.
     pub fn seek(&mut self, seconds: f64) {
         let t = gst::ClockTime::from_nseconds((seconds.max(0.0) * 1e9) as u64);
         let _ = self
             .pipeline
-            .seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, t);
+            .seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, t);
     }
 
     pub fn position(&self) -> Option<f64> {
