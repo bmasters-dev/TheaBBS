@@ -4,7 +4,7 @@ What changed in each TheaBBS release. Versions are `0.MILESTONE.FIX` while TheaB
 (decision D-77): 0.6.0 is the end of milestone M6, 0.6.1 a fix to it, 0.7.0 the end of M7.
 The newest is first. While a version is being made, its notes collect under **Unreleased**.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-18
 
 ### Added
 
@@ -32,7 +32,6 @@ The newest is first. While a version is being made, its notes collect under **Un
   clues after each try, scores and streaks, played with buttons or the keyboard; and
   **Greeter** (`greeter`), which has no window and welcomes new members with a letter,
   credits and a flag, and members back after a long time away.
-
 - **Bookmarks** (D-118, protocol 1.4): members keep bookmarks on each board, in a sidebar on
   the left of the terminal's main window, in categories they make, accordion style. A screen
   (Ctrl+D), a forum, a topic, one forum message, a file library, a file, a document or a
