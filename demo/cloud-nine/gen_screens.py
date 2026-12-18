@@ -541,6 +541,8 @@ def games():
     ]
     for i, (name, icon, title, sub, about, live, now, mine, play, key) in enumerate(rows):
         y = 176 + i * 266
+        # Daily Code has a screen of its own, where it plays in a box.
+        opens = 'Goto("daily_code")' if name == "daily_code" else f'Plugin(name: "{name}")'
         if i:
             items.append(f'Line(points: [(96, {y - 22}), (876, {y - 22})], pen: Pen(color: "#c9d6e3", width: 2))')
         items += [image((76, y + 6, 120, 120), icon, alt=""),
@@ -557,8 +559,9 @@ def games():
                                                        INK)]))
         items.append(If(live,
                         [*shown,
-                         *glass(630, y + 164, 250, 64, play, [f'Plugin(name: "{name}")'], color="green", key=key,
-                                tip="Opens the game in its own window", size=24)],
+                         *glass(630, y + 164, 250, 64, play, [opens], color="green", key=key,
+                                tip="Plays it right on the screen" if name == "daily_code"
+                                else "Opens the game in its own window", size=24)],
                         [text((220, y + 166, 640, 60), f"{title} is not running on this board just now.", 22,
                               OFF, (), wrap=True)]))
     # The poll on dark glass, on the right: the poll add-on draws in white.
@@ -570,6 +573,51 @@ def games():
     write("games", "The games corner: trivia, Five Tricks, Daily Code and the poll, the sample add-ons. Members\n"
           "reach it from the main menu "
           "once they turn the games corner on in their settings.", "bg-meadow.jpg", items)
+
+
+DAILY_HEAD = """Screen(
+    format: 1,
+    title: "Daily Code",
+    background: Solid("black"),
+    transition: Fade,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Item(text: "&Games corner", actions: [Goto("games")]),
+            Separator,
+            Item(text: "Sign &out", actions: [Goto("sign_out")]),
+        ]),
+    ],
+"""
+
+
+def daily_code():
+    """Daily Code played right on the screen (D-119): the add-on's window in a box."""
+    items = [header("daily", "Daily Code"), darkglass(36, 140, 1300, 840),
+             # Under the box: seen only when the add-on isn't running (its panel is shaded).
+             If("daily_code.streak == blank",
+                [text((120, 520, 1130, 80), "Daily Code is not running on this board just now.", 34,
+                      "white", (), "Center", shadow=(2, "#001a40"))]),
+             'AddOn(rect: (197, 180, 977, 760), name: "daily_code")']
+    x = 1436
+    items += [paper(1376, 140, 510, 840),
+              image((x, 190, 96, 96), "icon-daily.png", alt=""),
+              text((x + 116, 206, 320, 60), "How to play", 36, HEAD, ("Bold",)),
+              text((x, 310, 400, 260), "Today's lock has a four-digit code, no digit twice. Type a guess with "
+                   "the keys or the buttons and press Try it. After each try the lock tells you how many digits "
+                   "are right and in the right place, and how many are in the code but somewhere else. Eight "
+                   "tries; fewer score more.", 22, INK, (), wrap=True),
+              If("not session.guest",
+                 [text((x, 600, 400, 34), "Your streak: {daily_code.streak} days", 24, HEAD, ("Bold",)),
+                  text((x, 638, 400, 34), "Your points: {daily_code.score}", 22, INK)]),
+              text((x, 680, 400, 34), "Best today: {daily_code.today_best}", 22, INK),
+              text((x, 730, 400, 110), "Going elsewhere? The small window button on the game takes it into a "
+                   "window of its own, so you can keep playing.", 20, SOFT, ("Italic",), wrap=True),
+              *glass(x, 860, 400, 64, "Back to the games", ['Goto("games")'], key="G",
+                     tip="The games corner (key G)")]
+    write("daily_code", "Daily Code, played right on the screen: the add-on's window in a box (D-119). Members\n"
+          "reach it from the games corner.", "bg-meadow.jpg", items, head=DAILY_HEAD)
 
 
 def panel_head(x, y, icon, title):
@@ -808,6 +856,7 @@ def main():
     mail()
     whos_online()
     games()
+    daily_code()
     settings()
     sign_out()
     errors()

@@ -68,6 +68,7 @@ TITLES = {
     "mail": "Mail",
     "whos_online": "Who's online",
     "games": "Games corner",
+    "daily": "Daily Code",
     "settings": "Your settings",
     "sign_out": "Sign out",
     "join": "Join the board",

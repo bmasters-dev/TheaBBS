@@ -1,0 +1,37 @@
+// Daily Code, played right on the screen: the add-on's window in a box (D-119). Members
+// reach it from the games corner.
+Screen(
+    format: 1,
+    title: "Daily Code",
+    background: Image(src: "shared:img/bg-meadow.jpg", fit: Cover),
+    transition: Fade,
+    menus: [
+        Menu(title: "&Board", items: [
+            Item(text: "&Main menu", actions: [Goto("main")]),
+            Item(text: "&Back", actions: [Back]),
+            Item(text: "&Games corner", actions: [Goto("games")]),
+            Separator,
+            Item(text: "Sign &out", actions: [Goto("sign_out")]),
+        ]),
+    ],
+    items: [
+        Image(rect: (0, 0, 1920, 128), src: "shared:img/headbar.png", alt: ""),
+        Image(rect: (18, 10, 98, 98), src: "shared:img/icon-cloud.png", alt: ""),
+        Image(rect: (112, 12, 479, 92), src: "shared:img/logo.png", alt: "Cloud Nine BBS"),
+        Image(rect: (1663, 2, 237, 76), src: "shared:img/title-daily.png", alt: "Daily Code"),
+        Text(rect: (1000, 76, 890, 32), text: "{date.weekday} {date.today} · {time.now}", font: Font(face: "sans", size: (0, 23), style: []), color: "#3d6f98", align: Right),
+        Image(rect: (36, 140, 1300, 840), src: "shared:img/darkglass-1300-840.png", alt: ""),
+        If(when: "daily_code.streak == blank", then: [ Text(rect: (120, 520, 1130, 80), text: "Daily Code is not running on this board just now.", font: Font(face: "sans", size: (0, 34), style: []), color: "white", align: Center, shadow: Some(Shadow(depth: 2, color: "#001a40"))) ]),
+        AddOn(rect: (197, 180, 977, 760), name: "daily_code"),
+        Image(rect: (1376, 140, 510, 840), src: "shared:img/paper-510-840.png", alt: ""),
+        Image(rect: (1436, 190, 96, 96), src: "shared:img/icon-daily.png", alt: ""),
+        Text(rect: (1552, 206, 320, 60), text: "How to play", font: Font(face: "sans", size: (0, 36), style: [Bold]), color: "#0b63b8"),
+        Text(rect: (1436, 310, 400, 260), text: "Today's lock has a four-digit code, no digit twice. Type a guess with the keys or the buttons and press Try it. After each try the lock tells you how many digits are right and in the right place, and how many are in the code but somewhere else. Eight tries; fewer score more.", font: Font(face: "sans", size: (0, 22), style: []), color: "#0f3460", wrap: true),
+        If(when: "not session.guest", then: [ Text(rect: (1436, 600, 400, 34), text: "Your streak: {daily_code.streak} days", font: Font(face: "sans", size: (0, 24), style: [Bold]), color: "#0b63b8"), Text(rect: (1436, 638, 400, 34), text: "Your points: {daily_code.score}", font: Font(face: "sans", size: (0, 22), style: []), color: "#0f3460") ]),
+        Text(rect: (1436, 680, 400, 34), text: "Best today: {daily_code.today_best}", font: Font(face: "sans", size: (0, 22), style: []), color: "#0f3460"),
+        Text(rect: (1436, 730, 400, 110), text: "Going elsewhere? The small window button on the game takes it into a window of its own, so you can keep playing.", font: Font(face: "sans", size: (0, 20), style: [Italic]), color: "#3d6f98", wrap: true),
+        Button(rect: (1436, 860, 400, 64), style: ImageButton(normal: "shared:img/glass-blue-400-64-n.png", hover: Some("shared:img/glass-blue-400-64-h.png"), pressed: Some("shared:img/glass-blue-400-64-p.png")), key: Some(Key("G")), tip: "The games corner (key G)", label: "Back to the games", actions: [Goto("games")]),
+        Text(rect: (1442, 875, 388, 34), text: "Back to the games", font: Font(face: "sans", size: (0, 26), style: [Bold]), color: "white", align: Center, shadow: Some(Shadow(depth: 1, color: "#00306a"))),
+        Include("parts/footer"),
+    ],
+)
