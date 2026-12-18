@@ -8,9 +8,11 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ### Added
 
-- **Lucky Draw** (`addons/lucky_draw`), the first of TheaBBS's own add-ons from
-  `addons/LIST.md` (D-120): members buy tickets with credits, and each night one ticket wins the
-  whole pot. These add-ons carry their release date as their version.
+- **TheaBBS's own add-ons** (D-120), made from `addons/LIST.md` and listed in
+  `addons/README.md`, ready-built on the new **TheaBBS add-ons** release on GitHub. They carry
+  their release date as their version. The first two: **Lucky Draw** (members buy tickets with
+  credits, and each night one ticket wins the whole pot) and **Strongbox** (turn three dials to
+  find the combination; every try feeds the box, and whoever opens it takes everything).
 
 ### Fixed
 

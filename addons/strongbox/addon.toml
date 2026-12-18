@@ -1,0 +1,43 @@
+name = "strongbox"
+title = "Strongbox"
+version = "2026.12.18"
+author = "TheaBBS"
+about = "Turn three dials to find the combination. Each dial says cold, warm or hot; every try puts credits in the box, and whoever opens it takes everything inside."
+capabilities = ["ui", "users.credits", "notify"]
+
+[settings.price]
+kind = "number"
+default = "5"
+min = 1
+max = 100000
+about = "Credits a try costs; all of it goes into the box."
+
+[settings.tries]
+kind = "number"
+default = "5"
+min = 1
+max = 100
+about = "Tries a member has in any 24 hours."
+
+[settings.start]
+kind = "number"
+default = "100"
+min = 0
+max = 1000000
+about = "Credits the board puts in each new box."
+
+[values.box]
+kind = "number"
+about = "The credits in the box now."
+
+[values.tries_left]
+kind = "number"
+about = "Tries the member has left for now."
+
+[values.last_opener]
+kind = "text"
+about = "Who opened the last box; blank if nobody has yet."
+
+[values.last_prize]
+kind = "number"
+about = "What the last box held."

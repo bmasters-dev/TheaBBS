@@ -1310,3 +1310,11 @@ might be".
    samples (Trivia, Poll, Five Tricks, Daily Code, Greeter) keep their numbers.
 3. **Names and looks are our own.** Ideas from old BBS add-ons are rewritten from scratch;
    games are never copies of a known game's name, board or art.
+4. **The routine** (asked for the same day): the admin says "pick a random add-on"; one is
+   picked from the list at random, made, published, and taken off the list; its page is its
+   folder's `README.md`, and `addons/README.md` lists every made one with its date.
+5. **Published on one GitHub release**, tag `addons` ("TheaBBS add-ons"), by
+   `scripts/publish-addon.py <name>`: the packed `<name>-<date>.theaaddon` and its checksum,
+   replacing that add-on's older file. One release for all, not one each, because Check for
+   updates reads GitHub's newest releases and a release per add-on would push TheaBBS's own
+   versions off that list.

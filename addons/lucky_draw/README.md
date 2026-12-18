@@ -2,8 +2,10 @@
 
 Members buy tickets with credits; each night one ticket is drawn and wins the whole pot.
 
-- **Install:** build it in `addons/` with `cargo build --release -p lucky_draw`, then
-  `thea-admin addon install addons/lucky_draw`, `thea-admin addon grant lucky_draw` and
+- **Install:** download `lucky_draw-<date>.theaaddon` from the
+  [TheaBBS add-ons](https://github.com/bmasters-dev/TheaBBS/releases/tag/addons) release, or
+  build it in `addons/` with `cargo build --release -p lucky_draw`; then
+  `thea-admin addon install <the file or addons/lucky_draw>`, `thea-admin addon grant lucky_draw` and
   `thea-admin addon on lucky_draw`. It asks for credits (to sell tickets and pay the winner),
   mail (a letter to the winner) and notices (to tell everyone who won).
 - **On a screen:** a button with `Plugin(name: "lucky_draw")` opens the window where members

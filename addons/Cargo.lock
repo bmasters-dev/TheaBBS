@@ -227,6 +227,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "strongbox"
+version = "0.14.0-dev"
+dependencies = [
+ "serde",
+ "theabbs-addon",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
