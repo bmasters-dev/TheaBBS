@@ -127,71 +127,10 @@ pub async fn install(
     let staging = dir.join(format!(".installing-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     let (from2, staging2) = (from.to_path_buf(), staging.clone());
-    let checked = tokio::task::spawn_blocking(move || -> Result<Manifest, String> {
-        if from2.is_dir() {
-            copy_folder(&from2, &staging2)?;
-        } else {
-            unpack(&from2, &staging2)?;
-        }
-        // Plain words for what a package is missing, not the board's
-        // temporary folder (the guide test's C6 and B9).
-        let toml = staging2.join(thea_addon::manifest::MANIFEST);
-        let text = std::fs::read_to_string(&toml)
-            .map_err(|_| "This add-on has no addon.toml at the top of its folder or file.".to_string())?;
-        let m = Manifest::parse(&text).map_err(|e| format!("This add-on's addon.toml: {e}."))?;
-        if !staging2.join(&m.wasm).is_file() {
-            // A .wasm named after the folder, not the add-on (S24).
-            let other = std::fs::read_dir(&staging2)
-                .into_iter()
-                .flatten()
-                .flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .find(|n| n.ends_with(".wasm"));
-            if let Some(other) = other {
-                return Err(format!(
-                    "This add-on has no {} beside its addon.toml, only {}. The .wasm is named after \
-                     the add-on's name in addon.toml ({}), whatever the folder is called: rename \
-                     it, or say `wasm = \"{}\"` in addon.toml.",
-                    m.wasm,
-                    plain(&other, 60),
-                    m.name,
-                    plain(&other, 60),
-                ));
-            }
-            return Err(format!(
-                "This add-on has no {} beside its addon.toml. Build it first \
-                 (cargo build --release --target wasm32-wasip2) and put the .wasm there.",
-                m.wasm
-            ));
-        }
-        // Only what the board runs is kept: the manifest, the component,
-        // and its pictures and sounds (interface 1.1); add-ons read no
-        // other files of their own.
-        for entry in std::fs::read_dir(&staging2).map_err(|e| e.to_string())?.flatten() {
-            let name = entry.file_name();
-            if name != thea_addon::manifest::MANIFEST && *name != *m.wasm && name != "img" && name != "sound"
-            {
-                let p = entry.path();
-                let _ = if p.is_dir() {
-                    std::fs::remove_dir_all(&p)
-                } else {
-                    std::fs::remove_file(&p)
-                };
-            }
-        }
-        let host = Host::new().map_err(|e| e.to_string())?;
-        let loaded = host
-            .load(&staging2, &Capability::ALL)
-            .map_err(|e| format!("This add-on: {e}."))?;
-        for j in &loaded.manifest.jobs {
-            thea_store::jobs::Timetable::parse(&j.when)
-                .map_err(|e| format!("This add-on: its job {}: {e}", j.name))?;
-        }
-        Ok(loaded.manifest)
-    })
-    .await
-    .map_err(|e| e.to_string())
-    .and_then(|r| r);
+    let checked = tokio::task::spawn_blocking(move || stage(&from2, &staging2).map(|l| l.manifest))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
     let manifest = match checked {
         Ok(m) => m,
         Err(e) => {
@@ -399,6 +338,107 @@ pub async fn set_setting(
         .await
         .map_err(|e| e.to_string())?;
     Ok(v)
+}
+
+/// Puts the add-on at `from` in `staging` as a board keeps it, and checks
+/// it: its manifest, and that its component loads and uses no more than
+/// it asks for. `from` is the add-on's folder, a `.theaaddon` file, or
+/// the folder of an add-on's Rust project (`addon new`), built.
+pub(crate) fn stage(from: &Path, staging: &Path) -> Result<Loaded, String> {
+    if from.join("Cargo.toml").is_file() && from.join(thea_addon::manifest::MANIFEST).is_file() {
+        copy_project(from, staging)?;
+    } else if from.is_dir() {
+        copy_folder(from, staging)?;
+    } else {
+        unpack(from, staging)?;
+    }
+    // Plain words for what a package is missing, not the board's
+    // temporary folder (the guide test's C6 and B9).
+    let toml = staging.join(thea_addon::manifest::MANIFEST);
+    let text = std::fs::read_to_string(&toml)
+        .map_err(|_| "This add-on has no addon.toml at the top of its folder or file.".to_string())?;
+    let m = Manifest::parse(&text).map_err(|e| format!("This add-on's addon.toml: {e}."))?;
+    if !staging.join(&m.wasm).is_file() {
+        // A .wasm named after the folder, not the add-on (S24).
+        let other = std::fs::read_dir(staging)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .find(|n| n.ends_with(".wasm"));
+        if let Some(other) = other {
+            return Err(format!(
+                "This add-on has no {} beside its addon.toml, only {}. The .wasm is named after \
+                 the add-on's name in addon.toml ({}), whatever the folder is called: rename \
+                 it, or say `wasm = \"{}\"` in addon.toml.",
+                m.wasm,
+                plain(&other, 60),
+                m.name,
+                plain(&other, 60),
+            ));
+        }
+        return Err(format!(
+            "This add-on has no {} beside its addon.toml. Build it first \
+             (cargo build --release --target wasm32-wasip2) and put the .wasm there.",
+            m.wasm
+        ));
+    }
+    // Only what the board runs is kept: the manifest, the component,
+    // and its pictures and sounds (interface 1.1); add-ons read no
+    // other files of their own.
+    for entry in std::fs::read_dir(staging).map_err(|e| e.to_string())?.flatten() {
+        let name = entry.file_name();
+        if name != thea_addon::manifest::MANIFEST && *name != *m.wasm && name != "img" && name != "sound" {
+            let p = entry.path();
+            let _ = if p.is_dir() {
+                std::fs::remove_dir_all(&p)
+            } else {
+                std::fs::remove_file(&p)
+            };
+        }
+    }
+    let host = Host::new().map_err(|e| e.to_string())?;
+    let loaded = host
+        .load(staging, &Capability::ALL)
+        .map_err(|e| format!("This add-on: {e}."))?;
+    for j in &loaded.manifest.jobs {
+        thea_store::jobs::Timetable::parse(&j.when)
+            .map_err(|e| format!("This add-on: its job {}: {e}", j.name))?;
+    }
+    Ok(loaded)
+}
+
+/// An add-on's Rust project: its `addon.toml`, `img/` and `sound/`, and
+/// its component, beside `addon.toml` or where cargo builds it.
+fn copy_project(from: &Path, to: &Path) -> Result<(), String> {
+    let toml = from.join(thea_addon::manifest::MANIFEST);
+    let text = std::fs::read_to_string(&toml).map_err(|e| format!("{}: {e}", toml.display()))?;
+    let m = Manifest::parse(&text).map_err(|e| format!("This add-on's addon.toml: {e}."))?;
+    let mut built = vec![
+        from.join(&m.wasm),
+        from.join("target/wasm32-wasip2/release").join(&m.wasm),
+    ];
+    if let Some(t) = std::env::var_os("CARGO_TARGET_DIR") {
+        built.push(PathBuf::from(t).join("wasm32-wasip2/release").join(&m.wasm));
+    }
+    let Some(wasm) = built.iter().find(|p| p.is_file()) else {
+        return Err(format!(
+            "This add-on is not built yet: there is no {} in target/wasm32-wasip2/release. \
+             Build it in its folder with `cargo board` (or `cargo build --release --target \
+             wasm32-wasip2`).",
+            m.wasm
+        ));
+    };
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    std::fs::copy(&toml, to.join(thea_addon::manifest::MANIFEST)).map_err(|e| e.to_string())?;
+    std::fs::copy(wasm, to.join(&m.wasm)).map_err(|e| format!("{}: {e}", wasm.display()))?;
+    let mut total = 0;
+    for folder in ["img", "sound"] {
+        if from.join(folder).is_dir() {
+            copy_into(&from.join(folder), &to.join(folder), 1, &mut total)?;
+        }
+    }
+    Ok(())
 }
 
 fn copy_folder(from: &Path, to: &Path) -> Result<(), String> {

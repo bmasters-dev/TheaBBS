@@ -38,7 +38,10 @@ pub enum Error {
     Manifest(String),
     #[error("it asks for {}, which the admin has not granted", list(.0))]
     NotGranted(Vec<Capability>),
-    #[error("it uses {}, which its addon.toml does not ask for", list(.0))]
+    #[error(
+        "it uses {}, which its addon.toml does not ask for (add it to capabilities there)",
+        list(.0)
+    )]
     NotAsked(Vec<Capability>),
     #[error("it needs {0}, which TheaBBS does not offer")]
     Unknown(String),

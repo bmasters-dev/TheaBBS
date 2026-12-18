@@ -45,6 +45,7 @@ lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", 
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 sevenz-rust2 = { version = "0.28.0", default-features = false }
 lofty = { version = "0.26.0", default-features = false }
+tempfile = "3"
 
 [dev-dependencies]
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }

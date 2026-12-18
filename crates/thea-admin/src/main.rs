@@ -248,7 +248,17 @@ usage:
   thea-admin [--config <file or board folder>] addon list
       The add-ons the board has: version, on or off, what is granted, and
       why one is not running.
-  thea-admin [--config <file or board folder>] addon install <folder or .theaaddon file> [--replace]
+  thea-admin addon new <name> [<hook> ...]
+      Starts a Rust project for a new add-on in the folder <name>, with
+      the hooks given (window, values, generator, form-handler, events,
+      scheduled; a window if none): it builds, and its test runs on a
+      pretend board. Its README says what next (guides/addons.md).
+  thea-admin addon check <project, folder or .theaaddon file>
+      Says in plain words what a board would make of an add-on: what is
+      wrong, what it uses, and what it asks for but never uses.
+  thea-admin addon pack <project or folder>
+      Checks an add-on and packs it as <name>-<version>.theaaddon, here.
+  thea-admin [--config <file or board folder>] addon install <project, folder or .theaaddon file> [--replace]
       Checks an add-on and puts it in the board's addons folder (a newer
       version by the same author replaces the older; anything else with
       the same name needs --replace, and another author's then starts
@@ -2723,6 +2733,43 @@ async fn run(mut args: Vec<String>) -> Result<(), String> {
             }
         }
         ["job", rest @ ..] => job(config.as_deref(), rest).await,
+        ["addon", "new", name, hooks @ ..] => {
+            let hooks: Vec<String> = hooks.iter().map(|h| h.to_string()).collect();
+            let sdk = thea_server::addon_project::Sdk::here();
+            thea_server::addon_project::new_project(Path::new(name), name, &hooks, &sdk)?;
+            println!("Made the add-on {name} in the folder {name}. Next:");
+            println!("  cd {name}");
+            println!("  cargo test            (runs it on a pretend board)");
+            println!("  cargo board           (builds it for the board)");
+            println!("  thea-admin addon check .");
+            Ok(())
+        }
+        ["addon", "check", from] => {
+            let r = thea_server::addon_project::check(Path::new(from));
+            for line in &r.about {
+                println!("{line}");
+            }
+            for n in &r.notes {
+                println!("Note: {n}");
+            }
+            if r.problems.is_empty() {
+                println!("A board would take it.");
+                Ok(())
+            } else {
+                for p in &r.problems {
+                    println!("Problem: {p}");
+                }
+                Err("a board would refuse it as it is".into())
+            }
+        }
+        ["addon", "pack", from] => {
+            let file = thea_server::addon_project::pack(Path::new(from), Path::new("."))?;
+            println!(
+                "Packed {}: share that file; `addon install` takes it.",
+                file.display()
+            );
+            Ok(())
+        }
         ["addon", rest @ ..] => addon(config.as_deref(), rest, replace).await,
         ["profile-field", rest @ ..] => {
             profile_field(

@@ -6,6 +6,7 @@
 
 pub mod access;
 pub mod activity;
+pub mod addon_project;
 pub mod addons;
 pub mod amounts;
 pub mod backup;

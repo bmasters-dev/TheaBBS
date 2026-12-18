@@ -19,6 +19,12 @@ The newest is first. While a version is being made, its notes collect under **Un
   and `export!`. Built for the computer, the same add-on runs on a pretend board in
   `cargo test`, which a test drives (members, visits, clicks, keys, time, events, jobs) and
   inspects (the screen shown, sounds, credits, flags, mail, notices, notes, logs).
+- **`thea-admin addon new`, `addon check` and `addon pack`** (M12): `addon new <name>
+  [<hook> ...]` starts a Rust project for an add-on that builds and passes its own test on
+  the pretend board; `addon check` says in plain words what a board would make of one (what
+  is wrong, what it uses, what it asks for and never uses); `addon pack` makes the
+  `.theaaddon` file to share. `addon install`, `check` and `pack` take a built project's
+  folder as it is.
 
 ### Changed
 
