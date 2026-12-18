@@ -96,7 +96,7 @@ fn main() -> glib::ExitCode {
     gapp.set_accels_for_action("win.full-screen", &["F11"]);
     let parts = RefCell::new(Some((boards, sizes, fonts, config, cache, args.first().cloned())));
     gapp.connect_activate(move |gapp| {
-        thea_canvas::gtk_view::use_mascot_icon();
+        thea_canvas::gtk_view::use_mascot_icon("theabbs");
         thea_icons::install();
         let Some((boards, sizes, fonts, config, cache, call)) = parts.borrow_mut().take() else {
             return;

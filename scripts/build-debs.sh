@@ -232,7 +232,10 @@ for p in thea-term thea-view; do
 done
 man_page thea-term "the TheaBBS terminal: visits TheaBBS boards" "$root/usr/share/man/man1/thea-term.1.gz"
 man_page thea-view "shows TheaBBS screens while they are made" "$root/usr/share/man/man1/thea-view.1.gz"
-cp packaging/applications/org.theabbs.Term.desktop "$root/usr/share/applications/"
+# The viewer is opened by the builder and the admin app, not from the menu: its
+# entry is hidden, and gives its windows their icon in the panel (D-112).
+cp packaging/applications/org.theabbs.Term.desktop packaging/applications/org.theabbs.View.desktop \
+    "$root/usr/share/applications/"
 mkdir -p "$root/usr/share/doc/theabbs-terminal/guides"
 cp guides/terminal.md "$root/usr/share/doc/theabbs-terminal/guides/"
 deps=$(shlibs "$root/usr/bin/thea-term" "$root/usr/bin/thea-view")

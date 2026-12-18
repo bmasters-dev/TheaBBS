@@ -227,7 +227,7 @@ fn main() -> glib::ExitCode {
         let Some((dirs, fonts)) = state.borrow_mut().take() else {
             return;
         };
-        thea_canvas::gtk_view::use_mascot_icon();
+        thea_canvas::gtk_view::use_mascot_icon("theabbs-build");
         thea_icons::install();
         build(app, dirs, fonts, start.as_deref());
     });

@@ -89,7 +89,7 @@ fn main() -> glib::ExitCode {
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.connect_activate(move |app| {
-        thea_canvas::gtk_view::use_mascot_icon();
+        thea_canvas::gtk_view::use_mascot_icon("theabbs-conf");
         thea_icons::install();
         build(app, start.as_deref());
     });

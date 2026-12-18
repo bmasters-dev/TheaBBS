@@ -17,6 +17,9 @@ A fix to 0.11.0 (D-111), found by following the install steps on a fresh Debian 
   sign out and in again after it, or join the `theabbs` group; or open a board folder such as
   the Cloud Nine demo's. It used to give the source folder's commands. `thea-admin` says how to
   join the group when the board keeps it out.
+- **Each program has its own icon** (D-112): Thea on the program's own color with a badge (a
+  gear for the admin app, a pencil for the screen builder, a power sign for the board, an eye
+  for the viewer), so the menu and the panel tell them apart. The terminal keeps the plain one.
 - **The README's install steps** say there are two packages, that signing out and in after the
   setup matters, and how to open the demo in the admin app.
 

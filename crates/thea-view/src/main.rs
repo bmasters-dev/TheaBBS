@@ -56,7 +56,7 @@ fn main() -> glib::ExitCode {
         Renderer::new(fonts),
     )));
     app.connect_activate(move |app| {
-        thea_canvas::gtk_view::use_mascot_icon();
+        thea_canvas::gtk_view::use_mascot_icon("theabbs-view");
         if let Some((viewer, renderer)) = parts.borrow_mut().take() {
             build(app, viewer, renderer);
         }

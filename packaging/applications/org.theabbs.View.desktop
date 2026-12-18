@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TheaBBS Screen Viewer
+GenericName=BBS screen viewer
+Comment=Shows TheaBBS screens while they are made
+Exec=thea-view %f
+Icon=theabbs-view
+Terminal=false
+NoDisplay=true
+Categories=Graphics;Viewer;
+StartupWMClass=org.theabbs.View

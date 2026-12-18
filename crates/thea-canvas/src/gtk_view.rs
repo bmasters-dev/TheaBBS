@@ -431,17 +431,19 @@ fn message(cr: &cairo::Context, text: &str, w: i32, h: i32) {
     }
 }
 
-/// Gives every window the TheaBBS mascot as its icon (D-71). The icons are
-/// in `share/theabbs/icons` in a release, `assets/icons/` in the source
-/// tree (D-77); on
-/// Wayland the desktop takes the icon from the program's `.desktop` file
-/// instead, which comes with packaging. Call once, after GTK has started.
-pub fn use_mascot_icon() {
+/// Gives every window of this program its icon: the TheaBBS mascot (D-71),
+/// on the program's own color with its badge (D-112), such as
+/// `theabbs-conf`; `theabbs` is the terminal's. The icons are in
+/// `share/theabbs/icons` in a release, `assets/icons/` in the source tree
+/// (D-77); on Wayland the desktop takes the icon from the program's
+/// `.desktop` file instead, which comes with packaging. Call once, after GTK
+/// has started.
+pub fn use_mascot_icon(name: &str) {
     let icons = thea_screen::shared::folder(thea_screen::shared::Shared::Icons);
     if let Some(display) = gdk::Display::default() {
         gtk::IconTheme::for_display(&display).add_search_path(icons);
     }
-    gtk::Window::set_default_icon_name("theabbs");
+    gtk::Window::set_default_icon_name(name);
 }
 
 #[cfg(test)]
