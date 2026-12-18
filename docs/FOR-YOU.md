@@ -11,15 +11,6 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   `docs/DECISIONS.md` lists them (music songs that don't fit aren't started, command-line
   removals now need `--yes` in scripts, names like "staff" or "support" can't be joined with,
   and so on). Say if any should go the other way.
-- [ ] **Later, not needed for 0.11.0 (D-110): a key to sign the packages (D-86, question 2).** 0.11.0 installs from downloaded .debs without it; the key brings updates through apt. When
-  you are at the machine, tell Claude and it walks you through it step
-  by step: a new OpenPGP key for TheaBBS releases only, its main key
-  saved to a USB stick that then lives in a drawer, and a signing
-  subkey left in `~/TheaBBS_Secrets`. Have a USB stick ready, and pick
-  a passphrase you will keep somewhere safe; nobody can recover it.
-  (Claude then commits the *public* half as `packaging/apt/theabbs.asc`,
-  which the terminal package carries; until then the packages build
-  only with a test key.)
 - [ ] **Later, not for 0.11.0 (D-108): building for the Raspberry Pi (arm64, D-86 question
   4).** The packages for ordinary PCs build here already. For arm64,
   the programs have to be linked against the arm64 versions of GTK and
@@ -36,14 +27,6 @@ Items are deleted as they're done (tell Claude, which keeps this file).
   It adds libraries only, nothing that runs; Claude does the rest
   (`scripts/build-debs.sh arm64`). If you'd rather not, a Raspberry Pi
   with Debian 13 can build them itself; tell Claude which you prefer.
-- [ ] **Later, after the key (D-110): switching on GitHub Pages for the package source (D-86,
-  question 1).** The package source lives on a branch called
-  `gh-pages`, which the first release with the key makes. GitHub serves it only
-  once Pages is switched on: on GitHub, **Settings → Pages → Build and
-  deployment**, Source "Deploy from a branch", branch `gh-pages`,
-  folder `/ (root)`, Save. It's a repository setting, so Claude hasn't
-  touched it; if you'd rather Claude did it for you, just say so. Nothing
-  is needed before the release.
 - [ ] **Low priority, some day (decided 2026-12-16): Windows support for the
   terminal, then perhaps the board (#148).** Not a milestone; nothing waits for it (roadmap,
   "Whenever"). Rough size: the terminal in 2–3 working sessions, the board about as much

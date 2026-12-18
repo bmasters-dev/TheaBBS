@@ -26,6 +26,14 @@ apps (D-114).
   now**. Never in the background; off on a walled-garden board. What's new in TheaBBS
   Configuration moved into the same menu.
 
+### Changed
+
+- **No package source** (D-115): TheaBBS installs from the release page and updates with
+  **Check for updates**; the signed apt source on GitHub Pages, its key and `install.sh`,
+  which were waiting for that key, are dropped. `sudo theabbs-setup --undo-update` now finds
+  the version before in what **Check for updates** kept of it, and **Check for updates**
+  doesn't offer a version an undo took away.
+
 ### Fixed
 
 - **`thea-admin` opens the packaged board** without `--config`: it found the board through

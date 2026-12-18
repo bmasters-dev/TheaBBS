@@ -134,9 +134,8 @@ choose it, never by itself; on a walled-garden board (section 4) it
 doesn't look at all, and you install new versions by hand.
 
 By hand: download the new version's two `.deb`s from the releases page
-and install them as above. (Once the TheaBBS package source exists,
-updates will also come with your system's own updates.) Before a new
-version is unpacked, the package makes a backup of the board (section
+and install them as above. TheaBBS doesn't come through your system's
+own updater; these are the two ways. Before a new version is unpacked, the package makes a backup of the board (section
 14), and refuses to go on if it can't.
 
 If the board is open during an update, it goes on with the old version.
@@ -147,8 +146,8 @@ top of `thea-conf`. Close the board's window and open it again when it
 suits you.
 
 The next time you open `thea-conf` after an update, it shows what
-changed in the new version, once; **What's new** at the top right shows
-it again.
+changed in the new version, once; **What's new**, in the main menu,
+shows it again.
 
 **Undoing an update.** If a new version can't open the board (its
 database update fails, say), TheaBBS Board stops at once and its window
@@ -159,27 +158,26 @@ sudo theabbs-setup --undo-update
 ```
 
 With the board's window closed, that puts back the version you had
-before (from apt's cache, or later the package source, which keeps the
-last three), restores the board
-from the backup taken just before the update, and says what it did.
-What the restore replaced is kept in a `before-restore-<time>` folder,
-as with any restore (section 14). The version that failed isn't
-installed again, but the next newer one is, with your system's updates
-as usual. Running a board from the TheaBBS source folder instead? There
+before, restores the board from the backup taken just before the
+update, and says what it did. What the restore replaced is kept in a
+`before-restore-<time>` folder, as with any restore (section 14). The
+version that failed isn't offered again by **Check for updates**, but
+the next newer one is. Running a board from the TheaBBS source folder instead? There
 is no package to go back to: the launcher's board window names the
 newest backup and the `thea-admin restore` command for it. Go back to
 the version you had first, then restore.
 
-While TheaBBS is installed from downloaded `.deb`s, apt keeps no copy of
-the old version, so **keep the `.deb`s of the version you have** until
-the new one works. If the undo says it can't find the old version, put
-it back with `sudo apt install --allow-downgrades ./theabbs-terminal_OLD_amd64.deb
-./theabbs_OLD_amd64.deb` and restore the newest backup (section 14).
+The old version has to come from somewhere: **Check for updates** keeps
+the packages of the version it updated from (in
+`~/.cache/theabbs/updates`), and the undo finds them there. After an
+update installed by hand, keep the old `.deb`s until the new version
+works. If the undo says it can't find the old version, download that
+version's two `.deb`s from the releases page, put it back with
+`sudo apt install --allow-downgrades ./theabbs-terminal_OLD_amd64.deb
+./theabbs_OLD_amd64.deb`, and restore the newest backup (section 14).
 
-**Turning updates off.** Installed from downloaded `.deb`s, TheaBBS
-changes only when you install a newer one. (With the package source,
-put the line `Enabled: no` in `/etc/apt/sources.list.d/theabbs.sources`;
-don't delete the file: the package would add it again.)
+TheaBBS never updates by itself: it changes only when you choose
+**Update** or install a newer `.deb`.
 
 ### Building from the source
 

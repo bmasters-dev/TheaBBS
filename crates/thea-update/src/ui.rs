@@ -332,7 +332,7 @@ fn update(d: Rc<Dialog>, r: Release) {
     glib::spawn_future_local(async move {
         let got = {
             let r = r.clone();
-            gio::spawn_blocking(move || crate::download_all(&r, &done)).await
+            gio::spawn_blocking(move || crate::download_all(&r, &Installed::now(), &done)).await
         };
         watch.remove();
         let paths = match got {

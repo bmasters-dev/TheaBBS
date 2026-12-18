@@ -24,6 +24,8 @@ From the end of M4, each milestone ends with its two guides (terminal and admin)
 
 ### M9: questions to settle before it starts
 
+*Since 2026-12-17 (D-114, D-115) TheaBBS installs from the GitHub release page and updates from its programs' **Check for updates**; the signed package source, `install.sh` and updates through the system's updater below were dropped.*
+
 *All answered by 2026-12-15 (D-87, D-90); the plan is `plan-m9.md`.* Asked for on 2026-12-14; to discuss, one at a time, when M9 begins:
 
 1. **The install command.** *Decided 2026-12-15 (D-87): both the `install.sh` and `.deb`s that add the source themselves; two packages, not three.* Was recommended: a short `install.sh` from the GitHub release that adds a signed package source and installs the `.deb` from M8, so later updates are ordinary package updates. (Piping a script into a shell is the usual way; the script stays short and readable.)

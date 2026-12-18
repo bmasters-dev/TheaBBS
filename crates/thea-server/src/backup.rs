@@ -657,7 +657,22 @@ pub fn restore(file: &Path, board_dir: &Path) -> Result<Restored, String> {
     let _lock = lock::hold(board_dir)?;
     let mut archive = open_archive(file)?;
     let manifest = manifest_of(&mut archive)?;
-    let when = stamp("%Y-%m-%d-%H%M%S");
+    // Two restores in one second (an undo right after another) get
+    // folders of their own.
+    let second = stamp("%Y-%m-%d-%H%M%S");
+    let when = (1..)
+        .map(|n| {
+            if n == 1 {
+                second.clone()
+            } else {
+                format!("{second}-{n}")
+            }
+        })
+        .find(|w| {
+            !board_dir.join(format!("{ASIDE_PREFIX}{w}")).exists()
+                && !board_dir.join(format!("{STAGING_PREFIX}{w}")).exists()
+        })
+        .unwrap_or(second);
     let staging = board_dir.join(format!("{STAGING_PREFIX}{when}"));
     let new_db = board_dir.join(format!("{STAGING_PREFIX}{when}.db"));
     let r = unpack(&mut archive, &staging, &new_db).and_then(|()| {

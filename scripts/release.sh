@@ -2,14 +2,12 @@
 # Builds a TheaBBS release, and with "publish" puts it on GitHub (D-77).
 #
 #   scripts/release.sh build      the Linux build in target/dist/, for any version
-#   scripts/release.sh publish    build, tag vX.Y.Z, push the tag, make the GitHub release,
-#                                 and add the Debian packages to the package source
+#   scripts/release.sh publish    build, tag vX.Y.Z, push the tag and make the GitHub release
 #
 # The packages (D-86) are built for each of DEB_ARCHES (default amd64, D-108)
-# and signed for the package source with the release key (scripts/apt-repo.sh).
-# Until that key exists, THEABBS_NO_SOURCE=1 releases the packages without the
-# package source (D-110): they install from the release page, and update by
-# installing a newer one. Each release also carries the Cloud Nine demo board.
+# and go on the release page: people install them from there, and the
+# programs' Check for updates finds them there too, by the checksums GitHub
+# lists (D-114, D-115). Each release also carries the Cloud Nine demo board.
 #
 # The version is the one in Cargo.toml. docs/releasing.md has the whole routine.
 set -euo pipefail
@@ -110,12 +108,6 @@ publish() {
     [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not the same as on GitHub: push first"
     git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && die "v$VERSION is already tagged"
     [ -n "$(notes | tr -d '[:space:]')" ] || die "CHANGELOG.md has no section ## [$VERSION]"
-    if [ -n "${THEABBS_NO_SOURCE:-}" ]; then
-        echo "== THEABBS_NO_SOURCE: the packages go on the release page only, with no package source"
-        export THEABBS_NO_SOURCE
-    else
-        [ -n "${THEABBS_SIGNING_KEY:-}" ] || die "THEABBS_SIGNING_KEY is not set: the packages can't be signed (THEABBS_NO_SOURCE=1 releases them without the package source)"
-    fi
 
     scripts/check.sh
     build
@@ -146,7 +138,6 @@ print(json.dumps({"tag_name": "v"+v, "name": "TheaBBS "+v, "body": sys.stdin.rea
         api -X POST -H "Content-Type: application/octet-stream" --data-binary @"$f" \
             "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=$(basename "$f")" >/dev/null
     done
-    [ -n "${THEABBS_NO_SOURCE:-}" ] || scripts/apt-repo.sh publish
     echo "== released: https://github.com/$REPO/releases/tag/v$VERSION"
 }
 

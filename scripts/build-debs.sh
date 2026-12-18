@@ -5,13 +5,9 @@
 #                     and theabbs-board, which runs it in a window (D-89);
 #                     needs the terminal
 #   theabbs-terminal  for members: thea-term, thea-view, the fonts and
-#                     icons, and the package source with its key, so a
-#                     downloaded .deb installs alone and then keeps itself
-#                     up to date
-# The source's public key is packaging/apt/theabbs.asc, or the file
-# THEABBS_PUBLIC_KEY names. With THEABBS_NO_SOURCE=1 the terminal carries
-# no package source and no key (D-110: before the release key exists);
-# it then updates only by installing a newer .deb.
+#                     icons
+# They install from the release page and update from the programs' Check
+# for updates (D-114, D-115); there is no package source.
 # Built with dpkg-deb, the libraries each program needs found by
 # dpkg-shlibdeps. Release builds go to $CARGO_TARGET_DIR (default
 # target/dist/build).
@@ -34,15 +30,6 @@ MAINTAINER="TheaBBS <227935806+bmasters-dev@users.noreply.github.com>"
 HOMEPAGE=https://github.com/bmasters-dev/TheaBBS
 
 die() { echo "build-debs: $*" >&2; exit 1; }
-
-PUBLIC_KEY=${THEABBS_PUBLIC_KEY:-packaging/apt/theabbs.asc}
-NO_SOURCE=${THEABBS_NO_SOURCE:-}
-if [ -n "$NO_SOURCE" ]; then
-    echo "build-debs: THEABBS_NO_SOURCE is set: the terminal carries no package source or key"
-else
-[ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY (made with the release key, FOR-YOU.md; THEABBS_PUBLIC_KEY names another)"
-grep -q 'BEGIN PGP PUBLIC KEY BLOCK' "$PUBLIC_KEY" || die "$PUBLIC_KEY is not an armored public key"
-fi
 
 echo "== building TheaBBS $VERSION for $ARCH"
 scripts/build-addons.sh
@@ -211,21 +198,12 @@ This package is the board: the server, which runs in a sandbox only while its wi
 # ----- theabbs-terminal ------------------------------------------------------
 root=$STAGE/theabbs-terminal
 mkdir -p "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/man/man1" "$root/usr/share/doc/theabbs-terminal" \
-    "$root/usr/share/theabbs/apt" "$root/usr/share/icons" "$root/usr/share/keyrings"
+    "$root/usr/share/icons" "$root/usr/share/theabbs"
 cp -r assets/fonts "$root/usr/share/theabbs/fonts"
 cp -r assets/icons/hicolor "$root/usr/share/icons/hicolor"
 # The programs look for share/theabbs/icons/hicolor.
 ln -s ../icons "$root/usr/share/theabbs/icons"
-if [ -z "$NO_SOURCE" ]; then
-    install -m 644 "$PUBLIC_KEY" "$root/usr/share/keyrings/theabbs.asc"
-    install -m 644 packaging/apt/theabbs.sources "$root/usr/share/theabbs/apt/theabbs.sources"
-    SOURCE_NOTE='It also adds the TheaBBS package source, so TheaBBS updates with the system'"'"'s other packages; put "Enabled: no" in /etc/apt/sources.list.d/theabbs.sources to stop that.'
-else
-    rmdir "$root/usr/share/theabbs/apt" "$root/usr/share/keyrings"
-    SOURCE_NOTE='To update TheaBBS, install the newer .deb from its releases page.'
-fi
 mkdir -p "$root/DEBIAN"
-install -m 755 packaging/debian/theabbs-terminal/* "$root/DEBIAN/"
 for p in thea-term thea-view; do
     install -m 755 "$BIN/$p" "$root/usr/bin/$p"
     $STRIP "$root/usr/bin/$p"
@@ -244,4 +222,4 @@ finish theabbs-terminal "$ARCH" "$deps" \
     "graphical bulletin board system: the terminal" \
     "TheaBBS is a bulletin board system for today, drawn in its own terminal: forums, end-to-end encrypted mail and private chat, chat rooms, file libraries and screens each board designs.
 
-This package is the terminal members visit boards with, and thea-view, which shows screens while they are made. $SOURCE_NOTE"
+This package is the terminal members visit boards with, and thea-view, which shows screens while they are made. To update TheaBBS, choose Check for updates in the terminal's Help menu, or install the newer package from its releases page."

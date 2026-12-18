@@ -28,15 +28,17 @@ cat > "$S/runuser" <<'EOF'
 # runuser -u <user> -- command...: here, the same user.
 shift 3; exec "$@"
 EOF
-cat > "$S/getent" <<'EOF'
+cat > "$S/getent" <<EOF
 #!/bin/sh
+# The admin's home, where Check for updates keeps the version before.
+[ "\$1" = passwd ] && echo "admin:x:1000:1000::$T/home:/bin/sh"
 exit 0
 EOF
 cat > "$S/dpkg-query" <<EOF
 #!/bin/sh
 cat "$T/installed"
 EOF
-# What the package source has: one "package=version" a line.
+# What apt's lists have: one "package=version" a line.
 cat > "$S/apt-cache" <<EOF
 #!/bin/sh
 [ "\$1" = show ] && grep -qx "\$2" "$T/available"
@@ -48,7 +50,10 @@ cat > "$S/apt-get" <<EOF
 echo "\$*" >> "$T/apt.log"
 old=\$(cat "$T/installed")
 for a in "\$@"; do
-    case "\$a" in theabbs=*) new=\${a#theabbs=} ;; esac
+    case "\$a" in
+        theabbs=*) new=\${a#theabbs=} ;;
+        */theabbs_*_*.deb) v=\${a##*/theabbs_}; new=\${v%%_*} ;;
+    esac
 done
 "$T/preinst" upgrade "\$old" || exit 1
 echo "\$new" > "$T/installed"
@@ -100,8 +105,16 @@ as_root "$T/preinst" upgrade 0.8.0 >/dev/null || fail "preinst, second time"
 echo 0.9.1 > "$T/installed"
 : > "$T/available"
 out=$(as_root bash packaging/theabbs-setup --undo-update 2>&1) && fail "undo without the package went on"
-echo "$out" | grep -q "isn't in the package source or apt's cache" || fail "missing package said: $out"
+echo "$out" | grep -q "isn't in apt's cache or what Check for updates kept" || fail "missing package said: $out"
 [ "$(cat "$T/installed")" = 0.9.1 ] || fail "the installed version changed"
 [ -f "$B/backups/update-undo" ] || fail "the note went, though nothing was undone"
+
+# ----- the version before, kept by Check for updates (D-115) ----------------
+K=$T/home/.cache/theabbs/updates
+mkdir -p "$K"
+touch "$K/theabbs_0.8.0_amd64.deb" "$K/theabbs-terminal_0.8.0_amd64.deb"
+out=$(as_root bash packaging/theabbs-setup --undo-update 2>&1) || fail "undo from the kept packages: $out"
+tail -1 "$T/apt.log" | grep -q "$K/theabbs_0.8.0_amd64.deb" || fail "apt wasn't given the kept packages: $(tail -1 "$T/apt.log")"
+[ "$(cat "$T/installed")" = 0.8.0 ] || fail "0.8.0 isn't installed from the kept packages"
 
 echo "undo-update: all good"

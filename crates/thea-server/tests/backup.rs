@@ -134,6 +134,11 @@ async fn backs_up_and_restores_a_board() {
     assert!(aside.join("screens/new.txt").exists());
     assert!(aside.join("board.db").exists());
     assert!(d.join("before-restore-old/stale.txt").exists());
+    // A second restore at once (an undo right after another) sets its
+    // own aside, not one into the first's.
+    let again = backup::restore(&made.file, d).expect("restore again");
+    assert_ne!(again.aside, restored.aside);
+    assert!(aside.join("board.db").exists() && again.aside.join("board.db").exists());
     assert!(!fs::read_dir(d).expect("dir").any(|e| {
         e.expect("entry")
             .file_name()

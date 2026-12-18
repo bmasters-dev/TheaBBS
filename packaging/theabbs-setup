@@ -46,10 +46,16 @@ getent group "$GROUP" >/dev/null || die "the $GROUP group is missing: is the the
 [ -d "$BOARD" ] || die "$BOARD is missing: is the theabbs package installed?"
 
 # --undo-update (M9 9.4): the version before the last update goes back on,
-# from the package source (which keeps the last three) or apt's own cache,
-# and the board is restored from the backup taken just before the update.
+# from what Check for updates kept of it (D-115) or apt's own cache, and the
+# board is restored from the backup taken just before the update.
 undo_update() {
     [ -n "$FROM" ] && usage 2
+    # Where Check for updates keeps the version it updated from: the
+    # downloads of the admin who runs this with sudo.
+    local home
+    home=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
+    KEPT=${home:-/nonexistent}/.cache/theabbs/updates
+    RELEASES=https://github.com/bmasters-dev/TheaBBS/releases
     [ -r "$NOTE" ] || die "there's no update to undo: the package notes one each time it updates the board, and $NOTE isn't there"
     local from backup made now broken
     from=$(sed -n 's/^from=//p' "$NOTE")
@@ -74,10 +80,10 @@ undo_update() {
                 continue
             fi
             found=
-            for f in /var/cache/apt/archives/"$pkg"_"$from"_*.deb; do
+            for f in /var/cache/apt/archives/"$pkg"_"$from"_*.deb "$KEPT"/"$pkg"_"$from"_*.deb; do
                 [ -f "$f" ] && found=$f
             done
-            [ -n "$found" ] || die "$pkg $from isn't in the package source or apt's cache any more, so it can't be put back. The board is as it was: restore it by hand with an earlier TheaBBS, from $backup."
+            [ -n "$found" ] || die "$pkg $from isn't in apt's cache or what Check for updates kept, so it can't be put back. The board is as it was. Download TheaBBS $from's two .debs from $RELEASES, install them with: sudo apt install --allow-downgrades ./theabbs_${from}_*.deb ./theabbs-terminal_${from}_*.deb, then restore $backup."
             debs+=("$found")
         done
         # The package's preinst must not back up (and note) the board as the

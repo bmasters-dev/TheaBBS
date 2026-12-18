@@ -1182,3 +1182,29 @@ update meant downloading `.deb`s by hand. Asked how hard it would be, then to go
   same button is meant to update through it.
 - This replaces D-90's "TheaBBS never looks for updates itself", and D-11's "no
   self-updater" for the terminal: it still never updates unasked.
+
+### D-115 No package source: install from GitHub, update from the Help menu (decided 2026-12-17)
+
+After D-114 worked, the user said they don't want to spend time on official channels and
+installation machinery for such a niche project ("I really want to scale it down to just
+install from Github and install from help menu"); TheaBBS will be promoted on YouTube. (The plan
+never needed Debian's own archive or its approval: it was TheaBBS's own signed apt source on
+GitHub Pages, D-86/D-87, waiting for a signing key, D-110.)
+
+- **Dropped**: the signed package source (`scripts/apt-repo.sh`, the `gh-pages` branch, GitHub
+  Pages), the release key and its subkey, `packaging/install.sh` (the `curl … | sudo bash`
+  installer), and the terminal package's scripts that added the source. `THEABBS_NO_SOURCE`
+  is gone: every release is made the one way. The two to-dos for the key and Pages left
+  FOR-YOU.
+- **Installing**: the two `.deb`s from the release page, `sudo apt install ./…` (README).
+  **Updating**: **Check for updates** (D-114), or the newer `.deb`s by hand.
+- **Undoing an update** (D-90's `sudo theabbs-setup --undo-update`) used the package source
+  for the version before. Now **Check for updates** keeps the packages of the version it
+  updated from in `~/.cache/theabbs/updates` (only those, besides the new ones), and the undo
+  looks there, in the home of the admin who runs it with `sudo`, as well as apt's cache. It
+  still pins the failed version in `/etc/apt/preferences.d/theabbs-undo`, and **Check for
+  updates** now reads that and doesn't offer that version again.
+- **Trust** stays as D-114 says: GitHub's HTTPS and the SHA-256 it lists for each package. A
+  signature could be added later without a package source if it's ever wanted.
+- Replaces D-82's and D-87's package source, D-90's "only through the system's software
+  updates", and D-110's waiting for the key.

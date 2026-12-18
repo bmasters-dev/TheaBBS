@@ -82,11 +82,17 @@ pub struct Deb {
     pub sha256: String,
 }
 
+/// Where `theabbs-setup --undo-update` keeps the version it undid away.
+const UNDONE: &str = "/etc/apt/preferences.d/theabbs-undo";
+
 /// The TheaBBS packages on this computer, and its architecture.
 #[derive(Debug, Clone, Default)]
 pub struct Installed {
     pub packages: Vec<(String, Version)>,
     pub arch: String,
+    /// Versions an undo took away because they couldn't open the board:
+    /// not offered again.
+    pub undone: Vec<Version>,
 }
 
 impl Installed {
@@ -109,13 +115,29 @@ impl Installed {
                 Some((p.to_string(), Version::parse(version)?))
             })
             .collect();
-        Installed { packages, arch }
+        let undone = std::fs::read_to_string(UNDONE)
+            .map(|t| undone(&t))
+            .unwrap_or_default();
+        Installed {
+            packages,
+            arch,
+            undone,
+        }
     }
 
     /// The newest version installed, if TheaBBS is installed as packages.
     pub fn newest(&self) -> Option<&Version> {
         self.packages.iter().map(|(_, v)| v).max()
     }
+}
+
+/// The versions an apt preferences file pins away (`Pin: version 0.9.0`).
+fn undone(prefs: &str) -> Vec<Version> {
+    prefs
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("Pin: version "))
+        .filter_map(Version::parse)
+        .collect()
 }
 
 #[derive(Debug, Deserialize)]
@@ -157,7 +179,11 @@ pub fn newest(list: &str, current: &Version, installed: &Installed) -> Result<Op
         let Some(version) = Version::parse(&r.tag_name) else {
             continue;
         };
-        if version <= *current || version.is_pre() || best.as_ref().is_some_and(|b| b.version >= version) {
+        if version <= *current
+            || version.is_pre()
+            || installed.undone.contains(&version)
+            || best.as_ref().is_some_and(|b| b.version >= version)
+        {
             continue;
         }
         let mut debs = Vec::new();
@@ -272,12 +298,35 @@ pub fn download(deb: &Deb, dir: &Path, done: &AtomicU64) -> Result<PathBuf, Stri
     Ok(path)
 }
 
-/// Downloads all of `release`'s packages into a fresh download folder.
-pub fn download_all(release: &Release, done: &AtomicU64) -> Result<Vec<PathBuf>, String> {
+/// Downloads all of `release`'s packages into the download folder. The
+/// packages of the version `installed` has stay there, and nothing else:
+/// `sudo theabbs-setup --undo-update` finds that version there to go back
+/// to (D-115).
+pub fn download_all(
+    release: &Release,
+    installed: &Installed,
+    done: &AtomicU64,
+) -> Result<Vec<PathBuf>, String> {
     let dir = download_dir().ok_or("This computer has no home folder to download into.")?;
-    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    if let Ok(old) = std::fs::read_dir(&dir) {
+        for f in old.flatten() {
+            let name = f.file_name().to_string_lossy().to_string();
+            if !kept(&name, installed) {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
+    }
     release.debs.iter().map(|d| download(d, &dir, done)).collect()
+}
+
+/// Whether a file in the download folder is a package of what's installed.
+fn kept(name: &str, installed: &Installed) -> bool {
+    name.ends_with(".deb")
+        && installed
+            .packages
+            .iter()
+            .any(|(p, v)| name.starts_with(&format!("{p}_{v}_")))
 }
 
 /// The command that installs `paths` by hand.
@@ -312,6 +361,7 @@ mod tests {
                 ("theabbs-terminal".into(), v("0.11.1")),
             ],
             arch: "amd64".into(),
+            undone: Vec::new(),
         }
     }
 
@@ -363,6 +413,7 @@ mod tests {
         let term = Installed {
             packages: vec![("theabbs-terminal".into(), v("0.11.1"))],
             arch: "amd64".into(),
+            undone: Vec::new(),
         };
         let list = format!(
             "[{}]",
@@ -371,6 +422,32 @@ mod tests {
         assert_eq!(newest(&list, &v("0.11.1"), &term).unwrap().unwrap().debs.len(), 1);
         // But not for both.
         assert!(newest(&list, &v("0.11.1"), &both()).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_version_undone_is_not_offered_again() {
+        let list = format!(
+            "[{},{}]",
+            release(
+                "v0.11.3",
+                true,
+                &["theabbs_0.11.3_amd64.deb", "theabbs-terminal_0.11.3_amd64.deb"]
+            ),
+            release(
+                "v0.11.2",
+                true,
+                &["theabbs_0.11.2_amd64.deb", "theabbs-terminal_0.11.2_amd64.deb"]
+            ),
+        );
+        let mut i = both();
+        i.undone = undone(
+            "Explanation: …\nPackage: theabbs theabbs-terminal\nPin: version 0.11.3\nPin-Priority: -1\n",
+        );
+        assert_eq!(i.undone, [v("0.11.3")]);
+        assert_eq!(
+            newest(&list, &v("0.11.1"), &i).unwrap().unwrap().version,
+            v("0.11.2")
+        );
     }
 
     #[test]
@@ -398,6 +475,7 @@ mod tests {
         let one = Installed {
             packages: vec![("theabbs".into(), v("1.0.0"))],
             arch: "amd64".into(),
+            undone: Vec::new(),
         };
         assert_eq!(
             newest(&list, &v("1.0.0"), &one).unwrap().unwrap().version,
@@ -411,6 +489,7 @@ mod tests {
         let one = Installed {
             packages: vec![("theabbs".into(), v("0.11.1"))],
             arch: "amd64".into(),
+            undone: Vec::new(),
         };
         assert!(newest(list, &v("0.11.1"), &one).unwrap().is_none());
     }
@@ -446,6 +525,16 @@ mod tests {
         bad.sha256 = "00".repeat(32);
         assert!(download(&bad, &dir, &done).unwrap_err().contains("damaged"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_installed_versions_packages_are_kept_for_an_undo() {
+        let i = both();
+        assert!(kept("theabbs_0.11.1_amd64.deb", &i));
+        assert!(kept("theabbs-terminal_0.11.1_amd64.deb", &i));
+        assert!(!kept("theabbs_0.11.0_amd64.deb", &i));
+        assert!(!kept("theabbs_0.11.1_amd64.deb.part", &i));
+        assert!(!kept("notes.txt", &i));
     }
 
     #[test]
