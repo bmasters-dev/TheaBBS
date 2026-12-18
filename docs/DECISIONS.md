@@ -1294,3 +1294,19 @@ away:
 Also asked: whether a member can move a game aside and go on using the terminal. They could
 already: add-on windows are desktop windows of their own (D-28) and stay open while the main
 window goes from screen to screen, so tabs weren't needed.
+
+### D-120 TheaBBS's own add-ons, known by date (decided 2026-12-18)
+
+The admin asked for a list of add-ons to make, with names of our own, and to make all of them
+over time, one at a time, "because they're adding, even if I'm not interested in them someone
+might be".
+
+1. **The list** is `addons/LIST.md`: games, add-ons for the board and its members, the ones that
+   wait on the SDK, and ideas that fit TheaBBS itself better. Each made add-on goes in its own
+   folder under `addons/` and its line gets its release date.
+2. **No version numbers, just release dates.** An add-on's `addon.toml` says
+   `version = "YYYY.M.D"`, which the manifest's version check already takes and orders by date,
+   so boards replace an older release with a newer one. One release per add-on per day. The
+   samples (Trivia, Poll, Five Tricks, Daily Code, Greeter) keep their numbers.
+3. **Names and looks are our own.** Ideas from old BBS add-ons are rewritten from scratch;
+   games are never copies of a known game's name, board or art.
