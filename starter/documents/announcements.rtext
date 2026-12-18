@@ -7,7 +7,7 @@
     Heading(level: 1, runs: [(text: "Announcements")]),
     Para(runs: [(text: "Welcome to the board. It has "), (text: "{bbs.users:thousands}", style: (bold: true)), (text: " members so far.")]),
     Heading(level: 2, runs: [(text: "The board is new")]),
-    Para(runs: [(text: "The forums, mail and chat are open. Say hello in "), (text: "General", style: (bold: true)), (text: ", or drop into the "), (text: "Lobby", style: (bold: true)), (text: " to talk. File libraries open soon; tell the admin what you would like to see.")]),
+    Para(runs: [(text: "The forums, mail, chat and file libraries are open. Say hello in "), (text: "General", style: (bold: true)), (text: ", drop into the "), (text: "Lobby", style: (bold: true)), (text: " to talk, or look in "), (text: "Files", style: (bold: true)), (text: " for what members have shared, and share something of your own.")]),
     Heading(level: 2, runs: [(text: "Private mail and private chat")]),
     Para(runs: [(text: "Letters and private chats are sealed on your own computer: only the people you write to can read them, not even the admin. Your terminal makes your keys the first time; keep your "), (text: "recovery code", style: (bold: true)), (text: " somewhere safe, because without it and your key passphrase, old letters can't be opened again.")]),
     Heading(level: 2, runs: [(text: "Two-step sign-in")]),
