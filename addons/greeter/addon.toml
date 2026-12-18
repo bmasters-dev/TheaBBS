@@ -1,0 +1,31 @@
+name = "greeter"
+title = "Greeter"
+version = "1.0.0"
+author = "TheaBBS"
+about = "Welcomes each new member with a letter, a gift of credits and the greeted flag, tells the board they joined, and says welcome back to members who return after a long time away."
+capabilities = ["events", "mail.send", "users.credits", "users.flags", "notify"]
+flags = ["greeted"]
+
+[settings.bonus]
+kind = "number"
+default = "25"
+min = 0
+max = 10000
+about = "Credits given to each new member; 0 gives none."
+
+[settings.subject]
+kind = "text"
+default = "Welcome aboard"
+about = "The welcome letter's subject."
+
+[settings.letter]
+kind = "text"
+default = "Hello {name}, and welcome! Have a look around the forums and files, and say hello in chat."
+about = "The welcome letter. {name} becomes the new member's username."
+
+[settings.welcome_back_days]
+kind = "number"
+default = "30"
+min = 0
+max = 3650
+about = "Days away after which a member is welcomed back when they sign in; 0 never."

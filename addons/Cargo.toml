@@ -2,7 +2,7 @@
 # wasm32-wasip2 in a workspace of their own.
 [workspace]
 resolver = "3"
-members = ["theabbs-addon", "hello", "probe", "trivia", "poll"]
+members = ["theabbs-addon", "hello", "probe", "trivia", "poll", "tricks", "daily_code", "greeter"]
 
 [workspace.package]
 version = "0.12.0-dev"

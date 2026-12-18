@@ -25,13 +25,19 @@ The newest is first. While a version is being made, its notes collect under **Un
   is wrong, what it uses, what it asks for and never uses); `addon pack` makes the
   `.theaaddon` file to share. `addon install`, `check` and `pack` take a built project's
   folder as it is.
+- **Three new sample add-ons** (M12), installed with a new board and off until the admin
+  grants them: **Five Tricks** (`tricks`), a card game for two to four with a pot of credits,
+  played with the board's own cards, with its own felt, chip and sounds; **Daily Code**
+  (`daily_code`), a four-digit lock with a new code each day at midnight (a scheduled job),
+  clues after each try, scores and streaks, played with buttons or the keyboard; and
+  **Greeter** (`greeter`), which has no window and welcomes new members with a letter,
+  credits and a flag, and members back after a long time away.
 
 ### Changed
 
 - **The sample add-ons use `theabbs-addon`** (M12): hello, poll, trivia and the board's test
   add-on are written on the new crate, each with its own test on the pretend board; the bare
   `thea-addon-sdk` is gone. What they keep in their notes reads the same as before.
-
 - **A perpetual alpha, as is** (D-117): TheaBBS stays at `0.x` with no 1.0, and is offered
   without support; the README, CONTRIBUTING.md and SECURITY.md say so, and that forks are
   welcome. The planned plumbing for others' payment, age and legal add-ons is dropped.

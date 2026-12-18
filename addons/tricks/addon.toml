@@ -1,0 +1,28 @@
+name = "tricks"
+title = "Five Tricks"
+version = "1.0.0"
+author = "TheaBBS"
+about = "A card game for two to four: deal in for a stake of credits, lay one card in each of five tricks, highest card takes the trick, most tricks takes the pot."
+capabilities = ["ui", "users.credits", "notify"]
+
+[settings.stake]
+kind = "number"
+default = "5"
+min = 0
+max = 1000
+about = "Credits each player puts in the pot; 0 plays for fun, and lets guests play."
+
+[settings.seconds]
+kind = "number"
+default = "20"
+min = 5
+max = 60
+about = "Seconds to lay a card in each trick, 5 to 60."
+
+[values.wins]
+kind = "number"
+about = "The games the member has won."
+
+[values.playing]
+kind = "number"
+about = "How many are at the table now."

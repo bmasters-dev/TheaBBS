@@ -1,0 +1,17 @@
+[package]
+name = "tricks"
+description = "A sample add-on: Five Tricks, a card game for two to four with a pot of credits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+theabbs-addon = { path = "../theabbs-addon", features = ["window", "values"] }

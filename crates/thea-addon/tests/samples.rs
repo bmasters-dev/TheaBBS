@@ -1,4 +1,5 @@
-//! The sample add-ons (`addons/trivia`, `addons/poll`) on the host alone:
+//! The sample add-ons (`addons/trivia`, `poll`, `tricks`, `daily_code`,
+//! `greeter`) on the host alone:
 //! what they draw passes the item rule, and they keep their state.
 
 use std::collections::BTreeMap;
@@ -15,7 +16,7 @@ fn built() -> &'static Path {
         let target = root.join("target/addons");
         // One at a time: built together, cargo would give each the hooks
         // (features) of every other.
-        for name in ["trivia", "poll"] {
+        for name in ["trivia", "poll", "tricks", "daily_code", "greeter"] {
             let status = Command::new(env!("CARGO"))
                 .args(["build", "--release", "--quiet", "-p", name, "--target-dir"])
                 .arg(&target)
@@ -38,6 +39,15 @@ fn folder(name: &str) -> tempfile::TempDir {
     std::fs::copy(source.join("addon.toml"), d.path().join("addon.toml")).expect("manifest");
     let wasm = format!("{name}.wasm");
     std::fs::copy(built().join(&wasm), d.path().join(&wasm)).expect("wasm");
+    for sub in ["img", "sound"] {
+        let Ok(files) = std::fs::read_dir(source.join(sub)) else {
+            continue;
+        };
+        std::fs::create_dir(d.path().join(sub)).expect("folder");
+        for f in files.flatten() {
+            std::fs::copy(f.path(), d.path().join(sub).join(f.file_name())).expect("file");
+        }
+    }
     d
 }
 
@@ -49,6 +59,8 @@ struct Board {
     log: Arc<Mutex<Vec<String>>>,
     notes: Arc<Mutex<Notes>>,
     credits: Arc<Mutex<BTreeMap<i64, i64>>>,
+    flags: Arc<Mutex<Vec<(i64, String)>>>,
+    letters: Arc<Mutex<Vec<(i64, String)>>>,
 }
 
 impl Services for Board {
@@ -95,6 +107,27 @@ impl Services for Board {
         *n += amount;
         Ok(*n)
     }
+    fn has_flag(&mut self, member: i64, flag: &str) -> bool {
+        self.flags
+            .lock()
+            .expect("flags")
+            .contains(&(member, flag.to_string()))
+    }
+    fn set_flag(&mut self, member: i64, flag: &str, on: bool) -> Result<(), String> {
+        let mut f = self.flags.lock().expect("flags");
+        f.retain(|x| x != &(member, flag.to_string()));
+        if on {
+            f.push((member, flag.to_string()));
+        }
+        Ok(())
+    }
+    fn mail(&mut self, member: i64, subject: &str, _body: &str) -> Result<(), String> {
+        self.letters
+            .lock()
+            .expect("letters")
+            .push((member, subject.to_string()));
+        Ok(())
+    }
 }
 
 fn member(session: u64, id: i64, username: &str) -> Visitor {
@@ -123,6 +156,11 @@ fn start(name: &str, caps: &[Capability], settings: &[(&str, &str)]) -> (Instanc
 
 /// The texts of the last screen shown to `session`.
 fn texts(out: &[Out], session: u64) -> Vec<String> {
+    texts_with(out, session, &thea_addon::files::Files::default())
+}
+
+/// [`texts`] for an add-on with pictures.
+fn texts_with(out: &[Out], session: u64, files: &thea_addon::files::Files) -> Vec<String> {
     let screen = out
         .iter()
         .rev()
@@ -131,7 +169,7 @@ fn texts(out: &[Out], session: u64) -> Vec<String> {
             _ => None,
         })
         .unwrap_or_else(|| panic!("nothing shown to {session}: {out:?}"));
-    let parsed = thea_addon::items::check(&screen, false).expect("the item rule");
+    let parsed = thea_addon::items::check_with(&screen, false, files).expect("the item rule");
     parsed
         .items
         .iter()
@@ -196,4 +234,92 @@ fn the_poll_counts_votes_once() {
     let results = i.generate(&ann, "0 0 800").expect("results");
     thea_addon::items::check_generated(&results, "poll", false).expect("the item rule");
     assert!(results.contains("1 (100%)"), "{results}");
+}
+
+#[test]
+fn five_tricks_deals_and_plays_to_the_end() {
+    let caps = [Capability::Ui, Capability::UsersCredits, Capability::Notify];
+    let (mut i, board, d) = start("tricks", &caps, &[("stake", "0"), ("seconds", "5")]);
+    let files = thea_addon::files::Files::load(d.path()).expect("files");
+    i.open(&member(1, 10, "Ann"), "").expect("open");
+    i.open(&member(2, 20, "Bob"), "").expect("open");
+    i.input(1, &Input::Callback("join".into())).expect("join");
+    i.input(2, &Input::Callback("join".into())).expect("join");
+    i.input(1, &Input::Callback("start".into())).expect("start");
+    let out = i.take_out();
+    assert!(
+        out.iter()
+            .any(|o| matches!(o, Out::PlaySound { session: 1, name } if name == "sound/deal.wav")),
+        "{out:?}"
+    );
+    let shown = texts_with(&out, 1, &files);
+    assert!(shown.iter().any(|t| t.starts_with("Trick 1 of 5")), "{shown:?}");
+    // Nobody lays a card: the clock lays the lowest, five times over.
+    let mut now = 1_800_000_000;
+    for _ in 0..5 {
+        now += 5;
+        i.tick(now).expect("tick");
+        now += 4;
+        i.tick(now).expect("tick");
+    }
+    let over = texts_with(&i.take_out(), 2, &files);
+    assert!(over.contains(&"Game over".to_string()), "{over:?}");
+    let log = board.log.lock().expect("log").clone();
+    assert!(log.is_empty(), "{log:?}");
+}
+
+#[test]
+fn daily_code_takes_guesses_and_turns_the_day() {
+    let (mut i, board, d) = start("daily_code", &[Capability::Ui], &[]);
+    let files = thea_addon::files::Files::load(d.path()).expect("files");
+    let ann = member(1, 10, "Ann");
+    i.open(&ann, "").expect("open");
+    for k in ["1", "2", "3", "4", "Enter"] {
+        i.input(1, &Input::Key(k.into())).expect("key");
+    }
+    let shown = texts_with(&i.take_out(), 1, &files);
+    assert!(shown.contains(&"1234".to_string()), "{shown:?}");
+    assert_eq!(
+        i.run_job("new_day"),
+        Ok("day 1".to_string()),
+        "the same day it began"
+    );
+    assert!(i.value(&ann, "streak").is_ok());
+    let log = board.log.lock().expect("log").clone();
+    assert!(log.is_empty(), "{log:?}");
+}
+
+#[test]
+fn the_greeter_welcomes_a_new_member() {
+    let caps = [
+        Capability::Events,
+        Capability::MailSend,
+        Capability::UsersCredits,
+        Capability::UsersFlags,
+        Capability::Notify,
+    ];
+    let (mut i, board, _d) = start("greeter", &caps, &[("bonus", "25")]);
+    let ann = Member {
+        id: 10,
+        username: "Ann".into(),
+        admin: false,
+    };
+    i.event(&thea_addon::Event::Joined(ann)).expect("event");
+    assert_eq!(
+        *board.letters.lock().expect("letters"),
+        [(10, "Welcome aboard".to_string())]
+    );
+    assert_eq!(board.credits.lock().expect("credits").get(&10), Some(&25));
+    assert!(
+        board
+            .flags
+            .lock()
+            .expect("flags")
+            .contains(&(10, "greeted".to_string()))
+    );
+    let out = i.take_out();
+    assert!(
+        out.iter().any(|o| matches!(o, Out::NotifyEveryone { .. })),
+        "{out:?}"
+    );
 }

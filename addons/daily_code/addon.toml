@@ -1,0 +1,27 @@
+name = "daily_code"
+title = "Daily Code"
+version = "1.0.0"
+author = "TheaBBS"
+about = "A lock with a new four-digit code every day: eight tries, with clues after each; fewer tries score more, and days in a row build a streak."
+capabilities = ["ui"]
+
+[values.solved]
+kind = "yes-no"
+about = "Whether the member has opened today's lock."
+
+[values.streak]
+kind = "number"
+about = "Days in a row the member has opened it."
+
+[values.score]
+kind = "number"
+about = "The member's points over all days."
+
+[values.today_best]
+kind = "number"
+about = "The best score today on the board."
+
+[jobs.new_day]
+title = "A new daily code"
+about = "Turns the lock to the next day's code, and forgets scores older than a month."
+when = "daily at 00:00"
