@@ -22,7 +22,7 @@ use thea_proto::msg::FieldValue;
 pub use thea_render::Cursor;
 use thea_render::{Frame, Renderer, UiState};
 use thea_screen::resolve::{AssetHash, RItem, RKey, RMenu, ResolvedScreen};
-use thea_screen::types::{FieldKind, Transition};
+use thea_screen::types::{Animate, FieldKind, Transition};
 use tiny_skia::Pixmap;
 
 /// A key, as the toolkit reported it. Key names are those buttons use
@@ -77,6 +77,11 @@ pub struct ScreenView {
     playing: Option<Playing>,
     /// The mouse in canvas units, when it is over the canvas.
     pub mouse: Option<(f32, f32)>,
+    /// Animated pictures play (else they show their first frame): off
+    /// when the desktop asks for no animations.
+    pub animate: bool,
+    /// When the screen came up: animated pictures play from then.
+    shown_at: Instant,
     /// Videos started on this screen, by control (D-113).
     videos: BTreeMap<u32, video::Shown>,
 }
@@ -105,6 +110,8 @@ impl ScreenView {
             transition_due: false,
             playing: None,
             mouse: None,
+            animate: true,
+            shown_at: Instant::now(),
             videos: BTreeMap::new(),
         }
     }
@@ -116,6 +123,7 @@ impl ScreenView {
         if moved {
             self.state = UiState::default();
             self.transition_due = true;
+            self.shown_at = Instant::now();
             self.videos.clear();
             // Fields that open with something in them (`value`).
             for i in &screen.items {
@@ -328,7 +336,13 @@ impl ScreenView {
 
     fn draw(&mut self, size: (u32, u32)) {
         let key = (self.generation, size);
-        if self.drawn_for == key {
+        let clock = self.clock();
+        let frame_due = self
+            .frame
+            .as_ref()
+            .and_then(|f| f.next_change)
+            .is_some_and(|n| clock.is_some_and(|c| c >= n));
+        if self.drawn_for == key && !frame_due {
             return;
         }
         self.drawn_for = key;
@@ -336,6 +350,7 @@ impl ScreenView {
             self.frame = None;
             return;
         };
+        self.renderer.set_clock(clock);
         self.frame = self.renderer.render(screen, &self.assets, size, &self.state);
         if std::mem::take(&mut self.transition_due)
             && let Some(from) = self.on_screen.take()
@@ -392,6 +407,20 @@ impl ScreenView {
         Some(pic)
     }
 
+    /// The clock animated pictures play by: ms since the screen came up,
+    /// when they play.
+    fn clock(&self) -> Option<u64> {
+        self.animate.then(|| self.shown_at.elapsed().as_millis() as u64)
+    }
+
+    /// How long until an animated picture on screen shows its next frame:
+    /// draw again then.
+    pub fn next_frame_in(&self) -> Option<std::time::Duration> {
+        let next = self.frame.as_ref()?.next_change?;
+        let now = self.clock()?;
+        Some(std::time::Duration::from_millis(next.saturating_sub(now)))
+    }
+
     /// A transition or a video is playing, or a paused video has a new
     /// picture: draw again at the next frame.
     pub fn animating(&self) -> bool {
@@ -412,6 +441,29 @@ impl ScreenView {
             let inside = x >= c.left() && x < c.right() && y >= c.top() && y < c.bottom();
             inside.then(|| ((x - c.left()) / frame.scale, (y - c.top()) / frame.scale))
         });
+        // A picture that plays only under the pointer: the top one there.
+        let over = self.mouse.and_then(|(x, y)| {
+            let items = &self.screen.as_ref()?.items;
+            items.iter().enumerate().rev().find_map(|(i, item)| match item {
+                RItem::Image {
+                    rect,
+                    animate: Animate::Hover,
+                    ..
+                } if x >= rect.0 as f32
+                    && y >= rect.1 as f32
+                    && x < (rect.0 + rect.2) as f32
+                    && y < (rect.1 + rect.3) as f32 =>
+                {
+                    Some(i)
+                }
+                _ => None,
+            })
+        });
+        if self.state.hover_picture.map(|(i, _)| i) != over {
+            let now = self.clock().unwrap_or(0);
+            self.state.hover_picture = over.map(|i| (i, now));
+            self.generation += 1;
+        }
         let hit = at.and_then(|(x, y)| frame.hit_at(x, y).copied());
         let (hover, pressed) = (hit.map(|h| h.control), hit.filter(|_| down).map(|h| h.control));
         if self.state.hover != hover || self.state.pressed != pressed {

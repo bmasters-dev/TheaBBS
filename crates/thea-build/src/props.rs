@@ -7,7 +7,8 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use thea_screen::types::{
-    Action, Align, ButtonStyle, Fill, Fit, FontStyle, Icon, IconPlace, Item, Key, Pen, PenStyle, Relief,
+    Action, Align, Animate, ButtonStyle, Fill, Fit, FontStyle, Icon, IconPlace, Item, Key, Pen, PenStyle,
+    Relief,
 };
 
 use crate::edit::fit_item;
@@ -65,6 +66,7 @@ pub struct Prop {
 pub const ALIGN: &[&str] = &["Left", "Center", "Right"];
 pub const RELIEF: &[&str] = &["None", "Raised", "Lowered"];
 pub const FIT: &[&str] = &["Stretch", "Center", "Tile", "Contain", "Cover"];
+pub const ANIMATE: &[&str] = &["Always", "Hover"];
 pub const PEN_STYLE: &[&str] = &["Solid", "Dash", "Dot", "DashDot", "DashDotDot"];
 pub const BUTTON: &[&str] = &["Raised", "Flat", "Picture", "Hotspot"];
 pub const ICON_PLACE: &[&str] = &["Left", "Above", "Right"];
@@ -179,6 +181,12 @@ pub const ALL: &[Prop] = &[
         "",
     ),
     p("fit", "Fit", Kind::Choice(FIT), "How the picture fills its box"),
+    p(
+        "animate",
+        "Animation",
+        Kind::Choice(ANIMATE),
+        "When an animated picture (GIF, PNG or WebP) plays; a still picture stays still either way",
+    ),
     p("radius", "Rounded corners", Kind::Int { min: 0, max: 2000 }, ""),
     p(
         "opacity",
@@ -561,6 +569,8 @@ pub fn choice_words(key: &str, word: &str) -> String {
         ("fit" | "bg_fit", "Contain") => "All of it, inside",
         ("fit" | "bg_fit", "Cover") => "Filling it, edges cut",
         ("style", "Hotspot") => "Hotspot (invisible)",
+        ("animate", "Always") => "Plays all the time",
+        ("animate", "Hover") => "Plays with the pointer on it",
         _ => word,
     };
     said.to_string()
@@ -772,6 +782,7 @@ pub fn get(item: &Item, key: &str) -> Option<String> {
             (Item::Text { angle, .. }, "angle") => angle.to_string(),
             (Item::Image { src, .. }, "src") => src.clone(),
             (Item::Image { fit, .. }, "fit") => word(fit),
+            (Item::Image { animate, .. }, "animate") => word(animate),
             (Item::Image { radius, .. }, "radius") => radius.to_string(),
             (Item::RoundRect { radius, .. }, "radius") => radius.0.to_string(),
             (Item::Image { opacity, .. }, "opacity") => opacity.unwrap_or(1.0).to_string(),
@@ -992,6 +1003,7 @@ pub fn set(item: &mut Item, key: &str, value: &str) -> Result<(), String> {
         }
         (Item::Image { src, .. }, "src") => *src = need(value, "a picture")?,
         (Item::Image { fit, .. }, "fit") => *fit = ron_value::<Fit>(value)?,
+        (Item::Image { animate, .. }, "animate") => *animate = ron_value::<Animate>(value)?,
         (Item::Image { radius, .. }, "radius") => *radius = int(value, 0, 2000)? as u32,
         (Item::RoundRect { radius, .. }, "radius") => {
             let r = int(value, 0, 2000)? as i32;

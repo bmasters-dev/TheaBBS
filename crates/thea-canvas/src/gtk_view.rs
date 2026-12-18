@@ -55,6 +55,12 @@ impl ScreenArea {
 
     fn draw(&self) {
         let view = self.view.clone();
+        // Animated pictures follow the desktop's "animations" setting.
+        if let Some(settings) = gtk::Settings::default() {
+            view.borrow_mut().animate = settings.is_gtk_enable_animations();
+        }
+        // A timer for an animated picture's next frame is set.
+        let waiting = Rc::new(Cell::new(false));
         self.widget.set_draw_func(move |area, cr, w, h| {
             let scale = Self::scale(area);
             let size = (
@@ -84,6 +90,15 @@ impl ScreenArea {
                 area.add_tick_callback(|a, _| {
                     a.queue_draw();
                     glib::ControlFlow::Break
+                });
+            } else if let Some(wait) = v.next_frame_in()
+                && !waiting.replace(true)
+            {
+                // An animated picture's next frame: once, when it is due.
+                let (area, waiting) = (area.clone(), waiting.clone());
+                glib::timeout_add_local_once(wait, move || {
+                    waiting.set(false);
+                    area.queue_draw();
                 });
             }
         });

@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use thea_screen::placeholder::Caption;
 use thea_screen::resolve::{RBackground, RButtonLook, RFill, RHighlight, RIcon, RItem, RPen, ResolvedScreen};
-use thea_screen::types::{Align, FieldKind, Fit, Font, FontStyle, IconPlace, Rect, Relief};
+use thea_screen::types::{Align, Animate, FieldKind, Fit, Font, FontStyle, IconPlace, Rect, Relief};
 use thea_screen::{AssetHash, Rgba};
 use tiny_skia::{FillRule, Mask, Paint, Path, Pattern, Pixmap, SpreadMode, Stroke, StrokeDash, Transform};
 
@@ -49,6 +49,9 @@ pub struct UiState {
     pub on: BTreeSet<u32>,
     /// A field whose whole text is selected (Ctrl+A): typing replaces it.
     pub selected_all: Option<u32>,
+    /// The `Animate: Hover` picture under the pointer (its place in the
+    /// screen's items), and when (on the renderer's clock) it came there.
+    pub hover_picture: Option<(usize, u64)>,
 }
 
 /// The mouse pointer to show over a control.
@@ -79,6 +82,9 @@ pub struct Frame {
     /// Pixels per canvas unit.
     pub scale: f32,
     pub warnings: Vec<String>,
+    /// When (on the renderer's clock, ms) an animated picture on it shows
+    /// its next frame: draw again then.
+    pub next_change: Option<u64>,
 }
 
 impl Frame {
@@ -141,6 +147,9 @@ pub struct Renderer {
     fonts: Fonts,
     swash: SwashCache,
     images: ImageCache,
+    /// The clock animated pictures play by (ms); `None` shows their first
+    /// frame.
+    clock: Option<u64>,
 }
 
 impl std::fmt::Debug for Renderer {
@@ -161,6 +170,20 @@ struct Ctx<'a> {
     ui: &'a UiState,
     hits: Vec<Hit>,
     warnings: Vec<String>,
+    next_change: Option<u64>,
+    /// The place in the screen's items of the item being drawn.
+    index: usize,
+    /// How an animated picture plays now: on which clock (ms), how far
+    /// that clock is behind the renderer's, and whether it is a Hover
+    /// picture's own play. `None` shows the first frame.
+    play: Option<Play>,
+}
+
+#[derive(Clone, Copy)]
+struct Play {
+    clock: u64,
+    offset: u64,
+    hover: bool,
 }
 
 /// Finds a document picture's content hash and bytes.
@@ -172,7 +195,14 @@ impl Renderer {
             fonts,
             swash: SwashCache::new(),
             images: ImageCache::default(),
+            clock: None,
         }
+    }
+
+    /// Plays animated pictures by `clock` (ms since the screen came up), or
+    /// shows their first frame (`None`, the default).
+    pub fn set_clock(&mut self, clock: Option<u64>) {
+        self.clock = clock;
     }
 
     /// Lays out a rich-text document `width` page units wide. `pictures`
@@ -220,6 +250,13 @@ impl Renderer {
             ui,
             hits: Vec::new(),
             warnings: Vec::new(),
+            next_change: None,
+            index: 0,
+            play: self.clock.map(|clock| Play {
+                clock,
+                offset: 0,
+                hover: false,
+            }),
         };
 
         // Margins: the margin setting, else the background, over the whole window.
@@ -284,7 +321,8 @@ impl Renderer {
             carry_edges(&mut c.pm, canvas_px);
         }
 
-        for item in &screen.items {
+        for (i, item) in screen.items.iter().enumerate() {
+            c.index = i;
             self.item(&mut c, item);
         }
         Some(Frame {
@@ -293,6 +331,7 @@ impl Renderer {
             canvas: canvas_px,
             scale,
             warnings: c.warnings,
+            next_change: c.next_change,
         })
     }
 
@@ -424,10 +463,25 @@ impl Renderer {
                 fit,
                 radius,
                 opacity,
+                animate,
                 ..
             } => {
                 let r = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+                // A Hover picture plays from its start while the pointer is
+                // on it, and shows its first frame otherwise.
+                let always = c.play;
+                if *animate == Animate::Hover {
+                    c.play = match (self.clock, c.ui.hover_picture) {
+                        (Some(t), Some((i, since))) if i == c.index => Some(Play {
+                            clock: t.saturating_sub(since),
+                            offset: since,
+                            hover: true,
+                        }),
+                        _ => None,
+                    };
+                }
                 self.image(c, *asset, r, *fit, *radius, *opacity, c.t, true);
+                c.play = always;
             }
             RItem::Card { rect, card } => self.card(c, rect, card),
             RItem::Sound { .. } => {}
@@ -544,8 +598,24 @@ impl Renderer {
             c.warnings.push(format!("asset {asset} not available"));
             return;
         };
-        let Some(img) = self.images.get(asset, &bytes, &mut c.warnings) else {
-            return;
+        let (img, animated) = match c.play {
+            Some(play) => match self
+                .images
+                .at(asset, &bytes, play.clock, play.hover, &mut c.warnings)
+            {
+                Some((img, next)) => {
+                    if let Some(n) = next {
+                        let n = n + play.offset;
+                        c.next_change = Some(c.next_change.map_or(n, |m| m.min(n)));
+                    }
+                    (img, next.is_some())
+                }
+                None => return,
+            },
+            None => match self.images.get(asset, &bytes, &mut c.warnings) {
+                Some(img) => (img, false),
+                None => return,
+            },
         };
         let it = images::fit(&img, rect, fit);
         // The area to paint: the rectangle, or the image's own bounds inside
@@ -580,16 +650,47 @@ impl Renderer {
         } else {
             SpreadMode::Pad
         };
-        let paint = Paint {
-            shader: Pattern::new(
-                img.as_ref().as_ref(),
-                spread,
-                tiny_skia::FilterQuality::Bicubic,
-                opacity.clamp(0.0, 1.0),
-                it,
-            ),
-            anti_alias: true,
-            ..Paint::default()
+        // A still picture drawn at its size in pixels, scaled once and kept
+        // (the best filter is slow, and a screen with an animated picture is
+        // drawn again for each frame); an animated one's frames, which
+        // change all the time, with a quicker filter.
+        let device = t.pre_concat(it);
+        let kept = if fit != Fit::Tile && !animated && device.kx == 0.0 && device.ky == 0.0 {
+            self.images.scaled(asset, &img, device)
+        } else {
+            None
+        };
+        let paint = match &kept {
+            Some((small, bx, by)) => Paint {
+                // Window pixels one for one: through the path's own
+                // transform back to window pixels at (bx, by).
+                shader: Pattern::new(
+                    small.as_ref().as_ref(),
+                    spread,
+                    tiny_skia::FilterQuality::Nearest,
+                    opacity.clamp(0.0, 1.0),
+                    t.invert()
+                        .unwrap_or_default()
+                        .pre_translate(*bx as f32, *by as f32),
+                ),
+                anti_alias: true,
+                ..Paint::default()
+            },
+            None => Paint {
+                shader: Pattern::new(
+                    img.as_ref().as_ref(),
+                    spread,
+                    if animated {
+                        tiny_skia::FilterQuality::Bilinear
+                    } else {
+                        tiny_skia::FilterQuality::Bicubic
+                    },
+                    opacity.clamp(0.0, 1.0),
+                    it,
+                ),
+                anti_alias: true,
+                ..Paint::default()
+            },
         };
         let mask = if clip_to_canvas { Some(&c.mask) } else { None };
         c.pm.fill_path(&path, &paint, FillRule::Winding, t, mask);

@@ -151,8 +151,9 @@ Image(rect: (0, 0, 1920, 1080), src: "img/main-bg.jpg", fit: Stretch),   // Stre
 
 - Optional `radius: 16` (rounded corners) and `opacity: 0.8` (D-31).
 - Optional `alt: "A map of the village"`: what a screen reader says for the picture (D-95). `alt: ""` marks it as only decoration, not to be read; left out, it is neither, and the screen builder asks.
+- Optional `animate: Hover`: an animated picture plays only while the pointer is over it, from its first frame each time, and shows its first frame otherwise. The default, `Always`, plays it all the time. A still picture is the same either way. Terminals before 0.12 play it always.
 
-- Formats: PNG, JPEG, GIF (including animation), WebP and BMP. SVG is not drawn: save it as PNG.
+- Formats: PNG, JPEG, GIF, WebP and BMP. Animated GIF, PNG (APNG) and WebP pictures play in the terminal (0.12 on), over and over, as web browsers play them; a frame said to last 10 ms or less lasts 100 ms, as in browsers. Backgrounds and picture buttons play too, always. They show their first frame in the screen builder while you arrange things, and in thumbnails; the builder's preview plays them. A terminal whose desktop has animations turned off shows first frames only. SVG is not drawn: save it as PNG.
 - Images are sent once and then cached by the client, keyed by content hash, so stale copies never need cleaning up by hand.
 
 ### 6.5 Background

@@ -1487,6 +1487,12 @@ current value beside the icon. Boxes that ask first keep their words.
   while the screen is shown; tick **Over and over** for music that
   loops. A button step **Play a sound** plays one once. Members who
   turned sounds off hear neither.
+- **Animated pictures** (GIF, PNG and WebP) play on members' screens.
+  A picture's **Animation** setting, under **Selected**, says when:
+  **Plays all the time**, or **Plays with the pointer on it** (its
+  first frame until then), so a screen full of them needn't all move
+  at once. The builder's canvas shows their first frame while you
+  work; **Play** shows them moving.
 - **Videos** don't travel inside the screen: they stay in one of the
   board's file libraries and stream from there when a member plays
   them, so a long one costs the screen nothing. Choose **Video** in

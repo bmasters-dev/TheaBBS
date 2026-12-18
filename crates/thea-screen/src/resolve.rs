@@ -342,6 +342,9 @@ pub enum RItem {
         /// What a screen reader says; `""` for decoration, `None` unsaid.
         #[serde(default)]
         alt: Option<String>,
+        /// Plays always, or only under the pointer (an animated picture).
+        #[serde(default)]
+        animate: Animate,
     },
     Card {
         rect: Rect,
@@ -828,6 +831,7 @@ impl Resolver<'_> {
                 radius,
                 opacity,
                 alt,
+                animate,
                 ..
             } => {
                 let Some(asset) = self.asset(pkg, src) else { return };
@@ -838,6 +842,7 @@ impl Resolver<'_> {
                     radius: *radius,
                     opacity: opacity.unwrap_or(1.0).clamp(0.0, 1.0),
                     alt: alt.as_ref().map(|a| self.text(a)),
+                    animate: *animate,
                 }
             }
             Item::Card { rect, card, .. } => RItem::Card {

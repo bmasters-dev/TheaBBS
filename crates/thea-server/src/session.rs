@@ -3173,6 +3173,7 @@ fn older_videos(items: &mut [RItem]) {
                     radius: 0,
                     opacity: 1.0,
                     alt: alt.take(),
+                    animate: Default::default(),
                 },
                 None => RItem::Rect {
                     rect: *rect,

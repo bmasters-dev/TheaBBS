@@ -7932,15 +7932,18 @@ async fn an_addon_cannot_keep_moving_a_visitor() {
     while t.screen().await != "Trap" {
         assert!(std::time::Instant::now() < end, "never reached Trap");
     }
-    // It settles: soon no more screens come.
-    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
-    t.sync().await;
-    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
-    let got = t.sync().await;
-    assert!(
-        !got.iter().any(|m| matches!(m, ToTerminal::ShowScreen { .. })),
-        "still moving: {got:?}"
-    );
+    // It settles: soon a while passes with no screen. (One more may come
+    // first: installing the add-on changed the accounts version, which the
+    // board notices within a second and which draws the screen again once.)
+    let end = std::time::Instant::now() + WAIT;
+    loop {
+        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+        let got = t.sync().await;
+        if !got.iter().any(|m| matches!(m, ToTerminal::ShowScreen { .. })) {
+            break;
+        }
+        assert!(std::time::Instant::now() < end, "still moving: {got:?}");
+    }
     // And the member can leave.
     assert_ne!(t.press("M").await, "Trap");
 }

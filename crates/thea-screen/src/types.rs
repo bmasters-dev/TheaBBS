@@ -89,6 +89,15 @@ pub enum Fit {
     Cover,
 }
 
+/// When an animated picture (GIF, PNG, WebP) plays: all the time, or only
+/// while the pointer is over it (its first frame otherwise).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Animate {
+    #[default]
+    Always,
+    Hover,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Dir2 {
     Horizontal,
@@ -538,6 +547,9 @@ pub enum Item {
         radius: u32,
         #[serde(default, skip_serializing_if = "is_default")]
         opacity: Option<f32>,
+        /// An animated picture plays always, or only under the pointer.
+        #[serde(default, skip_serializing_if = "is_default")]
+        animate: Animate,
         /// What a screen reader says for it; `""` marks a picture as only
         /// decoration, not to be read (D-95).
         #[serde(default, skip_serializing_if = "is_default")]
