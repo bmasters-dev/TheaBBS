@@ -1061,3 +1061,54 @@ fn a_file_that_is_not_a_sound_is_a_problem() {
         "{problems:#?}"
     );
 }
+
+#[test]
+fn videos_name_a_library_file_and_a_poster() {
+    let source = r##"Screen(format: 1, background: Solid("black"), items: [
+        Video(rect: (0, 0, 640, 360), file: "uploads/clouds.mp4", poster: "img/poster.png", autoplay: true, muted: true),
+        Video(rect: (0, 0, 640, 360), file: "vault/clouds.mp4"),
+        Video(rect: (0, 0, 640, 360), file: "clouds.mp4"),
+        Video(rect: (0, 0, 640, 360), file: "uploads/clouds.mp4", poster: "img/gone.png"),
+    ])"##;
+    let problems: Vec<String> = check("test", &pkg(source, &["img/poster.png"]), &knowing())
+        .into_iter()
+        .map(|p| p.to_string())
+        .collect();
+    for bad in ["\"vault\"", "\"library/file name\"", "img/gone.png"] {
+        assert!(problems.iter().any(|p| p.contains(bad)), "{bad}: {problems:#?}");
+    }
+    // The first is fine.
+    assert_eq!(problems.len(), 3, "{problems:#?}");
+
+    // Resolved: its library and file apart, its poster an asset, its own
+    // control number, past the board's.
+    let p = Arc::new(pkg(source, &["img/poster.png"]));
+    let visitor = Visitor {
+        flags: BTreeSet::new(),
+        lang: None,
+    };
+    let r = resolve("t", &p, &visitor, &NoLibrary);
+    let RItem::Video {
+        control,
+        library,
+        name,
+        poster: Some(poster),
+        autoplay: true,
+        muted: true,
+        controls: true,
+        repeat: false,
+        ..
+    } = &r.screen.items[0]
+    else {
+        panic!("{:?}", r.screen.items[0])
+    };
+    assert_eq!((library.as_str(), name.as_str()), ("uploads", "clouds.mp4"));
+    assert!(r.assets.contains_key(poster));
+    assert!(*control >= thea_screen::resolve::VIDEO_CONTROLS);
+    // The one named badly is left out, with a warning.
+    assert!(
+        r.warnings.iter().any(|w| w.contains("clouds.mp4")),
+        "{:?}",
+        r.warnings
+    );
+}

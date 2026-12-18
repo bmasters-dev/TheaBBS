@@ -431,6 +431,8 @@ impl App {
         for i in inputs {
             match i {
                 Input::Press(c) | Input::AnyKey { control: c, .. } => self.viewer.press(c),
+                // The video is in a board's library: it plays in the terminal (D-113).
+                Input::Video { .. } => {}
             }
             // A press can open a message; the rest wait until it is answered.
             if self.viewer.dialog.is_some() {

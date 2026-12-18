@@ -465,6 +465,8 @@ impl FilesWin {
                 }
             }
             FileNews::UploadHere { library } => self.start_upload(library),
+            // A screen's videos' answers (D-113): never on a Files window.
+            FileNews::Found { .. } | FileNews::NotFound { .. } => {}
             FileNews::Rated {
                 file,
                 rating,

@@ -101,6 +101,38 @@ const LIGHT: Rgba = Rgba(0xff, 0xff, 0xff, 0xff);
 const DARK: Rgba = Rgba(0x80, 0x80, 0x80, 0xff);
 const BLACK: Rgba = Rgba(0, 0, 0, 0xff);
 const WHITE: Rgba = Rgba(0xff, 0xff, 0xff, 0xff);
+/// Behind a video with no poster, and around one that doesn't fill its box.
+const VIDEO_BOX: Rgba = Rgba(0x12, 0x14, 0x1a, 0xff);
+
+/// The sign in the middle of a video's box (D-113): a play sign, or a pause
+/// sign while it plays, white on a dark round, a fifth of the box's shorter
+/// side. `rect` is in the units `t` maps to the pixmap.
+pub fn video_sign(pm: &mut Pixmap, t: Transform, rect: (f32, f32, f32, f32), playing: bool) {
+    let (x, y, w, h) = rect;
+    let d = (w.min(h) * 0.2).max(8.0);
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    if let Some(round) = tiny_skia::PathBuilder::from_circle(cx, cy, d / 2.0) {
+        pm.fill_path(&round, &solid(Rgba(0, 0, 0, 0x99)), FillRule::Winding, t, None);
+    }
+    let s = d * 0.22;
+    let mut pb = tiny_skia::PathBuilder::new();
+    if playing {
+        for left in [cx - s, cx + s * 0.3] {
+            if let Some(r) = tiny_skia::Rect::from_xywh(left, cy - s, s * 0.7, s * 2.0) {
+                pb.push_rect(r);
+            }
+        }
+    } else {
+        pb.move_to(cx - s * 0.7, cy - s * 1.1);
+        pb.line_to(cx + s * 1.2, cy);
+        pb.line_to(cx - s * 0.7, cy + s * 1.1);
+        pb.close();
+    }
+    if let Some(sign) = pb.finish() {
+        pm.fill_path(&sign, &solid(WHITE), FillRule::Winding, t, None);
+    }
+}
+
 /// A field's selected text: light blue, so black text stays readable.
 const SELECTED: Rgba = Rgba(0xb4, 0xd2, 0xff, 0xff);
 
@@ -399,6 +431,23 @@ impl Renderer {
             }
             RItem::Card { rect, card } => self.card(c, rect, card),
             RItem::Sound { .. } => {}
+            RItem::Video {
+                control,
+                rect,
+                poster,
+                fit,
+                ..
+            } => {
+                // Its poster, or a dark box, with a play sign (D-113); the
+                // terminal draws the video over it once it plays.
+                let r = (rect.0 as f32, rect.1 as f32, rect.2 as f32, rect.3 as f32);
+                Self::fill_rect(c, r.0, r.1, r.2, r.3, VIDEO_BOX);
+                if let Some(p) = poster {
+                    self.image(c, *p, r, *fit, 0, 1.0, c.t, true);
+                }
+                video_sign(&mut c.pm, c.t, r, false);
+                Self::hit(c, *control, rect, Cursor::Hand);
+            }
             RItem::Button {
                 control,
                 rect,

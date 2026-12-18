@@ -24,6 +24,7 @@ mod player;
 mod private;
 mod profile;
 mod reader;
+mod screen_video;
 mod search;
 mod slots;
 mod sounds;
@@ -124,6 +125,7 @@ fn main() -> glib::ExitCode {
             call,
             spell: spell::Spell::load(&config),
             sounds: sounds::Sounds::load(&config),
+            videos: screen_video::ScreenVideos::default(),
             config: config.clone(),
             try_editor: None,
             quit_anyway: false,
@@ -333,6 +335,8 @@ struct App {
     spell: spell::Spell,
     /// Screens' sounds, and whether they play (#121).
     sounds: sounds::Sounds,
+    /// Screens' videos (D-113).
+    videos: screen_video::ScreenVideos,
     /// The terminal's own folder (board list, keys, spelling).
     config: PathBuf,
     /// The "Try the editor" window.
@@ -778,6 +782,7 @@ impl App {
                     }
                 }
             }
+            ToTerminal::Files(n) if channel == SCREEN => self.videos.news(n),
             ToTerminal::Files(n) => {
                 if let Some(f) = o.slots.get_mut(&channel).and_then(|w| w.files.as_mut()) {
                     for h in f.news(n) {
@@ -873,6 +878,7 @@ impl App {
         o.hash = Some(hash);
         o.dialog = None;
         self.sounds.show(&screen, &o.assets);
+        self.videos.show(&screen, moved);
         self.view.borrow_mut().set(screen, o.assets.clone(), moved);
     }
 
@@ -923,6 +929,7 @@ impl App {
                     }
                 }
                 Input::AnyKey { key, .. } => o.link.send(SCREEN, ToServer::Key { hash, key }),
+                Input::Video { control, click } => self.videos.click(control, click),
             }
         }
     }
@@ -982,6 +989,8 @@ impl App {
             match i {
                 Input::Press(control) => o.link.send(channel, ToServer::Pressed { hash, control }),
                 Input::AnyKey { key, .. } => o.link.send(channel, ToServer::Key { hash, key }),
+                // Videos play on the main screen only (D-113).
+                Input::Video { .. } => {}
             }
         }
     }
@@ -1024,6 +1033,27 @@ impl App {
             }
         }
         self.sounds.tick();
+    }
+
+    /// Screens' videos: they stop with the call and while the line is
+    /// down; what they ask goes out on the screen's channel (D-113).
+    fn video_check(&mut self) {
+        match &mut self.online {
+            Some(o) if o.lost.is_none() => {
+                self.videos.tick();
+                for ask in self.videos.outbox.drain(..) {
+                    o.link.send(SCREEN, ToServer::Files(ask));
+                }
+                if let Some(p) = self.videos.problem.take() {
+                    o.status = p;
+                }
+            }
+            _ => {
+                self.videos.stop();
+                self.videos.outbox.clear();
+            }
+        }
+        self.view.borrow_mut().set_videos(self.videos.looks());
     }
 
     /// Terminal → Play sounds.
@@ -1358,6 +1388,7 @@ impl App {
         self.call_from_command_line();
         self.poll();
         self.sound_check();
+        self.video_check();
         self.slot_windows();
         self.try_editor_window();
         if let Some(o) = &mut self.online

@@ -81,6 +81,7 @@ The optional `transition_ms` sets the duration. Without it the terminal uses its
 | `Line`, `Rect`, `RoundRect`, `Ellipse`, `Arc`, `Pie`, `Chord`, `Polygon`, `Bezier`, `Dots` | Shapes (6.2) |
 | `Text` | Text, plain or styled, with per-language variants (6.3) |
 | `Image` | A picture from the assets (6.4) |
+| `Video` | A video from one of the board's file libraries, in a box, with a poster (6.8) |
 | `Card` | A playing card (6.6) |
 | `Button` | A clickable area with actions (7) |
 | `If` | Conditional group (9.1) |
@@ -179,6 +180,25 @@ When the window's shape differs from the canvas, the canvas is scaled to fit and
 The terminal plays a screen's sounds while it is shown, each once, or over and over with `repeat: true`; they stop when another screen comes. The same screen drawn again (a count on it changed) keeps them going rather than starting over. `PlaySound(src)` in a button, menu item or timer plays one of the screen's own sounds once and goes straight on to the next step. At most eight sounds play at once. A member can turn sounds off (**Terminal → Play sounds**), and terminals older than protocol 1.2 play none; the steps after a `PlaySound` run either way.
 
 A file in `snd/` must really be one of the four formats: one that isn't is a problem when the screen is checked.
+
+### 6.8 Video
+
+```ron
+Video(rect: (640, 200, 640, 360), file: "skies/drifting-clouds.mp4", poster: "img/clouds-poster.jpg",
+      fit: Contain, autoplay: false, repeat: false, muted: false, no_controls: false, alt: "Clouds drifting by")
+```
+
+A video in a box (D-113). The video itself is **not in the screen**: `file` names one in the board's file libraries, as the library's short name (the one `Upload` uses), a slash, and the file's name. When the member plays it, the terminal asks the board for it by that name and streams it, as the Files viewer does: it starts at once, sends only what is watched, and counts against the member's streaming allowance. Only members who may see that library can play it; for anyone else, and for guests, it stays its poster, and the terminal's status bar says why.
+
+- `poster`: a picture in the screen's `img/` folder, shown until the video plays, fitted by `fit`. Without one, the box is dark with a play sign.
+- `fit`: how the poster fills the box (as for images); the video is always shown whole inside it.
+- `autoplay: true` starts it when the screen opens (the first such video, if there are several).
+- `repeat: true` starts it again at the end.
+- `muted: true` starts it without sound; the member can turn the sound on.
+- `no_controls: true` hides the bar along its bottom (play and pause, a line to seek on, and a speaker to mute); a click on the box still plays and pauses.
+- `alt`: what a screen reader says for it (D-95).
+
+One video plays at a time: starting another stops the one before (the board streams one file at a time). Videos play on the main screen; in an add-on's window they show their poster. Terminals older than protocol 1.3 are sent the poster as a plain picture, or a dark box where there is none.
 
 ## 7. Buttons and forms
 

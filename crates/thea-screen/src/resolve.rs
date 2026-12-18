@@ -69,6 +69,7 @@ impl ResolvedScreen {
         for item in &self.items {
             match item {
                 RItem::Image { asset, .. } | RItem::Sound { asset, .. } => add(asset),
+                RItem::Video { poster: Some(p), .. } => add(p),
                 RItem::Button {
                     look:
                         RButtonLook::Image {
@@ -350,6 +351,23 @@ pub enum RItem {
         asset: AssetHash,
         repeat: bool,
     },
+    /// A video (D-113), from a file library: the terminal asks the board
+    /// for it by `library` and `name` when it plays, and streams it as Files
+    /// does. `control` is the terminal's own (see [`VIDEO_CONTROLS`]).
+    Video {
+        control: u32,
+        rect: Rect,
+        library: String,
+        name: String,
+        poster: Option<AssetHash>,
+        fit: Fit,
+        autoplay: bool,
+        repeat: bool,
+        muted: bool,
+        controls: bool,
+        #[serde(default)]
+        alt: Option<String>,
+    },
     Button {
         control: u32,
         rect: Rect,
@@ -520,6 +538,18 @@ pub fn resolve(name: &str, pkg: &Arc<Package>, facts: &dyn Facts, library: &dyn 
         warnings: r.warnings,
         ticking: r.ticking,
     }
+}
+
+/// Videos' control numbers start here: the terminal handles them itself,
+/// and the board's own (buttons, fields, menu items) never come near.
+pub const VIDEO_CONTROLS: u32 = 0xFFFF_0000;
+
+/// A `Video` item's `file`, `"library/file name"`, as its two parts; the
+/// library's short name holds no `/`.
+pub fn video_file(file: &str) -> Option<(&str, &str)> {
+    let (library, name) = file.split_once('/')?;
+    let (library, name) = (library.trim(), name.trim());
+    (!library.is_empty() && !name.is_empty()).then_some((library, name))
 }
 
 struct Resolver<'a> {
@@ -814,6 +844,38 @@ impl Resolver<'_> {
                 rect: *rect,
                 card: card.clone(),
             },
+            Item::Video {
+                rect,
+                file,
+                poster,
+                fit,
+                autoplay,
+                repeat,
+                muted,
+                no_controls,
+                alt,
+                ..
+            } => {
+                let Some((library, name)) = video_file(file) else {
+                    self.warnings.push(format!("bad video {file:?}"));
+                    return;
+                };
+                let (library, name) = (self.text(library), self.text(name));
+                let poster = poster.as_ref().and_then(|p| self.asset(pkg, p));
+                RItem::Video {
+                    control: VIDEO_CONTROLS.saturating_add(u32::try_from(self.items.len()).unwrap_or(0)),
+                    rect: *rect,
+                    library,
+                    name,
+                    poster,
+                    fit: *fit,
+                    autoplay: *autoplay,
+                    repeat: *repeat,
+                    muted: *muted,
+                    controls: !*no_controls,
+                    alt: alt.as_ref().map(|a| self.text(a)),
+                }
+            }
             Item::Sound { src, repeat, .. } => {
                 let Some(asset) = self.asset(pkg, src) else { return };
                 RItem::Sound {

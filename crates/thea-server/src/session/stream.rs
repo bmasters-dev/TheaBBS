@@ -87,6 +87,61 @@ fn uncovered(set: &[(u64, u64)], a: u64, b: u64) -> u64 {
 }
 
 impl Session {
+    /// A screen's `Video` (D-113): the video `name` in the library named
+    /// `library`, if this member may watch it there.
+    pub(super) async fn find_video(&mut self, library: String, name: String) {
+        let news = match self.video_for(&library, &name).await {
+            Ok((file, size)) => FileNews::Found {
+                library,
+                name,
+                file,
+                size,
+            },
+            Err(why) => FileNews::NotFound {
+                library,
+                name,
+                why: why.to_string(),
+            },
+        };
+        self.out.push((thea_proto::msg::SCREEN, ToTerminal::Files(news)));
+    }
+
+    /// The video's file and size, or why it can't be watched.
+    async fn video_for(&self, library: &str, name: &str) -> Result<(i64, u64), &'static str> {
+        if self.guest {
+            return Err("Guests can't watch videos. Join the board to see this one.");
+        }
+        let user = self.user().map(|u| u.id).ok_or(GONE)?;
+        let store = &self.board.store;
+        let lib = match store.library_by_name(library).await {
+            Ok(Some(l)) => l,
+            _ => match store.library_by_name(&library.to_lowercase()).await {
+                Ok(Some(l)) => l,
+                _ => return Err(GONE),
+            },
+        };
+        let table = self.table().await;
+        let who = Who {
+            user,
+            guest: false,
+            table: &table,
+        };
+        if !files::may(store, &who, &lib).await.view {
+            return Err(GONE);
+        }
+        let f = match store.file_by_name(lib.id, name).await {
+            Ok(Some(f)) if f.status != FileStatus::Pending => f,
+            _ => return Err(GONE),
+        };
+        if f.media != Some(Media::Video) {
+            return Err("That file is not a video.");
+        }
+        if f.missing {
+            return Err("The video is missing from the board.");
+        }
+        Ok((f.id, u64::try_from(f.size).unwrap_or(0)))
+    }
+
     pub(super) async fn stream_ask(&mut self, channel: u32, ask: thea_proto::files::FileAsk) {
         use thea_proto::files::FileAsk;
         match ask {

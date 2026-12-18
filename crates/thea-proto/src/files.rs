@@ -67,6 +67,14 @@ pub enum FileAsk {
         file: i64,
         stars: u8,
     },
+    /// A screen's video (D-113, protocol 1.3), on channel 1: the video
+    /// `name` in the library `library` (its short name), if the member may
+    /// watch it. Answered with `Found` or `NotFound`; `Stream` then plays it,
+    /// on channel 1 too.
+    Find {
+        library: String,
+        name: String,
+    },
 }
 
 /// The largest one-off bonus a moderator can give at approval, in MiB.
@@ -261,6 +269,19 @@ pub enum FileNews {
     /// The stream cannot go ahead or on; said in plain words.
     StreamRefused {
         id: u32,
+        why: String,
+    },
+    /// Answers `Find` (protocol 1.3): the video to `Stream`.
+    Found {
+        library: String,
+        name: String,
+        file: i64,
+        size: u64,
+    },
+    /// Answers `Find`: the video can't be played, said in plain words.
+    NotFound {
+        library: String,
+        name: String,
         why: String,
     },
     /// Answers `Waiting`.

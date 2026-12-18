@@ -11,6 +11,9 @@
 #[cfg(feature = "gtk")]
 pub mod gtk_view;
 pub mod transition;
+pub mod video;
+
+pub use video::{VideoClick, VideoFrame, VideoLook};
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -40,12 +43,14 @@ pub enum KeyEvent {
 }
 
 /// What the member pressed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Input {
     /// A button, by click or by its hot key.
     Press(u32),
     /// A key no button has, on a screen with an `AnyKey` button (`control`).
     AnyKey { key: String, control: u32 },
+    /// A click on a video's box (D-113): the terminal plays it itself.
+    Video { control: u32, click: VideoClick },
 }
 
 struct Playing {
@@ -72,6 +77,8 @@ pub struct ScreenView {
     playing: Option<Playing>,
     /// The mouse in canvas units, when it is over the canvas.
     pub mouse: Option<(f32, f32)>,
+    /// Videos started on this screen, by control (D-113).
+    videos: BTreeMap<u32, video::Shown>,
 }
 
 impl std::fmt::Debug for ScreenView {
@@ -98,6 +105,7 @@ impl ScreenView {
             transition_due: false,
             playing: None,
             mouse: None,
+            videos: BTreeMap::new(),
         }
     }
 
@@ -108,6 +116,7 @@ impl ScreenView {
         if moved {
             self.state = UiState::default();
             self.transition_due = true;
+            self.videos.clear();
             // Fields that open with something in them (`value`).
             for i in &screen.items {
                 if let RItem::Field {
@@ -126,8 +135,20 @@ impl ScreenView {
         self.generation += 1;
     }
 
+    /// How the screen's started videos look now (D-113): those not named
+    /// show their poster again.
+    pub fn set_videos(&mut self, looks: Vec<(u32, VideoLook)>) {
+        let mut next = BTreeMap::new();
+        for (control, look) in looks {
+            let last = self.videos.remove(&control).and_then(|s| s.last);
+            next.insert(control, video::Shown { look, last });
+        }
+        self.videos = next;
+    }
+
     /// No screen: shows `message` (or nothing) instead.
     pub fn clear(&mut self, message: Option<String>) {
+        self.videos.clear();
         self.screen = None;
         self.message = message;
         self.state = UiState::default();
@@ -331,7 +352,14 @@ impl ScreenView {
     fn picture(&mut self) -> Option<Pixmap> {
         let frame = self.frame.as_ref()?;
         let Some(p) = &mut self.playing else {
-            return Some(frame.pixmap.clone());
+            let mut out = frame.pixmap.clone();
+            // Started videos over their posters (D-113).
+            for (control, shown) in &mut self.videos {
+                if let Some(hit) = frame.hits.iter().find(|h| h.control == *control) {
+                    video::draw(&mut out, hit.rect, shown);
+                }
+            }
+            return Some(out);
         };
         // The window changed size mid-way: stretch the old screen to the
         // new size and carry on (#7).
@@ -364,9 +392,14 @@ impl ScreenView {
         Some(pic)
     }
 
-    /// A transition is playing: draw again at the next frame.
+    /// A transition or a video is playing, or a paused video has a new
+    /// picture: draw again at the next frame.
     pub fn animating(&self) -> bool {
         self.playing.is_some()
+            || self
+                .videos
+                .values()
+                .any(|s| s.look.playing || s.look.frame.lock().is_ok_and(|f| f.is_some()))
     }
 
     /// The pointer moved, or a button went down or up: `at` in device
@@ -394,6 +427,10 @@ impl ScreenView {
     pub fn click_at(&mut self, at: (f32, f32)) -> Vec<Input> {
         let hit = self.frame.as_ref().and_then(|f| f.hit_at(at.0, at.1).copied());
         match hit {
+            Some(h) if h.control >= thea_screen::resolve::VIDEO_CONTROLS => vec![Input::Video {
+                control: h.control,
+                click: video::click(h.rect, at, self.videos.get(&h.control)),
+            }],
             Some(h) => self.click(h.control).into_iter().collect(),
             None => {
                 if self.state.focus.take().is_some() {

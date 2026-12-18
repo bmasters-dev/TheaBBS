@@ -17,6 +17,7 @@ pub fn bounds(item: &Item) -> Option<Rect> {
         | Item::Chord { rect, .. }
         | Item::Text { rect, .. }
         | Item::Image { rect, .. }
+        | Item::Video { rect, .. }
         | Item::Card { rect, .. }
         | Item::Button { rect, .. }
         | Item::Field { rect, .. } => Some(*rect),

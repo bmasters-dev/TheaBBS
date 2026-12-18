@@ -86,6 +86,16 @@ pub fn draw(cr: &Context, icon: Icon, size: f64, rgba: (f64, f64, f64, f64)) {
                 stroke(cr);
                 landscape(cr, 2.5, 4.5, 19.0, 15.0);
             }
+            Tool::Video => {
+                // A screen with a play sign.
+                round(cr, 2.5, 5.0, 19.0, 14.0, 2.0);
+                stroke(cr);
+                cr.move_to(10.0, 8.5);
+                cr.line_to(15.5, 12.0);
+                cr.line_to(10.0, 15.5);
+                cr.close_path();
+                fill(cr);
+            }
             Tool::Card => {
                 round(cr, 6.0, 2.5, 12.0, 19.0, 2.0);
                 stroke(cr);

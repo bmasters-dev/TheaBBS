@@ -203,6 +203,39 @@ pub const ALL: &[Prop] = &[
         "Screen readers skip it",
     ),
     p(
+        "video",
+        "Video",
+        Kind::Text,
+        "A video in one of the board's libraries: the library's short name, a slash, the file's name (skies/clouds.mp4)",
+    ),
+    p(
+        "poster",
+        "Poster",
+        Kind::File {
+            kind: FileKind::Picture,
+            optional: true,
+        },
+        "The picture shown until it plays; a dark box with a play sign if none",
+    ),
+    p(
+        "autoplay",
+        "Plays by itself",
+        Kind::Check,
+        "Starts when the screen opens",
+    ),
+    p(
+        "muted",
+        "Sound off at first",
+        Kind::Check,
+        "The member can turn it on",
+    ),
+    p(
+        "controls",
+        "Play bar",
+        Kind::Check,
+        "Play, pause, seek and sound along its bottom; without it a click plays and pauses",
+    ),
+    p(
         "card",
         "Card",
         Kind::Text,
@@ -603,6 +636,7 @@ fn note_mut(item: &mut Item) -> Option<&mut Option<String>> {
         | Item::Dots { note, .. }
         | Item::Text { note, .. }
         | Item::Image { note, .. }
+        | Item::Video { note, .. }
         | Item::Card { note, .. }
         | Item::Button { note, .. }
         | Item::Field { note, .. }
@@ -782,6 +816,14 @@ pub fn get(item: &Item, key: &str) -> Option<String> {
             (Item::Include(name), "screen") => name.clone(),
             (Item::Generated { plugin, .. }, "plugin") => plugin.clone(),
             (Item::Generated { args, .. }, "args") => args.clone(),
+            (Item::Video { file, .. }, "video") => file.clone(),
+            (Item::Video { poster, .. }, "poster") => poster.clone().unwrap_or_default(),
+            (Item::Video { fit, .. }, "fit") => word(fit),
+            (Item::Video { autoplay, .. }, "autoplay") => yes(*autoplay),
+            (Item::Video { repeat, .. }, "repeat") => yes(*repeat),
+            (Item::Video { muted, .. }, "muted") => yes(*muted),
+            (Item::Video { no_controls, .. }, "controls") => yes(!*no_controls),
+            (Item::Video { alt, .. }, "alt") => alt.clone().unwrap_or_default(),
             (Item::Sound { src, .. }, "sound") => src.clone(),
             (Item::Sound { repeat, .. }, "repeat") => yes(*repeat),
             _ => return None,
@@ -1079,6 +1121,22 @@ pub fn set(item: &mut Item, key: &str, value: &str) -> Result<(), String> {
         (Item::Include(name), "screen") => *name = need(value, "a screen")?,
         (Item::Generated { plugin, .. }, "plugin") => *plugin = need(value, "an add-on")?,
         (Item::Generated { args, .. }, "args") => *args = value.to_string(),
+        (Item::Video { file, .. }, "video") => {
+            let v = need(value, "a video, as library/file name")?;
+            if thea_screen::resolve::video_file(&v).is_none() {
+                return Err(
+                    "the library's short name, a slash, then the file's name: skies/clouds.mp4".into(),
+                );
+            }
+            *file = v;
+        }
+        (Item::Video { poster, .. }, "poster") => *poster = opt(value),
+        (Item::Video { fit, .. }, "fit") => *fit = ron_value::<Fit>(value)?,
+        (Item::Video { autoplay, .. }, "autoplay") => *autoplay = truth(value)?,
+        (Item::Video { repeat, .. }, "repeat") => *repeat = truth(value)?,
+        (Item::Video { muted, .. }, "muted") => *muted = truth(value)?,
+        (Item::Video { no_controls, .. }, "controls") => *no_controls = !truth(value)?,
+        (Item::Video { alt, .. }, "alt") => *alt = opt(value),
         (Item::Sound { src, .. }, "sound") => *src = need(value, "a sound")?,
         (Item::Sound { repeat, .. }, "repeat") => *repeat = truth(value)?,
         _ => return Err(format!("{key} can't be changed here")),
@@ -1172,6 +1230,8 @@ mod tests {
             r##"Field(id: "name", rect: (0,0,10,10), kind: Text(max: 40), pattern: "[a-z]+")"##,
             r##"If(when: "user.approved", then: [])"##,
             r##"Sound(src: "snd/a.ogg", repeat: true)"##,
+            r##"Video(rect: (0,0,640,360), file: "skies/clouds.mp4", poster: "img/p.png", fit: Cover, autoplay: true, repeat: true, muted: true, no_controls: true, alt: "Clouds")"##,
+            r##"Video(rect: (0,0,640,360), file: "skies/clouds.mp4")"##,
             r##"Include("parts/footer")"##,
         ];
         for text in all {

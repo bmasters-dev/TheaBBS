@@ -1130,3 +1130,22 @@ the panel, so it was hard to pick the right window.
   the badge says which is which up close.
 - `scripts/make-icons.py` draws them all; the menu entries and each program's window name
   their own. The board runs in the system's terminal, so its panel button is the terminal's.
+
+### D-113 Videos on screens stream from a library; the screen keeps only a poster (decided 2026-12-17)
+
+The user asked for an embedded video player before M12, chose a video box on screens, asked for
+an admin-set thumbnail, and then, on hearing that embedding meant a 25 MB cap and the whole
+video sent before it plays, asked that the screen hold only the thumbnail and the video stream.
+
+- A `Video` item names a file in one of the board's libraries (`"library/file name"`, the
+  library's short name) and an optional `poster` picture in the screen's `img/`. Nothing of
+  the video is in the screen, so length costs the screen nothing.
+- Playing it finds the file by name and streams it on the screen's channel, as Files does: the
+  same rights (the member must see the library; guests can't), the same `stream_bytes`
+  allowance, one stream at a time per visit. Starting another video stops the one before.
+- The terminal draws and handles the box itself: the poster (or a dark box with a play sign),
+  then the frames, and a bar to play, pause, seek and mute unless `no_controls`. `autoplay`,
+  `repeat` and `muted` change how it starts.
+- Videos play on the main screen only; add-on windows show the poster.
+- Protocol 1.3. A 1.2 terminal gets the poster as an `Image` (or a dark `Rect`), keeping item
+  order, so its controls still line up.

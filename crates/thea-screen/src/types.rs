@@ -543,6 +543,43 @@ pub enum Item {
         #[serde(default, skip_serializing_if = "is_default")]
         alt: Option<String>,
     },
+    /// A video in a box on the screen (D-113): its poster until it plays,
+    /// then the video, streamed from one of the board's file libraries,
+    /// with a bar to play, pause, seek and mute.
+    Video {
+        #[serde(default, skip_serializing_if = "is_default")]
+        id: Option<String>,
+        #[serde(default, skip_serializing_if = "is_default")]
+        note: Option<String>,
+        rect: Rect,
+        /// The video: `"library/file name"`, a video in one of the board's
+        /// file libraries, by the library's short name (as `Upload` names it). It streams like one played in Files, for
+        /// members who may see that library, against their allowance.
+        file: String,
+        /// The picture shown until it plays (`img/`); a dark box with a
+        /// play sign if not given.
+        #[serde(default, skip_serializing_if = "is_default")]
+        poster: Option<String>,
+        /// How the video and the poster fill the box.
+        #[serde(default, skip_serializing_if = "is_default")]
+        fit: Fit,
+        /// Starts by itself when the screen opens.
+        #[serde(default, skip_serializing_if = "is_default")]
+        autoplay: bool,
+        /// Starts again at the end.
+        #[serde(default, skip_serializing_if = "is_default")]
+        repeat: bool,
+        /// Without sound until the member turns it on.
+        #[serde(default, skip_serializing_if = "is_default")]
+        muted: bool,
+        /// Hides the bar (play, pause, seek, sound); a click still plays
+        /// and pauses.
+        #[serde(default, skip_serializing_if = "is_default")]
+        no_controls: bool,
+        /// What a screen reader says for it (D-95).
+        #[serde(default, skip_serializing_if = "is_default")]
+        alt: Option<String>,
+    },
     Card {
         #[serde(default, skip_serializing_if = "is_default")]
         id: Option<String>,
@@ -643,6 +680,7 @@ impl Item {
             | Item::Dots { id, .. }
             | Item::Text { id, .. }
             | Item::Image { id, .. }
+            | Item::Video { id, .. }
             | Item::Card { id, .. }
             | Item::Button { id, .. }
             | Item::Sound { id, .. } => id.as_deref(),
@@ -666,6 +704,7 @@ impl Item {
             Item::Dots { .. } => "Dots",
             Item::Text { .. } => "Text",
             Item::Image { .. } => "Image",
+            Item::Video { .. } => "Video",
             Item::Card { .. } => "Card",
             Item::Button { .. } => "Button",
             Item::Field { .. } => "Field",

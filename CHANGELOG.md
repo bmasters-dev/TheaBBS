@@ -6,7 +6,17 @@ The newest is first. While a version is being made, its notes collect under **Un
 
 ## [0.11.1] - 2026-12-17
 
-A fix to 0.11.0 (D-111), found by following the install steps on a fresh Debian 13.
+Fixes to 0.11.0 (D-111), found by following the install steps on a fresh Debian 13, each
+program's own icon (D-112) and video boxes on screens (D-113).
+
+### Added
+
+- **Videos on screens** (D-113, protocol 1.3): a `Video` item plays a video from one of the
+  board's file libraries in a box on a screen. The screen carries only its name and a poster
+  picture the admin chooses; the video streams when played, as in Files, and counts against
+  the member's streaming allowance. A bar along the bottom plays, pauses, seeks and mutes;
+  `autoplay`, `repeat`, `muted` and `no_controls` change how it starts. The screen builder's
+  toolbox has a **Video** tool. Older terminals are sent the poster as a picture.
 
 ### Fixed
 

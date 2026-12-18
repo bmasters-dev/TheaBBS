@@ -612,6 +612,21 @@ impl Session {
                 }
                 self.forum_answer(channel, ask).await;
             }
+            // A screen's video (D-113): found by name, then streamed, on the
+            // screen's own channel.
+            ToServer::Files(ask) if channel == SCREEN => {
+                if self.user().is_none() || self.visitor.minor < 3 {
+                    return self
+                        .hostile("a screen video request before signing in, or from an older terminal");
+                }
+                match ask {
+                    FileAsk::Find { library, name } => self.find_video(library, name).await,
+                    FileAsk::Stream { .. } | FileAsk::StreamAck { .. } | FileAsk::StreamStop { .. } => {
+                        self.stream_ask(SCREEN, ask).await;
+                    }
+                    _ => self.hostile("a files request on the screen's channel"),
+                }
+            }
             ToServer::Files(ask) => {
                 if self.slots.get(&channel).map(|s| s.kind) != Some(SlotKind::Libraries) {
                     return self.hostile(&format!(
@@ -1136,6 +1151,9 @@ impl Session {
         let table = self.table().await;
         self.form_values.clear();
         let mut res = resolve(&name, &package, &table, &self.board.screens);
+        if self.visitor.minor < 3 {
+            older_videos(&mut res.screen.items);
+        }
         // Text that ticks (the clock, minutes on, time left) moves on by
         // itself and is patched each minute: compare it as first sent, or a
         // refresh just after the minute turns sends the whole screen again.
@@ -2868,6 +2886,9 @@ impl Session {
         };
         self.addon_facts(&mut table, &package.screen).await;
         let mut res = resolve(&name, &package, &table, &self.board.screens);
+        if self.visitor.minor < 3 {
+            older_videos(&mut res.screen.items);
+        }
         for w in &res.warnings {
             if !w.starts_with("unknown placeholder") {
                 warn!(screen = %name, "{w}");
@@ -3114,6 +3135,38 @@ fn older_media(news: &mut FileNews) {
     for f in files {
         if f.media == Some(thea_proto::files::MediaKind::Music) {
             f.media = None;
+        }
+    }
+}
+
+/// A 1.2 terminal knows no `Video` items (D-113): each becomes its poster,
+/// as a still picture, or a dark box when it has none (in its place, so the
+/// items after it keep their numbers).
+fn older_videos(items: &mut [RItem]) {
+    for item in items.iter_mut() {
+        if let RItem::Video {
+            rect,
+            poster,
+            fit,
+            alt,
+            ..
+        } = item
+        {
+            *item = match poster {
+                Some(asset) => RItem::Image {
+                    rect: *rect,
+                    asset: *asset,
+                    fit: *fit,
+                    radius: 0,
+                    opacity: 1.0,
+                    alt: alt.take(),
+                },
+                None => RItem::Rect {
+                    rect: *rect,
+                    pen: None,
+                    fill: thea_screen::resolve::RFill::Solid(thea_screen::Rgba(0x12, 0x14, 0x1a, 0xff)),
+                },
+            };
         }
     }
 }

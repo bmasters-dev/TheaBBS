@@ -381,3 +381,37 @@ Screen(
     let p = frame.pixmap.pixel(10, 240).unwrap();
     assert_eq!((p.red(), p.green(), p.blue()), (0, 0, 0));
 }
+
+#[test]
+fn a_video_box_shows_its_poster_and_a_play_sign_and_takes_clicks() {
+    // No poster: a dark box, the play sign in the middle, a control of the
+    // terminal's own.
+    let screen = r##"
+Screen(
+    format: 1,
+    canvas: (640, 480),
+    background: Solid("#3050a0"),
+    items: [Video(rect: (100, 100, 400, 200), file: "skies/clouds.mp4")],
+)
+"##;
+    let frame = render(screen, (640, 480), &UiState::default());
+    let px = |f: &Frame, x: u32, y: u32| {
+        let p = f.pixmap.pixel(x, y).unwrap();
+        (p.red(), p.green(), p.blue())
+    };
+    assert_eq!(px(&frame, 110, 110), (0x12, 0x14, 0x1a), "the dark box");
+    assert_eq!(px(&frame, 300, 200), (0xff, 0xff, 0xff), "the play sign's middle");
+    assert_eq!(px(&frame, 50, 50), (0x30, 0x50, 0xa0), "outside it");
+    let hit = frame
+        .hits
+        .iter()
+        .find(|h| h.control >= thea_screen::resolve::VIDEO_CONTROLS);
+    assert!(hit.is_some_and(|h| h.rect.left() == 100.0 && h.rect.width() == 400.0));
+    // With a poster, the poster shows where the box was dark.
+    let with = screen.replace(
+        r#"file: "skies/clouds.mp4")"#,
+        r#"file: "skies/clouds.mp4", poster: "img/pic.png", fit: Stretch)"#,
+    );
+    let frame = render(&with, (640, 480), &UiState::default());
+    assert_ne!(px(&frame, 110, 110), (0x12, 0x14, 0x1a), "the poster");
+}

@@ -261,6 +261,7 @@ pub fn item_words(item: &Item) -> String {
         }
         Item::Text { text, .. } => format!("the text {:?}", short(text)),
         Item::Image { src, .. } => format!("the picture {src}"),
+        Item::Video { file, .. } => format!("the video {file}"),
         Item::Sound { src, .. } => format!("the sound {src}"),
         Item::Field { label, .. } if !label.trim().is_empty() => format!("the field {:?}", short(label)),
         Item::Field { .. } => named("field"),
@@ -427,6 +428,7 @@ impl Checker<'_> {
                         at,
                         format!("{path:?} isn't a sound the terminal can play (Ogg, WAV, MP3, FLAC)"),
                     ),
+
                     Some(_) => {}
                 }
             }
@@ -627,6 +629,23 @@ impl Checker<'_> {
                 self.asset(at, src, Some("img"));
                 if opacity.is_some_and(|o| !(0.0..=1.0).contains(&o)) {
                     self.problem(at, "opacity must be between 0 and 1");
+                }
+            }
+            Item::Video {
+                rect, file, poster, ..
+            } => {
+                self.rect(at, rect);
+                match crate::resolve::video_file(file) {
+                    Some((library, _)) => self.named(at, Named::Library, library),
+                    None => self.problem(
+                        at,
+                        format!(
+                            "{file:?}: name the video as \"library/file name\", such as \"skies/clouds.mp4\""
+                        ),
+                    ),
+                }
+                if let Some(p) = poster {
+                    self.asset(&format!("{at}.poster"), p, Some("img"));
                 }
             }
             Item::Card { rect, card, .. } => {

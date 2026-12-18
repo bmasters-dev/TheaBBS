@@ -16,7 +16,7 @@ pub fn needs_words(item: &Item) -> bool {
             _ => true,
         },
         Item::Field { label, .. } => label.trim().is_empty(),
-        Item::Image { alt, .. } => alt.is_none(),
+        Item::Image { alt, .. } | Item::Video { alt, .. } => alt.is_none(),
         _ => false,
     }
 }

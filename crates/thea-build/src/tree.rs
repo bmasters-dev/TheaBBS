@@ -178,6 +178,7 @@ pub fn title(item: &Item) -> String {
     let hint = match item {
         Item::Text { text, .. } => Some(text.clone()),
         Item::Image { src, .. } => Some(src.clone()),
+        Item::Video { file, .. } => Some(file.clone()),
         Item::Button {
             style, label, tip, ..
         } => Some(match style {

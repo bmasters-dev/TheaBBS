@@ -499,6 +499,11 @@ impl Player {
         self.frame.clone()
     }
 
+    /// Sound off or on again, keeping the level (a screen's video, D-113).
+    pub fn set_muted(&mut self, muted: bool) {
+        self.pipeline.set_property("mute", muted);
+    }
+
     /// Sound, from 0 (none) to 1.
     pub fn set_volume(&mut self, volume: f64) {
         self.volume = volume.clamp(0.0, 1.0);

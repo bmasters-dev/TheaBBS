@@ -771,6 +771,12 @@ pub async fn answer(store: &Store, who: &Who<'_>, forum: i64, ask: FileAsk) -> F
         FileAsk::Rate { file, stars } => rate(store, who, file, stars).await,
         // The session answers these: it knows the board's settings.
         FileAsk::Approve { .. } | FileAsk::Reject { .. } => FileNews::Refused(NO_FILE.into()),
+        // Asked on the screen's channel, answered by the session (D-113).
+        FileAsk::Find { library, name } => FileNews::NotFound {
+            library,
+            name,
+            why: NO_FILE.into(),
+        },
         FileAsk::NewFiles => {
             let mut out = Vec::new();
             if !who.guest {

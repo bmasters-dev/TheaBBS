@@ -282,6 +282,14 @@ next picture, **F11** makes it full screen (and back), and **Esc** goes back
 to the gallery. The board sends a large copy for viewing; **Download**
 keeps the original.
 
+**Videos on screens.** A board's screen can have a video in a box:
+its poster shows until you click it, then it plays there. The bar
+along its bottom plays and pauses, seeks (click the line) and turns
+the sound off and on (the speaker). It streams from the board's files,
+so it counts against your streaming allowance like a video in Files,
+and one plays at a time. If the board says you can't watch it, the
+status bar says why.
+
 A video plays in the same viewer: **Space** (or **Play**/**Pause**)
 starts and stops it, the bar below seeks, and **Sound** sets the
 volume. It plays while the rest

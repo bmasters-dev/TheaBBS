@@ -1434,7 +1434,7 @@ current value beside the icon. Boxes that ask first keep their words.
 ### Making things
 
 - **The toolbox** (under the screens) makes new things: text,
-  pictures, cards, buttons (raised, flat, picture, hotspot), fields
+  pictures, videos, cards, buttons (raised, flat, picture, hotspot), fields
   members fill in, and shapes. Choose a tool and drag out a box on
   the canvas, click for its usual size, or drag the tool onto the
   canvas. New text opens for typing at once; double-click any text
@@ -1459,6 +1459,18 @@ current value beside the icon. Boxes that ask first keep their words.
   while the screen is shown; tick **Over and over** for music that
   loops. A button step **Play a sound** plays one once. Members who
   turned sounds off hear neither.
+- **Videos** don't travel inside the screen: they stay in one of the
+  board's file libraries and stream from there when a member plays
+  them, so a long one costs the screen nothing. Choose **Video** in
+  the toolbox and drag out its box; then, in the item's fields, type
+  the video under **Video** as the library's short name, a slash and
+  the file's name (`skies/drifting-clouds.mp4`), and choose a
+  **Poster**: the picture shown until it plays (without one, a dark
+  box with a play sign). **Plays by itself**, **Over and over**,
+  **Sound off at first** and **Play bar** (play, pause, seek and
+  sound along its bottom) are ticks. Only members who may see that
+  library can play it, and it counts against their streaming
+  allowance, as in Files; everyone else sees the poster.
 
 ### Arranging and changing
 

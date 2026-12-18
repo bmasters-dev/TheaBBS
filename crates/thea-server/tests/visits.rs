@@ -86,6 +86,16 @@ struct Term {
 
 impl Term {
     async fn dial(port: u16, token: Option<String>, resume: Option<String>) -> (Term, ToTerminal) {
+        Term::dial_as(port, token, resume, PROTOCOL).await
+    }
+
+    /// Calls as a terminal of protocol `protocol` (an older one, say).
+    async fn dial_as(
+        port: u16,
+        token: Option<String>,
+        resume: Option<String>,
+        protocol: (u16, u16),
+    ) -> (Term, ToTerminal) {
         let d = connect("localhost", port, None)
             .await
             .map_err(|e| e.0)
@@ -99,7 +109,7 @@ impl Term {
             slots: HashMap::new(),
         };
         let hello = ToServer::Hello {
-            protocol: PROTOCOL,
+            protocol,
             terminal: "test 0.1.0".into(),
             os: "linux".into(),
             languages: vec!["en".into()],
@@ -4648,6 +4658,143 @@ async fn members_rate_media_and_see_the_weighted_rating() {
             mine: 0
         }
     );
+}
+
+#[tokio::test]
+async fn a_screen_video_is_found_by_name_and_streams_on_the_screens_channel() {
+    use thea_screen::resolve::{AssetHash, RItem};
+    let b = board().await;
+    starter_files(&b).await;
+    member(&b, "Pat").await;
+    let board = &b.running.board;
+    let store = &board.store;
+    let main = store.library_by_name("main").await.expect("db").expect("main");
+    let video: Vec<u8> = (0..300_000u32).map(|n| (n % 251) as u8).collect();
+    std::fs::write(
+        thea_server::files::folder(&board.config, &main).join("trip.webm"),
+        &video,
+    )
+    .expect("video");
+    thea_server::files::scan(store, &board.config, &main)
+        .await
+        .expect("scan");
+    let trip = store
+        .file_by_name(main.id, "trip.webm")
+        .await
+        .expect("db")
+        .expect("trip");
+    // The main screen gets the video, with a poster, and one with none.
+    let dir = b._dir.path().join("screens/main.screen");
+    std::fs::create_dir_all(dir.join("img")).expect("img");
+    let poster = b"\x89PNG a poster".to_vec();
+    std::fs::write(dir.join("img/poster.png"), &poster).expect("poster");
+    let main_ron = dir.join("screen.ron");
+    let text = std::fs::read_to_string(&main_ron).expect("read");
+    let videos = r#"    items: [
+        Video(rect: (0, 0, 640, 360), file: "main/trip.webm", poster: "img/poster.png", alt: "A trip"),
+        Video(rect: (0, 400, 320, 180), file: "main/nothing.webm"),
+"#;
+    std::fs::write(&main_ron, text.replacen("    items: [\n", videos, 1)).expect("write");
+
+    let (mut pat, _) = Term::dial(b.port, None, None).await;
+    pat.sign_in_to_main("Pat", "correct horse battery").await;
+    let screen = pat.screens[&pat.hash.expect("main")].clone();
+    let found: Vec<(String, String, Option<AssetHash>)> = screen
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            RItem::Video {
+                library,
+                name,
+                poster,
+                ..
+            } => Some((library.clone(), name.clone(), *poster)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        found,
+        vec![
+            ("main".into(), "trip.webm".into(), Some(AssetHash::of(&poster))),
+            ("main".into(), "nothing.webm".into(), None),
+        ]
+    );
+
+    // Found by name, on the screen's channel; then it streams there.
+    let ask = |a: FileAsk| ToServer::Files(a);
+    pat.send(ask(FileAsk::Find {
+        library: "main".into(),
+        name: "trip.webm".into(),
+    }))
+    .await;
+    let answer = pat
+        .until(|m| match m {
+            ToTerminal::Files(n @ (FileNews::Found { .. } | FileNews::NotFound { .. })) => Some(n.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(
+        answer,
+        FileNews::Found {
+            library: "main".into(),
+            name: "trip.webm".into(),
+            file: trip.id,
+            size: 300_000
+        }
+    );
+    pat.send(ask(FileAsk::Stream {
+        file: trip.id,
+        id: 7,
+        from: 0,
+    }))
+    .await;
+    let got = stream_until(&mut pat, 7, 0, 300_000).await;
+    assert_eq!(got, video);
+    pat.send(ask(FileAsk::StreamStop { id: 7 })).await;
+
+    // Not there: said why.
+    for (name, why) in [
+        ("nothing.webm", "not on this board"),
+        ("TRIP.webm", "not on this board"),
+    ] {
+        pat.send(ask(FileAsk::Find {
+            library: "main".into(),
+            name: name.into(),
+        }))
+        .await;
+        let n = pat
+            .until(|m| match m {
+                ToTerminal::Files(n @ (FileNews::Found { .. } | FileNews::NotFound { .. })) => {
+                    Some(n.clone())
+                }
+                _ => None,
+            })
+            .await;
+        let FileNews::NotFound { why: said, .. } = n else {
+            panic!("{name} found")
+        };
+        assert!(said.contains(why), "{name}: {said}");
+    }
+
+    // A 1.2 terminal gets the poster as a picture, and a dark box for the
+    // one with none, in the same places.
+    let (mut old, _) = Term::dial_as(b.port, None, None, (1, 2)).await;
+    old.sign_in_to_main("Pat", "correct horse battery").await;
+    let screen = old.screens[&old.hash.expect("main")].clone();
+    assert!(!screen.items.iter().any(|i| matches!(i, RItem::Video { .. })));
+    assert!(matches!(
+        &screen.items[..2],
+        [
+            RItem::Image {
+                rect: (0, 0, 640, 360),
+                ..
+            },
+            RItem::Rect {
+                rect: (0, 400, 320, 180),
+                ..
+            }
+        ]
+    ));
 }
 
 #[tokio::test]
