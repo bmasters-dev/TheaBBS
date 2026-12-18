@@ -7,7 +7,7 @@ use super::{
     sync_item_list, undo,
 };
 use gtk::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 use gtk4 as gtk;
 use thea_build::edit::{self, Handle, Resize, Snapping, Targets};
 use thea_build::geom;
@@ -556,12 +556,26 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
     }
     ui.canvas.add_controller(twice);
 
-    // Files from the file manager and tools from the toolbox, dropped.
-    let target = gtk::DropTarget::new(glib::Type::INVALID, gdk::DragAction::COPY);
-    target.set_types(&[gdk::FileList::static_type(), glib::Type::STRING]);
+    // Files from the file manager, pictures from a web browser or another
+    // program, and tools from the toolbox, dropped. A browser's HTML comes
+    // first: it has the picture's own address, where its address list may
+    // have the link the picture is on.
+    let formats = gdk::ContentFormatsBuilder::new()
+        .add_mime_type("text/html")
+        .add_type(gdk::FileList::static_type())
+        .add_type(glib::Type::STRING)
+        .add_type(gdk::Texture::static_type())
+        .build();
+    let target = gtk::DropTargetAsync::new(Some(formats), gdk::DragAction::COPY);
+    {
+        let app = app.clone();
+        target.connect_accept(move |_, _| app.borrow().doc.is_some());
+    }
+    target.connect_drag_enter(|_, _, _, _| gdk::DragAction::COPY);
+    target.connect_drag_motion(|_, _, _, _| gdk::DragAction::COPY);
     {
         let (app, ui2) = (app.clone(), ui.clone());
-        target.connect_drop(move |_, value, x, y| {
+        target.connect_drop(move |_, drop, x, y| {
             let at = {
                 let a = app.borrow();
                 if a.doc.is_none() {
@@ -569,7 +583,16 @@ pub fn canvas_input(app: &Shared, ui: &Ui) {
                 }
                 to_canvas(&a, &ui2, x, y)
             };
-            super::tools::dropped(&app, &ui2, value, at)
+            let (app, ui2, drop) = (app.clone(), ui2.clone(), drop.clone());
+            glib::spawn_future_local(async move {
+                let ok = read_drop(&app, &ui2, &drop, at).await;
+                drop.finish(if ok {
+                    gdk::DragAction::COPY
+                } else {
+                    gdk::DragAction::empty()
+                });
+            });
+            true
         });
     }
     ui.canvas.add_controller(target);
@@ -1773,4 +1796,44 @@ fn points_twice(app: &Shared, ui: &Ui, x: f64, y: f64) -> bool {
         },
     );
     true
+}
+
+/// Reads what was dropped on the canvas, in the order the builder prefers.
+async fn read_drop(app: &Shared, ui: &Ui, drop: &gdk::Drop, at: (f64, f64)) -> bool {
+    let formats = drop.formats();
+    if formats.contain_mime_type("text/html")
+        && let Ok((stream, _)) = drop.read_future(&["text/html"], glib::Priority::DEFAULT).await
+        && let Some(bytes) = read_all(&stream).await
+        && super::tools::dropped_html(app, ui, &bytes, at)
+    {
+        return true;
+    }
+    let can = formats.union_deserialize_types();
+    for ty in [
+        gdk::FileList::static_type(),
+        glib::Type::STRING,
+        gdk::Texture::static_type(),
+    ] {
+        if can.contains_type(ty)
+            && let Ok(value) = drop.read_value_future(ty, glib::Priority::DEFAULT).await
+        {
+            return super::tools::dropped(app, ui, &value, at);
+        }
+    }
+    false
+}
+
+/// All of a stream, up to 4 MiB (a browser's HTML for one picture is small).
+async fn read_all(stream: &gio::InputStream) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    loop {
+        let chunk = stream
+            .read_bytes_future(64 * 1024, glib::Priority::DEFAULT)
+            .await
+            .ok()?;
+        if chunk.is_empty() || out.len() > 4 * 1024 * 1024 {
+            return Some(out);
+        }
+        out.extend_from_slice(&chunk);
+    }
 }

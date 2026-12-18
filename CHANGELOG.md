@@ -33,6 +33,13 @@ The newest is first. While a version is being made, its notes collect under **Un
   **Greeter** (`greeter`), which has no window and welcomes new members with a letter,
   credits and a flag, and members back after a long time away.
 
+- **Pictures dragged from a web browser into the screen builder**: drop a picture from
+  Firefox, Brave, Chrome and the like onto the canvas, and the builder fetches it, checks
+  it is a picture, adds it to the screen's files named after its address, and puts it where
+  it fell, as a file from the file manager. A picture that is also a link comes in as the
+  picture, not the page it links to; `data:` pictures and pictures other programs hand over
+  as themselves work too.
+
 ### Changed
 
 - **The sample add-ons use `theabbs-addon`** (M12): hello, poll, trivia and the board's test

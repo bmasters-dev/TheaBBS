@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use thea_build::geom;
 use thea_build::make::{self, FileKind, How, Tool};
 use thea_build::tree::{self, ItemPath};
+use thea_build::web;
 use thea_screen::types::{Item, Rect};
 
 /// The largest file taken into a screen; the whole package may be 64 MiB.
@@ -306,6 +307,19 @@ pub fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> 
             return None;
         }
     };
+    take_bytes(app, ui, &from, &shown, kind, bytes)
+}
+
+/// Adds `bytes`, a file of `kind` called `from` (`shown` in messages), to
+/// the screen's files once it has checked them; the name it has there.
+fn take_bytes(
+    app: &Shared,
+    ui: &Ui,
+    from: &str,
+    shown: &str,
+    kind: FileKind,
+    bytes: Vec<u8>,
+) -> Option<String> {
     if kind == FileKind::Sound && !make::is_sound(&bytes) {
         say(
             ui,
@@ -325,7 +339,7 @@ pub fn take_file(app: &Shared, ui: &Ui, path: &Path, want: Option<FileKind>) -> 
     if let Some((name, _)) = doc.assets.iter().find(|(_, b)| **b == bytes) {
         return Some(name.clone());
     }
-    let name = make::file_name(&from, &doc.assets)?;
+    let name = make::file_name(from, &doc.assets)?;
     doc.change_files(&format!("Add {name}"), |_, assets| {
         assets.insert(name.clone(), bytes);
     });
@@ -367,12 +381,33 @@ pub fn dropped(app: &Shared, ui: &Ui, value: &glib::Value, at: (f64, f64)) -> bo
     if let Ok(list) = value.get::<gdk::FileList>() {
         let mut offset = 0;
         for file in list.files() {
-            let Some(path) = file.path() else {
-                say(ui, Err("Only files on this computer can be added.".into()));
-                continue;
-            };
-            drop_file(app, ui, &path, (at.0 as i32 + offset, at.1 as i32 + offset));
+            let here = (at.0 as i32 + offset, at.1 as i32 + offset);
             offset += 30;
+            match file.path() {
+                Some(path) => drop_file(app, ui, &path, here),
+                // A web browser's picture: its address.
+                None => match web::address(&file.uri()) {
+                    Some(address) => drop_address(app, ui, address, here),
+                    None => say(
+                        ui,
+                        Err("Only files on this computer and pictures on the web can be added.".into()),
+                    ),
+                },
+            }
+        }
+        return true;
+    }
+    if let Ok(text) = value.get::<String>()
+        && let Some(address) = web::address(&text)
+    {
+        drop_address(app, ui, address, (at.0 as i32, at.1 as i32));
+        return true;
+    }
+    // A picture handed over as itself, by a program that has no file of it.
+    if let Ok(texture) = value.get::<gdk::Texture>() {
+        let bytes = texture.save_to_png_bytes().to_vec();
+        if let Some(name) = take_bytes(app, ui, "picture.png", "The picture", FileKind::Picture, bytes) {
+            place_picture(app, ui, &name, Some((at.0 as i32, at.1 as i32)));
         }
         return true;
     }
@@ -388,6 +423,18 @@ pub fn dropped(app: &Shared, ui: &Ui, value: &glib::Value, at: (f64, f64)) -> bo
     false
 }
 
+/// A web browser's HTML for what was dropped: the picture in it, if it
+/// names one by a full address.
+pub fn dropped_html(app: &Shared, ui: &Ui, html: &[u8], at: (f64, f64)) -> bool {
+    match web::picture_in_html(&web::html_text(html)) {
+        Some(address) => {
+            drop_address(app, ui, address, (at.0 as i32, at.1 as i32));
+            true
+        }
+        None => false,
+    }
+}
+
 /// Moves a new box's corner onto the grid when snapping to it.
 pub fn snap_corner(app: &Shared, rect: &mut Rect) {
     if let Some(d) = &app.borrow().doc
@@ -397,6 +444,47 @@ pub fn snap_corner(app: &Shared, rect: &mut Rect) {
         rect.0 = thea_build::edit::to_grid(f64::from(rect.0), g) as i32;
         rect.1 = thea_build::edit::to_grid(f64::from(rect.1), g) as i32;
     }
+}
+
+/// A picture dropped from a web browser: fetched (away from the window,
+/// which stays in use), checked like a file, and put where it fell, on
+/// the screen it was dropped on.
+fn drop_address(app: &Shared, ui: &Ui, address: String, at: (i32, i32)) {
+    let Some(screen) = app.borrow().doc.as_ref().map(|d| d.name.clone()) else {
+        return;
+    };
+    if web::is_remote(&address) {
+        say(ui, Ok("Fetching the picture…".into()));
+    }
+    let (app, ui) = (app.clone(), ui.clone());
+    glib::spawn_future_local(async move {
+        let fetched = gio::spawn_blocking(move || {
+            let bytes = if web::is_remote(&address) {
+                thea_update::fetch(&address, MAX_FILE)?
+            } else {
+                web::data_bytes(&address, MAX_FILE as usize)?
+            };
+            let name = web::name_for(&address, &bytes)?;
+            Ok::<_, String>((name, bytes))
+        })
+        .await
+        .unwrap_or_else(|_| Err("Fetching it stopped.".into()));
+        let (name, bytes) = match fetched {
+            Ok(f) => f,
+            Err(e) => return say(&ui, Err(format!("The picture wasn't added: {e}"))),
+        };
+        if app.borrow().doc.as_ref().is_none_or(|d| d.name != screen) {
+            return say(
+                &ui,
+                Err(format!(
+                    "{name} came after you had left {screen}, so it wasn't added."
+                )),
+            );
+        }
+        if let Some(name) = take_bytes(&app, &ui, &name, &name, FileKind::Picture, bytes) {
+            place_picture(&app, &ui, &name, Some(at));
+        }
+    });
 }
 
 /// A file dropped on the canvas: a picture where it fell, at its own size

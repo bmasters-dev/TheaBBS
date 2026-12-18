@@ -235,6 +235,30 @@ fn agent() -> ureq::Agent {
         .new_agent()
 }
 
+/// Fetches what is at a web address, at most `limit` bytes: a picture
+/// dropped from a web browser onto the screen builder. Only `http` and
+/// `https`.
+pub fn fetch(url: &str, limit: u64) -> Result<Vec<u8>, String> {
+    let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return Err("only http and https addresses can be fetched".into());
+    }
+    let mut answer = agent()
+        .get(url)
+        .call()
+        .map_err(|e| format!("Couldn't fetch it: {e}"))?;
+    let bytes = answer
+        .body_mut()
+        .with_config()
+        .limit(limit)
+        .read_to_vec()
+        .map_err(|e| match e {
+            ureq::Error::BodyExceedsLimit(_) => format!("It is larger than {} MiB.", limit / 1024 / 1024),
+            e => format!("Couldn't fetch it all: {e}"),
+        })?;
+    Ok(bytes)
+}
+
 /// GitHub's list of releases, as JSON.
 pub fn fetch_list() -> Result<String, String> {
     let url = std::env::var(FROM).unwrap_or_else(|_| RELEASES_API.to_string());

@@ -18,3 +18,4 @@ pub mod settings;
 pub mod snap;
 pub mod steps;
 pub mod tree;
+pub mod web;

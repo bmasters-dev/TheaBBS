@@ -1468,7 +1468,9 @@ current value beside the icon. Boxes that ask first keep their words.
 - The toolbox buttons are pictures; rest the pointer on one for its
   name and what it does.
 - **Pictures and sounds**: drop them on the canvas from the file
-  manager, or use the **Files** tab beside **Items**, which lists the
+  manager, drag a picture straight from a web page (Firefox, Brave,
+  Chrome and the like; the builder fetches it, which takes a moment, and
+  names it after its address), or use the **Files** tab beside **Items**, which lists the
   screen's pictures and sounds, how often each is used, and can add,
   put on screen, replace, and remove those nothing uses. They travel
   inside the screen, and land on the grid. A picture goes in as it is,
@@ -1476,7 +1478,10 @@ current value beside the icon. Boxes that ask first keep their words.
   members get them with the screen. For a photo, save a copy without
   them first (most photo editors have "export" or "remove location";
   `exiftool -all= photo.jpg` does it too). Each is looked at first: a
-  file that isn't really a picture or a sound is refused. (A screen's
+  file that isn't really a picture or a sound is refused, and so is a
+  web page dragged in place of a picture (open the picture on its own
+  and drag it from there). A picture from the web belongs to whoever
+  made it: use ones you may. (A screen's
   own fonts aren't drawn yet, so fonts are refused too; choose one of
   the faces under **Typeface**.) A sound put on the screen plays
   while the screen is shown; tick **Over and over** for music that
