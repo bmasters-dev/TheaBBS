@@ -6,7 +6,7 @@ Status: draft, 2026-12-13. Decisions marked **D-nn** are listed in `DECISIONS.md
 > (add-ons are written against the WIT file directly, not an SDK that reads `addon.toml`; a
 > package holds only `addon.toml` and its component, with no screens or assets of its own).
 > For how add-ons work now, read `guides/addons.md` (the *Writing add-ons* guide) and
-> `crates/thea-addon/wit/addon.wit`.
+> `addons/theabbs-addon/wit/addon.wit`.
 
 ## 1. What add-ons need
 
@@ -81,7 +81,7 @@ There is no general file system or network access.
 
 ### 4.1 Interface draft
 
-The interface is in `crates/thea-addon/wit/` (M7, `plan-m7.md`). Three rules shape it:
+The interface is in `addons/theabbs-addon/wit/` (M7, `plan-m7.md`). Three rules shape it:
 
 - **One imported interface per capability.** When the server loads a component it reads the component's imports and refuses it if any is not granted. The manifest's capability list cannot understate what the add-on uses, and no call is denied at run time.
 - **One exported interface per hook.** An add-on exports only the hooks it implements (`window`, `generator`, `values`, `form-handler`, `events`, `scheduled`, `upload-check`, `mail-filter`, `viewer`), plus `lifecycle` (`init` with the settings, `shutdown` before a reload).

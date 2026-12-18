@@ -8,7 +8,7 @@ what the admin grants it, and never runs on a member's computer.
 This guide is for people who write add-ons, in Rust. The admin's side
 (installing, granting, settings) is in the admin guide, section 18. The
 interface itself, with every function, is
-`crates/thea-addon/wit/addon.wit`; the design is `docs/addons.md`.
+`addons/theabbs-addon/wit/addon.wit`; the design is `docs/addons.md`.
 
 Three add-ons come with TheaBBS to read alongside this guide:
 
@@ -31,7 +31,7 @@ rustup target add wasm32-wasip2
 For now, write your add-on inside a copy of the TheaBBS repository, in
 its own folder under `addons/`, and add it to `members` in
 `addons/Cargo.toml`. The add-ons there build in a workspace of their own
-and find the interface at `../../crates/thea-addon/wit`. Start from a
+and find the interface at `../theabbs-addon/wit`. Start from a
 copy of `addons/hello`.
 
 ```
@@ -129,7 +129,7 @@ thea_addon_sdk::wit_bindgen::generate!({
             export theabbs:addon/window@1.1.0;
         }
     ",
-    path: "../../crates/thea-addon/wit",
+    path: "../theabbs-addon/wit",
     world: "my:trivia/trivia",
     runtime_path: "thea_addon_sdk::wit_bindgen::rt",
     generate_all,

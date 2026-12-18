@@ -1,0 +1,30 @@
+[package]
+name = "theabbs-addon"
+description = "Write TheaBBS add-ons in Rust: the board's add-on interface as plain Rust, and a pretend board for tests (guides/addons.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# One feature per hook the add-on has (docs/addons.md §4). Each switches on
+# the hook's methods of `Addon`: an add-on implements those it turns on, and
+# the board sees only those. What the add-on may do (its capabilities) needs
+# no feature: the board sees each one it calls, and addon.toml asks for them.
+[features]
+window = []
+values = []
+generator = []
+form-handler = []
+events = []
+scheduled = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = { workspace = true }

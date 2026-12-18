@@ -13,6 +13,12 @@ The newest is first. While a version is being made, its notes collect under **Un
   items, image backgrounds, `ImageButton` cards, button icons), and `ui.play-sound` plays one
   of its sounds for a member. The terminal fetches and caches them by hash, like a screen's.
   Add-ons built against interface 1.0 load and run unchanged.
+- **The `theabbs-addon` crate** (M12): add-ons in plain Rust. One `Addon` trait, a hook per
+  Cargo feature (`window`, `values`, `generator`, `form-handler`, `events`, `scheduled`),
+  the board's calls as modules (`storage` keeps any `serde` value), a small screen builder,
+  and `export!`. Built for the computer, the same add-on runs on a pretend board in
+  `cargo test`, which a test drives (members, visits, clicks, keys, time, events, jobs) and
+  inspects (the screen shown, sounds, credits, flags, mail, notices, notes, logs).
 
 ### Changed
 

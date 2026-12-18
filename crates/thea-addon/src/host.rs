@@ -20,7 +20,7 @@ use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 #[allow(missing_debug_implementations, clippy::all)]
 mod bindings {
-    wasmtime::component::bindgen!({ path: "wit", world: "board" });
+    wasmtime::component::bindgen!({ path: "../../addons/theabbs-addon/wit", world: "board" });
 }
 
 use bindings::exports::theabbs::addon as ex;

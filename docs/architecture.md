@@ -80,7 +80,7 @@ See `terminal.md`. In short: a desktop program with a main window for screens an
   - `crates/thea-render`: the screen renderer (used by the terminal, and by tools that make preview images).
   - `crates/thea-server`, `crates/thea-term`, `crates/thea-admin`: the programs.
   - `crates/thea-addon`: the add-on host: Wasmtime, the interface `theabbs:addon` in `wit/`, manifests and capabilities (`addons.md`).
-- A second workspace in `addons/`, built for `wasm32-wasip2`: the Rust SDK for add-ons (`thea-addon-sdk`) and the add-ons that come with TheaBBS.
+- A second workspace in `addons/`, built for `wasm32-wasip2`: the add-on interface (`theabbs-addon/wit/addon.wit`, which the board's `thea-addon` reads too), the Rust crate for add-on authors (`theabbs-addon`: the interface as plain Rust, built for the board, and a pretend board, built for the computer, for add-ons' tests; M12), and the add-ons that come with TheaBBS. `sdk` (`thea-addon-sdk`, the bare bindings) stays until the samples move to `theabbs-addon`.
 - **Toolchain**: stable Rust through rustup, pinned in `rust-toolchain.toml` (**D-04**). Debian 13's packaged compiler (1.85) is older than the one installed here (1.99).
 - **Quality**: `cargo fmt`, `clippy` with warnings as errors, unit tests per crate, integration tests that start a server and drive it with a headless terminal client, `cargo audit` (already installed).
 - **Version control**: git in `TheaBBS/`, public on GitHub since D-76.

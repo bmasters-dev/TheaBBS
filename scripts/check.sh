@@ -22,6 +22,13 @@ step "add-ons: format, clippy (built for wasm32-wasip2)"
 cargo fmt --manifest-path addons/Cargo.toml --all --check
 cargo clippy --manifest-path addons/Cargo.toml --workspace --all-targets --locked \
     --target-dir target/addons -- -D warnings
+# The add-on crate also builds for the computer, where its pretend board
+# runs an add-on's tests: checked and tested that way, every hook on.
+host=$(rustc -vV | sed -n 's/^host: //p')
+cargo clippy --manifest-path addons/Cargo.toml -p theabbs-addon --all-targets --all-features \
+    --locked --target "$host" --target-dir target/addons -- -D warnings
+cargo test --manifest-path addons/Cargo.toml -p theabbs-addon --all-features --locked \
+    --target "$host" --target-dir target/addons
 
 step "security advisories"
 if command -v cargo-audit >/dev/null; then

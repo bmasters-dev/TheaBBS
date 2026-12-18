@@ -25,7 +25,7 @@ thea_addon_sdk::wit_bindgen::generate!({
             export theabbs:addon/values@1.1.0;
         }
     ",
-    path: "../../crates/thea-addon/wit",
+    path: "../theabbs-addon/wit",
     world: "thea:probe/probe",
     runtime_path: "thea_addon_sdk::wit_bindgen::rt",
     generate_all,
